@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Game, type Hud, type PriceLine } from './game/Game'
+import { Game, type Hud } from './game/Game'
 import { RESOURCE_NAMES } from './game/config'
+import { clock, fmt } from './format'
+import { LabWindow } from './LabWindow'
+import { Price } from './Price'
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -41,7 +44,7 @@ export default function App() {
       </div>
 
       <div className="help">
-        Drag or WASD: move · Wheel: zoom · 1-4: build · U: upgrade · Esc / right-click: cancel · M: sound{' '}
+        Drag or WASD: move · Wheel: zoom · 1-5: build · U: upgrade · L: lab · Esc / right-click: cancel · M: sound{' '}
         {hud?.soundOn === false ? '(off)' : '(on)'}
         {error && <div className="problem">{error}</div>}
         {import.meta.env.DEV && <div>Testing: hold F to speed up time</div>}
@@ -64,12 +67,15 @@ export default function App() {
           {sel.status === 'consumed' && (
             <div className="problem">Being consumed by slime: destroyed in {clock(sel.statusLeft)}</div>
           )}
-          <div>
+          {sel.isLab && (
+            <button onClick={() => game.current?.toggleLab(true)}>Open lab (L)</button>
+          )}
+          {!sel.isLab && <div>
             Makes:{' '}
             {sel.status === 'ok'
               ? sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')
               : 'nothing (switched off)'}
-          </div>
+          </div>}
           {sel.status !== 'ok' ? null : sel.upgrade ? (
             <>
               <div className="dim">
@@ -85,48 +91,22 @@ export default function App() {
         </div>
       )}
 
+      {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
+
       {/* Build buttons along the bottom */}
       <div className="panel build">
         {hud?.build.map((b) => (
           <button
             key={b.type}
             className={b.active ? 'active' : ''}
+            disabled={b.limitReached}
             onClick={() => game.current?.choose(b.type)}
           >
             <div className="title">{b.key}. {b.name}</div>
-            <Price price={b.price} />
+            {b.limitReached ? <span className="price">Only one allowed</span> : <Price price={b.price} />}
           </button>
         ))}
       </div>
     </>
   )
-}
-
-function Price({ price }: { price: PriceLine[] }) {
-  return (
-    <span className="price">
-      {price.map((p) => (
-        <span key={p.resource} className={p.enough ? '' : 'short'}>
-          {fmt(p.amount)} {RESOURCE_NAMES[p.resource]}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-/** Seconds as minutes:seconds, e.g. 4:05. */
-function clock(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
-/** Short number: 12.3, 456, 7.8K, 1.2M ... */
-function fmt(n: number): string {
-  const units = ['', 'K', 'M', 'B', 'T']
-  let i = 0
-  while (Math.abs(n) >= 1000 && i < units.length - 1) {
-    n /= 1000
-    i++
-  }
-  const text = Math.abs(n) >= 100 || (i === 0 && Number.isInteger(n)) ? Math.round(n).toString() : n.toFixed(Math.abs(n) >= 10 ? 1 : 2).replace(/\.?0+$/, '')
-  return text + units[i]
 }

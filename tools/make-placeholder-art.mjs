@@ -238,3 +238,48 @@ const vent = new Img(32, 16);
     }
 });
 save('slime/vent.png', vent);
+
+// The Research Lab: a white building with a glowing green flask on the roof.
+save('buildings/research-lab.png', fromText([
+  '......oooo......',
+  '......ogglo.....',
+  '.....oggggo.....',
+  '....oggGGggo....',
+  '....oooooooo....',
+  '.oooooooooooooo.',
+  '.owwwwwwwwwwwwo.',
+  '.owbbwwwwwwbbwo.',
+  '.owbbwwwwwwbbwo.',
+  '.owwwwwwwwwwwwo.',
+  '.owwwwooooowwwo.',
+  '.owbbwodddowbbo.',
+  '.owwwwodddowwwo.',
+  '.oooooooooooooo.',
+  '................',
+  '................',
+], { o: OUTLINE, w: '#e0e8f0', b: '#4aa8ff', g: '#5ac85a', G: '#b0ff9a', l: '#ffffff', d: '#5a6470' }));
+
+// Computer chips: 16x16, a dark green board with gold pins and a coloured core (one colour per chip kind).
+function chip(core) {
+  return fromText([
+    '................',
+    '...y.y.y.y.y....',
+    '..ooooooooooo...',
+    '.yoBBBBBBBBBoy..',
+    '..oBcccccccBo...',
+    '.yoBcCCCCCcBoy..',
+    '..oBcCCCCCcBo...',
+    '.yoBcCCCCCcBoy..',
+    '..oBcCCCCCcBo...',
+    '.yoBcccccccBoy..',
+    '..oBBBBBBBBBo...',
+    '..ooooooooooo...',
+    '...y.y.y.y.y....',
+    '................',
+    '................',
+    '................',
+  ], { o: OUTLINE, y: '#ffd24a', B: '#1e5a3a', c: '#202030', C: core });
+}
+save('chips/yield.png', chip('#ffd24a'));
+save('chips/cost.png', chip('#7dff8a'));
+save('chips/durability.png', chip('#4aa8ff'));

@@ -1,16 +1,19 @@
 // Connects input, rules, drawing and sound.
 
-import { Assets } from '../engine/assets';
+import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { startLoop } from '../engine/loop';
 import { clamp } from '../engine/math';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
-import { BUILDABLE, CONFIG, RESOURCES, RESOURCE_NAMES, type Amounts, type BuildingType, type Resource } from './config';
+import {
+  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
+} from './config';
 import { drawWorld, type Pointer } from './render';
 import {
-  buildCost, buildingAt, canAfford, canPlace, createWorld, defOf, outputOf, productionRates, tryBuild, tryUpgrade,
-  updateWorld, upgradeCost, type Building,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, defOf, labOf, labWorks, maxHp, outputOf,
+  productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
+  type Building, type Chip,
 } from './world';
 
 /** One resource in a price, and whether the colony has enough of it. */
@@ -20,12 +23,45 @@ export interface PriceLine {
   enough: boolean;
 }
 
+/** A chip as the lab window shows it. */
+export interface ChipView {
+  id: number;
+  name: string;
+  /** Picture URL, or '' if the art is missing. */
+  icon: string;
+  /** What it does, e.g. "+25% output". */
+  effect: string;
+}
+
+/** What the lab window shows. */
+export interface LabHud {
+  open: boolean;
+  /** The lab works (not overgrown by slime). */
+  works: boolean;
+  /** The chip being made, if any. */
+  research: { name: string; icon: string; left: number; total: number } | null;
+  options: { kind: ChipKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
+  /** Chips made and not in a slot. */
+  store: ChipView[];
+  slots: { type: BuildingType; name: string; slots: (ChipView | null)[] }[];
+}
+
 /** What the React screen shows. */
 export interface Hud {
   resources: { id: Resource; name: string; amount: number; rate: number }[];
-  build: { type: BuildingType; name: string; key: number; price: PriceLine[]; affordable: boolean; active: boolean }[];
+  build: {
+    type: BuildingType;
+    name: string;
+    key: number;
+    price: PriceLine[];
+    affordable: boolean;
+    active: boolean;
+    /** The colony already has as many as it may. */
+    limitReached: boolean;
+  }[];
   selected: {
     name: string;
+    isLab: boolean;
     tier: number;
     maxTier: number;
     hp: number;
@@ -39,6 +75,7 @@ export interface Hud {
   } | null;
   /** The mouse is over a slime tile (with no building on it). */
   hoverSlime: boolean;
+  lab: LabHud;
   soundOn: boolean;
   /** Art or sound that failed to load. */
   problems: string[];
@@ -62,6 +99,7 @@ export class Game {
   private zoomIndex = CONFIG.camera.startZoom;
 
   private placing: BuildingType | null = null;
+  private labOpen = false;
   private selected: Building | null = null;
   /** Mouse is over the map itself (not over a menu or outside the window). */
   private mouseOnMap = false;
@@ -117,6 +155,25 @@ export class Game {
     if (this.selected) tryUpgrade(this.world, this.selected);
   }
 
+  /** Open or close the lab window (it only opens if the colony has a lab). */
+  toggleLab(open = !this.labOpen) {
+    this.labOpen = open && !!labOf(this.world);
+  }
+
+  research(kind: ChipKind) {
+    tryResearch(this.world, kind);
+  }
+
+  /** Put a chip from the store into a slot (swapping out what's there). */
+  socket(chipId: number, type: BuildingType, slot: number) {
+    socketChip(this.world, chipId, type, slot);
+  }
+
+  /** Take a chip out of a slot, back into the store. */
+  unsocket(type: BuildingType, slot: number) {
+    unsocketChip(this.world, type, slot);
+  }
+
   // ---------- Each game step ----------
 
   private update(dt: number) {
@@ -127,7 +184,13 @@ export class Game {
     BUILDABLE.forEach((type, n) => {
       if (i.wasPressed(`Digit${n + 1}`)) this.choose(type);
     });
-    if (i.wasPressed('Escape', 'MouseRight')) {
+    if (i.wasPressed('KeyL')) this.toggleLab();
+    if (i.wasPressed('Escape')) {
+      if (this.labOpen) this.labOpen = false;
+      else if (this.placing) this.placing = null;
+      else this.selected = null;
+    }
+    if (i.wasPressed('MouseRight')) {
       if (this.placing) this.placing = null;
       else this.selected = null;
     }
@@ -149,6 +212,7 @@ export class Game {
     for (let n = 0; n < steps; n++) updateWorld(this.world, dt);
     // A destroyed building can't stay selected.
     if (this.selected && !this.world.buildings.includes(this.selected)) this.selected = null;
+    if (!labOf(this.world)) this.labOpen = false;
     for (const name of this.world.sounds) this.sounds.play(name);
     this.world.sounds.length = 0;
   }
@@ -188,7 +252,11 @@ export class Game {
     const tile = this.tileAt(at.x, at.y);
     if (!tile) return;
     if (this.placing) tryBuild(this.world, this.placing, tile.tx, tile.ty);
-    else this.selected = buildingAt(this.world, tile.tx, tile.ty) ?? null;
+    else {
+      this.selected = buildingAt(this.world, tile.tx, tile.ty) ?? null;
+      // Clicking the lab opens its window.
+      if (this.selected?.type === 'lab') this.labOpen = true;
+    }
   }
 
   private zoom(direction: number) {
@@ -257,26 +325,36 @@ export class Game {
       RESOURCES.filter((r) => cost[r]).map((r) => ({ resource: r, amount: cost[r]!, enough: w.resources[r] >= cost[r]! }));
     const list = (a: Amounts) => RESOURCES.filter((r) => a[r]).map((r) => ({ resource: r, amount: round(a[r]!, 2) }));
     const s = this.selected;
-    const up = s && upgradeCost(s);
+    const up = s && upgradeCost(w, s);
     const hud: Hud = {
       // Rounded, so React only redraws when a shown number changes.
       resources: RESOURCES.map((r) => ({ id: r, name: RESOURCE_NAMES[r], amount: round(w.resources[r], 1), rate: round(rates[r], 2) })),
       build: BUILDABLE.map((type, n) => {
         const cost = buildCost(w, type);
-        return { type, name: defOf(type).name, key: n + 1, price: price(cost), affordable: canAfford(w, cost), active: this.placing === type };
+        return {
+          type,
+          name: defOf(type).name,
+          key: n + 1,
+          price: price(cost),
+          affordable: canAfford(w, cost),
+          active: this.placing === type,
+          limitReached: atLimit(w, type),
+        };
       }),
       selected: s && {
         name: defOf(s.type).name,
+        isLab: s.type === 'lab',
         tier: s.tier,
         maxTier: defOf(s.type).maxTier,
         hp: Math.ceil(s.hp),
-        maxHp: defOf(s.type).hitPoints,
+        maxHp: Math.ceil(maxHp(w, s)),
         status: s.status,
         statusLeft: Math.ceil(s.statusLeft),
-        output: list(outputOf(s)),
-        upgrade: up ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf({ ...s, tier: s.tier + 1 })) } : null,
+        output: list(outputOf(w, s)),
+        upgrade: up ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 })) } : null,
       },
       hoverSlime: !!hover && !!w.slime[hover.ty * CONFIG.map.size + hover.tx] && !buildingAt(w, hover.tx, hover.ty),
+      lab: this.labHud(price),
       soundOn: this.sounds.enabled,
       problems: [...this.assets.problems, ...this.sounds.problems],
     };
@@ -286,12 +364,42 @@ export class Game {
     this.lastHud = key;
   }
 
+  private labHud(price: (cost: Amounts) => PriceLine[]): LabHud {
+    const w = this.world;
+    const icon = (kind: ChipKind) => {
+      const file = this.assets.fileOf(chipDef(kind).sprite);
+      return file ? ASSET_ROOT + file : '';
+    };
+    const view = (c: Chip): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: icon(c.kind), effect: chipEffect(c.kind, c.strength) });
+    const r = w.research;
+    return {
+      open: this.labOpen,
+      works: labWorks(w),
+      research: r && { name: chipDef(r.kind).name, icon: icon(r.kind), left: Math.ceil(r.left), total: chipDef(r.kind).researchTime },
+      options: CHIP_KINDS.map((kind) => {
+        const cost = researchCost(w, kind);
+        const def = chipDef(kind);
+        return { kind, name: def.name, icon: icon(kind), effect: chipEffect(kind, def.strength), time: def.researchTime, price: price(cost), affordable: canAfford(w, cost) };
+      }),
+      store: w.chips.map(view),
+      slots: CHIP_TYPES.map((type) => ({ type, name: defOf(type).name, slots: (w.sockets[type] ?? []).map((c) => c && view(c)) })),
+    };
+  }
+
   destroy() {
     this.stopLoop();
     this.input.destroy();
     this.cleanup.forEach((fn) => fn());
     window.removeEventListener('resize', this.onResize);
   }
+}
+
+/** What a chip does, in words: "+25% output". */
+function chipEffect(kind: ChipKind, strength: number) {
+  const pct = Math.round(strength * 100);
+  if (kind === 'yield') return `+${pct}% output`;
+  if (kind === 'cost') return `-${pct}% build and upgrade prices`;
+  return `+${pct}% hit points`;
 }
 
 const round = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places;

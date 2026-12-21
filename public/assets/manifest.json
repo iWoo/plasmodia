@@ -26,6 +26,18 @@
       "frameWidth": 16,
       "frames": 2,
       "fps": 1.5
+    },
+    "building.lab": {
+      "file": "buildings/research-lab.png"
+    },
+    "chip.yield": {
+      "file": "chips/yield.png"
+    },
+    "chip.cost": {
+      "file": "chips/cost.png"
+    },
+    "chip.durability": {
+      "file": "chips/durability.png"
     }
   },
   "sounds": {

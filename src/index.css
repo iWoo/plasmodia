@@ -60,6 +60,7 @@ canvas { display: block; }
   gap: 8px;
 }
 button {
+  white-space: nowrap;
   font: inherit;
   font-size: 14px;
   color: inherit;
@@ -75,5 +76,30 @@ button:disabled { opacity: 0.5; cursor: default; }
 button.active { border-color: #7dff8a; background: #1e3226; }
 .price { display: flex; gap: 10px; font-size: 13px; color: #c8d0d8; }
 .price .short { color: #ff8080; }
+.lab {
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 680px;
+  max-height: calc(100vh - 190px);
+  overflow-y: auto;
+  font-size: 14px;
+  background: #10141c;
+  z-index: 1;
+}
+.lab h3 { margin: 14px 0 6px; font-size: 15px; color: #a0f0ff; }
+.lab-head { display: flex; justify-content: space-between; align-items: center; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.chip-button { display: flex; gap: 8px; align-items: flex-start; white-space: normal; }
+.chip-icon { width: 48px; height: 48px; image-rendering: pixelated; }
+.chip-icon.small { width: 24px; height: 24px; vertical-align: middle; margin-right: 6px; }
+.researching { display: flex; gap: 8px; align-items: center; }
+.bar { width: 300px; height: 8px; background: #202030; margin-top: 4px; border-radius: 2px; }
+.bar div { height: 100%; background: #7dff8a; border-radius: 2px; }
+.slots { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.slot-row { display: flex; align-items: center; gap: 8px; }
+.slot-name { width: 150px; }
+.slot { min-width: 300px; min-height: 36px; }
+.small { font-size: 12px; margin-top: 8px; }
 .crash-screen { padding: 24px; }
 .crash-screen textarea { width: 100%; height: 240px; }

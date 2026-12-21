@@ -30,6 +30,25 @@ export interface BuildingDef {
   maxTier: number;
   /** How much damage it takes before slime overgrows it. */
   hitPoints: number;
+  /** At most this many in the colony (leave out for no limit). */
+  maxCount?: number;
+}
+
+export type ChipKind = 'yield' | 'cost' | 'durability';
+
+export interface ChipDef {
+  name: string;
+  /** Art, by manifest name. */
+  sprite: string;
+  /**
+   * How strong a researched chip is: yield +0.25 = 25% more output; cost 0.15 = 15% cheaper;
+   * durability 0.5 = 50% more hit points. (Chips found later can be stronger.)
+   */
+  strength: number;
+  /** Price of the first one. Each further one of this kind costs more (researchCostGrowth). */
+  researchCost: Amounts;
+  /** Seconds the lab takes to make one. */
+  researchTime: number;
 }
 
 export const CONFIG = {
@@ -80,6 +99,36 @@ export const CONFIG = {
     /** Seconds of being consumed before the building is destroyed for good. */
     consumeTime: 300,
   },
+
+  chips: {
+    yield: {
+      name: 'Yield Chip',
+      sprite: 'chip.yield',
+      strength: 0.25,
+      researchCost: { energy: 40, metal: 30 },
+      researchTime: 60,
+    },
+    cost: {
+      name: 'Cost Chip',
+      sprite: 'chip.cost',
+      strength: 0.15,
+      researchCost: { metal: 40, water: 30 },
+      researchTime: 60,
+    },
+    durability: {
+      name: 'Durability Chip',
+      sprite: 'chip.durability',
+      strength: 0.5,
+      researchCost: { metal: 40, food: 30 },
+      researchTime: 60,
+    },
+  } satisfies Record<ChipKind, ChipDef>,
+  /** Each chip researched makes the next one of the same kind cost this much times more. */
+  researchCostGrowth: 1.5,
+  /** Chip slots each building type starts with. (More will come from achievements.) */
+  startChipSlots: 1,
+  /** Cost chips can never make something cheaper than this fraction of its price. */
+  minCostFraction: 0.1,
 
   /** Holding F speeds time up this many times. Only while developing (npm run dev), for testing. */
   devFastForward: 20,
@@ -143,9 +192,25 @@ export const CONFIG = {
       maxTier: 10,
       hitPoints: 100,
     },
+    lab: {
+      name: 'Research Lab',
+      sprite: 'building.lab',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      cost: { metal: 40, energy: 30 },
+      upgradeCost: {},
+      maxTier: 1,
+      hitPoints: 150,
+      maxCount: 1,
+    },
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio';
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'lab';
 /** Buildings the player can place, in the order of the build buttons. */
-export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio'];
+export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'lab'];
+/** Building types that have chip slots, in the order the lab window shows them. */
+export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio'];
+/** Chips the lab can research, in the order it shows them. */
+export const CHIP_KINDS: ChipKind[] = ['yield', 'cost', 'durability'];

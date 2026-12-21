@@ -25,14 +25,19 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - The Command Module can be damaged too (500 HP).
   - **There is no way to remove slime or restore a building yet.**
 
+- **Research Laboratory and computer chips:**
+  - One lab per colony. Clicking it (or pressing L) opens the lab window.
+  - The lab researches one chip at a time, for resources and time. Each chip of a kind costs more than the last.
+  - Research stops while the lab is overgrown.
+  - Chips go into slots for a *building type* (all Solar Panels, all Mines...) and affect every building of that type.
+  - Chip kinds: Yield (+25% output), Cost (−15% build and upgrade prices), Durability (+50% hit points).
+  - Changing durability keeps each building's damage taken the same.
+  - Each type has **1 slot**. Chips can be swapped or taken out freely.
+  - Chips have their own strength, so found chips can be stronger.
+
 ## Decided, not built yet
-### Research Laboratory and computer chips (next)
-- **The lab:** a Research Laboratory building opens a window for fitting chips into *building types* (all Mines, all Solar Panels...).
-- **Chip effects:** a chip changes one thing for its type, such as resource yield, the cost of buildings of that type, or durability (hit points).
-- **Slots:** every building type starts with **1 chip slot**. More slots unlock through player achievements.
-- **Getting chips:** both ways.
-  - Basic chips are **researched in the lab** (resources, and probably time).
-  - Rarer, stronger chips are **found as random rewards**, e.g. from tower-defense waves or other events.
+- **Extra chip slots** that unlock through achievements.
+- **Found chips:** rarer, stronger chips as random rewards (e.g. from tower-defense waves).
 
 ### Later
 - **Saving and loading,** then the tech-tree upgrade that unlocks offline progress.
@@ -42,4 +47,4 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
 ## Open questions
 - **Slime removal:** what system removes slime and brings overgrown or consumed buildings back? Tech, a building, tower defense?
 - **Achievements:** which ones unlock extra chip slots?
-- **Chip details:** how long does researching a chip take? How random are found chips' strengths?
+- **Found chips:** how random are their strengths?

@@ -1,6 +1,9 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
-import { CONFIG, RESOURCES, type Amounts, type BuildingDef, type BuildingType, type Resource } from './config';
+import {
+  CHIP_TYPES, CONFIG, RESOURCES, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
+  type Resource,
+} from './config';
 
 export interface Building {
   type: BuildingType;
@@ -25,6 +28,14 @@ export interface Vent {
   growIn: number;
 }
 
+/** A computer chip: in the colony's store, or in a building type's slot. */
+export interface Chip {
+  id: number;
+  kind: ChipKind;
+  /** See ChipDef.strength. */
+  strength: number;
+}
+
 export interface World {
   time: number;
   resources: Record<Resource, number>;
@@ -36,6 +47,15 @@ export interface World {
   vents: Vent[];
   /** Seconds until the next new vent. */
   nextVentIn: number;
+  /** Chips made but not in a slot. */
+  chips: Chip[];
+  /** Each building type's chip slots (null = empty). Chips affect every building of that type. */
+  sockets: Partial<Record<BuildingType, (Chip | null)[]>>;
+  /** The chip the lab is making, if any. */
+  research: { kind: ChipKind; left: number } | null;
+  /** How many of each kind the lab has made (each makes the next one pricier). */
+  researched: Record<ChipKind, number>;
+  nextChipId: number;
   /** Sounds to play, by manifest name. Game.ts plays and clears them. */
   sounds: string[];
 }
@@ -52,6 +72,11 @@ export function createWorld(): World {
     slime: new Uint8Array(size * size),
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
+    chips: [],
+    sockets: Object.fromEntries(CHIP_TYPES.map((t) => [t, new Array(CONFIG.startChipSlots).fill(null)])),
+    research: null,
+    researched: { yield: 0, cost: 0, durability: 0 },
+    nextChipId: 1,
     sounds: [],
   };
   const mid = Math.floor(size / 2);
@@ -64,14 +89,20 @@ export function createWorld(): World {
 export function updateWorld(w: World, dt: number) {
   w.time += dt;
   updateSlime(w, dt);
+  updateResearch(w, dt);
   const rates = productionRates(w);
   for (const r of RESOURCES) w.resources[r] += rates[r] * dt;
 }
 
-/** What one building makes per second at its current tier. */
-export function outputOf(b: Building): Amounts {
-  const k = CONFIG.outputGrowth ** (b.tier - 1);
+/** What one building makes per second at its current tier, with its type's chips. */
+export function outputOf(w: World, b: Building): Amounts {
+  const k = CONFIG.outputGrowth ** (b.tier - 1) * (1 + chipBonus(w, b.type, 'yield'));
   return scale(defOf(b.type).produces, k);
+}
+
+/** Most hit points this building can have (its type's durability chips add more). */
+export function maxHp(w: World, b: Building) {
+  return defOf(b.type).hitPoints * (1 + chipBonus(w, b.type, 'durability'));
 }
 
 /** What the whole colony makes per second. */
@@ -79,7 +110,7 @@ export function productionRates(w: World): Record<Resource, number> {
   const total = { energy: 0, metal: 0, water: 0, food: 0 };
   for (const b of w.buildings) {
     if (b.status !== 'ok') continue;
-    const out = outputOf(b);
+    const out = outputOf(w, b);
     for (const r of RESOURCES) total[r] += out[r] ?? 0;
   }
   return total;
@@ -87,15 +118,25 @@ export function productionRates(w: World): Record<Resource, number> {
 
 /** The price of the next building of this kind (more for each one already built). */
 export function buildCost(w: World, type: BuildingType): Amounts {
-  const owned = w.buildings.filter((b) => b.type === type).length;
-  return scale(defOf(type).cost, CONFIG.buildCostGrowth ** owned, true);
+  const owned = countOf(w, type);
+  return scale(defOf(type).cost, CONFIG.buildCostGrowth ** owned * costFactor(w, type), true);
 }
 
 /** The price of this building's next upgrade, or null at the top tier. */
-export function upgradeCost(b: Building): Amounts | null {
+export function upgradeCost(w: World, b: Building): Amounts | null {
   const def = defOf(b.type);
   if (b.tier >= def.maxTier) return null;
-  return scale(def.upgradeCost, CONFIG.upgradeCostGrowth ** (b.tier - 1), true);
+  return scale(def.upgradeCost, CONFIG.upgradeCostGrowth ** (b.tier - 1) * costFactor(w, b.type), true);
+}
+
+export function countOf(w: World, type: BuildingType) {
+  return w.buildings.filter((b) => b.type === type).length;
+}
+
+/** Whether the colony already has as many of this kind as it may. */
+export function atLimit(w: World, type: BuildingType) {
+  const max = defOf(type).maxCount;
+  return max !== undefined && countOf(w, type) >= max;
 }
 
 export function canAfford(w: World, cost: Amounts) {
@@ -123,7 +164,7 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
 /** Pays for and places a building. Returns false (and changes nothing) if it can't. */
 export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
   const cost = buildCost(w, type);
-  if (!canPlace(w, type, tx, ty) || !canAfford(w, cost)) return false;
+  if (atLimit(w, type) || !canPlace(w, type, tx, ty) || !canAfford(w, cost)) return false;
   pay(w, cost);
   place(w, type, tx, ty);
   w.sounds.push('sfx.build');
@@ -132,7 +173,7 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
 
 /** Pays for and does a building's next upgrade. Returns false if it can't. */
 export function tryUpgrade(w: World, b: Building) {
-  const cost = upgradeCost(b);
+  const cost = upgradeCost(w, b);
   if (!cost || !canAfford(w, cost) || b.status !== 'ok') return false;
   pay(w, cost);
   b.tier++;
@@ -262,4 +303,96 @@ function forTiles(b: Building, fn: (i: number) => void) {
   const def = defOf(b.type);
   for (let y = b.ty; y < b.ty + def.tilesHigh; y++)
     for (let x = b.tx; x < b.tx + def.tilesWide; x++) fn(y * CONFIG.map.size + x);
+}
+
+// ---------- Research lab and chips ----------
+
+export const chipDef = (kind: ChipKind): ChipDef => CONFIG.chips[kind];
+
+/** The colony's lab, if it has one. */
+export function labOf(w: World) {
+  return w.buildings.find((b) => b.type === 'lab');
+}
+
+/** Whether there's a lab that works (not overgrown by slime). */
+export function labWorks(w: World) {
+  return labOf(w)?.status === 'ok';
+}
+
+/** The total strength of one kind of chip in a building type's slots. */
+export function chipBonus(w: World, type: BuildingType, kind: ChipKind) {
+  let total = 0;
+  for (const c of w.sockets[type] ?? []) if (c?.kind === kind) total += c.strength;
+  return total;
+}
+
+/** What a building type's prices are multiplied by, after its cost chips. */
+function costFactor(w: World, type: BuildingType) {
+  return Math.max(CONFIG.minCostFraction, 1 - chipBonus(w, type, 'cost'));
+}
+
+/** The price of researching the next chip of this kind. */
+export function researchCost(w: World, kind: ChipKind): Amounts {
+  return scale(chipDef(kind).researchCost, CONFIG.researchCostGrowth ** w.researched[kind], true);
+}
+
+/** Pays for and starts making a chip. Returns false if it can't (no working lab, already busy, or too expensive). */
+export function tryResearch(w: World, kind: ChipKind) {
+  const cost = researchCost(w, kind);
+  if (!labWorks(w) || w.research || !canAfford(w, cost)) return false;
+  pay(w, cost);
+  w.research = { kind, left: chipDef(kind).researchTime };
+  return true;
+}
+
+/** Research only moves on while the lab works. */
+function updateResearch(w: World, dt: number) {
+  const r = w.research;
+  if (!r || !labWorks(w)) return;
+  r.left -= dt;
+  if (r.left > 0) return;
+  w.chips.push({ id: w.nextChipId++, kind: r.kind, strength: chipDef(r.kind).strength });
+  w.researched[r.kind]++;
+  w.research = null;
+  w.sounds.push('sfx.build');
+}
+
+/** Moves a chip from the store into a slot. A chip already in that slot goes back to the store. */
+export function socketChip(w: World, chipId: number, type: BuildingType, slot: number) {
+  const slots = w.sockets[type];
+  const i = w.chips.findIndex((c) => c.id === chipId);
+  if (!slots || slot < 0 || slot >= slots.length || i < 0) return false;
+  changeChips(w, type, () => {
+    const [chip] = w.chips.splice(i, 1);
+    const old = slots[slot];
+    if (old) w.chips.push(old);
+    slots[slot] = chip;
+  });
+  return true;
+}
+
+/** Takes the chip out of a slot and puts it back in the store. */
+export function unsocketChip(w: World, type: BuildingType, slot: number) {
+  const slots = w.sockets[type];
+  const chip = slots?.[slot];
+  if (!slots || !chip) return false;
+  changeChips(w, type, () => {
+    slots[slot] = null;
+    w.chips.push(chip);
+  });
+  return true;
+}
+
+/**
+ * Makes a change to a type's chips, keeping each building's damage the same: when its
+ * most hit points go up or down, its current hit points move by the same amount (never below 1).
+ */
+function changeChips(w: World, type: BuildingType, change: () => void) {
+  const of = w.buildings.filter((b) => b.type === type && b.status === 'ok');
+  const before = of.map((b) => maxHp(w, b));
+  change();
+  of.forEach((b, i) => {
+    const after = maxHp(w, b);
+    b.hp = Math.min(after, Math.max(1, b.hp + after - before[i]));
+  });
 }

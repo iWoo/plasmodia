@@ -1,0 +1,37 @@
+{
+  "sprites": {
+    "ground": {
+      "file": "ground.png"
+    },
+    "building.command": {
+      "file": "buildings/command-module.png"
+    },
+    "building.solar": {
+      "file": "buildings/solar-panel.png"
+    },
+    "building.mine": {
+      "file": "buildings/mine.png"
+    },
+    "building.water": {
+      "file": "buildings/water-generator.png"
+    },
+    "building.bio": {
+      "file": "buildings/bio-generator.png"
+    },
+    "slime": {
+      "file": "slime/slime.png"
+    },
+    "slime.vent": {
+      "file": "slime/vent.png",
+      "frameWidth": 16,
+      "frames": 2,
+      "fps": 1.5
+    }
+  },
+  "sounds": {
+    "sfx.build": {
+      "file": "sfx/coin.wav",
+      "volume": 0.5
+    }
+  }
+}

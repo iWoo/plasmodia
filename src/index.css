@@ -1,0 +1,79 @@
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+  color: #e8eef4;
+  font: 16px monospace;
+}
+canvas { display: block; }
+.panel {
+  position: fixed;
+  background: #10141cdd;
+  border: 1px solid #3a4656;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.resources {
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 24px;
+  white-space: nowrap;
+}
+.res-name { font-weight: bold; }
+.res-energy .res-name { color: #ffd24a; }
+.res-metal .res-name { color: #b8c4d0; }
+.res-water .res-name { color: #4ad0e0; }
+.res-food .res-name { color: #5ac85a; }
+.rate { color: #8a96a2; font-size: 13px; }
+.help {
+  position: fixed;
+  top: 60px;
+  left: 12px;
+  font-size: 13px;
+  color: #a0aab4;
+  pointer-events: none;
+  text-shadow: 1px 1px #000;
+}
+.problem { color: #ff8080; }
+.selected {
+  right: 12px;
+  top: 60px;
+  width: 260px;
+  line-height: 1.6;
+}
+.tip {
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  pointer-events: none;
+}
+.title { font-weight: bold; }
+.dim { color: #8a96a2; }
+.build {
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+}
+button {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: #1e2632;
+  border: 1px solid #3a4656;
+  border-radius: 4px;
+  padding: 6px 10px;
+  cursor: pointer;
+  text-align: left;
+}
+button:hover:not(:disabled) { background: #2a3444; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.active { border-color: #7dff8a; background: #1e3226; }
+.price { display: flex; gap: 10px; font-size: 13px; color: #c8d0d8; }
+.price .short { color: #ff8080; }
+.crash-screen { padding: 24px; }
+.crash-screen textarea { width: 100%; height: 240px; }

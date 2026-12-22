@@ -75,7 +75,8 @@ function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn
     // Shimmer: two waves and a random sparkle each frame.
     const wave = 0.5 + 0.25 * Math.sin(now * lf.shimmerSpeed) + 0.25 * Math.sin(now * lf.shimmerSpeed * 2.37 + 1.3);
     const sparkle = (Math.random() - 0.5) * lf.sparkle;
-    const near = lf.strength * (1 - Math.abs(edge) / lf.range) * showing;
+    // (How much of the sun shows only switches the frost on: it doesn't dim it.)
+    const near = lf.strength * (1 - Math.abs(edge) / lf.range);
     const k = near * Math.max(0, 1 - lf.shimmer * wave + sparkle);
     const out = { x: dx / away, y: dy / away };
     const width = lf.bandWidth * scale;
@@ -288,8 +289,11 @@ function frostPicture(fw: number, fh: number, frost: Frame) {
 function addFrost(ctx: CanvasRenderingContext2D, k: number) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = Math.min(1, k);
-  ctx.drawImage(frostLayer!.canvas, 0, 0);
+  // Above 1, add it again on top so it shines extra bright (at most 3 times).
+  for (let left = Math.min(k, 3); left > 0.005; left -= 1) {
+    ctx.globalAlpha = Math.min(1, left);
+    ctx.drawImage(frostLayer!.canvas, 0, 0);
+  }
   ctx.restore();
 }
 

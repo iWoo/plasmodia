@@ -32,6 +32,8 @@ const FRACTIONS = list(
   'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle sunDarkness maxShift',
   'sky.layers.*.brightness curvature bloom bloomThreshold bloomTint mask scanlines vignette blackLift softness noise flicker rollBand',
 );
+/** Exceptions to FRACTIONS that can go above 1. */
+const ABOVE_ONE = list('sun.lensFrost.strength');
 /** Take decimals even when they're whole numbers now (otherwise a whole number is taken to be a count, in whole steps). */
 const DECIMALS = list(
   'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.* aberration bloomRadius',
@@ -149,7 +151,7 @@ function inList(entries: string[], path: string): boolean {
  */
 function sliderRange(row: Row): { min: number; max: number; step: number } {
   const p = Math.abs(row.prev);
-  const fraction = inList(FRACTIONS, row.path);
+  const fraction = inList(FRACTIONS, row.path) && !inList(ABOVE_ONE, row.path);
   const whole = !fraction && Number.isInteger(row.prev) && !inList(DECIMALS, row.path);
   const signed = row.prev < 0 || inList(SIGNED, row.path);
   let max: number;

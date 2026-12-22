@@ -375,9 +375,9 @@ export const CONFIG = {
      */
     lensFrost: {
       /** Shows while the sun is this close to the planet's edge; strongest right at it. */
-      range: 20,
-      /** Overall strength (0 to 1). */
-      strength: 1,
+      range: 40,
+      /** Overall strength: 1 = the crystals as painted; above 1 shines them extra bright (up to 3). */
+      strength: 1.8,
       /** The band: how wide (across) and how long (along the planet's edge). */
       bandWidth: 170,
       bandLength: 1500,

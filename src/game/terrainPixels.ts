@@ -44,10 +44,12 @@ export interface Pixels {
 /** One piece of art at every size: pixels per tile -> pixels. */
 export type Sizes = Map<number, Pixels>;
 
-/** The terrain art at full size: plain ground variations side by side, and one sheet per layer. */
+/** The terrain art at full size: the soil, and one sheet per layer. */
 export interface TerrainArt {
-  ground: Pixels;
-  groundCount: number;
+  /** One big seamless picture of plain soil (any size that's whole tiles; it repeats). */
+  soil: Pixels;
+  /** Small details scattered over the ground (pebbles, rocks, cracks...), each in a square slot (the strip's height) side by side. */
+  rocks: Pixels;
   /** Sheets (as for layers) whose middle tiles give mountain and snow their texture. */
   mountain: Pixels;
   snow: Pixels;
@@ -57,8 +59,8 @@ export interface TerrainArt {
 }
 /** The same art at every size. */
 export interface ArtSizes {
-  ground: Sizes;
-  groundCount: number;
+  soil: Sizes;
+  rocks: Sizes;
   /** The 3 middle tiles of each sheet, side by side. */
   mountain: Sizes;
   snow: Sizes;
@@ -68,8 +70,8 @@ export interface ArtSizes {
 
 export function artSizes(full: TerrainArt, tileSize: number): ArtSizes {
   return {
-    ground: allSizes(full.ground, tileSize),
-    groundCount: full.groundCount,
+    soil: allSizes(full.soil, tileSize),
+    rocks: allSizes(full.rocks, tileSize),
     mountain: allSizes(middles(full.mountain, tileSize), tileSize),
     snow: allSizes(middles(full.snow, tileSize), tileSize),
     layers: full.layers.map((l) => allSizes(l, tileSize)),
@@ -307,8 +309,10 @@ export function compose(
   // Colour each pixel from its level.
   const master = { water: rgb(cfg.colors.water), land: rgb(cfg.colors.land), mountain: rgb(cfg.colors.mountain), snow: rgb(cfg.colors.snow) };
   const shore = rgb(cfg.colors.shore);
-  const groundArt = art.ground.get(p)!;
-  const ground = brightness(groundArt);
+  const soilArt = art.soil.get(p)!;
+  const soil = brightness(soilArt);
+  const sw = soilArt.w;
+  const sh = soilArt.h;
   const mountain = brightness(art.mountain.get(p)!);
   const snow = brightness(art.snow.get(p)!);
   // Terrace edges and shores only show close up.
@@ -341,7 +345,13 @@ export function compose(
       } else if (e < LEVEL.mountain) {
         c = master.land;
         shift = (e - LEVEL.land - 2) * cfg.stepShift.land;
-        detail = ground[ly * groundArt.w + (h % art.groundCount) * p + lx];
+        // The soil, read twice at the pixel's place on the map: as it is, and turned sideways.
+        // The picture repeats, but the two readings repeat at different distances (unless it's square), so together they hardly do.
+        const gx = (((tx0 * p + x) % sw) + sw) % sw;
+        const gy = ty0 * p + y;
+        const a = soil[(gy % sh) * sw + gx];
+        const b = soil[(((tx0 * p + x) % sh) + sh) % sh * sw + (gy % sw)];
+        detail = (a + b) / 2;
       } else {
         const snowy = terrain[t] === TERRAIN.snow;
         c = snowy ? master.snow : master.mountain;
@@ -394,47 +404,83 @@ export function compose(
       }
   });
   // (Not on the globe: too small to see there.)
-  if (rows === MAP_H) drawCraters(art, out, terrain, height, p, tx0, ty0, tw, th);
+  if (rows === MAP_H) {
+    // Small details first, then craters (which can land on them).
+    if (p >= 8) scatter(art.rocks, out, terrain, height, p, tx0, ty0, tw, th, ROCKS);
+    scatter(art.craters, out, terrain, height, p, tx0, ty0, tw, th, CRATERS);
+  }
   return out;
 }
 
 // ---------- Craters: just looks, scattered off the grid ----------
 
-/** The map is split into areas this many tiles across; each may have a crater or two, anywhere inside it. */
-const CRATER_AREA = 4;
+/**
+ * How a kind of scattered thing is spread: the map is split into areas `area` tiles across,
+ * and each area gets `tries` chances (each `chance`) of one, anywhere inside it. `pick`: which
+ * picture of the strip (from a random 0-1), `size`: how much of its slot it fills (for keeping
+ * it on open ground). `salt`: makes its pattern its own.
+ */
+interface Scatter {
+  area: number;
+  tries: number;
+  chance: () => number;
+  pick: (r: number, count: number) => number;
+  size: (frame: number, count: number) => number;
+  salt: number;
+}
+/** Craters: small ones common, big ones rare. */
+const CRATERS: Scatter = {
+  area: 4,
+  tries: 2,
+  chance: () => CONFIG.terrain.craterChance / 2,
+  pick: (r, count) => Math.min(count - 1, Math.floor(count * r * r * r)),
+  size: (frame, count) => ((frame + 1) / count) * 0.9,
+  salt: 0,
+};
+/** Pebbles, rocks, cracks and specks: any of them, often. */
+const ROCKS: Scatter = {
+  area: 2,
+  tries: 3,
+  chance: () => CONFIG.terrain.rockChance,
+  pick: (r, count) => Math.min(count - 1, Math.floor(r * count)),
+  size: () => 0.6,
+  salt: 7777,
+};
 
 /**
- * Draws the craters that overlap this picture. Where they go is worked out from the map
- * position alone, so neighbouring pictures agree and craters run across their edges.
+ * Draws the scattered things (from a strip of pictures) that overlap this picture. Where
+ * they go is worked out from the map position alone, so neighbouring pictures agree and
+ * they run across their edges. Only on open, flat ground: not on (or half on) mountains,
+ * water, riverbeds or dry lakes, or across a terrace edge.
  */
-function drawCraters(art: ArtSizes, out: Pixels, terrain: Uint8Array, height: Uint8Array, p: number, tx0: number, ty0: number, tw: number, th: number) {
-  const strip = art.craters.get(p);
+function scatter(sizes: Sizes, out: Pixels, terrain: Uint8Array, height: Uint8Array, p: number, tx0: number, ty0: number, tw: number, th: number, how: Scatter) {
+  const strip = sizes.get(p);
   if (!strip) return;
   const slot = strip.h;
   const count = Math.floor(strip.w / slot);
-  const reach = slot / p / 2 + CRATER_AREA; // tiles
-  const areasAcross = MAP_W / CRATER_AREA;
+  const A = how.area;
+  const reach = slot / p / 2 + A; // tiles
+  const areasAcross = MAP_W / A;
   const kind = (x: number, y: number) => {
     const ty = Math.floor(y);
     return ty < 0 || ty >= MAP_H ? TERRAIN.mountain : terrain[ty * MAP_W + wrapX(Math.floor(x))];
   };
   const levelAt = (x: number, y: number) => height[Math.min(MAP_H - 1, Math.max(0, Math.floor(y))) * MAP_W + wrapX(Math.floor(x))];
   const blocked = (k: number) => isObstacle(k) || k === TERRAIN.riverbed || k === TERRAIN.dryLake;
-  for (let ay = Math.floor((ty0 - reach) / CRATER_AREA); ay <= Math.floor((ty0 + th + reach) / CRATER_AREA); ay++)
-    for (let ax = Math.floor((tx0 - reach) / CRATER_AREA); ax <= Math.floor((tx0 + tw + reach) / CRATER_AREA); ax++) {
+  const chance = how.chance();
+  const salt = how.salt;
+  for (let ay = Math.floor((ty0 - reach) / A); ay <= Math.floor((ty0 + th + reach) / A); ay++)
+    for (let ax = Math.floor((tx0 - reach) / A); ax <= Math.floor((tx0 + tw + reach) / A); ax++) {
       const wx = ((ax % areasAcross) + areasAcross) % areasAcross;
-      for (let k = 0; k < 2; k++) {
-        const h1 = hash(wx * 2 + k, ay + 100003);
-        if (h1 / 4294967296 > CONFIG.terrain.craterChance / 2) continue;
-        const h2 = hash(wx + 31 * k, ay * 3 + 7);
-        const h3 = hash(ay + 17 * k, wx * 5 + 11);
-        const u = ax * CRATER_AREA + ((h2 & 0xffff) / 65536) * CRATER_AREA;
-        const v = ay * CRATER_AREA + ((h2 >>> 16) / 65536) * CRATER_AREA;
-        // Small ones are common, big ones rare.
-        const r = (h3 & 0xffff) / 65536;
-        const frame = Math.min(count - 1, Math.floor(count * r * r * r));
-        // Only on open, flat ground: not on (or half on) mountains, water, riverbeds or dry lakes, or across a terrace edge.
-        const rad = ((frame + 1) / count) * (slot / p / 2) * 0.9;
+      for (let k = 0; k < how.tries; k++) {
+        const h1 = hash(wx * 2 + k + salt, ay + 100003);
+        if (h1 / 4294967296 > chance) continue;
+        const h2 = hash(wx + 31 * k + salt, ay * 3 + 7);
+        const h3 = hash(ay + 17 * k, wx * 5 + 11 + salt);
+        const u = ax * A + ((h2 & 0xffff) / 65536) * A;
+        const v = ay * A + ((h2 >>> 16) / 65536) * A;
+        const frame = how.pick((h3 & 0xffff) / 65536, count);
+        const rad = how.size(frame, count) * (slot / p / 2);
         const flat = levelAt(u, v);
         const around = [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]];
         if (around.some(([dx, dy]) => blocked(kind(u + dx, v + dy)) || levelAt(u + dx, v + dy) !== flat)) continue;

@@ -118,6 +118,8 @@ export const CONFIG = {
     clearRadius: 7,
     /** Small craters (just looks), scattered anywhere off the grid: chance of one in each 4x4-tile area (tried twice per area). */
     craterChance: 0.45,
+    /** Small pebbles, rocks, cracks and specks (just looks), scattered anywhere off the grid: chance of one in each 2x2-tile area (tried 3 times per area). */
+    rockChance: 0.35,
     /**
      * The master colours (muted dusk). Each height step changes them a little (stepShift), and
      * the texture art adds its light and dark detail on top. Shore: the rim of water along land.

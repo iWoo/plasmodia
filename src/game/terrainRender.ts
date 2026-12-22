@@ -181,23 +181,18 @@ function forgetOld() {
 /** Reads the terrain art and makes its smaller copies (only when the art is new). */
 function prepareArt(assets: Assets) {
   const ts = CONFIG.map.tileSize;
-  const groundFrames = assets.get('terrain.ground').frames;
+  const soil = assets.get('terrain.soil').frames[0];
+  const rocks = assets.get('terrain.rocks').frames[0];
   const sheets = LAYERS.map((l) => assets.get(l.sprite).frames[0]);
   const mountain = assets.get('terrain.mountain').frames[0];
   const snow = assets.get('terrain.snow').frames[0];
   const craters = assets.get('terrain.craters').frames[0];
-  const key = [...groundFrames, ...sheets, mountain, snow, craters];
+  const key = [soil, rocks, ...sheets, mountain, snow, craters];
   if (art && art.key.length === key.length && art.key.every((f, i) => f === key[i])) return;
 
-  // All the ground variations side by side.
-  const strip = document.createElement('canvas');
-  strip.width = ts * groundFrames.length;
-  strip.height = ts;
-  const sctx = strip.getContext('2d')!;
-  groundFrames.forEach((f, i) => sctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, i * ts, 0, ts, ts));
   const full: TerrainArt = {
-    ground: pixelsOf(sctx.getImageData(0, 0, strip.width, strip.height)),
-    groundCount: groundFrames.length,
+    soil: framePixels(soil),
+    rocks: framePixels(rocks),
     mountain: sheetPixels(mountain),
     snow: sheetPixels(snow),
     layers: sheets.map(sheetPixels),

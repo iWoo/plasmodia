@@ -1,10 +1,10 @@
 {
   "sprites": {
-    "terrain.ground": {
-      "file": "terrain/ground.png",
-      "frameWidth": 32,
-      "frames": 8,
-      "fps": 0
+    "terrain.soil": {
+      "file": "terrain/soil.png"
+    },
+    "terrain.rocks": {
+      "file": "terrain/rocks.png"
     },
     "terrain.riverbed": {
       "file": "terrain/riverbed.png"

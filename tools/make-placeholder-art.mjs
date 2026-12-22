@@ -194,63 +194,95 @@ function outline(img, color = '#120d12') {
   for (const [x, y] of add) paint(img, x, y, C(color, 170));
 }
 
-// ---------- Ground: 8 variations of plain soil, side by side ----------
-// They share the same faint background texture, so any two join up; most add a few small
-// details of their own (kept away from the edges), so the map doesn't look like a repeating pattern.
-const soil = fbm(11, [16, 8, 4]);
-const specks = noise(13, 2);
+// ---------- Ground: one big seamless soil picture, 8 x 7 tiles ----------
+// Plain soil in a few close shades, no details. The game reads it twice (the second time
+// turned sideways), so the pattern only repeats every 56 tiles; the small details (rocks.png)
+// are scattered over it anywhere, off the grid.
 const GROUND_DARK = C('#291e25');
 const GROUND = C('#2f2329');
 const GROUND_LIGHT = C('#35282d');
+{
+  const W = T * 8;
+  const H = T * 7;
+  /** Smooth noise that repeats every W x H pixels (cells must divide both). */
+  const periodic = (seed, cell) => {
+    const rand = rng(seed);
+    const gw = W / cell;
+    const gh = H / cell;
+    const grid = Array.from({ length: gw * gh }, rand);
+    const g = (i, j) => grid[(((j % gh) + gh) % gh) * gw + (((i % gw) + gw) % gw)];
+    const sm = (t) => t * t * (3 - 2 * t);
+    return (x, y) => {
+      const fx = x / cell;
+      const fy = y / cell;
+      const i = Math.floor(fx);
+      const j = Math.floor(fy);
+      const a = sm(fx - i);
+      const b = sm(fy - j);
+      const top = g(i, j) + (g(i + 1, j) - g(i, j)) * a;
+      const bottom = g(i, j + 1) + (g(i + 1, j + 1) - g(i, j + 1)) * a;
+      return top + (bottom - top) * b;
+    };
+  };
+  const layers = [[32, 0.5], [16, 0.28], [8, 0.14], [4, 0.08]].map(([cell, amp], k) => [periodic(11 + k * 7, cell), amp]);
+  const soil = new Img(W, H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      let n = 0;
+      for (const [f, amp] of layers) n += f(x, y) * amp;
+      soil.set(x, y, n < 0.4 ? GROUND_DARK : n > 0.6 ? GROUND_LIGHT : GROUND);
+    }
+  save('terrain/soil.png', soil);
+}
+
+// ---------- Small details scattered over the ground (off the grid) ----------
+// 12 pieces in 16x16 slots, see-through round them: pebbles, flat rocks, cracks, tiny
+// craters and specks. Lit from the top-left like the rest of the terrain.
 function pebble(img, x, y, w, h) {
   rect(img, x + 1, y + 1, w, h, C('#140d12', 150)); // its shadow
   rect(img, x, y, w, h, C('#4a3a3b'));
   paint(img, x, y, C('#5e4a48')); // lit corner
 }
-const VARIANTS = 8;
-const ground = new Img(T * VARIANTS, T);
-for (let v = 0; v < VARIANTS; v++) {
-  const tile = new Img(T, T);
-  for (let y = 0; y < T; y++)
-    for (let x = 0; x < T; x++) {
-      const n = soil(x, y);
-      tile.set(x, y, n < 0.36 ? GROUND_DARK : n > 0.66 ? GROUND_LIGHT : GROUND);
+{
+  const S = 16;
+  const COUNT = 12;
+  const strip = new Img(S * COUNT, S);
+  for (let f = 0; f < COUNT; f++) {
+    const img = new Img(S, S);
+    const rand = rng(700 + f);
+    const near = (r) => 8 - r + Math.floor(rand() * (r * 2));
+    if (f < 3) {
+      // A few pebbles together.
+      const n = 2 + f;
+      for (let i = 0; i < n; i++) pebble(img, near(4), near(4), 1 + Math.floor(rand() * 2), 1 + Math.floor(rand() * 2));
+    } else if (f < 5) {
+      // A low, flat rock.
+      const r = f === 3 ? 3 : 4.5;
+      disc(img, 8.5, 8.5, r + 0.8, () => C('#140d12', 110)); // its shadow (offset by the rock drawn over it)
+      disc(img, 8, 8, r, (nx, ny) => mix(C('#2c2128'), C('#4a3b3e'), domeLight(nx, ny) * 1.2));
+    } else if (f < 7) {
+      // A jagged crack in dried mud.
+      let x = 2;
+      let y = 5 + Math.floor(rand() * 6);
+      while (x < S - 2) {
+        img.set(x, y, C('#1d141a', 220));
+        if (rand() < 0.65) x += 1;
+        else y = Math.max(2, Math.min(S - 3, y + (rand() < 0.5 ? 1 : -1)));
+      }
+    } else if (f < 9) {
+      // A tiny crater: the rim catches the light on its far side, the near inside is in shadow.
+      disc(img, 8, 8, f === 7 ? 3 : 4, (nx, ny, d) => {
+        if (d > 0.7) return C(nx + ny > 0 ? '#45353a' : '#1d151b', 200);
+        return C(nx + ny < -0.2 ? '#1b1319' : '#2a1f25', 200);
+      });
+    } else {
+      // Loose specks.
+      for (let i = 0; i < 3 + (f - 9) * 2; i++) img.set(near(6), near(6), rand() < 0.5 ? C('#3e2f32') : C('#20171d'));
     }
-  const rand = rng(100 + v);
-  const spot = () => 4 + Math.floor(rand() * (T - 10));
-  // A few loose specks on every variation, each in its own places.
-  for (let i = 0; i < 4; i++) tile.set(spot(), spot(), rand() < 0.5 ? C('#3e2f32') : C('#20171d'));
-  if (v === 3) for (let i = 0; i < 3; i++) pebble(tile, spot(), spot(), 1 + Math.floor(rand() * 2), 1 + Math.floor(rand() * 2));
-  if (v === 4) {
-    // A small crater: the rim catches the light on its far side, the near inside is in shadow.
-    disc(tile, 12 + rand() * 8, 12 + rand() * 8, 5, (nx, ny, d) => {
-      if (d > 0.7) return C(nx + ny > 0 ? '#45353a' : '#1d151b');
-      return C(nx + ny < -0.2 ? '#1b1319' : '#2a1f25');
-    });
+    strip.blit(img, f * S, 0);
   }
-  if (v === 5) {
-    // A jagged crack in dried mud.
-    let x = 5;
-    let y = 8 + Math.floor(rand() * 16);
-    while (x < T - 5) {
-      tile.set(x, y, C('#1d141a'));
-      if (rand() < 0.65) x += 1;
-      else y = Math.max(4, Math.min(T - 5, y + (rand() < 0.5 ? 1 : -1)));
-    }
-  }
-  if (v === 6) {
-    for (let i = 0; i < 5; i++) pebble(tile, 10 + Math.floor(rand() * 10), 10 + Math.floor(rand() * 10), 1, 1);
-    pebble(tile, 17, 19, 3, 2);
-  }
-  if (v === 7) {
-    // A low, flat rock.
-    disc(tile, 16, 15, 4.5, (nx, ny) => mix(C('#2c2128'), C('#4a3b3e'), domeLight(nx, ny) * 1.2));
-    for (let y = 0; y < T; y++)
-      for (let x = 0; x < T; x++) if (tile.alpha(x, y) && specks(x, y) > 2) tile.set(x, y, GROUND);
-  }
-  ground.blit(tile, v * T, 0);
+  save('terrain/rocks.png', strip);
 }
-save('terrain/ground.png', ground);
 
 // ---------- Joined-up terrain sheets ----------
 // 4 tiles wide, 3 tall: columns 0-2 = a 3x3 mass (corners, sides, middle); column 3 = inner

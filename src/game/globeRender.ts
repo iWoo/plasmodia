@@ -155,10 +155,11 @@ let morphImg: ImageData | null = null;
 
 /**
  * The planet partway between the flat map and the globe, for the zoom from one to the other.
- * Each spot of the globe's surface picture is placed partway between where it is on the flat
- * map and where it is on the globe, so the map curls up into a ball (or unrolls). The far side
- * is drawn first, darkening as it rolls round behind. The ball shrinks from the flat map's
- * scale to the globe's, its tilt and the day-night shading change over too.
+ * The flat map is treated as a small patch on a huge ball (so small it looks flat). As it
+ * plays, the ball shrinks to the globe's size while the patch grows to cover all of it: the
+ * map wraps round the ball like a sheet, its edges always on the ball's round surface (or
+ * unwraps, the other way). Anything round the back is drawn first, darkened (the back of the
+ * sheet), then the front over it. The tilt and the day-night shading change over too.
  */
 export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphView) {
   r.drawRaw((ctx, fw, fh) => {
@@ -177,12 +178,19 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     out.fill(0);
     const t = tex!.data;
     const g = m.g;
+    // How much of the ball the map covers: across (s) and from top to bottom (sLat, which
+    // closes up a little sooner, so the poles meet before the sides do).
+    const s = 0.001 + 0.999 * g;
+    const sLat = Math.min(1, s + 0.6 * s * s);
+    // The flat map's scale, the globe's radius, and the ball's radius now (huge at the flat end).
     const R0 = (m.tilePx * TW) / (2 * Math.PI) / k;
-    const R = R0 + (globeGeometry(fw, fh).r / k - R0) * g;
+    const R = (R0 + (globeGeometry(fw, fh).r / k - R0) * g) / s;
     const cx = bw / 2;
     const cy = bh / 2;
+    // The flat view's middle row starts in the middle of the patch; by the end the globe's own tilt takes over.
     const latC = (0.5 - (m.camY / ts + BAND_TOP) / TH) * Math.PI;
-    const tau = latC + ((CONFIG.globe.tilt * Math.PI) / 180 - latC) * g;
+    const latShift = latC * (1 - g);
+    const tau = ((CONFIG.globe.tilt * Math.PI) / 180) * g;
     const ct = Math.cos(tau);
     const st = Math.sin(tau);
     const view = m.camX / ts;
@@ -192,48 +200,39 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     const STEPS = 256;
     const lightTable = new Float32Array(STEPS + 1);
     for (let i = 0; i <= STEPS; i++) lightTable[i] = lightFromHeight((i / STEPS) * 2 - 1);
-    // Per column: longitude from the middle of the view, and the sun.
-    const lon = new Float32Array(TW);
+    // Per column: longitude from the middle of the view (on the ball: times s), and the sun.
     const sinLon = new Float32Array(TW);
     const cosLon = new Float32Array(TW);
     const sun = new Float32Array(TW);
     for (let c = 0; c < TW; c++) {
       let a = (2 * Math.PI * (c + 0.5 - view)) / TW;
       a -= 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
-      lon[c] = a;
-      sinLon[c] = Math.sin(a);
-      cosLon[c] = Math.cos(a);
+      sinLon[c] = Math.sin(a * s);
+      cosLon[c] = Math.cos(a * s);
       sun[c] = Math.cos((2 * Math.PI * (c + 0.5 - noon)) / TW);
     }
-    // Spots far from the middle (near the poles, or far round to the sides) curl into place
-    // sooner, so the ball stays round instead of being cut off flat or pointed by the flat
-    // map's straight edges. How far each still has to go: (1 - g) to a power, split into a
-    // part per column and a part per row (multiplied together).
-    const leftCol = new Float32Array(TW);
-    for (let c = 0; c < TW; c++) leftCol[c] = (1 - g) ** (1.5 * Math.abs(lon[c]) / Math.PI);
     // The far side first, then the near side over it.
     for (const near of [false, true])
       for (let j = 0; j < TH; j++) {
         const lat = (0.5 - (j + 0.5) / TH) * Math.PI;
-        const sinLat = Math.sin(lat);
+        // (Its real latitude, for the sunlight; where it is on the ball, for where it's drawn.)
         const cosLat = Math.cos(lat);
-        const flatY = cy - (lat - latC) * R0;
-        const leftRow = (1 - g) ** (1 + 2 * Math.abs(sinLat));
+        const onBall = (lat - latShift) * sLat;
+        const sinB = Math.sin(onBall);
+        const cosB = Math.cos(onBall);
         for (let c = 0; c < TW; c++) {
-          const pz = cosLat * cosLon[c];
-          const z = sinLat * st + pz * ct;
+          const pz = cosB * cosLon[c];
+          const z = sinB * st + pz * ct;
           if ((z >= 0) !== near) continue;
-          const left = leftRow * leftCol[c];
-          const gr = 1 - left;
-          const X = (cx + lon[c] * R0) * left + (cx + cosLat * sinLon[c] * R) * gr;
-          const Y = flatY * left + (cy - (sinLat * ct - pz * st) * R) * gr;
+          const X = cx + cosB * sinLon[c] * R;
+          const Y = cy - (sinB * ct - pz * st) * R;
           const ix = Math.floor(X);
           const iy = Math.floor(Y);
           if (ix < -1 || iy < -1 || ix >= bw || iy >= bh) continue;
           const height = sun[c] * (1 - g + cosLat * g);
           const n = day.nightStrength * (1 - lightTable[Math.round((height + 1) * 0.5 * STEPS)]);
           // Toward the globe's rim it darkens (so it looks round); the far side darkens as it goes round.
-          const shade = near ? 1 + (0.62 + 0.38 * Math.sqrt(z) - 1) * g : (1 - g) ** 2;
+          const shade = near ? 1 + (0.62 + 0.38 * Math.sqrt(z) - 1) * g : 0.45;
           const f = shade * (1 - n);
           const colour = t[j * TW + c];
           const rr = (colour & 255) * f + night[0] * n;

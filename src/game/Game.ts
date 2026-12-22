@@ -731,6 +731,13 @@ export class Game {
     return { fps: ((loopStats.frames - last.frames) * 1000) / elapsed, cpu: ((ms - last.ms) / elapsed) * 100 };
   }
 
+  /** The mouse wheel turned over something on top of the map (the Command Module's icon or arrow): zoom as if over the map. `x`, `y`: where, in CSS pixels on the page. */
+  wheelOver(deltaY: number, x: number, y: number) {
+    if (deltaY === 0) return;
+    const rect = this.canvas.getBoundingClientRect();
+    this.zoom(deltaY > 0 ? -1 : 1, { x: x - rect.left, y: y - rect.top });
+  }
+
   /** Moves the camera to the Command Module (when it still stands). Zoomed far out, it also zooms back in. */
   centerOnCommand() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);

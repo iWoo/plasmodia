@@ -13,6 +13,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **The poles on the flat map:** zoomed far out, the frozen polar regions show above and below the map instead of black stripes.
 - **Command Module light:** at night, the Command Module lights up the ground around it.
 - **Buildings in the sun:** buildings cast shadows that follow the sun through the day, long in the morning and evening and short at noon, climbing onto higher ground and neighbouring buildings. Solar Panels stand high on a pole. Domes and glass catch a moving highlight, and metal and glass glint around noon.
+- **Natural-looking ground:** the ground no longer shows a repeating tile pattern; pebbles, rocks, cracks and tiny craters are scattered freely.
+- **Zooming over the Command Module icon:** the mouse wheel now zooms even when the pointer is over the icon or its arrow.
 - **Your old colony:** this version needs a new planet, so a colony from an earlier version ends as a run (it's in the run log, marked "New version", and kept as a backup) and a new colony starts.
 
 ## v31 (2026-12-22)

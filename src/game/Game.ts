@@ -15,6 +15,7 @@ import {
   productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
   type Building, type Chip, type World,
 } from './world';
+import { loadRuns, recordRun, type RunRecord } from './runlog';
 import { fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 
 /** One resource in a price, and whether the colony has enough of it. */
@@ -87,6 +88,13 @@ export interface Hud {
     /** Backups, newest first: which one and when it was saved (Date.now() style). */
     backups: { n: number; savedAt: number }[];
   };
+  runLog: {
+    open: boolean;
+    /** Only filled while open, newest first. */
+    runs: RunRecord[];
+    /** The run that just ended (marked in the list), if the log opened because a run ended. */
+    justEnded: RunRecord | null;
+  };
   soundOn: boolean;
   /** Art or sound that failed to load. */
   problems: string[];
@@ -117,6 +125,11 @@ export class Game {
   private saveFailed = false;
   private saveNotice = '';
   private backups = listBackups();
+
+  /** The run log window. The colony waits (no time passes) while it's open. */
+  private runLogOpen = false;
+  private runs: RunRecord[] = [];
+  private justEnded: RunRecord | null = null;
 
   private placing: BuildingType | null = null;
   private labOpen = false;
@@ -241,8 +254,28 @@ export class Game {
     this.saveIn = CONFIG.save.autosaveEvery;
   }
 
+  /**
+   * Ends the run: records it in the run log, keeps the game as the newest backup,
+   * starts a new colony, and opens the run log.
+   */
+  endRun(how: RunRecord['how'] = 'ended') {
+    this.justEnded = recordRun(this.world, how);
+    this.newGame();
+    this.openRunLog();
+  }
+
+  openRunLog() {
+    this.runs = loadRuns();
+    this.runLogOpen = true;
+  }
+
+  closeRunLog() {
+    this.runLogOpen = false;
+    this.justEnded = null;
+  }
+
   /** Starts over. The game being left is kept as the newest backup. */
-  newGame() {
+  private newGame() {
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
     this.replaceWorld(createWorld());
     const mid = (CONFIG.map.size * CONFIG.map.tileSize) / 2;
@@ -283,7 +316,8 @@ export class Game {
     });
     if (i.wasPressed('KeyL')) this.toggleLab();
     if (i.wasPressed('Escape')) {
-      if (this.labOpen) this.labOpen = false;
+      if (this.runLogOpen) this.closeRunLog();
+      else if (this.labOpen) this.labOpen = false;
       else if (this.placing) this.placing = null;
       else this.selected = null;
     }
@@ -308,11 +342,14 @@ export class Game {
     if (this.saveIn <= 0) this.save();
 
     // While developing, holding F fast-forwards time (to test slow things like slime).
-    const steps = import.meta.env.DEV && i.isDown('KeyF') ? CONFIG.devFastForward : 1;
+    // No time passes while the run log is open.
+    const steps = this.runLogOpen ? 0 : import.meta.env.DEV && i.isDown('KeyF') ? CONFIG.devFastForward : 1;
     for (let n = 0; n < steps; n++) updateWorld(this.world, dt);
     // A destroyed building can't stay selected.
     if (this.selected && !this.world.buildings.includes(this.selected)) this.selected = null;
     if (!labOf(this.world)) this.labOpen = false;
+    // The run is over when slime has destroyed every building.
+    if (this.world.buildings.length === 0) this.endRun('overrun');
     for (const name of this.world.sounds) this.sounds.play(name);
     this.world.sounds.length = 0;
   }
@@ -461,6 +498,7 @@ export class Game {
         notice: this.saveNotice,
         backups: this.backups,
       },
+      runLog: { open: this.runLogOpen, runs: this.runLogOpen ? this.runs : [], justEnded: this.justEnded },
       soundOn: this.sounds.enabled,
       problems: [...this.assets.problems, ...this.sounds.problems],
     };

@@ -1,9 +1,9 @@
-// Bottom-left: when the game last saved, plus backups and starting over.
+// Top left: when the game last saved, and the Options menu (run log, ending the run, backups).
 
 import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
 
-export function SavePanel({ save, game }: { save: Hud['save']; game: Game | null }) {
+export function OptionsPanel({ save, game }: { save: Hud['save']; game: Game | null }) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -13,10 +13,28 @@ export function SavePanel({ save, game }: { save: Hud['save']; game: Game | null
       <div className="save-line">
         <span className="dim">{save.savedAgo === null ? 'Not saved yet' : `Saved ${ago(save.savedAgo)}`}</span>
         <button onClick={() => game?.save()}>Save now</button>
-        <button onClick={() => setOpen(!open)}>{open ? 'Hide backups' : 'Backups'}</button>
+        <button className={open ? 'active' : ''} onClick={() => setOpen(!open)}>Options</button>
       </div>
       {open && (
         <div className="backups">
+          <div className="save-line">
+            <button onClick={() => game?.openRunLog()}>Run log</button>
+            <button
+              className="danger"
+              onClick={() => {
+                const sure = window.confirm(
+                  'End this run? It will be recorded in the run log and a new colony will start. (This game is kept as the newest backup.)',
+                )
+                if (sure) {
+                  game?.endRun('ended')
+                  setOpen(false)
+                }
+              }}
+            >
+              End run
+            </button>
+          </div>
+          <div className="title options-head">Backups</div>
           {save.backups.length === 0 ? (
             <div className="dim">No backups yet. One is made every 30 minutes.</div>
           ) : (
@@ -35,17 +53,6 @@ export function SavePanel({ save, game }: { save: Hud['save']; game: Game | null
               </div>
             ))
           )}
-          <button
-            className="danger"
-            onClick={() => {
-              if (window.confirm('Start a new colony? Your current game will be kept as the newest backup.')) {
-                game?.newGame()
-                setOpen(false)
-              }
-            }}
-          >
-            New game
-          </button>
         </div>
       )}
     </div>

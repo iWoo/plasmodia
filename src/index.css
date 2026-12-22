@@ -110,6 +110,32 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .save-line { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .save-line span { flex: 1; }
 .backups { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-.backups .danger { margin-top: 8px; align-self: flex-start; border-color: #ff6060; }
+.danger { border-color: #ff6060; }
+.options-head { margin-top: 8px; }
+.runlog {
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1000px, calc(100vw - 40px));
+  max-height: calc(100vh - 100px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #10141c;
+  z-index: 2;
+  font-size: 14px;
+}
+.runlog-title { color: #ff8080; font-size: 18px; }
+.runlog-scroll { overflow-y: auto; }
+.runlog table { border-collapse: separate; border-spacing: 6px 3px; width: 100%; }
+.runlog th { text-align: left; font-weight: normal; color: #8a96a2; vertical-align: bottom; position: sticky; top: 0; background: #10141c; }
+.runlog td { white-space: nowrap; }
+.runlog .overrun { color: #ff8080; }
+.runlog tr.latest td { border-bottom: 2px solid #ff6060; }
+.cell { position: relative; min-width: 60px; padding: 1px 6px; }
+.cell-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #7a1c1c; }
+.cell.best .cell-bar { background: #a08010; }
+.cell.best .cell-text { color: #ffe680; font-weight: bold; }
+.cell-text { position: relative; }
 .crash-screen { padding: 24px; }
 .crash-screen textarea { width: 100%; height: 240px; }

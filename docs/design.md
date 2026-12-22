@@ -39,8 +39,14 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - Saves go in the browser's storage every 15 s, and whenever the tab is hidden or closed.
   - Opening the game loads the last save. If it's damaged, the newest working backup loads instead.
   - Every 30 minutes the previous save becomes a backup, and the 3 newest backups are kept.
-  - The Save panel can restore a backup or start a new game. Both keep the game being left as the newest backup.
+  - The Options menu can restore a backup, which keeps the game being left as the newest backup.
   - Time doesn't pass while the game is closed.
+
+- **Runs and the run log:**
+  - A run ends when slime destroys every building, or with Options → End run.
+  - The run is recorded (build version, end time, how it ended, play time, built, lost, top tier, peak output/s, gathered, chips) and a new colony starts. The old game is kept as a backup.
+  - The run log shows each value with a red bar compared with its column's best, and the best in yellow.
+  - The build version is the number of commits.
 
 ## Decided, not built yet
 - **Extra chip slots** that unlock through achievements.

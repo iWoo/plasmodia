@@ -40,6 +40,7 @@ interface SaveData {
     research: World['research'];
     researched: Partial<Record<string, number>>;
     nextChipId: number;
+    stats: World['stats'];
   };
 }
 
@@ -93,6 +94,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       research: w.research,
       researched: w.researched,
       nextChipId: w.nextChipId,
+      stats: w.stats,
     },
   };
   return JSON.stringify(data);
@@ -219,6 +221,15 @@ export function fromSaveText(text: string): Loaded | null {
     for (const k of CHIP_KINDS) w.researched[k as ChipKind] = num(s.researched?.[k], 0);
     const highestId = Math.max(0, ...w.chips.map((c) => c.id), ...CHIP_TYPES.flatMap((t) => (w.sockets[t as BuildingType] ?? []).map((c) => c?.id ?? 0)));
     w.nextChipId = Math.max(num(s.nextChipId, 1), highestId + 1);
+    // (Saves from before the run log have no stats: they start from zero.)
+    const st = s.stats;
+    w.stats = {
+      built: num(st?.built, 0),
+      lost: num(st?.lost, 0),
+      highestTier: num(st?.highestTier, Math.max(1, ...w.buildings.map((b) => b.tier))),
+      peakRate: num(st?.peakRate, 0),
+      gathered: num(st?.gathered, 0),
+    };
 
     const v = data.view;
     const view = v && { camX: num(v.camX, 0), camY: num(v.camY, 0), zoomIndex: num(v.zoomIndex, CONFIG.camera.startZoom) };

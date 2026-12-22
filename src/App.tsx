@@ -4,7 +4,8 @@ import { RESOURCE_NAMES } from './game/config'
 import { clock, fmt } from './format'
 import { LabWindow } from './LabWindow'
 import { Price } from './Price'
-import { SavePanel } from './SavePanel'
+import { OptionsPanel } from './OptionsPanel'
+import { RunLog } from './RunLog'
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -92,7 +93,8 @@ export default function App() {
         </div>
       )}
 
-      {hud && <SavePanel save={hud.save} game={game.current} />}
+      {hud && <OptionsPanel save={hud.save} game={game.current} />}
+      {hud?.runLog.open && <RunLog log={hud.runLog} game={game.current} />}
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
 

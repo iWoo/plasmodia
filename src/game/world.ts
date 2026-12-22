@@ -36,6 +36,20 @@ export interface Chip {
   strength: number;
 }
 
+/** Numbers about a run, kept as it goes (shown in the run log when it ends). */
+export interface RunStats {
+  /** Buildings placed by the player. */
+  built: number;
+  /** Buildings destroyed by slime. */
+  lost: number;
+  /** Highest tier any building reached. */
+  highestTier: number;
+  /** Highest total output, all resources together, per second. */
+  peakRate: number;
+  /** All resources made so far, added together. */
+  gathered: number;
+}
+
 export interface World {
   time: number;
   resources: Record<Resource, number>;
@@ -56,6 +70,8 @@ export interface World {
   /** How many of each kind the lab has made (each makes the next one pricier). */
   researched: Record<ChipKind, number>;
   nextChipId: number;
+  /** Numbers about this run, for the run log. */
+  stats: RunStats;
   /** Sounds to play, by manifest name. Game.ts plays and clears them. */
   sounds: string[];
 }
@@ -77,6 +93,7 @@ export function createWorld(): World {
     research: null,
     researched: { yield: 0, cost: 0, durability: 0 },
     nextChipId: 1,
+    stats: { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 },
     sounds: [],
   };
   const mid = Math.floor(size / 2);
@@ -91,7 +108,13 @@ export function updateWorld(w: World, dt: number) {
   updateSlime(w, dt);
   updateResearch(w, dt);
   const rates = productionRates(w);
-  for (const r of RESOURCES) w.resources[r] += rates[r] * dt;
+  let total = 0;
+  for (const r of RESOURCES) {
+    w.resources[r] += rates[r] * dt;
+    total += rates[r];
+  }
+  w.stats.gathered += total * dt;
+  w.stats.peakRate = Math.max(w.stats.peakRate, total);
 }
 
 /** What one building makes per second at its current tier, with its type's chips. */
@@ -167,6 +190,7 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
   if (atLimit(w, type) || !canPlace(w, type, tx, ty) || !canAfford(w, cost)) return false;
   pay(w, cost);
   place(w, type, tx, ty);
+  w.stats.built++;
   w.sounds.push('sfx.build');
   return true;
 }
@@ -177,6 +201,7 @@ export function tryUpgrade(w: World, b: Building) {
   if (!cost || !canAfford(w, cost) || b.status !== 'ok') return false;
   pay(w, cost);
   b.tier++;
+  w.stats.highestTier = Math.max(w.stats.highestTier, b.tier);
   w.sounds.push('sfx.build');
   return true;
 }
@@ -296,6 +321,7 @@ function slimeTouching(w: World, b: Building) {
 function destroy(w: World, b: Building) {
   forTiles(b, (i) => (w.tiles[i] = undefined));
   w.buildings.splice(w.buildings.indexOf(b), 1);
+  w.stats.lost++;
 }
 
 /** Calls fn with the index of every tile the building covers. */

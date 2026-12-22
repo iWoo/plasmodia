@@ -6,7 +6,7 @@ import { CONFIG, type BuildingType } from './config';
 import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { isWater } from './terrain';
-import { drawGlobe, drawMorph, type MorphView, type SkyAngles } from './globeRender';
+import { drawGlobe, drawMorph, noteFrame, type MorphView, type SkyAngles } from './globeRender';
 import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
@@ -57,6 +57,7 @@ export const isAnimated = (s: Sprite) => s.frames.length > 1 && s.fps > 0;
 /** `morph`: partway between the flat map and the globe (see drawMorph), drawn over the flat map. */
 export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number, globe: { camX: number; tilt: number; sky: SkyAngles } | null, morph?: MorphView): WorldDrawn {
   const ts = CONFIG.map.tileSize;
+  noteFrame();
   r.begin(frameDt);
   // (When it covers the flat map, the map isn't drawn under it.)
   if (morph && morph.alpha >= 1) {

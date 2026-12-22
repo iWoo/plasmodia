@@ -264,6 +264,14 @@ export const CONFIG = {
     maxTilt: 80,
     /** Most pixels across the globe picture is worked out at (it's smoothed up to full size): lower is faster. */
     detail: 440,
+    /**
+     * The reveal when the game loads at the globe zoom (it hides the detailed picture loading):
+     * a black globe for blackSeconds; chunky stand-in pixels (size: how many round the planet)
+     * paint in at random over paintSeconds; once the detailed picture is ready, they clear away
+     * at random over clearSeconds. glitch: how strong the glitch is while it paints and clears
+     * (0 to 1; the zoom's glitch is 1).
+     */
+    reveal: { size: 256, blackSeconds: 0.3, paintSeconds: 0.6, clearSeconds: 0.6, glitch: 0.35 },
   },
 
   /**

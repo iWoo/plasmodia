@@ -13,6 +13,13 @@
 // redraw then only looks those up, shifted by how far the globe has turned, and darkens the
 // night side. The globe is worked out at a modest size (CONFIG.globe.detail) and smoothed
 // up, and only redrawn when it turns, the sun moves a step, or the map changes.
+//
+// The reveal: the planet's detailed picture is made in the background, which takes a moment
+// after loading. To cover that, the first time the globe shows (when the game loads at the
+// globe zoom, or the picture isn't ready yet) it plays a reveal: a black globe, then chunky
+// stand-in pixels (made at once from the map's heights, slime and cold) painting in at random,
+// a wait until the detailed picture is ready, then the stand-in clearing away at random,
+// with a light glitch. See CONFIG.globe.reveal.
 
 import type { Assets } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
@@ -20,6 +27,7 @@ import { drawGlitch } from '../engine/glitch';
 import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
 import { coldAt } from './cold';
+import { LEVEL, TERRAIN, planetRows } from './terrain';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
 import { FAR_SLIME, coolColour } from './terrainPixels';
@@ -142,7 +150,8 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     const g = globeGeometry(fw, fh);
     const size = Math.max(16, Math.min(CONFIG.globe.detail, Math.round(g.r * 2)));
     updateTexture(assets, w);
-    renderGlobe(size, w, camX, tilt);
+    const rv = revealNow(w);
+    renderGlobe(size, w, camX, tilt, rv);
 
     // A thin haze of atmosphere around the edge.
     const haze = ctx.createRadialGradient(g.cx, g.cy, g.r * 0.96, g.cx, g.cy, g.r * 1.08);
@@ -155,6 +164,10 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(pic, 0, 0, size, size, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
     drawSunlight(ctx, fw, fh, turn, g, 1, 1);
+    if (rv && rv.glitch > 0.005) {
+      const gl = CONFIG.glitch;
+      drawGlitch(ctx, fw, fh, rv.glitch * gl.strength, Math.floor((performance.now() / 1000) * gl.rate), gl);
+    }
     // On the camera's lens, over everything: flare and frost when the sun is at the planet's edge.
     drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null, assets.get('terrain.sparkle'));
   });
@@ -199,6 +212,7 @@ let morphImg: ImageData | null = null;
 export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphView) {
   r.drawRaw((ctx, fw, fh) => {
     updateTexture(assets, w);
+    const rv = revealNow(w);
     const ts = CONFIG.map.tileSize;
     // Worked out at about 1 pixel per tile at the flat end (smoothed up).
     const k = Math.max(1, Math.floor(m.tilePx));
@@ -271,7 +285,7 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
           // Toward the globe's rim it darkens (so it looks round); the far side darkens as it goes round.
           const shade = near ? 1 + (0.62 + 0.38 * Math.sqrt(z) - 1) * g : 0.45;
           const f = shade * (1 - n);
-          const colour = t[j * TW + c];
+          const colour = rv ? revealColour(rv, j, c, t[j * TW + c]) : t[j * TW + c];
           const rr = (colour & 255) * f + night[0] * n;
           const gg = ((colour >> 8) & 255) * f + night[1] * n;
           const bb = ((colour >> 16) & 255) * f + night[2] * n;
@@ -305,13 +319,13 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     ctx.globalAlpha = 1;
     // The glitch, over everything on the canvas (the flat map under it too).
     const gl = CONFIG.glitch;
-    drawGlitch(ctx, fw, fh, m.glitch * gl.strength, Math.floor((performance.now() / 1000) * gl.rate), gl);
+    drawGlitch(ctx, fw, fh, Math.min(1, m.glitch + (rv?.glitch ?? 0)) * gl.strength, Math.floor((performance.now() / 1000) * gl.rate), gl);
   });
 }
 
 // ---------- The globe ----------
 
-function renderGlobe(size: number, w: World, camX: number, tilt: number) {
+function renderGlobe(size: number, w: World, camX: number, tilt: number, rv: Reveal | null) {
   if (!disc || disc.size !== size || disc.tilt !== tilt) prepareDisc(size, tilt);
   const d = disc!;
   const view4 = Math.round(viewCol(camX) * 4);
@@ -319,7 +333,7 @@ function renderGlobe(size: number, w: World, camX: number, tilt: number) {
   // they must step together, or the line between day and night would jitter.)
   const noon4 = Math.round(noonX(w.dayPhase) * 4);
   const day = CONFIG.day;
-  const key = `${size}|${tilt}|${view4}|${noon4}|${tex!.stamp}|${day.duskTiles}|${day.nightStrength}|${day.nightColor}`;
+  const key = `${size}|${tilt}|${view4}|${noon4}|${tex!.stamp}|${day.duskTiles}|${day.nightStrength}|${day.nightColor}|${rv ? `${rv.paint}|${rv.clear}` : ''}`;
   if (key === picKey) return;
   picKey = key;
 
@@ -344,7 +358,7 @@ function renderGlobe(size: number, w: World, camX: number, tilt: number) {
     let c4 = d.col4[i] + view4;
     c4 = ((c4 % W4) + W4) % W4;
     const col = c4 >> 2;
-    const colour = t[d.rowBase[i] + col];
+    const colour = rv ? revealColour(rv, (d.rowBase[i] / TW) | 0, col, t[d.rowBase[i] + col]) : t[d.rowBase[i] + col];
     // How high the sun is here: 1 overhead ... -1 at midnight.
     let s4 = c4 - noon4;
     s4 = ((s4 % W4) + W4) % W4;
@@ -405,6 +419,132 @@ function prepareDisc(size: number, tilt: number) {
     edge: edge.subarray(0, n),
   };
   picKey = '';
+}
+
+// ---------- The reveal ----------
+
+/** The reveal as it is this frame: how far the stand-in has painted in and cleared away (0 to 1, against each pixel's own random numbers), and the glitch. */
+interface Reveal {
+  paint: number;
+  clear: number;
+  glitch: number;
+}
+/** The reveal playing: when it started, when the detailed picture was ready, the stand-in picture (SW x SH) and each stand-in pixel's two random numbers. */
+let reveal: { start: number; readyAt: number | null; sw: number; sh: number; proxy: Uint32Array; paintAt: Float32Array; clearAt: Float32Array; colS: Int32Array; rowS: Int32Array } | null = null;
+/** Whether it's been decided if the reveal plays (it plays at most once). */
+let revealDecided = false;
+/** When the game drew its first frame. */
+let firstFrame = -1;
+
+/** Call each frame (whatever is drawn): the reveal plays if the globe shows right after the game loads. */
+export function noteFrame() {
+  if (firstFrame < 0) firstFrame = performance.now();
+}
+
+/** Starts the reveal if this is the first time the globe shows and it should play; how far it's got (null: not playing). */
+function revealNow(w: World): Reveal | null {
+  const now = performance.now();
+  const ready = !!tex?.terrain;
+  if (!revealDecided) {
+    revealDecided = true;
+    // Right after loading, or the detailed picture isn't ready yet.
+    if (!ready || firstFrame < 0 || now - firstFrame < 1500) reveal = { start: now, readyAt: null, ...standIn(w) };
+  }
+  if (!reveal) return null;
+  if (ready && reveal.readyAt === null) reveal.readyAt = now;
+  const rc = CONFIG.globe.reveal;
+  const t = (now - reveal.start) / 1000;
+  const step = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 200) / 200;
+  const paint = step((t - rc.blackSeconds) / Math.max(0.01, rc.paintSeconds));
+  const clearFrom = Math.max(rc.blackSeconds + rc.paintSeconds, reveal.readyAt === null ? Infinity : (reveal.readyAt - reveal.start) / 1000);
+  const clear = step((t - clearFrom) / Math.max(0.01, rc.clearSeconds));
+  if (clear >= 1) {
+    reveal = null;
+    return null;
+  }
+  // The glitch: rising and falling while it paints in, and again while it clears.
+  const bump = (v: number) => (v > 0 && v < 1 ? Math.sin(Math.PI * v) : 0);
+  return { paint, clear, glitch: rc.glitch * Math.max(bump(paint), bump(clear)) };
+}
+
+/** What one spot of the planet shows during the reveal (`row`, `col`: of the globe picture; `full`: its detailed colour). */
+function revealColour(rv: Reveal, row: number, col: number, full: number): number {
+  const r = reveal!;
+  const i = r.rowS[row] + r.colS[col];
+  if (rv.clear > r.clearAt[i]) return full;
+  if (rv.paint > r.paintAt[i]) return r.proxy[i];
+  return 255 << 24;
+}
+
+/**
+ * The stand-in picture, made at once from what the map already knows: each tile's height
+ * (in the same colours as the terrain: CONFIG.terrain.colors), snow, the slime, and the cold
+ * toward the poles, averaged into chunky pixels (CONFIG.globe.reveal.size across).
+ */
+function standIn(w: World) {
+  const cfg = CONFIG.terrain;
+  const sw = Math.max(8, Math.min(TW, Math.round(CONFIG.globe.reveal.size)));
+  const sh = Math.max(4, Math.round((sw * TH) / TW));
+  const colS = new Int32Array(TW);
+  for (let c = 0; c < TW; c++) colS[c] = Math.floor((c * sw) / TW);
+  const rowS = new Int32Array(TH);
+  for (let r = 0; r < TH; r++) rowS[r] = Math.floor((r * sh) / TH) * sw;
+  const kinds = planetRows(w.terrain, w.poles);
+  const master = { water: rgbOf(cfg.colors.water), land: rgbOf(cfg.colors.land), mountain: rgbOf(cfg.colors.mountain), snow: rgbOf(cfg.colors.snow) };
+  const cold = tex?.cold ?? coldLayer(w.coldSeed);
+  const darkness = CONFIG.slime.sunDarkness;
+  const sum = new Float32Array(sw * sh * 3);
+  const count = new Float32Array(sw * sh);
+  for (let row = 0; row < TH; row++)
+    for (let col = 0; col < TW; col++) {
+      const i = row * TW + col;
+      const e = w.planetHeight[i];
+      let c: [number, number, number];
+      let shift: number;
+      if (e < LEVEL.land) {
+        c = master.water;
+        shift = (e - 2) * cfg.stepShift.water;
+      } else if (e < LEVEL.mountain) {
+        c = master.land;
+        shift = (e - LEVEL.land - 2) * cfg.stepShift.land;
+      } else {
+        c = kinds[i] === TERRAIN.snow ? master.snow : master.mountain;
+        shift = (e - LEVEL.mountain - 2) * cfg.stepShift.mountain;
+      }
+      let r = c[0] * (1 + shift);
+      let g = c[1] * (1 + shift);
+      let b = c[2] * (1 + shift);
+      const mapRow = row - BAND_TOP;
+      if (mapRow < 0 || mapRow >= MAP_H) {
+        [r, g, b] = coolColour(r, g, b, cold[i * 3], cold[i * 3 + 1], cold[i * 3 + 2], ((i * 2654435761) >>> 28) / 16);
+      } else {
+        const m = mapRow * MAP_W + col;
+        if (w.slime[m]) {
+          const k = 1 - (darkness * slimeShade(w.slimeSun[m])) / (SLIME_SHADES - 1);
+          r = SLIME[0] * k;
+          g = SLIME[1] * k;
+          b = SLIME[2] * k;
+        }
+      }
+      const s = rowS[row] + colS[col];
+      sum[s * 3] += r;
+      sum[s * 3 + 1] += g;
+      sum[s * 3 + 2] += b;
+      count[s]++;
+    }
+  const proxy = new Uint32Array(sw * sh);
+  const paintAt = new Float32Array(sw * sh);
+  const clearAt = new Float32Array(sw * sh);
+  for (let s = 0; s < sw * sh; s++) {
+    const n = Math.max(1, count[s]);
+    const r = Math.min(255, Math.round(sum[s * 3] / n));
+    const g = Math.min(255, Math.round(sum[s * 3 + 1] / n));
+    const b = Math.min(255, Math.round(sum[s * 3 + 2] / n));
+    proxy[s] = (255 << 24) | (b << 16) | (g << 8) | r;
+    paintAt[s] = Math.random();
+    clearAt[s] = Math.random();
+  }
+  return { sw, sh, proxy, paintAt, clearAt, colS, rowS };
 }
 
 // ---------- The planet's surface picture ----------

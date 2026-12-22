@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v67 (2026-12-22)
 
 - **Storage limits:** every resource now has a cap, shown next to it (amount/cap). Anything made past the cap is lost, and prices you can't hold show in red.
 - **Storage buildings:** the Battery Bank, Metal Depot, Water Tank and Food Silo raise your caps, and can be upgraded to hold more. They get pricier quickly. Click the new Storage tab on the build bar, or hold Shift, to switch to them; the number keys build whichever row is shown.

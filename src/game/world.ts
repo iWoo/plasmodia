@@ -421,18 +421,6 @@ function updateSlime(w: World, dt: number) {
     addVent(w);
     w.nextVentIn += cfg.newVentEvery;
   }
-  // Sunlit slime slowly darkens; at night it recovers.
-  const step = (255 / cfg.sunDarkenSeconds) * dt;
-  const light = w.cache.light;
-  for (let i = 0; i < w.slime.length; i++) {
-    if (!w.slime[i] && !w.slimeSun[i]) continue;
-    const before = w.slimeSun[i];
-    const lit = w.slime[i] && light[i % MAP_W] > 0.5;
-    const after = Math.max(0, Math.min(255, before + (lit ? step : -step)));
-    w.slimeSun[i] = after;
-    // (Drawn in a few shades, so only a change of shade needs redrawing.)
-    if (slimeShade(before) !== slimeShade(after)) touch(w, i);
-  }
   for (const v of w.vents) {
     v.growIn -= dt;
     // (Each move takes longer uphill, less downhill.)
@@ -566,12 +554,6 @@ export function slimeLinks(w: World, tx: number, ty: number): number {
     if (a === d.dir || b === d.back || a === SLIME_FROM.none || b === SLIME_FROM.none) links |= d.bit;
   }
   return links;
-}
-
-/** Shades sunlit slime is drawn in: 0 (normal) to SLIME_SHADES - 1 (darkest). */
-export const SLIME_SHADES = 5;
-export function slimeShade(sun: number) {
-  return Math.round((sun / 255) * (SLIME_SHADES - 1));
 }
 
 /** How many slime tiles touch the building's sides. */

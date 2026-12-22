@@ -29,7 +29,7 @@ const AMOUNT_KEYS = new Set(['produces', 'cost', 'upgradeCost', 'researchCost', 
 const FRACTIONS = list(
   'masterVolume minCostFraction strength mountainShare lakeShare sparkleShare craterChance rockChance coldSnowAt',
   'terrain.stepShift.* terrain.detail cornerRound edgeShadow edgeLight nightStrength shadowDarkness northSun highlight highlightSize',
-  'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle sunDarkness maxShift',
+  'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle maxShift dim meshAlpha fillAlpha standInFill',
   'sky.layers.*.brightness curvature bloom bloomThreshold bloomTint mask scanlines vignette blackLift softness noise flicker rollBand',
 );
 /** Exceptions to FRACTIONS that can go above 1. */

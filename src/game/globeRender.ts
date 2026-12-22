@@ -35,7 +35,7 @@ import { FAR_SLIME, coolColour } from './terrainPixels';
 import { drawSky, type SkyTurn } from './sky';
 import { drawSun, drawSunlight } from './skySun';
 import { drawLens } from './lens';
-import { SLIME_SHADES, slimeShade, type World } from './world';
+import type { World } from './world';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
 const TW = MAP_W;
@@ -502,7 +502,6 @@ function standIn(w: World, view: number) {
   const kinds = planetRows(w.terrain, w.poles);
   const master = { water: rgbOf(cfg.colors.water), land: rgbOf(cfg.colors.land), mountain: rgbOf(cfg.colors.mountain), snow: rgbOf(cfg.colors.snow) };
   const cold = tex?.cold ?? coldLayer(w.coldSeed);
-  const darkness = CONFIG.slime.sunDarkness;
   const sum = new Float32Array(sw * sh * 3);
   const count = new Float32Array(sw * sh);
   for (let row = 0; row < TH; row++)
@@ -529,12 +528,7 @@ function standIn(w: World, view: number) {
         [r, g, b] = coolColour(r, g, b, cold[i * 3], cold[i * 3 + 1], cold[i * 3 + 2], ((i * 2654435761) >>> 28) / 16);
       } else {
         const m = mapRow * MAP_W + col;
-        if (w.slime[m]) {
-          const k = 1 - (darkness * slimeShade(w.slimeSun[m])) / (SLIME_SHADES - 1);
-          r = SLIME[0] * k;
-          g = SLIME[1] * k;
-          b = SLIME[2] * k;
-        }
+        if (w.slime[m]) [r, g, b] = SLIME;
       }
       const s = rowS[row] + colS[col];
       sum[s * 3] += r;
@@ -589,7 +583,6 @@ function updateTexture(assets: Assets, w: World) {
   tex.slime = w.slime;
   tex.stamp++;
   // The map's rows: its surface, with the slime as it is now.
-  const darkness = CONFIG.slime.sunDarkness;
   for (let ty = 0; ty < MAP_H; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const i = ty * MAP_W + tx;
@@ -603,12 +596,7 @@ function updateTexture(assets: Assets, w: World) {
         g = planet.data[o + 1];
         b = planet.data[o + 2];
       }
-      if (w.slime[i]) {
-        const k = 1 - (darkness * slimeShade(w.slimeSun[i])) / (SLIME_SHADES - 1);
-        r = SLIME[0] * k;
-        g = SLIME[1] * k;
-        b = SLIME[2] * k;
-      }
+      if (w.slime[i]) [r, g, b] = SLIME;
       t[ti] = (255 << 24) | (b << 16) | (g << 8) | r;
     }
 }

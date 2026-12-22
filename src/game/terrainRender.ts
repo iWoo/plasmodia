@@ -20,6 +20,7 @@ import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
 import { wholeMapJob } from './jobs';
+import { slimeBlocksChanged } from './slimeRender';
 import { LAYERS, artSizes, compose, type ArtSizes, type Pixels, type TerrainArt } from './terrainPixels';
 import type { World } from './world';
 
@@ -149,6 +150,7 @@ export function markChanged(w: World) {
       }
   }
   w.changed.length = 0;
+  slimeBlocksChanged(marked);
   for (const c of marked)
     for (const p of [8, 16, 32]) {
       const chunk = chunks.get(`${c % across},${Math.floor(c / across)},${p}`);

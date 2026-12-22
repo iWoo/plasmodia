@@ -9,8 +9,9 @@ import { isWater } from './terrain';
 import { drawGlobe, drawMorph, noteFrame, type MorphView, type SkyAngles } from './globeRender';
 import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
-import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
-import { SLIME_SHADES, defOf, slimeLinks, slimeShade, type Building, type World } from './world';
+import { drawTerrain, markChanged, planetPixels } from './terrainRender';
+import { defOf, type Building, type World } from './world';
+import { drawSlimeTips, paintSlime, slimeStandIn } from './slimeRender';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
@@ -75,16 +76,25 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   }
   // Close up, the terrain pictures already have the buildings and slime painted in
   // (terrainRender.ts); only things that move or count down are drawn here each frame.
-  const drawn = drawTerrain(r, assets, w, (ctx, tx0, ty0, px) => paintObjects(ctx, assets, w, tx0, ty0, px));
+  const drawn = drawTerrain(r, assets, w, (ctx, tx0, ty0, px) => paintObjects(ctx, w, tx0, ty0, px));
 
   // Only draw what is on screen (the map is big). The map wraps left-right, so near the seam
   // things are drawn again on the copy of the map next door (each copy is an x offset).
   const v = r.view;
   const copies = copiesInView(v.x, v.w, ts * 2);
+  const tilePx = ts * r.worldScale;
   if (!drawn.objects) {
     // Zoomed far out: one small picture of all the slime (1 pixel per tile), on each copy of the map.
     const picture = slimePicture(w);
     for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, ts);
+  } else if (tilePx <= 16) {
+    // At 8 and 16 pixels per tile: the simpler stand-in picture of all the slime (slimeRender.ts).
+    const picture = slimeStandIn(w);
+    const scale = ts / (picture.frames[0].w / MAP_W);
+    for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, scale);
+  } else {
+    // Close up: the pulsing twigs at the slime's growing edge.
+    drawSlimeTips(r, w, copies);
   }
   drawWater(r, assets, w, copies);
   const vent = assets.get('slime.vent');
@@ -169,31 +179,12 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
  * making a chunk), at p pixels per tile. Buildings aren't kept in the pictures: drawWorld
  * draws them each frame, over the shadows that move with the sun.
  */
-function paintObjects(ctx: CanvasRenderingContext2D, assets: Assets, w: World, tx0: number, ty0: number, p: number) {
+function paintObjects(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number) {
   const ts = CONFIG.map.tileSize;
-  const k = p / ts;
-  ctx.imageSmoothingEnabled = p < ts;
-  ctx.imageSmoothingQuality = 'high';
-  /** Draws a sprite's first frame centred on (x, y), in game pixels from the chunk's top-left corner. */
-  const put = (s: Sprite, x: number, y: number, alpha = 1) => {
-    const f = s.frames[0];
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, (x - s.anchorX) * k, (y - s.anchorY) * k, f.w * k, f.h * k);
-    ctx.globalAlpha = 1;
-  };
-
-  // Slime: a web of strands, each tile's piece chosen by which neighbours it connects to
-  // (so strands run on into the next tile). Overgrown buildings draw their own slime on top of themselves.
-  const web = assets.get('slime.web');
-  const plain = assets.get('slime');
-  const variants = Math.floor(web.frames.length / 16);
-  for (let ty = ty0; ty < ty0 + CHUNK; ty++)
-    for (let tx = tx0; tx < tx0 + CHUNK; tx++) {
-      const i = ty * MAP_W + tx;
-      if (!w.slime[i] || w.tiles[i]) continue;
-      const piece = variants ? webPiece(web, (tileHash(tx, ty) % variants) * 16 + slimeLinks(w, tx, ty)) : plain;
-      put(shadedSlime(piece, slimeShade(w.slimeSun[i])), (tx - tx0) * ts + ts / 2, (ty - ty0) * ts + ts / 2);
-    }
+  // Slime: a network of veins (slimeRender.ts), only close up: at 8 and 16 pixels per tile
+  // it's a separate picture instead, so these pictures don't need making again when it grows.
+  // Overgrown buildings draw their own slime on top of themselves.
+  if (p >= ts) paintSlime(ctx, w, tx0, ty0, p);
 }
 
 /**
@@ -231,8 +222,6 @@ function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: numbe
   r.fillRect(x + w - 1, y, 1, h, color);
 }
 
-/** The slime art darkened by sunlight: one copy per shade, made when first needed. */
-const shades = new Map<Sprite, Sprite[]>();
 // ---------- Water moving on lakes ----------
 
 /** How often the water's look changes (0 = none on screen last frame), for Game.ts's frameSignature. */
@@ -315,27 +304,6 @@ function tileHash(tx: number, ty: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-function shadedSlime(s: Sprite, shade: number): Sprite {
-  if (shade <= 0) return s;
-  let list = shades.get(s);
-  if (!list) shades.set(s, (list = []));
-  if (!list[shade]) {
-    const f = s.frames[0];
-    const c = document.createElement('canvas');
-    c.width = f.w;
-    c.height = f.h;
-    const ctx = c.getContext('2d')!;
-    ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, 0, 0, f.w, f.h);
-    // Darken only where the slime is (not the see-through parts around it).
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.globalAlpha = (CONFIG.slime.sunDarkness * shade) / (SLIME_SHADES - 1);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, f.w, f.h);
-    list[shade] = { ...s, frames: [{ image: c, sx: 0, sy: 0, w: f.w, h: f.h }] };
-  }
-  return list[shade];
-}
-
 /** The slime picture for far zoom: 1 pixel per tile, made again only when the world has changed. */
 const SLIME_COLOR = [154, 184, 50];
 let slimePic: { sprite: Sprite; ctx: CanvasRenderingContext2D; img: ImageData; version: number; slime: Uint8Array } | null = null;
@@ -352,10 +320,9 @@ function slimePicture(w: World): Sprite {
   const d = slimePic.img.data;
   for (let i = 0; i < w.slime.length; i++) {
     const o = i * 4;
-    const k = 1 - (CONFIG.slime.sunDarkness * slimeShade(w.slimeSun[i])) / (SLIME_SHADES - 1);
-    d[o] = SLIME_COLOR[0] * k;
-    d[o + 1] = SLIME_COLOR[1] * k;
-    d[o + 2] = SLIME_COLOR[2] * k;
+    d[o] = SLIME_COLOR[0];
+    d[o + 1] = SLIME_COLOR[1];
+    d[o + 2] = SLIME_COLOR[2];
     d[o + 3] = w.slime[i] ? 255 : 0;
   }
   slimePic.ctx.putImageData(slimePic.img, 0, 0);

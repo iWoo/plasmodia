@@ -13,6 +13,7 @@ import {
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
+import { slimeTipSignature } from './slimeRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
@@ -1042,6 +1043,7 @@ export class Game {
       nightSignature(r, w),
       sunlightSignature(r, w, buildingsOnScreen(r, w), this.assets),
       waterSignature(w),
+      slimeTipSignature(w),
       tick,
       moving,
     ].join('|');

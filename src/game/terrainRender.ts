@@ -49,7 +49,7 @@ interface Chunk {
 /** The art at every size (made again only if the art changes). */
 let art: { key: Frame[]; full: TerrainArt; sizes: ArtSizes } | null = null;
 /** Pictures of the current map (null until the background job sends them). */
-let map: { terrain: Uint8Array; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null } | null = null;
+let map: { terrain: Uint8Array; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null; pixels1: Pixels | null } | null = null;
 const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
 let frameNo = 0;
@@ -119,8 +119,18 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
   return { objects: true, unfinished };
 }
 
+/**
+ * The terrain at 1 pixel per tile (for the globe), once the background job has made it.
+ * Asks for it if this map's pictures aren't being made yet.
+ */
+export function terrainPixels1(assets: Assets, w: World): Pixels | null {
+  prepareArt(assets);
+  if (map?.terrain !== w.terrain) prepareMap(w.terrain);
+  return map!.pixels1;
+}
+
 /** Goes through the tiles that changed since last time and marks their chunks to be made again. */
-function markChanged(w: World) {
+export function markChanged(w: World) {
   if (!w.changed.length) return;
   const across = MAP_W / CHUNK;
   const marked = new Set<number>();
@@ -199,7 +209,7 @@ const pixelsOf = (img: ImageData): Pixels => ({ data: img.data, w: img.width, h:
 
 /** A new map: asks the background worker for the whole-map pictures, and forgets the old chunks. */
 function prepareMap(terrain: Uint8Array) {
-  const m: NonNullable<typeof map> = { terrain, whole4: null, whole2: null, whole1: null };
+  const m: NonNullable<typeof map> = { terrain, whole4: null, whole2: null, whole1: null, pixels1: null };
   map = m;
   chunks.clear();
   pixelsKept = 0;
@@ -209,6 +219,7 @@ function prepareMap(terrain: Uint8Array) {
     m.whole4 = toCanvasSprite(pics.four).sprite;
     m.whole2 = toCanvasSprite(pics.two).sprite;
     m.whole1 = toCanvasSprite(pics.one).sprite;
+    m.pixels1 = pics.one;
   });
 }
 

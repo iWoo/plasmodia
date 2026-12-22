@@ -4,8 +4,10 @@ import type { Assets, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG, type BuildingType } from './config';
 import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex } from './grid';
-import { CHUNK, OVERHANG, drawTerrain } from './terrainRender';
-import { defOf, type Building, type World } from './world';
+import { drawGlobe } from './globeRender';
+import { drawNight } from './nightRender';
+import { CHUNK, OVERHANG, drawTerrain, markChanged, terrainPixels1 } from './terrainRender';
+import { SLIME_SHADES, defOf, slimeShade, type Building, type World } from './world';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
@@ -45,9 +47,20 @@ export interface WorldDrawn {
 /** Art with more than one frame that changes over time: drawn every frame, never kept in a picture. */
 export const isAnimated = (s: Sprite) => s.frames.length > 1 && s.fps > 0;
 
-export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number): WorldDrawn {
+/**
+ * Draws a frame. `globe`: the furthest zoom, the planet seen from space (globeRender.ts),
+ * turned so the column at `camX` faces you.
+ */
+export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number, globe: { camX: number } | null): WorldDrawn {
   const ts = CONFIG.map.tileSize;
   r.begin(frameDt);
+  if (globe) {
+    // (The map pictures aren't drawn, but they still need to hear what changed.)
+    markChanged(w);
+    drawGlobe(r, assets, w, globe.camX);
+    r.end();
+    return { unfinished: !terrainPixels1(assets, w) };
+  }
   // Close up, the terrain pictures already have the buildings and slime painted in
   // (terrainRender.ts); only things that move or count down are drawn here each frame.
   const drawn = drawTerrain(r, assets, w, (ctx, tx0, ty0, px) => paintObjects(ctx, assets, w, tx0, ty0, px));
@@ -63,6 +76,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   }
   const vent = assets.get('slime.vent');
   for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
+  // Night on the dark side, with the colony's lights (too small to see when zoomed far out).
+  drawNight(r, w, drawn.objects);
 
   for (const b of w.buildings) {
     const def = defOf(b.type);
@@ -145,7 +160,7 @@ function paintObjects(ctx: CanvasRenderingContext2D, assets: Assets, w: World, t
   for (let ty = ty0; ty < ty0 + CHUNK; ty++)
     for (let tx = tx0; tx < tx0 + CHUNK; tx++) {
       const i = ty * MAP_W + tx;
-      if (w.slime[i] && !w.tiles[i]) put(slime, (tx - tx0) * ts + ts / 2, (ty - ty0) * ts + ts / 2);
+      if (w.slime[i] && !w.tiles[i]) put(shadedSlime(slime, slimeShade(w.slimeSun[i])), (tx - tx0) * ts + ts / 2, (ty - ty0) * ts + ts / 2);
     }
 
   // Buildings on (or sticking out over) these tiles.
@@ -184,6 +199,29 @@ function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: numbe
   r.fillRect(x + w - 1, y, 1, h, color);
 }
 
+/** The slime art darkened by sunlight: one copy per shade, made when first needed. */
+const shades = new Map<Sprite, Sprite[]>();
+function shadedSlime(s: Sprite, shade: number): Sprite {
+  if (shade <= 0) return s;
+  let list = shades.get(s);
+  if (!list) shades.set(s, (list = []));
+  if (!list[shade]) {
+    const f = s.frames[0];
+    const c = document.createElement('canvas');
+    c.width = f.w;
+    c.height = f.h;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, 0, 0, f.w, f.h);
+    // Darken only where the slime is (not the see-through parts around it).
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.globalAlpha = (CONFIG.slime.sunDarkness * shade) / (SLIME_SHADES - 1);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, f.w, f.h);
+    list[shade] = { ...s, frames: [{ image: c, sx: 0, sy: 0, w: f.w, h: f.h }] };
+  }
+  return list[shade];
+}
+
 /** The slime picture for far zoom: 1 pixel per tile, made again only when the world has changed. */
 const SLIME_COLOR = [154, 184, 50];
 let slimePic: { sprite: Sprite; ctx: CanvasRenderingContext2D; img: ImageData; version: number; slime: Uint8Array } | null = null;
@@ -200,9 +238,10 @@ function slimePicture(w: World): Sprite {
   const d = slimePic.img.data;
   for (let i = 0; i < w.slime.length; i++) {
     const o = i * 4;
-    d[o] = SLIME_COLOR[0];
-    d[o + 1] = SLIME_COLOR[1];
-    d[o + 2] = SLIME_COLOR[2];
+    const k = 1 - (CONFIG.slime.sunDarkness * slimeShade(w.slimeSun[i])) / (SLIME_SHADES - 1);
+    d[o] = SLIME_COLOR[0] * k;
+    d[o + 1] = SLIME_COLOR[1] * k;
+    d[o + 2] = SLIME_COLOR[2] * k;
     d[o + 3] = w.slime[i] ? 255 : 0;
   }
   slimePic.ctx.putImageData(slimePic.img, 0, 0);

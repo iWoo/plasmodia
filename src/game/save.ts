@@ -5,6 +5,7 @@
 //   backup.1   the newest backup ... backup.N the oldest (copies of earlier saves, made every 30 minutes)
 // Each is text (JSON) with a version number, so older saves can still be read after the game changes.
 
+import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, type BuildingType, type ChipKind } from './config';
 import { createWorld, defOf, rebuildCaches, type Building, type Chip, type World } from './world';
@@ -35,6 +36,8 @@ interface SaveData {
   view: View;
   world: {
     time: number;
+    /** Time of day, 0 -> 1 (older saves: mid-morning at the start). */
+    dayPhase?: number;
     resources: Record<string, number>;
     buildings: Building[];
     /** Slime tiles, one bit per tile, as base64 text. */
@@ -97,6 +100,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
     view: { ...view, tileSize: CONFIG.map.tileSize },
     world: {
       time: w.time,
+      dayPhase: w.dayPhase,
       resources: { ...w.resources },
       buildings: w.buildings.map((b) => ({ ...b })),
       slime: packBits(w.slime),
@@ -203,6 +207,7 @@ export function fromSaveText(text: string): Loaded | null {
     w.vents = [];
 
     w.time = num(s.time, 0);
+    w.dayPhase = Math.min(1, Math.max(0, num(s.dayPhase, START_PHASE))) % 1;
     for (const r of RESOURCES) w.resources[r] = num(s.resources?.[r], w.resources[r]);
 
     for (const b of s.buildings ?? []) {

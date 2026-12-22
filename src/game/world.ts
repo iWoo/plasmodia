@@ -4,7 +4,8 @@ import {
   CHIP_TYPES, CONFIG, RESOURCES, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
   type Resource,
 } from './config';
-import { MAP_H, MAP_W, START_TILE, distance, neighbours, tileIndex, tileOf } from './grid';
+import { MAP_H, MAP_W, START_TILE, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
+import { START_PHASE, daylight, daylightColumns } from './sun';
 import { isObstacle, makeTerrain } from './terrain';
 
 export interface Building {
@@ -64,6 +65,8 @@ export interface RunStats {
 
 export interface World {
   time: number;
+  /** Time of day: 0 -> 1 over each day (see sun.ts). */
+  dayPhase: number;
   resources: Record<Resource, number>;
   buildings: Building[];
   /** Which building covers each tile (index: ty * size + tx). */
@@ -72,6 +75,8 @@ export interface World {
   terrain: Uint8Array;
   /** 1 where a tile is covered in slime (same index as tiles). */
   slime: Uint8Array;
+  /** How long each slime tile has been in sunlight, 0 -> 255 (it darkens; recovers at night). Not saved. */
+  slimeSun: Uint8Array;
   vents: Vent[];
   /** Seconds until the next new vent. */
   nextVentIn: number;
@@ -91,9 +96,10 @@ export interface World {
   /**
    * Worked out from the rest and kept until something changes (not saved):
    * `rates` = what the colony makes per second (null = work it out again);
-   * `constructing` = buildings still being built.
+   * `constructing` = buildings still being built;
+   * `light` = daylight on each tile column (see sun.ts), updated with the slow systems.
    */
-  cache: { rates: Record<Resource, number> | null; constructing: Set<Building> };
+  cache: { rates: Record<Resource, number> | null; constructing: Set<Building>; light: Float32Array };
   /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
   changed: number[];
   /** Goes up with every change to how the map looks (not saved). */
@@ -114,11 +120,13 @@ export function createWorld(terrain?: Uint8Array): World {
   const size = MAP_W * MAP_H;
   const w: World = {
     time: 0,
+    dayPhase: START_PHASE,
     resources: { ...CONFIG.startResources },
     buildings: [],
     tiles: new Array(size),
     terrain: terrain ?? makeTerrain(),
     slime: new Uint8Array(size),
+    slimeSun: new Uint8Array(size),
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
     chips: [],
@@ -128,7 +136,7 @@ export function createWorld(terrain?: Uint8Array): World {
     nextChipId: 1,
     stats: { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 },
     income: newIncome(),
-    cache: { rates: null, constructing: new Set() },
+    cache: { rates: null, constructing: new Set(), light: daylightColumns(START_PHASE) },
     changed: [],
     version: 0,
     slowTime: 0,
@@ -152,9 +160,13 @@ export const SLOW_STEP = 0.25;
 /** Runs the colony for `dt` seconds. */
 export function updateWorld(w: World, dt: number) {
   w.time += dt;
+  w.dayPhase = (w.dayPhase + dt / CONFIG.day.length) % 1;
   w.slowTime += dt;
   while (w.slowTime >= SLOW_STEP) {
     w.slowTime -= SLOW_STEP;
+    // The sun has moved: daylight on each column, and what sun-powered buildings make.
+    daylightColumns(w.dayPhase, w.cache.light);
+    w.cache.rates = null;
     updateSlime(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
   }
@@ -200,8 +212,11 @@ export function working(b: Building) {
 
 /** What one building makes per second at its current tier, with its type's chips. */
 export function outputOf(w: World, b: Building): Amounts {
-  const k = CONFIG.outputGrowth ** (b.tier - 1) * (1 + chipBonus(w, b.type, 'yield'));
-  return scale(defOf(b.type).produces, k);
+  const def = defOf(b.type);
+  let k = CONFIG.outputGrowth ** (b.tier - 1) * (1 + chipBonus(w, b.type, 'yield'));
+  // Solar power: full in daylight, fading through dusk, nothing at night.
+  if (def.needsSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
+  return scale(def.produces, k);
 }
 
 /** Most hit points this building can have (its type's durability chips add more). */
@@ -236,7 +251,7 @@ function buildingChanged(w: World, b: Building) {
 
 /** Fills in the remembered values for a world just made or loaded. */
 export function rebuildCaches(w: World) {
-  w.cache = { rates: null, constructing: new Set(w.buildings.filter((b) => b.buildLeft > 0)) };
+  w.cache = { rates: null, constructing: new Set(w.buildings.filter((b) => b.buildLeft > 0)), light: daylightColumns(w.dayPhase) };
   w.changed = [];
   w.version++;
 }
@@ -338,6 +353,18 @@ function updateSlime(w: World, dt: number) {
     addVent(w);
     w.nextVentIn += cfg.newVentEvery;
   }
+  // Sunlit slime slowly darkens; at night it recovers.
+  const step = (255 / cfg.sunDarkenSeconds) * dt;
+  const light = w.cache.light;
+  for (let i = 0; i < w.slime.length; i++) {
+    if (!w.slime[i] && !w.slimeSun[i]) continue;
+    const before = w.slimeSun[i];
+    const lit = w.slime[i] && light[i % MAP_W] > 0.5;
+    const after = Math.max(0, Math.min(255, before + (lit ? step : -step)));
+    w.slimeSun[i] = after;
+    // (Drawn in a few shades, so only a change of shade needs redrawing.)
+    if (slimeShade(before) !== slimeShade(after)) touch(w, i);
+  }
   for (const v of w.vents) {
     v.growIn -= dt;
     while (v.growIn <= 0) {
@@ -394,11 +421,19 @@ function grow(w: World, v: Vent) {
     const to = next[Math.floor(Math.random() * next.length)];
     const i = tileIndex(to.tx, to.ty);
     if (w.slime[i] || w.tiles[i] || isObstacle(w.terrain[i])) continue;
+    // Sunlight stops it spreading.
+    if (w.cache.light[wrapX(to.tx)] > 0.5) continue;
     w.slime[i] = 1;
     touch(w, i);
     v.patch.push(i);
     return;
   }
+}
+
+/** Shades sunlit slime is drawn in: 0 (normal) to SLIME_SHADES - 1 (darkest). */
+export const SLIME_SHADES = 5;
+export function slimeShade(sun: number) {
+  return Math.round((sun / 255) * (SLIME_SHADES - 1));
 }
 
 /** How many slime tiles touch the building's sides. */

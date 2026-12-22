@@ -1,0 +1,44 @@
+// The sun: where it's day and where it's night. Rules only, no drawing.
+//
+// The planet turns once per day (CONFIG.day.length seconds). Half of it is lit, half is in
+// darkness, with a soft dusk band between. Because the map wraps left-right like a band
+// round the planet, day and night simply slide along it (westward, toward lower x).
+// `dayPhase` (in World, saved) goes 0 -> 1 over each day.
+
+import { CONFIG } from './config';
+import { MAP_W, START_TILE, deltaX, wrapX } from './grid';
+
+/** The dayPhase a new colony starts at: mid-morning at the Command Module. */
+export const START_PHASE = phaseForNoonAt(START_TILE.tx + MAP_W * 0.15);
+
+function phaseForNoonAt(x: number) {
+  return wrapX(1 - x / MAP_W, 1);
+}
+
+/** The tile column (can be fractional) where the sun is highest right now. */
+export function noonX(dayPhase: number): number {
+  return wrapX((1 - dayPhase) * MAP_W);
+}
+
+/**
+ * Daylight on a tile column, from the sun's height: 1 = full day, 0 = full night, in
+ * between across the dusk band.
+ */
+export function daylight(dayPhase: number, x: number): number {
+  const angle = (2 * Math.PI * deltaX(noonX(dayPhase), x)) / MAP_W;
+  return lightFromHeight(Math.cos(angle));
+}
+
+/** Daylight from the sun's height above the horizon (cos of the angle from noon: 1 overhead, 0 on the horizon, -1 midnight). */
+export function lightFromHeight(height: number): number {
+  // The dusk band, as a height: its width in tiles turned into an angle.
+  const half = Math.sin((Math.PI * CONFIG.day.duskTiles) / MAP_W);
+  const t = Math.min(1, Math.max(0, (height + half) / (2 * half)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Daylight on every tile column at once (for rules that look at many tiles). */
+export function daylightColumns(dayPhase: number, out = new Float32Array(MAP_W)): Float32Array {
+  for (let x = 0; x < MAP_W; x++) out[x] = daylight(dayPhase, x);
+  return out;
+}

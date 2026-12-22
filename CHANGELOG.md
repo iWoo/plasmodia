@@ -5,7 +5,11 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-(Nothing yet.)
+- **Day and night:** the sun goes round the planet every 5 minutes. The night side is dark purple, with a soft dusk band between.
+  - Solar Panels make power only in daylight (less at dusk, nothing at night).
+  - At night Bio-Generators light up one by one and light the tiles around them. Solar Panels show a small pulsing red light from dusk.
+- **Slime and sunlight:** slime spreads 4 times faster than before, but only in the dark. Sunlight stops it spreading and slowly darkens it; it recovers at night.
+- **The planet from space:** zoom all the way out to see the planet as a globe in front of a dim nebula and twinkling stars. Drag to turn it; tap a spot to zoom in there. Its poles are covered in slime tendrils, then ice.
 
 ## v23 (2026-12-21)
 

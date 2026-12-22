@@ -27,8 +27,14 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - **Dust patches** and **dry riverbeds** (snaking away from mountains) are just looks: they can be built on and slime can cover them.
   - The start area around the Command Module is kept clear.
   - Terrain sheets (`public/assets/terrain/`): 4x3 tiles. Columns 0-2 are a 3x3 mass (corners, sides, middle); column 3 is inner corners (row 0) and two extra middle tiles (rows 1-2). Each map tile is drawn as four quarters picked from its neighbours, so touching tiles merge into one shape.
+- **Day and night** (`src/game/sun.ts`, drawing in `nightRender.ts`):
+  - One day = `day.length` seconds (300 for now). Half the planet is lit; a dusk band (`duskTiles`) fades into night. Day and night slide west along the wrapping map. Time of day is saved.
+  - Night: covered 80% in dark purple. Bio-Generators light up one by one as it gets dark, lighting the tiles around them (`lights.bio.glowTiles`, 1 for now; the tech tree will raise it). Solar Panels show a pulsing red light from dusk.
+  - Solar Panels (`needsSun`) make output in proportion to daylight: nothing at night.
+  - Slime spreads only into dark tiles. Sunlit slime slowly darkens (in a few shades) and recovers at night.
+- **Globe** (furthest zoom, `globeRender.ts`): the planet seen from space, lit by the same sun, in front of a dim nebula and twinkling stars. Drag turns it, a click zooms in there. The map is a band round the middle (about ±29°). Beyond it, toward the poles: frozen ground with slime tendrils (the slime likes the cold), then ice. The poles are only looks for now.
 - **Slime mould (hazard):**
-  - Vents appear at random, never near the start, and more appear over time. Each vent's patch spreads very slowly, one tile at a time.
+  - Vents appear at random, never near the start, and more appear over time. Each vent's patch spreads slowly, one tile at a time (every 5 s), only in the dark.
   - Nothing can be built on slime.
   - A building touching slime loses hit points.
   - At 0 HP it is **overgrown**: covered and switched off.

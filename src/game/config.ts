@@ -42,6 +42,8 @@ export interface BuildingDef {
   buildTime: number;
   /** At most this many in the colony (leave out for no limit). */
   maxCount?: number;
+  /** Only works in sunlight (makes less in the dusk band, nothing at night). */
+  needsSun?: boolean;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -123,6 +125,59 @@ export const CONFIG = {
   /** Each tier makes this much times the tier below. Lower than upgradeCostGrowth, so upgrades get pricier for what they give. */
   outputGrowth: 1.6,
 
+  day: {
+    /** Seconds for one full day and night. */
+    length: 300,
+    /** Width of the dusk band between day and night, in tiles (the light fades across it). */
+    duskTiles: 60,
+    /** How dark the night side is: 0.8 = covered 80% in the night colour. */
+    nightStrength: 0.8,
+    /** The night colour (dark purple). */
+    nightColor: '#1b0a30',
+  },
+
+  /** Building lights at night. */
+  lights: {
+    /** Bio-Generators: a bright round light in the middle that lights up the tiles around it. */
+    bio: {
+      /** Width of the light, in art pixels. */
+      size: 6,
+      color: '#e8ffb0',
+      /** How many tiles around it are lit up (the tech tree will raise this). */
+      glowTiles: 1,
+      /** Each one switches on when the daylight drops below a level between these two (so they don't all come on at once; 1 = full day). */
+      onFrom: 0.15,
+      onTo: 0.6,
+    },
+    /** Solar Panels: one small red light that slowly pulses, from when the dusk band reaches them. */
+    solar: {
+      /** Where the light is, in art pixels from the middle of the building. */
+      offsetX: 0,
+      offsetY: 0,
+      color: '#ff3030',
+      /** Width of the soft glow around it, in art pixels. */
+      glowSize: 5,
+      /** Seconds per pulse. */
+      pulseSeconds: 2.5,
+      /** Switches on when the daylight drops below this (1 = full day). */
+      onBelow: 0.98,
+    },
+  },
+
+  /** The planet seen from space, at the furthest zoom. */
+  globe: {
+    /** Size on screen: radius as a share of the screen's shorter side. */
+    radius: 0.42,
+    /** Degrees the planet is tipped toward you (so the north pole shows). */
+    tilt: 18,
+    /** Most pixels across the globe picture is worked out at (it's smoothed up to full size): lower is faster. */
+    detail: 440,
+    /** Stars per million screen pixels. */
+    starDensity: 180,
+    /** How bright the nebula is (0 = invisible, 1 = full colour). */
+    nebulaBrightness: 0.35,
+  },
+
   slime: {
     /** Slime vents on the map at the start. */
     startVents: 4,
@@ -130,8 +185,12 @@ export const CONFIG = {
     newVentEvery: 600,
     /** Vents never appear closer than this many tiles to the Command Module. */
     minTilesFromStart: 20,
-    /** Each vent's patch spreads by one tile this often, in seconds. */
-    secondsPerTile: 20,
+    /** Each vent's patch spreads by one tile this often, in seconds. Only into tiles in the dark: sunlight stops it spreading. */
+    secondsPerTile: 5,
+    /** Seconds of sunlight for slime to go fully dark (it recovers at the same speed at night). */
+    sunDarkenSeconds: 40,
+    /** How dark fully sunlit slime gets (0 = not at all, 1 = black). */
+    sunDarkness: 0.55,
     /** Hit points a building loses per second for each slime tile touching one of its sides. */
     damagePerSecond: 0.25,
     /** Seconds a building at 0 hit points stays overgrown (switched off) before it starts being consumed. */
@@ -210,6 +269,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: { energy: 0.5 },
+      needsSun: true,
       cost: { metal: 10 },
       upgradeCost: { metal: 25, energy: 10 },
       maxTier: 10,

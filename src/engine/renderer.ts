@@ -188,6 +188,28 @@ export class PixelRenderer {
   }
 
   /** Start a new frame. `dt` is the real time since the last frame. */
+  /**
+   * Draws straight onto the frame, in frame pixels with no camera: for layers that cover the
+   * whole view (night, a space backdrop). `w`/`h`: the frame size.
+   */
+  drawRaw(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    try {
+      draw(ctx, this.buffer.width, this.buffer.height);
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  /** Where a game-pixel position is in the frame (frame pixels). */
+  toFrame(x: number, y: number) {
+    const ws = this.worldScale;
+    return { x: (x - this.originX) * ws, y: (y - this.originY) * ws };
+  }
+
   /** True when the zoom has finished moving (nothing animates on its own between frames). */
   get settled() {
     return this.scale === this.targetScale && this.detail === this.targetDetail;

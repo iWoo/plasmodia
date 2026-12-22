@@ -19,6 +19,8 @@ import {
 import { loadRuns, recordRun, type RunRecord } from './runlog';
 import { fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
+import { globeFramePos, globeGeometry, globeSignature, globeTileAt } from './globeRender';
+import { nightSignature } from './nightRender';
 
 type Loaded = ReturnType<typeof loadLatest>;
 
@@ -495,6 +497,14 @@ export class Game {
 
   /** Moves the map by a drag of (dx, dy) CSS pixels. */
   private pan(dx: number, dy: number) {
+    if (this.globe) {
+      // Dragging turns the globe: across its radius turns it by about a radian.
+      const { fw, fh } = this.frameSize();
+      const radius = globeGeometry(fw, fh).r;
+      this.camX -= ((dx * this.framePerCss()) / radius) * (MAP_PX_W / (2 * Math.PI));
+      this.keepCameraOnMap();
+      return;
+    }
     const k = this.worldPerCssPixel();
     this.camX -= dx * k;
     this.camY -= dy * k;
@@ -502,6 +512,14 @@ export class Game {
   }
 
   private click(at: { x: number; y: number }) {
+    if (this.globe) {
+      // Clicking the planet zooms in on that spot (over the poles: the nearest edge of the map).
+      const k = this.framePerCss();
+      const { fw, fh } = this.frameSize();
+      const spot = globeTileAt(at.x * k, at.y * k, fw, fh, this.camX);
+      if (spot) this.lookAt(spot.tx, spot.ty, 1);
+      return;
+    }
     const tile = this.tileAt(at.x, at.y);
     if (!tile) return;
     const there = buildingAt(this.world, tile.tx, tile.ty);
@@ -523,6 +541,13 @@ export class Game {
     const steps = CONFIG.camera.zoomSteps;
     const next = clamp(this.zoomIndex + direction, 0, steps.length - 1);
     if (next === this.zoomIndex) return;
+    // To or from the globe: keep the same part of the planet facing you.
+    if (this.zoomIndex === 0 || next === 0) {
+      this.zoomIndex = next;
+      this.renderer.setZoom(steps[next], true);
+      this.keepCameraOnMap();
+      return;
+    }
     const before = this.mouseWorld(around.x, around.y);
     this.zoomIndex = next;
     this.renderer.setZoom(steps[next], true);
@@ -539,6 +564,23 @@ export class Game {
   }
 
   /** Whether zoomed out so far that tiles are tiny (CONFIG.camera.overviewTilePx or fewer pixels each). */
+  /** The furthest zoom: the planet seen from space, as a globe. */
+  private get globe() {
+    return this.zoomIndex === 0;
+  }
+
+  /** Frame pixels per CSS pixel (the frame is the picture the game draws, before it's scaled to the screen). */
+  private framePerCss() {
+    const rect = this.canvas.getBoundingClientRect();
+    return (this.renderer.view.w * this.renderer.worldScale) / Math.max(1, rect.width);
+  }
+
+  /** The frame's size, in frame pixels. */
+  private frameSize() {
+    const r = this.renderer;
+    return { fw: r.view.w * r.worldScale, fh: r.view.h * r.worldScale };
+  }
+
   private get overview() {
     return CONFIG.camera.zoomSteps[this.zoomIndex] * CONFIG.map.tileSize <= CONFIG.camera.overviewTilePx;
   }
@@ -590,6 +632,14 @@ export class Game {
   private commandIcon(): Hud['commandIcon'] {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc || !this.overview) return null;
+    if (this.globe) {
+      // On the globe: where it is on the planet, unless it's round the far side.
+      const { fw, fh } = this.frameSize();
+      const at = globeFramePos(cc.tx, cc.ty, fw, fh, this.camX);
+      if (!at) return null;
+      const k = this.framePerCss();
+      return { x: Math.round(at.x / k), y: Math.round(at.y / k), icon: this.fileFor(defOf(cc.type).sprite) };
+    }
     const ts = CONFIG.map.tileSize;
     const k = this.worldPerCssPixel();
     const rect = this.canvas.getBoundingClientRect();
@@ -605,6 +655,7 @@ export class Game {
    * Null while the Command Module is on screen, or gone.
    */
   private commandPointer(): Hud['commandPointer'] {
+    if (this.globe) return null;
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc) return null;
     const ts = CONFIG.map.tileSize;
@@ -646,6 +697,7 @@ export class Game {
 
   /** The tile under the mouse, or null when it's off the map or over a menu. */
   private hoveredTile() {
+    if (this.globe) return null;
     // Touch screens have no hover: a finger only touches the map to tap or drag.
     if (!this.mouseOnMap || this.pointerType !== 'mouse') return null;
     return this.tileAt(this.input.mouseX, this.input.mouseY);
@@ -676,7 +728,7 @@ export class Game {
     // Only draw when something on screen has changed (an idle colony is mostly still).
     const frame = this.frameSignature(pointer);
     if (this.drawAgain || frame !== this.lastFrame) {
-      this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt).unfinished;
+      this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, this.globe ? { camX: this.camX } : null).unfinished;
       this.lastFrame = frame;
     }
     this.updateHud(hover);
@@ -689,6 +741,7 @@ export class Game {
   private frameSignature(p: Pointer): string {
     const w = this.world;
     const r = this.renderer;
+    if (this.globe) return ['globe', this.canvas.width, this.canvas.height, r.settled ? '' : Math.random(), globeSignature(w, this.camX)].join('|');
     let tick = 0;
     let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;
     let moving = 0;
@@ -714,6 +767,7 @@ export class Game {
       p.selected ? w.buildings.indexOf(p.selected) : -1,
       w.version,
       w.buildings.length,
+      nightSignature(r, w),
       tick,
       moving,
     ].join('|');

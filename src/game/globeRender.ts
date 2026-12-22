@@ -17,9 +17,10 @@
 // The reveal: the planet's detailed picture is made in the background, which takes a moment
 // after loading. To cover that, the first time the globe shows (when the game loads at the
 // globe zoom, or the picture isn't ready yet) it plays a reveal: a black globe, then chunky
-// stand-in pixels (made at once from the map's heights, slime and cold) painting in at random,
-// a wait until the detailed picture is ready, then the stand-in clearing away at random,
-// with a light glitch. See CONFIG.globe.reveal.
+// stand-in pixels (made at once from the map's heights, slime and cold) painting in row by
+// row (the equator first, starting round the back, then the rows above and below it, out to
+// the poles), a wait until the detailed picture is ready, then the stand-in clearing away in
+// the same order, with a light glitch. See CONFIG.globe.reveal.
 
 import type { Assets } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
@@ -150,7 +151,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     const g = globeGeometry(fw, fh);
     const size = Math.max(16, Math.min(CONFIG.globe.detail, Math.round(g.r * 2)));
     updateTexture(assets, w);
-    const rv = revealNow(w);
+    const rv = revealNow(w, viewCol(camX));
     renderGlobe(size, w, camX, tilt, rv);
 
     // A thin haze of atmosphere around the edge.
@@ -212,7 +213,7 @@ let morphImg: ImageData | null = null;
 export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphView) {
   r.drawRaw((ctx, fw, fh) => {
     updateTexture(assets, w);
-    const rv = revealNow(w);
+    const rv = revealNow(w, viewCol(m.camX));
     const ts = CONFIG.map.tileSize;
     // Worked out at about 1 pixel per tile at the flat end (smoothed up).
     const k = Math.max(1, Math.floor(m.tilePx));
@@ -423,14 +424,14 @@ function prepareDisc(size: number, tilt: number) {
 
 // ---------- The reveal ----------
 
-/** The reveal as it is this frame: how far the stand-in has painted in and cleared away (0 to 1, against each pixel's own random numbers), and the glitch. */
+/** The reveal as it is this frame: how far the stand-in has painted in and cleared away (0 to 1, against each pixel's place in the order), and the glitch. */
 interface Reveal {
   paint: number;
   clear: number;
   glitch: number;
 }
-/** The reveal playing: when it started, when the detailed picture was ready, the stand-in picture (SW x SH) and each stand-in pixel's two random numbers. */
-let reveal: { start: number; readyAt: number | null; sw: number; sh: number; proxy: Uint32Array; paintAt: Float32Array; clearAt: Float32Array; colS: Int32Array; rowS: Int32Array } | null = null;
+/** The reveal playing: when it started, when the detailed picture was ready, the stand-in picture (SW x SH) and each stand-in pixel's place in the order (0 first ... 1 last). */
+let reveal: { start: number; readyAt: number | null; sw: number; sh: number; proxy: Uint32Array; order: Float32Array; colS: Int32Array; rowS: Int32Array } | null = null;
 /** Whether it's been decided if the reveal plays (it plays at most once). */
 let revealDecided = false;
 /** When the game drew its first frame. */
@@ -441,14 +442,14 @@ export function noteFrame() {
   if (firstFrame < 0) firstFrame = performance.now();
 }
 
-/** Starts the reveal if this is the first time the globe shows and it should play; how far it's got (null: not playing). */
-function revealNow(w: World): Reveal | null {
+/** Starts the reveal if this is the first time the globe shows and it should play; how far it's got (null: not playing). `view`: the map column facing you. */
+function revealNow(w: World, view: number): Reveal | null {
   const now = performance.now();
   const ready = !!tex?.terrain;
   if (!revealDecided) {
     revealDecided = true;
     // Right after loading, or the detailed picture isn't ready yet.
-    if (!ready || firstFrame < 0 || now - firstFrame < 1500) reveal = { start: now, readyAt: null, ...standIn(w) };
+    if (!ready || firstFrame < 0 || now - firstFrame < 1500) reveal = { start: now, readyAt: null, ...standIn(w, view) };
   }
   if (!reveal) return null;
   if (ready && reveal.readyAt === null) reveal.readyAt = now;
@@ -471,8 +472,8 @@ function revealNow(w: World): Reveal | null {
 function revealColour(rv: Reveal, row: number, col: number, full: number): number {
   const r = reveal!;
   const i = r.rowS[row] + r.colS[col];
-  if (rv.clear > r.clearAt[i]) return full;
-  if (rv.paint > r.paintAt[i]) return r.proxy[i];
+  if (rv.clear > r.order[i]) return full;
+  if (rv.paint > r.order[i]) return r.proxy[i];
   return 255 << 24;
 }
 
@@ -481,7 +482,7 @@ function revealColour(rv: Reveal, row: number, col: number, full: number): numbe
  * (in the same colours as the terrain: CONFIG.terrain.colors), snow, the slime, and the cold
  * toward the poles, averaged into chunky pixels (CONFIG.globe.reveal.size across).
  */
-function standIn(w: World) {
+function standIn(w: World, view: number) {
   const cfg = CONFIG.terrain;
   const sw = Math.max(8, Math.min(TW, Math.round(CONFIG.globe.reveal.size)));
   const sh = Math.max(4, Math.round((sw * TH) / TW));
@@ -533,18 +534,24 @@ function standIn(w: World) {
       count[s]++;
     }
   const proxy = new Uint32Array(sw * sh);
-  const paintAt = new Float32Array(sw * sh);
-  const clearAt = new Float32Array(sw * sh);
+  // The order: the equator's row first, then the rows above and below it together, out to
+  // the poles. Each row goes round from the far side's middle (opposite the view).
+  const order = new Float32Array(sw * sh);
+  const steps = Math.ceil(sh / 2);
+  const back = Math.floor((((view + TW / 2) % TW) + TW) % TW * (sw / TW));
   for (let s = 0; s < sw * sh; s++) {
     const n = Math.max(1, count[s]);
     const r = Math.min(255, Math.round(sum[s * 3] / n));
     const g = Math.min(255, Math.round(sum[s * 3 + 1] / n));
     const b = Math.min(255, Math.round(sum[s * 3 + 2] / n));
     proxy[s] = (255 << 24) | (b << 16) | (g << 8) | r;
-    paintAt[s] = Math.random();
-    clearAt[s] = Math.random();
+    const row = Math.floor(s / sw);
+    const col = s % sw;
+    const ring = Math.floor(Math.abs(row + 0.5 - sh / 2));
+    const along = (((col - back) % sw) + sw) % sw;
+    order[s] = (ring + along / sw) / steps;
   }
-  return { sw, sh, proxy, paintAt, clearAt, colS, rowS };
+  return { sw, sh, proxy, order, colS, rowS };
 }
 
 // ---------- The planet's surface picture ----------

@@ -267,11 +267,12 @@ export const CONFIG = {
     /**
      * The reveal when the game loads at the globe zoom (it hides the detailed picture loading):
      * a black globe for blackSeconds; chunky stand-in pixels (size: how many round the planet)
-     * paint in at random over paintSeconds; once the detailed picture is ready, they clear away
-     * at random over clearSeconds. glitch: how strong the glitch is while it paints and clears
+     * paint in over paintSeconds, row by row: the equator first (going round from the far side),
+     * then the rows above and below it, out to the poles. Once the detailed picture is ready, they
+     * clear away in the same order over clearSeconds. glitch: how strong the glitch is while it paints and clears
      * (0 to 1; the zoom's glitch is 1).
      */
-    reveal: { size: 256, blackSeconds: 0.3, paintSeconds: 0.6, clearSeconds: 0.6, glitch: 0.35 },
+    reveal: { size: 256, blackSeconds: 0.3, paintSeconds: 0.6, clearSeconds: 0.6, glitch: 0.15 },
   },
 
   /**

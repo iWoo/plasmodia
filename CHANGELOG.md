@@ -14,7 +14,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Lens flare and frost:** as the sun nears the planet's edge, the camera catches an eight-point flare with a trail of faint green reflections, and right at the edge, ice crystals on the lens shimmer for a moment. While the sun is just out of view, a column of frost sweeps in from the far side of the screen as the sun gets closer. Little glints twinkle in the frost wherever it catches the light.
 - **Two globe cameras:** on the globe, the build buttons are replaced by two camera buttons (hover over one for what it does). *Geostationary* (the usual) hovers over your colony, so the sun and stars wheel round once a day; choosing it flies the camera back over the colony. *Orbit* keeps the sun and stars still while the planet spins beneath them. Your choice is remembered.
 - **The sky moves the right way:** dragging the globe now moves the stars the opposite way to the planet's surface, as when circling a real planet. The far stars only lag behind when you drag.
-- **Globe start-up:** loading a game at the globe zoom no longer shows the planet half-drawn. The globe starts black, chunky pixels of the planet flicker in, then clear away to reveal the full detail.
+- **Globe start-up:** loading a game at the globe zoom no longer shows the planet half-drawn. The globe starts black, chunky pixels of the planet sweep in row by row from the equator out to the poles, then sweep away the same way to reveal the full detail.
 - **Glitchy zoom:** zooming between the map and the globe is quicker, with a digital glitch across the picture as it changes.
 
 ## v39 (2026-12-22)

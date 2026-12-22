@@ -444,23 +444,20 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
   });
 }
 
-// Lakes: a pale shore, a band of shallow water, then plain open water. The open water is one
-// flat colour on purpose: the map darkens it toward the middle of each lake (terrainPixels.ts),
-// so big lakes look deeper, and lakes/ripples (moving) are drawn on top.
+// Rivers: a narrow channel of running water with pale banks, drawn over the ground (they run into lakes).
 {
-  const shelf = noise(51, 8);
-  terrainSheet('terrain/lake.png', {
+  const flow = fbm(61, [8, 4]);
+  terrainSheet('terrain/river.png', {
     dither: false,
     colors: 5,
-    inset: 4,
+    inset: 10,
     wobble: 1.5,
-    seed: 7,
+    seed: 17,
     color: (p) => {
       if (p.d <= 0) return null;
-      if (p.d < 1.5) return C('#4b3c39'); // shore
-      if (p.d < 3.5 && p.dist(-2, -2) < 1.5) return C('#16242e'); // the bank's shadow on the water (only by the shore)
-      if (p.d < 3 + shelf(p.x, p.y) * 2) return C('#33505c'); // shallows
-      return C('#243c4a');
+      if (p.d < 1.2) return C('#4b3c39'); // bank
+      if (p.dist(-1.5, -1.5) < 1.2) return C('#1b2a33'); // the top-left bank's shadow on the water
+      return flow(p.x, p.y) > 0.62 ? C('#3b5966') : C('#2c4553');
     },
   });
 }
@@ -487,20 +484,22 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
   });
 }
 
-// Dust: patches of paler, finer soil, with ragged edges that fray into specks.
+// Dry lakes: where a dried-up river ends. A pale, flat salt pan, cracked into plates, with a low rim.
 {
-  const fine = fbm(91, [8, 4, 2]);
-  const fray = noise(97, 4);
-  terrainSheet('terrain/dust.png', {
+  const crust = fbm(141, [8, 4]);
+  const plates = fbm(151, [8, 4]);
+  terrainSheet('terrain/dry-lake.png', {
     dither: false,
-    inset: 3,
-    wobble: 3,
-    seed: 11,
+    colors: 5,
+    inset: 4,
+    wobble: 2.5,
+    seed: 19,
     color: (p) => {
       if (p.d <= 0) return null;
-      if (p.d < 3 && fray(p.x, p.y) > 0.25 + p.d * 0.15) return null;
-      // (Two close shades: stronger blotches repeat visibly from tile to tile.)
-      return fine(p.x, p.y) > 0.6 ? C('#41302e') : C('#3c2d2c');
+      if (p.d < 1.2) return C('#3f302f'); // low rim
+      if (p.dist(-1.5, -1.5) < 1) return C('#4d3f3d'); // shade under the top-left rim
+      if (Math.abs(plates(p.x, p.y) - 0.5) < 0.035) return C('#4f4240'); // cracks
+      return crust(p.x, p.y) > 0.55 ? C('#6e605a') : C('#655751');
     },
   });
 }

@@ -44,6 +44,13 @@ export interface BuildingDef {
   maxCount?: number;
   /** Only works in sunlight (makes less in the dusk band, nothing at night). */
   needsSun?: boolean;
+  /**
+   * How the ground it stands on changes what it makes (shares: 0.15 = 15% more).
+   * perMountain: for each mountain tile next to it (at most maxMountains count).
+   * perStepUp: for each land height step above the lowest (negative = less the higher it is).
+   * nextToWater: when a lake or river is next to it.
+   */
+  terrain?: { perMountain?: number; maxMountains?: number; perStepUp?: number; nextToWater?: number };
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -82,27 +89,41 @@ export const CONFIG = {
     mountainShare: 0.1,
     /** Share of the map covered by lakes. Same rules as mountains. */
     lakeShare: 0.07,
-    /** Share of the map with patches of paler dust (just looks; can be built on). */
-    dustShare: 0.12,
-    /** Dry riverbeds snaking away from the mountains (just looks; can be built on). */
-    riverbeds: 120,
-    /** Shortest and longest riverbed, in tiles. */
-    riverbedLength: [30, 140],
+    /** How deep the bowls in the land are (where lakes collect). Higher = more, rounder lakes in the low ground. */
+    basinDepth: 1.2,
+    /** How many rivers try to start (at the foot of mountains). Those that reach a lake are rivers; those that end in a hollow dry up. */
+    rivers: 90,
+    /** Longest river, in tiles. */
+    riverLength: 160,
+    /** Shorter dry riverbeds than this are left out. */
+    riverbedMin: 10,
+    /** How much rivers wander across flat ground (0 = always straight down the slope). */
+    riverWander: 0.02,
+    /** Smallest and largest dry lake at the end of a dried-up river, in tiles. */
+    dryLakeSize: [4, 14] as [number, number],
+    /** How close to the poles (see cold.ts: 0 = where the cold starts) snow comes down one height step lower. */
+    coldSnowAt: 0.2,
     /** Roughly how many tiles across a mountain range or lake is. */
     featureSize: 22,
     /** Tiles around the Command Module kept free of mountains, lakes and riverbeds. */
     clearRadius: 7,
     /** Small craters (just looks), scattered anywhere off the grid: chance of one in each 4x4-tile area (tried twice per area). */
     craterChance: 0.45,
-    /** Lakes get darker toward the middle: how many tiles from the shore until they're darkest. */
-    lakeDepthTiles: 5,
-    /** How dark the deepest water gets (0 = no change, 1 = all the way to lakeDeepColor). */
-    lakeDeepest: 0.75,
-    lakeDeepColor: '#050b14',
-    /** How many flat steps of depth there are (pixel-art bands instead of a smooth fade). */
-    lakeDepthSteps: 4,
-    /** How uneven the lake bottom is, in tiles of depth (deeper holes and shallower shelves). */
-    lakeDepthWobble: 1.6,
+    /**
+     * The master colours (muted dusk). Each height step changes them a little (stepShift), and
+     * the texture art adds its light and dark detail on top. Shore: the rim of water along land.
+     */
+    colors: { land: '#33262c', mountain: '#4e3c44', water: '#2a4452', snow: '#bfc5d1', shore: '#4b3c39' },
+    /** How much each height step changes the colour: 0.07 = 7% lighter per step up (water: per step less deep). */
+    stepShift: { land: 0.07, mountain: 0.08, water: 0.14 },
+    /** How strongly the texture art shows (0 = flat colour, 1 = as drawn). */
+    detail: 1,
+    /** How rounded the corners of each terrace are (share of a tile, 0 = square). */
+    cornerRound: 0.2,
+    /** Each terrace's shadow on the ground below it (bottom-right): how much darker (0-1). */
+    edgeShadow: 0.3,
+    /** Each terrace's lit top-left rim: how much lighter. */
+    edgeLight: 0.12,
   },
 
   /** Water moving on lakes (drawn over open water, away from shores, only when zoomed in). */
@@ -210,6 +231,10 @@ export const CONFIG = {
     minTilesFromStart: 20,
     /** Each vent's patch spreads by one tile this often, in seconds. Only into tiles in the dark: sunlight stops it spreading. */
     secondsPerTile: 5,
+    /** Spreading uphill: each height step up makes the move take this many times longer on top (1 step up = 1 + 4 = 5 times as long). */
+    uphillCost: 4,
+    /** Spreading downhill takes this share of the time on flat ground (it also prefers going downhill). */
+    downhillCost: 0.3,
     /** Seconds of sunlight for slime to go fully dark (it recovers at the same speed at night). */
     sunDarkenSeconds: 40,
     /** How dark fully sunlit slime gets (0 = not at all, 1 = black). */
@@ -305,6 +330,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: { metal: 0.5 },
+      terrain: { perMountain: 0.15, maxMountains: 4 },
       cost: { energy: 10 },
       upgradeCost: { energy: 25, metal: 10 },
       maxTier: 10,
@@ -317,6 +343,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: { water: 0.5 },
+      terrain: { perStepUp: -0.08, nextToWater: 0.4 },
       cost: { energy: 8, metal: 5 },
       upgradeCost: { energy: 20, metal: 15 },
       maxTier: 10,

@@ -12,12 +12,12 @@ import {
 import { MAP_H, MAP_PX_H, MAP_PX_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { drawWorld, isAnimated, waterSignature, type Pointer } from './render';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
   type Building, type Chip, type World,
 } from './world';
 import { loadRuns, recordRun, type RunRecord } from './runlog';
-import { fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
+import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt } from './globeRender';
@@ -100,11 +100,15 @@ export interface Hud {
     /** Whole seconds of building work left (0 = finished). */
     buildLeft: number;
     output: { resource: Resource; amount: number }[];
+    /** How the ground it stands on changes what it makes, in words (empty: it doesn't). */
+    terrain: string[];
     /** Null at the top tier. */
     upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[] } | null;
   } | null;
   /** The mouse is over a slime tile (with no building on it). */
   hoverSlime: boolean;
+  /** While placing a building whose output depends on the ground: how the spot under the mouse changes it. */
+  placeTerrain: { name: string; notes: string[] } | null;
   lab: LabHud;
   save: {
     /** Whole seconds since the last save, or null before the first. */
@@ -189,12 +193,25 @@ export class Game {
   private cleanup: (() => void)[] = [];
 
   static async create(canvas: HTMLCanvasElement, onHud: (hud: Hud) => void) {
-    const loaded = loadLatest();
+    let loaded = loadLatest();
+    // A save from an older run of the game (e.g. before a new kind of terrain): it's ended as a run
+    // (recorded in the run log, and kept as a backup), and a new colony starts.
+    let ended: RunRecord | null = null;
+    if (loaded && loaded.run !== RUN_VERSION) {
+      ended = recordRun(loaded.world, 'update');
+      backupStored(loaded.from);
+      loaded = null;
+    }
     // No save yet: the new planet's terrain is made in the background while the art loads.
     const [assets, sounds, terrain] = await Promise.all([Assets.load(), Sounds.load(CONFIG.masterVolume), loaded ? null : newTerrain()]);
     // All the art in one picture: faster to draw and lighter on memory.
     assets.packAtlas();
-    return new Game(canvas, assets, sounds, onHud, loaded, terrain);
+    const game = new Game(canvas, assets, sounds, onHud, loaded, terrain);
+    if (ended) {
+      game.justEnded = ended;
+      game.openRunLog();
+    }
+    return game;
   }
 
   private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void, loaded: Loaded, terrain: PlanetTerrain | null) {
@@ -828,9 +845,14 @@ export class Game {
         statusLeft: Math.ceil(s.statusLeft),
         buildLeft: Math.ceil(s.buildLeft),
         output: list(outputOf(w, s)),
+        terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
         upgrade: up ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 })) } : null,
       },
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
+      placeTerrain:
+        hover && this.placing && defOf(this.placing).terrain
+          ? { name: defOf(this.placing).name, notes: terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
+          : null,
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),
       lab: this.labHud(price),

@@ -6,14 +6,14 @@
       "frames": 8,
       "fps": 0
     },
-    "terrain.dust": {
-      "file": "terrain/dust.png"
-    },
     "terrain.riverbed": {
       "file": "terrain/riverbed.png"
     },
-    "terrain.lake": {
-      "file": "terrain/lake.png"
+    "terrain.river": {
+      "file": "terrain/river.png"
+    },
+    "terrain.dryLake": {
+      "file": "terrain/dry-lake.png"
     },
     "terrain.mountain": {
       "file": "terrain/mountain.png"

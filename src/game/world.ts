@@ -7,7 +7,7 @@ import {
 import { coldAt, toPoleAt } from './cold';
 import { MAP_H, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { START_PHASE, daylight, daylightColumns } from './sun';
-import { isObstacle, makeTerrain, type PlanetTerrain } from './terrain';
+import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
 export interface Building {
   type: BuildingType;
@@ -78,6 +78,10 @@ export interface World {
   poles: Uint8Array;
   /** Makes this planet's cold its own (see cold.ts). */
   coldSeed: number;
+  /** Every tile's height level (see LEVEL in terrain.ts), for the whole planet: GLOBE_H rows, north pole first. */
+  planetHeight: Uint8Array;
+  /** The map's rows of planetHeight (same index as tiles; the same numbers, not a copy). */
+  height: Uint8Array;
   /** 1 where a tile is covered in slime (same index as tiles). */
   slime: Uint8Array;
   /** How long each slime tile has been in sunlight, 0 -> 255 (it darkens; recovers at night). Not saved. */
@@ -127,6 +131,11 @@ export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type]
  * A new colony. `planet`: the surface, if it's already made (e.g. in the background by
  * jobs.ts); otherwise one is made now.
  */
+/** The map's rows of the planet's heights (the same numbers, not a copy). */
+export function mapHeight(planetHeight: Uint8Array): Uint8Array {
+  return planetHeight.subarray(POLE_ROWS * MAP_W, (POLE_ROWS + MAP_H) * MAP_W);
+}
+
 export function createWorld(planet?: PlanetTerrain): World {
   const size = MAP_W * MAP_H;
   const surface = planet ?? makeTerrain();
@@ -139,6 +148,8 @@ export function createWorld(planet?: PlanetTerrain): World {
     terrain: surface.map,
     poles: surface.poles,
     coldSeed: surface.coldSeed,
+    planetHeight: surface.height,
+    height: mapHeight(surface.height),
     slime: new Uint8Array(size),
     slimeSun: new Uint8Array(size),
     slimeFrom: new Uint8Array(size),
@@ -232,7 +243,48 @@ export function outputOf(w: World, b: Building): Amounts {
   let k = CONFIG.outputGrowth ** (b.tier - 1) * (1 + chipBonus(w, b.type, 'yield'));
   // Solar power: full in daylight, fading through dusk, nothing at night.
   if (def.needsSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
+  k *= terrainEffect(w, b.type, b.tx, b.ty).factor;
   return scale(def.produces, k);
+}
+
+/**
+ * How the ground at (tx, ty) changes what a building of this type makes there (see
+ * BuildingDef.terrain): a multiplier (1 = no change), and why, in words for the panels.
+ */
+export function terrainEffect(w: World, type: BuildingType, tx: number, ty: number): { factor: number; notes: string[] } {
+  const def = defOf(type);
+  const t = def.terrain;
+  const notes: string[] = [];
+  if (!t) return { factor: 1, notes };
+  // What's around it: the ring of tiles touching its sides and corners.
+  let mountains = 0;
+  let water = false;
+  for (let dy = -1; dy <= def.tilesHigh; dy++)
+    for (let dx = -1; dx <= def.tilesWide; dx++) {
+      if (dx >= 0 && dx < def.tilesWide && dy >= 0 && dy < def.tilesHigh) continue;
+      const i = tileIndex(tx + dx, ty + dy);
+      if (i < 0) continue;
+      if (isMountain(w.terrain[i])) mountains++;
+      if (isWater(w.terrain[i])) water = true;
+    }
+  const pct = (share: number) => `${share > 0 ? '+' : '−'}${Math.round(Math.abs(share) * 100)}%`;
+  let factor = 1;
+  if (t.perMountain && mountains) {
+    const n = Math.min(mountains, t.maxMountains ?? Infinity);
+    factor += n * t.perMountain;
+    notes.push(`${pct(n * t.perMountain)}: ${n} mountain tile${n === 1 ? '' : 's'} next to it`);
+  }
+  const i = tileIndex(tx, ty);
+  const steps = i < 0 ? 0 : w.height[i] - LEVEL.land;
+  if (t.perStepUp && steps > 0) {
+    factor += steps * t.perStepUp;
+    notes.push(`${pct(steps * t.perStepUp)}: ${steps} height step${steps === 1 ? '' : 's'} above the lowest land`);
+  }
+  if (t.nextToWater && water) {
+    factor += t.nextToWater;
+    notes.push(`${pct(t.nextToWater)}: next to water`);
+  }
+  return { factor: Math.max(0.1, factor), notes };
 }
 
 /** Most hit points this building can have (its type's durability chips add more). */
@@ -383,10 +435,8 @@ function updateSlime(w: World, dt: number) {
   }
   for (const v of w.vents) {
     v.growIn -= dt;
-    while (v.growIn <= 0) {
-      grow(w, v);
-      v.growIn += cfg.secondsPerTile;
-    }
+    // (Each move takes longer uphill, less downhill.)
+    while (v.growIn <= 0) v.growIn += cfg.secondsPerTile * grow(w, v);
   }
   for (const b of [...w.buildings]) {
     if (b.status === 'ok') {
@@ -445,25 +495,48 @@ function addVent(w: World) {
   }
 }
 
-/** Spreads a vent's patch onto one empty tile next to it (a few random tries; a boxed-in patch just waits). */
-function grow(w: World, v: Vent) {
-  for (let tries = 0; tries < 12; tries++) {
-    const from = tileOf(v.patch[Math.floor(Math.random() * v.patch.length)]);
+/**
+ * How long a move takes for slime, compared with one across flat ground (1): quicker downhill,
+ * much slower for each height step uphill.
+ */
+function slimeMoveCost(w: World, from: number, to: number): number {
+  const cfg = CONFIG.slime;
+  const up = w.height[to] - w.height[from];
+  return up < 0 ? cfg.downhillCost : 1 + up * cfg.uphillCost;
+}
+
+/**
+ * Spreads a vent's patch onto one empty tile next to it, and says how long that move takes
+ * (see slimeMoveCost). It looks at a few possible moves and prefers the easiest (downhill).
+ * A boxed-in patch just waits (as long as a move on flat ground).
+ */
+function grow(w: World, v: Vent): number {
+  const moves: { from: { tx: number; ty: number }; to: { tx: number; ty: number }; i: number; cost: number }[] = [];
+  for (let tries = 0; tries < 12 && moves.length < 4; tries++) {
+    const fi = v.patch[Math.floor(Math.random() * v.patch.length)];
+    const from = tileOf(fi);
     const next = neighbours(from.tx, from.ty);
     const to = next[Math.floor(Math.random() * next.length)];
     const i = tileIndex(to.tx, to.ty);
     if (w.slime[i] || w.tiles[i] || isObstacle(w.terrain[i])) continue;
     // Sunlight stops it spreading.
     if (w.cache.light[wrapX(to.tx)] > 0.5) continue;
-    w.slime[i] = 1;
-    // Remember the way back to the tile it grew from (for how its strands are drawn).
-    const dx = deltaX(to.tx, from.tx);
-    const dy = from.ty - to.ty;
-    w.slimeFrom[i] = dy < 0 ? SLIME_FROM.north : dx > 0 ? SLIME_FROM.east : dy > 0 ? SLIME_FROM.south : SLIME_FROM.west;
-    touch(w, i);
-    v.patch.push(i);
-    return;
+    moves.push({ from, to, i, cost: slimeMoveCost(w, fi, i) });
   }
+  if (!moves.length) return 1;
+  // Picked at random, but easier moves much more often.
+  const weight = (c: number) => 1 / (c * c);
+  let pick = Math.random() * moves.reduce((sum, m) => sum + weight(m.cost), 0);
+  const move = moves.find((m) => (pick -= weight(m.cost)) <= 0) ?? moves[moves.length - 1];
+  const { from, to, i } = move;
+  w.slime[i] = 1;
+  // Remember the way back to the tile it grew from (for how its strands are drawn).
+  const dx = deltaX(to.tx, from.tx);
+  const dy = from.ty - to.ty;
+  w.slimeFrom[i] = dy < 0 ? SLIME_FROM.north : dx > 0 ? SLIME_FROM.east : dy > 0 ? SLIME_FROM.south : SLIME_FROM.west;
+  touch(w, i);
+  v.patch.push(i);
+  return move.cost;
 }
 
 /** Directions in World.slimeFrom: which neighbour a slime tile grew from. */

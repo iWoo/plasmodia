@@ -16,6 +16,9 @@ const COLUMNS: { label: string; title: string; value: (r: RunRecord) => number; 
   { label: 'Chips', title: 'Chips the lab made', value: (r) => r.chips, text: (v) => String(v) },
 ]
 
+/** How a run ended, as shown in the table. */
+const HOW: Record<RunRecord['how'], string> = { overrun: 'Overrun', ended: 'Ended', update: 'New version' }
+
 export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null }) {
   const best = COLUMNS.map((c) => Math.max(0, ...log.runs.map(c.value)))
   const ended = log.justEnded
@@ -30,7 +33,9 @@ export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null })
         <div className={ended.how === 'overrun' ? 'problem' : 'dim'}>
           {ended.how === 'overrun'
             ? 'Your colony was overrun: slime destroyed every building. The run is recorded below.'
-            : 'Run ended and recorded below.'}{' '}
+            : ended.how === 'update'
+              ? 'This new version of the game makes a different kind of planet, so your colony ended as a run (recorded below).'
+              : 'Run ended and recorded below.'}{' '}
           A new colony is ready; the old game is kept as a backup.
         </div>
       )}
@@ -54,7 +59,7 @@ export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null })
                   <td className="ended">
                     <span className="dim">{r.version}</span> · {date(r.endedAt)}
                   </td>
-                  <td className={r.how === 'overrun' ? 'overrun' : 'dim'}>{r.how === 'overrun' ? 'Overrun' : 'Ended'}</td>
+                  <td className={r.how === 'overrun' ? 'overrun' : 'dim'}>{HOW[r.how] ?? 'Ended'}</td>
                   {COLUMNS.map((c, i) => {
                     const v = c.value(r)
                     const isBest = best[i] > 0 && v === best[i]

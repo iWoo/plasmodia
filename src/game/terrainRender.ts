@@ -1,4 +1,4 @@
-// Draws the planet's surface (ground, dust, riverbeds, lakes, mountains), and close up the
+// Draws the planet's surface (height levels of land, water and mountain; ice, rivers, riverbeds), and close up the
 // things that rarely change on it too: buildings and slime. How the terrain pieces join up
 // is in terrainPixels.ts.
 //
@@ -49,7 +49,7 @@ interface Chunk {
 /** The art at every size (made again only if the art changes). */
 let art: { key: Frame[]; full: TerrainArt; sizes: ArtSizes } | null = null;
 /** Pictures of the current map (null until the background job sends them). */
-let map: { terrain: Uint8Array; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null; planet: Pixels | null } | null = null;
+let map: { terrain: Uint8Array; height: Uint8Array; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null; planet: Pixels | null } | null = null;
 const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
 let frameNo = 0;
@@ -98,7 +98,7 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
       const key = `${real},${cy},${p}`;
       let chunk = chunks.get(key);
       if ((!chunk || chunk.dirty) && timeLeft()) {
-        chunk = makeChunk(m.terrain, real, cy, p, paint, chunk);
+        chunk = makeChunk(m.terrain, m.height, real, cy, p, paint, chunk);
         chunks.set(key, chunk);
         made++;
       }
@@ -180,8 +180,10 @@ function prepareArt(assets: Assets) {
   const ts = CONFIG.map.tileSize;
   const groundFrames = assets.get('terrain.ground').frames;
   const sheets = LAYERS.map((l) => assets.get(l.sprite).frames[0]);
+  const mountain = assets.get('terrain.mountain').frames[0];
+  const snow = assets.get('terrain.snow').frames[0];
   const craters = assets.get('terrain.craters').frames[0];
-  const key = [...groundFrames, ...sheets, craters];
+  const key = [...groundFrames, ...sheets, mountain, snow, craters];
   if (art && art.key.length === key.length && art.key.every((f, i) => f === key[i])) return;
 
   // All the ground variations side by side.
@@ -193,14 +195,9 @@ function prepareArt(assets: Assets) {
   const full: TerrainArt = {
     ground: pixelsOf(sctx.getImageData(0, 0, strip.width, strip.height)),
     groundCount: groundFrames.length,
-    layers: sheets.map((f) => {
-      const c = document.createElement('canvas');
-      c.width = ts * 4;
-      c.height = ts * 3;
-      const ctx = c.getContext('2d')!;
-      ctx.drawImage(f.image, f.sx, f.sy, c.width, c.height, 0, 0, c.width, c.height);
-      return pixelsOf(ctx.getImageData(0, 0, c.width, c.height));
-    }),
+    mountain: sheetPixels(mountain),
+    snow: sheetPixels(snow),
+    layers: sheets.map(sheetPixels),
     craters: framePixels(craters),
   };
   art = { key, full, sizes: artSizes(full, ts) };
@@ -208,6 +205,17 @@ function prepareArt(assets: Assets) {
   map = null;
   chunks.clear();
   pixelsKept = 0;
+}
+
+/** A terrain sheet's pixels (4 x 3 tiles). */
+function sheetPixels(f: Frame): Pixels {
+  const ts = CONFIG.map.tileSize;
+  const c = document.createElement('canvas');
+  c.width = ts * 4;
+  c.height = ts * 3;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(f.image, f.sx, f.sy, c.width, c.height, 0, 0, c.width, c.height);
+  return pixelsOf(ctx.getImageData(0, 0, c.width, c.height));
 }
 
 const pixelsOf = (img: ImageData): Pixels => ({ data: img.data, w: img.width, h: img.height });
@@ -223,11 +231,11 @@ function framePixels(f: Frame): Pixels {
 /** A new map: asks the background worker for the whole-map pictures, and forgets the old chunks. */
 function prepareMap(w: World) {
   const terrain = w.terrain;
-  const m: NonNullable<typeof map> = { terrain, whole4: null, whole2: null, whole1: null, planet: null };
+  const m: NonNullable<typeof map> = { terrain, height: w.height, whole4: null, whole2: null, whole1: null, planet: null };
   map = m;
   chunks.clear();
   pixelsKept = 0;
-  void wholeMapJob(art!.full, terrain, w.poles).then((pics) => {
+  void wholeMapJob(art!.full, terrain, w.poles, w.planetHeight).then((pics) => {
     // (Another map may have appeared while it was being made.)
     if (map !== m) return;
     m.whole4 = toCanvasSprite(pics.four).sprite;
@@ -238,8 +246,8 @@ function prepareMap(w: World) {
 }
 
 /** Makes a chunk's picture: terrain first, then the buildings and slime on it. Reuses the old chunk's canvas if there is one. */
-function makeChunk(terrain: Uint8Array, cx: number, cy: number, p: number, paint: PaintObjects, old?: Chunk): Chunk {
-  const px = compose(art!.sizes, terrain, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
+function makeChunk(terrain: Uint8Array, height: Uint8Array, cx: number, cy: number, p: number, paint: PaintObjects, old?: Chunk): Chunk {
+  const px = compose(art!.sizes, terrain, height, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
   let chunk = old;
   if (!chunk) {
     const made = toCanvasSprite(px);

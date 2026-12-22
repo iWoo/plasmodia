@@ -129,6 +129,13 @@ export default function App() {
         <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>
       )}
 
+      {/* While placing a mine or water generator: how the ground under the mouse changes what it would make. */}
+      {hud?.placeTerrain && !hud.hoverSlime && (
+        <div className="panel tip">
+          {hud.placeTerrain.name} here: {hud.placeTerrain.notes.length ? hud.placeTerrain.notes.join('; ') : 'no bonus from the ground'}
+        </div>
+      )}
+
       {/* Top left: the FPS meter (if switched on) and the selected building */}
       <div className="top-left">
       {showFps && <FpsMeter game={game.current} cap={frameCap} />}
@@ -153,6 +160,7 @@ export default function App() {
               ? sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')
               : 'nothing (switched off)'}
           </div>}
+          {sel.terrain.map((t) => <div key={t} className="dim">{t}</div>)}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>
               <div className="dim">

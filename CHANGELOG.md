@@ -5,6 +5,12 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **A new kind of planet:** the ground now rises and falls in steps, like a contour model: deep and shallow water, five steps of land, and mountains climbing to snowy tops. Each step casts a soft shadow on the one below.
+- **Rivers:** rivers run downhill from the mountains into lakes. Ones that never reach a lake have dried up, leaving a dry riverbed that ends in a pale dry lake. Rivers can't be built on or crossed by slime. (Dust patches are gone.)
+- **Slime follows the slope:** it spreads much more slowly uphill and faster downhill, and prefers the easy way down.
+- **Where you build matters:** Mines make more next to mountains (+15% per mountain tile, up to +60%). Water Generators make more next to water (+40%) and less the higher they stand. The bonus shows while placing and in the building's panel.
+- **Your old colony:** this version needs a new planet, so a colony from an earlier version ends as a run (it's in the run log, marked "New version", and kept as a backup) and a new colony starts.
+
 ## v31 (2026-12-22)
 
 - **Day and night:** the sun goes round the planet every 5 minutes. The night side is dark purple, with a soft dusk band between.

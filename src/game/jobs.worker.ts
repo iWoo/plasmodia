@@ -26,10 +26,10 @@ me.onmessage = (e) => {
 function run(job: Job): [JobResult, Transferable[]] {
   if (job.kind === 'terrain') {
     const terrain = makeTerrain();
-    return [{ kind: 'terrain', terrain }, [terrain.map.buffer, terrain.poles.buffer]];
+    return [{ kind: 'terrain', terrain }, [terrain.map.buffer, terrain.poles.buffer, terrain.height.buffer]];
   }
   if (job.kind === 'wholeMap') {
-    const pics = wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles);
+    const pics = wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height);
     return [{ kind: 'wholeMap', ...pics }, [pics.four.data.buffer, pics.two.data.buffer, pics.one.data.buffer, pics.globe.data.buffer]];
   }
   const dist = computeFlowField(job.cost, job.targets);

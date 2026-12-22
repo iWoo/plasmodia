@@ -5,7 +5,7 @@ import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG, type BuildingType } from './config';
 import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
-import { TERRAIN } from './terrain';
+import { isWater } from './terrain';
 import { drawGlobe } from './globeRender';
 import { drawNight } from './nightRender';
 import { CHUNK, OVERHANG, drawTerrain, markChanged, planetPixels } from './terrainRender';
@@ -226,7 +226,7 @@ function openWater(terrain: Uint8Array): Uint8Array {
   for (let ty = 1; ty < MAP_H - 1; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       let all = true;
-      for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1 && all; dx++) all = terrain[tileIndex(tx + dx, ty + dy)] === TERRAIN.lake;
+      for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1 && all; dx++) all = isWater(terrain[tileIndex(tx + dx, ty + dy)]);
       if (all) open[ty * MAP_W + tx] = 1;
     }
   openWaters.set(terrain, open);

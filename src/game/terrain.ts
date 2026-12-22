@@ -1,9 +1,13 @@
-// Makes the planet's surface: mountains and lakes (obstacles), plus dust patches and
-// dry riverbeds (just looks; they can be built on). Rules only, no drawing.
+// Makes the planet's surface. Rules only, no drawing.
+//
+// Every tile has a height level, like a paper contour model (see LEVEL): 5 depths of water,
+// 5 steps of land and 5 steps of mountain. What a tile is (lake, mountain, snow...) comes from
+// its height, and rivers run downhill: into a lake (a river), or into a hollow where they dry
+// up (a dry riverbed ending in a dry lake).
 
 import { toPoleAt, icyPatch } from './cold';
 import { CONFIG } from './config';
-import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, distance, tileIndex, wrapX } from './grid';
+import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, distance, wrapX } from './grid';
 
 /** What each map tile is. Saved as one number per tile, so never change these numbers. */
 export const TERRAIN = {
@@ -16,13 +20,29 @@ export const TERRAIN = {
   ice: 5,
   /** Snow on the highest mountain tops (a mountain: can't be built on or crossed). */
   snow: 6,
+  /** Running water, from the high ground down into a lake (can't be built on or crossed). */
+  river: 7,
+  /** A dried-up lake at the end of a dry riverbed: a pale salt flat (just looks; can be built on). */
+  dryLake: 8,
 } as const;
+
+/**
+ * Height levels (one per tile): 0-4 water (0 the deepest), 5-9 land, 10-14 mountain.
+ * Snow is the top mountain level (one level lower in the cold, near the poles).
+ */
+export const LEVEL = { land: 5, mountain: 10, top: 14, steps: 5 } as const;
+export type Band = 'water' | 'land' | 'mountain';
+export function bandOf(level: number): Band {
+  return level < LEVEL.land ? 'water' : level < LEVEL.mountain ? 'land' : 'mountain';
+}
 export type TerrainKind = keyof typeof TERRAIN;
 
-/** Mountains and lakes: nothing can be built on them, and slime can't spread onto them. */
+/** Mountains, lakes and rivers: nothing can be built on them, and slime can't spread onto them. */
 export function isObstacle(t: number) {
-  return t === TERRAIN.mountain || t === TERRAIN.lake || t === TERRAIN.snow;
+  return t === TERRAIN.mountain || t === TERRAIN.lake || t === TERRAIN.snow || t === TERRAIN.river;
 }
+export const isWater = (t: number) => t === TERRAIN.lake || t === TERRAIN.river;
+export const isMountain = (t: number) => t === TERRAIN.mountain || t === TERRAIN.snow;
 
 /**
  * A planet's surface: `map` = the map (MAP_W x MAP_H), `poles` = the polar regions beyond its
@@ -31,101 +51,183 @@ export function isObstacle(t: number) {
 export interface PlanetTerrain {
   map: Uint8Array;
   poles: Uint8Array;
+  /** Every tile's height level (see LEVEL), for the whole planet: GLOBE_H rows, north pole first. */
+  height: Uint8Array;
   /** Makes this planet's cold (frost, tendrils, ice: see cold.ts) its own. */
   coldSeed: number;
 }
 
 /**
  * A new random surface for the whole planet, with the start area (the middle) kept clear.
- * The polar regions come from the same random fields as the map, so mountains, lakes and
- * dust carry on past the map's edges.
+ * The polar regions come from the same height as the map, so it all looks like one planet.
  */
 export function makeTerrain(): PlanetTerrain {
   const cfg = CONFIG.terrain;
-  const t = new Uint8Array(MAP_W * MAP_H);
+  const all = MAP_W * GLOBE_H;
+  const off = POLE_ROWS * MAP_W; // where the map's rows start in the planet's
+  const mapRows = <T extends Uint8Array | Float32Array>(a: T) => a.subarray(off, off + MAP_W * MAP_H) as T;
 
-  // Smooth random "height" fields, for the whole planet. Higher than some level = mountain, etc.
-  const planetMountains = noiseField(cfg.featureSize, GLOBE_H);
-  const planetLakes = noiseField(cfg.featureSize * 0.8, GLOBE_H);
-  const planetDust = noiseField(cfg.featureSize * 0.6, GLOBE_H);
-  // The map's own rows (the same numbers, not a copy).
-  const rows = (f: Float32Array) => f.subarray(POLE_ROWS * MAP_W, (POLE_ROWS + MAP_H) * MAP_W);
-  const mountains = rows(planetMountains);
-  const lakes = rows(planetLakes);
-  const dust = rows(planetDust);
-
-  // Keep the start area clear: push the fields down near the middle.
-  const clear = (i: number) => {
+  // The ground's height: rolling hills, with bowls pressed in here and there (where lakes collect).
+  const hills = noiseField(cfg.featureSize, GLOBE_H);
+  const bowls = noiseField(cfg.featureSize * 0.8, GLOBE_H);
+  const bowlLevel = cutoff(bowls, 0.75);
+  const elev = new Float32Array(all);
+  for (let i = 0; i < all; i++) elev[i] = hills[i] - Math.max(0, bowls[i] - bowlLevel) * cfg.basinDepth;
+  // The start area: smoothed toward middling land, so it's open and buildable.
+  const mapElev = mapRows(elev);
+  const middle = cutoff(mapElev, 0.5);
+  for (let i = 0; i < mapElev.length; i++) {
     const d = distance(i % MAP_W, Math.floor(i / MAP_W), START_TILE.tx, START_TILE.ty);
-    return d < cfg.clearRadius ? 10 : d < cfg.clearRadius * 2 ? (1 - (d - cfg.clearRadius) / cfg.clearRadius) * 0.6 : 0;
-  };
-  for (let i = 0; i < t.length; i++) {
-    const c = clear(i);
-    mountains[i] -= c;
-    lakes[i] -= c;
+    const c = d < cfg.clearRadius ? 1 : d < cfg.clearRadius * 2 ? 1 - (d - cfg.clearRadius) / cfg.clearRadius : 0;
+    mapElev[i] += (middle - mapElev[i]) * c;
   }
 
-  // Mountains: the highest share of tiles.
-  const all = [...t.keys()];
-  const peaks = topShare(all, mountains, cfg.mountainShare);
-  for (const i of peaks) t[i] = TERRAIN.mountain;
-  // Lakes sit in the low ground, away from the mountains.
-  const lowLevel = cutoff(mountains, 0.55);
-  const lowland = all.filter((i) => t[i] === TERRAIN.ground && mountains[i] < lowLevel);
-  const pools = topShare(lowland, lakes, cfg.lakeShare, all.length);
-  for (const i of pools) t[i] = TERRAIN.lake;
-  // Dust patches on what's left.
-  const open = all.filter((i) => t[i] === TERRAIN.ground);
-  const patches = topShare(open, dust, cfg.dustShare, all.length);
-  for (const i of patches) t[i] = TERRAIN.dust;
-
-  for (let n = 0; n < cfg.riverbeds; n++) carveRiverbed(t);
-
-  // The polar regions: the same levels as on the map, so it all looks like one planet.
-  const lowest = (picked: number[], f: Float32Array) => picked.reduce((m, i) => Math.min(m, f[i]), Infinity);
-  const mountainLevel = lowest(peaks, mountains);
-  const lakeLevel = lowest(pools, lakes);
-  const dustLevel = lowest(patches, dust);
-  const poles = new Uint8Array(MAP_W * POLE_ROWS * 2);
-  for (let p = 0; p < poles.length; p++) {
-    // North rows are the planet's first rows; south rows come after the map.
-    const i = p < MAP_W * POLE_ROWS ? p : p + MAP_W * MAP_H;
-    if (planetMountains[i] >= mountainLevel) poles[p] = TERRAIN.mountain;
-    else if (planetMountains[i] < lowLevel && planetLakes[i] >= lakeLevel) poles[p] = TERRAIN.lake;
-    else if (planetDust[i] >= dustLevel) poles[p] = TERRAIN.dust;
+  // Height levels: water below the water line, mountains above the peak line, land between,
+  // each cut into 5 even steps. (Lines set so the map has its share of lakes and mountains.)
+  const waterLine = cutoff(mapElev, cfg.lakeShare);
+  const peakLine = cutoff(mapElev, 1 - cfg.mountainShare);
+  const summit = cutoff(mapElev, 0.998);
+  const landStep = (peakLine - waterLine) / LEVEL.steps;
+  const peakStep = (summit - peakLine) / LEVEL.steps;
+  const height = new Uint8Array(all);
+  for (let i = 0; i < all; i++) {
+    const e = elev[i];
+    height[i] =
+      e < waterLine ? 0
+      : e < peakLine ? LEVEL.land + Math.min(LEVEL.steps - 1, Math.floor((e - waterLine) / landStep))
+      : LEVEL.mountain + Math.min(LEVEL.steps - 1, Math.floor((e - peakLine) / peakStep));
   }
+  // Water gets deeper one step per tile from the shore (so lakes are deepest in the middle).
+  const shore = stepsFrom(height, (h) => h >= LEVEL.land);
+  for (let i = 0; i < all; i++) if (height[i] < LEVEL.land) height[i] = LEVEL.land - Math.min(LEVEL.steps, shore[i]);
 
-  // The cold: icy patches where it reaches (a few inside the map near its top and bottom),
-  // and snow on the highest mountain tops, anywhere.
+  // What each tile is, from its height. Snow on the top step (a step lower where it's cold).
   const coldSeed = Math.floor(Math.random() * 1000);
-  const planet = planetRows(t, poles);
-  const tops = [...planetMountains.keys()].filter((i) => planet[i] === TERRAIN.mountain);
-  const snowLevel = tops.length ? cutoff(Float32Array.from(tops, (i) => planetMountains[i]), 0.985) : Infinity;
-  const kind = (x: number, y: number) => (y < 0 || y >= GLOBE_H ? TERRAIN.mountain : planet[y * MAP_W + wrapX(x)]);
-  const changed = planet.slice();
+  const kinds = new Uint8Array(all);
+  for (let i = 0; i < all; i++) {
+    const h = height[i];
+    const x = i % MAP_W;
+    const y = (i - x) / MAP_W;
+    const snowAt = LEVEL.top - (toPoleAt(x, y, coldSeed) > cfg.coldSnowAt ? 1 : 0);
+    kinds[i] = h < LEVEL.land ? TERRAIN.lake : h < LEVEL.mountain ? TERRAIN.ground : h >= snowAt ? TERRAIN.snow : TERRAIN.mountain;
+  }
+
+  // Rivers and dry riverbeds, on the map (they run downhill).
+  const map = mapRows(kinds);
+  for (let n = 0; n < cfg.rivers; n++) traceRiver(map, mapRows(height), mapElev);
+
+  // Icy ground where the polar cold reaches (a few patches inside the map, near its top and bottom).
   for (let y = 0; y < GLOBE_H; y++)
     for (let x = 0; x < MAP_W; x++) {
       const i = y * MAP_W + x;
-      const k = planet[i];
-      if (k === TERRAIN.mountain && planetMountains[i] >= snowLevel) {
-        // Only in the middle of a mountain mass (mountain all round).
-        let inner = true;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) inner &&= isObstacle(kind(x + dx, y + dy)) && kind(x + dx, y + dy) !== TERRAIN.lake;
-        if (inner) changed[i] = TERRAIN.snow;
-        continue;
-      }
-      if (k !== TERRAIN.ground && k !== TERRAIN.dust && k !== TERRAIN.riverbed) continue;
+      if (kinds[i] !== TERRAIN.ground) continue;
       const toPole = toPoleAt(x, y, coldSeed);
       if (toPole < -0.1) continue;
-      // Not in the start area.
       const my = y - POLE_ROWS;
       if (my >= 0 && my < MAP_H && distance(x, my, START_TILE.tx, START_TILE.ty) < cfg.clearRadius * 2) continue;
-      if (icyPatch(x, y, coldSeed, toPole) > 0.5) changed[i] = TERRAIN.ice;
+      if (icyPatch(x, y, coldSeed, toPole) > 0.5) kinds[i] = TERRAIN.ice;
     }
-  t.set(changed.subarray(MAP_W * POLE_ROWS, MAP_W * (POLE_ROWS + MAP_H)));
-  poles.set(changed.subarray(0, MAP_W * POLE_ROWS), 0);
-  poles.set(changed.subarray(MAP_W * (POLE_ROWS + MAP_H)), MAP_W * POLE_ROWS);
-  return { map: t, poles, coldSeed };
+
+  const poles = new Uint8Array(MAP_W * POLE_ROWS * 2);
+  poles.set(kinds.subarray(0, off), 0);
+  poles.set(kinds.subarray(off + MAP_W * MAP_H), off);
+  return { map: map.slice(), poles, height, coldSeed };
+}
+
+/** For every tile, how many steps (4 directions, wrapping left-right) to the nearest tile where `from` is true (0 there). */
+function stepsFrom(height: Uint8Array, from: (h: number) => boolean): Uint16Array {
+  const rows = height.length / MAP_W;
+  const dist = new Uint16Array(height.length).fill(65535);
+  let edge: number[] = [];
+  height.forEach((h, i) => {
+    if (from(h)) {
+      dist[i] = 0;
+      edge.push(i);
+    }
+  });
+  for (let step = 1; edge.length; step++) {
+    const next: number[] = [];
+    for (const i of edge) {
+      const x = i % MAP_W;
+      const y = (i - x) / MAP_W;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (y + dy < 0 || y + dy >= rows) continue;
+        const j = (y + dy) * MAP_W + wrapX(x + dx);
+        if (dist[j] === 65535) {
+          dist[j] = step;
+          next.push(j);
+        }
+      }
+    }
+    edge = next;
+  }
+  return dist;
+}
+
+/**
+ * One river, from high ground next to the mountains, always taking the lowest way down.
+ * If it reaches a lake or another river, it's a river. If it gets stuck in a hollow, it
+ * has dried up: a dry riverbed, ending in a small dry lake.
+ */
+function traceRiver(kind: Uint8Array, height: Uint8Array, elev: Float32Array) {
+  const cfg = CONFIG.terrain;
+  const at = (x: number, y: number) => (y < 0 || y >= MAP_H ? -1 : y * MAP_W + wrapX(x));
+  const nearStart = (i: number) => distance(i % MAP_W, Math.floor(i / MAP_W), START_TILE.tx, START_TILE.ty) < cfg.clearRadius * 1.5;
+  const sides = (i: number) => {
+    const x = i % MAP_W;
+    const y = (i - x) / MAP_W;
+    return [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)].filter((j) => j >= 0);
+  };
+  // Where it starts: high land at the foot of a mountain.
+  let source = -1;
+  for (let tries = 0; tries < 500 && source < 0; tries++) {
+    const i = Math.floor(Math.random() * kind.length);
+    if (kind[i] !== TERRAIN.ground || height[i] < LEVEL.mountain - 2 || nearStart(i)) continue;
+    if (sides(i).some((j) => isMountain(kind[j]))) source = i;
+  }
+  if (source < 0) return;
+
+  const path = [source];
+  const visited = new Set(path);
+  let wet = false;
+  while (path.length < cfg.riverLength) {
+    const here = path[path.length - 1];
+    const next = sides(here);
+    if (next.some((j) => isWater(kind[j]) && j !== path[path.length - 2])) {
+      wet = true;
+      break;
+    }
+    // The lowest way on (a little randomness, so it wanders across flat ground).
+    let best = -1;
+    let bestElev = Infinity;
+    for (const j of next) {
+      if (visited.has(j) || isObstacle(kind[j]) || nearStart(j)) continue;
+      const e = elev[j] + Math.random() * cfg.riverWander;
+      if (e < bestElev) [best, bestElev] = [j, e];
+    }
+    // Nowhere lower to go: a hollow.
+    if (best < 0 || bestElev > elev[here] + cfg.riverWander) break;
+    path.push(best);
+    visited.add(best);
+  }
+  if (!wet && path.length < cfg.riverbedMin) return;
+  for (const i of path) kind[i] = wet ? TERRAIN.river : TERRAIN.riverbed;
+  if (wet) return;
+
+  // The dry lake: the lowest ground around where it ended, a few tiles of it.
+  const size = cfg.dryLakeSize[0] + Math.floor(Math.random() * (cfg.dryLakeSize[1] - cfg.dryLakeSize[0] + 1));
+  const lake = [path[path.length - 1]];
+  const seen = new Set(lake);
+  while (lake.length < size) {
+    let best = -1;
+    for (const i of lake)
+      for (const j of sides(i))
+        if (!seen.has(j) && (kind[j] === TERRAIN.ground || kind[j] === TERRAIN.riverbed) && !nearStart(j) && (best < 0 || elev[j] < elev[best])) best = j;
+    if (best < 0) break;
+    seen.add(best);
+    lake.push(best);
+  }
+  for (const i of lake) kind[i] = TERRAIN.dryLake;
 }
 
 /**
@@ -152,81 +254,10 @@ export function planetRows(map: Uint8Array, poles: Uint8Array): Uint8Array {
   return out;
 }
 
-/** The `share` (of `outOf` tiles) of `among` with the highest field values. */
-function topShare(among: number[], field: Float32Array, share: number, outOf = among.length): number[] {
-  const count = Math.min(among.length, Math.round(share * outOf));
-  return [...among].sort((a, b) => field[b] - field[a]).slice(0, count);
-}
-
 /** The field value that this fraction of tiles is below. */
 function cutoff(field: Float32Array, fraction: number): number {
   const sorted = Float32Array.from(field).sort();
   return sorted[Math.floor(fraction * (sorted.length - 1))];
-}
-
-/**
- * A dry riverbed: starts beside a mountain and wanders off, turning gently, until it
- * reaches a lake, another riverbed, the map edge, or its length.
- */
-function carveRiverbed(t: Uint8Array) {
-  const cfg = CONFIG.terrain;
-  const at = (x: number, y: number) => {
-    const i = tileIndex(x, y);
-    return i < 0 ? -1 : t[i];
-  };
-
-  // Start on open ground next to a mountain (where water would have run off).
-  let x = 0;
-  let y = 0;
-  let found = false;
-  for (let tries = 0; tries < 500 && !found; tries++) {
-    x = Math.floor(Math.random() * MAP_W);
-    y = Math.floor(Math.random() * MAP_H);
-    const open = at(x, y) === TERRAIN.ground || at(x, y) === TERRAIN.dust;
-    found = open && [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)].includes(TERRAIN.mountain);
-  }
-  if (!found) return;
-
-  const length = cfg.riverbedLength[0] + Math.random() * (cfg.riverbedLength[1] - cfg.riverbedLength[0]);
-  let angle = Math.random() * Math.PI * 2;
-  let fx = x + 0.5;
-  let fy = y + 0.5;
-  for (let step = 0; step < length; step++) {
-    t[tileIndex(x, y)] = TERRAIN.riverbed;
-    angle += (Math.random() - 0.5) * 0.7;
-    // Move one tile at a time, sideways or up/down (never diagonally), so the bed stays joined up.
-    let nx = x;
-    let ny = y;
-    for (let turn = 0; turn < 8; turn++) {
-      fx += Math.cos(angle) * 0.7;
-      fy += Math.sin(angle) * 0.7;
-      const tx = Math.floor(fx);
-      const ty = Math.floor(fy);
-      if (tx !== x && ty !== y) {
-        // It wants to go diagonally: take the side step first.
-        if (Math.abs(fx - (x + 0.5)) > Math.abs(fy - (y + 0.5))) nx = tx;
-        else ny = ty;
-      } else {
-        nx = tx;
-        ny = ty;
-      }
-      if (nx !== x || ny !== y) break;
-    }
-    const next = at(nx, ny);
-    if (next === -1 || next === TERRAIN.lake || next === TERRAIN.riverbed) return;
-    // Keep the start area clear and go around mountains.
-    if (next === TERRAIN.mountain || distance(nx, ny, START_TILE.tx, START_TILE.ty) < cfg.clearRadius) {
-      angle += Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1);
-      fx = x + 0.5;
-      fy = y + 0.5;
-      continue;
-    }
-    // (Across the seam, the bed carries on from the other side.)
-    const wrapped = wrapX(nx);
-    fx += wrapped - nx;
-    x = wrapped;
-    y = ny;
-  }
 }
 
 /**

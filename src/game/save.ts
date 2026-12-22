@@ -8,12 +8,18 @@
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, type BuildingType, type ChipKind } from './config';
-import { createWorld, defOf, rebuildCaches, type Building, type Chip, type World } from './world';
-import { TERRAIN, isObstacle, makeTerrain, mirroredPoles } from './terrain';
-import { MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
+import { createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type World } from './world';
+import { TERRAIN, isObstacle, makeTerrain } from './terrain';
+import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
 
 /** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
 const SAVE_VERSION = 1;
+/**
+ * Which run of the game saves belong to. Raised when a change needs a fresh planet (e.g. a new
+ * kind of terrain): an older save is then ended as a run (it goes in the run log) and a new one starts.
+ * Raised so far: 2 = terrain with heights.
+ */
+export const RUN_VERSION = 2;
 
 /** Where the camera was, so the game reopens looking at the same spot. */
 export interface View {
@@ -29,6 +35,8 @@ export interface View {
 /** What goes into storage. */
 interface SaveData {
   version: number;
+  /** See RUN_VERSION (older saves: 1). */
+  run?: number;
   /** When it was saved (milliseconds since 1970, as Date.now()). */
   savedAt: number;
   /** When the last backup was made. */
@@ -48,6 +56,8 @@ interface SaveData {
     terrain?: string;
     /** The polar regions beyond the map (older saves: made from the map's edges). */
     poles?: string;
+    /** Every tile's height level, whole planet (older saves don't have it: they get a new planet). */
+    height?: string;
     /** This planet's cold pattern (older saves: 0). */
     coldSeed?: number;
     /** The map's size in tiles when saved. Older saves didn't have it: their map was 255 x 255. */
@@ -72,6 +82,8 @@ export interface Loaded {
   view: View | null;
   savedAt: number;
   lastBackupAt: number;
+  /** Which run of the game it belongs to (see RUN_VERSION). */
+  run: number;
 }
 
 const key = (name: string) => `${GAME_ID}.${name}`;
@@ -101,6 +113,7 @@ function write(name: string, text: string): boolean {
 export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: number): string {
   const data: SaveData = {
     version: SAVE_VERSION,
+    run: RUN_VERSION,
     savedAt,
     lastBackupAt,
     view: { ...view, tileSize: CONFIG.map.tileSize },
@@ -113,6 +126,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       slimeFrom: [...w.slimeFrom.keys()].filter((i) => w.slimeFrom[i]).map((i) => i * 5 + w.slimeFrom[i]),
       terrain: packBytes(w.terrain),
       poles: packBytes(w.poles),
+      height: packBytes(w.planetHeight),
       coldSeed: w.coldSeed,
       mapWidth: MAP_W,
       mapHeight: MAP_H,
@@ -141,6 +155,12 @@ export function writeSave(text: string, backupDue: boolean): boolean {
     if (previous) pushBackup(previous);
   }
   return write(key('save'), text);
+}
+
+/** Keeps a stored save (e.g. 'loadLatest().from') as the newest backup, as it is. */
+export function backupStored(name: string) {
+  const text = read(name);
+  if (text) pushBackup(text);
 }
 
 /** Puts save text into backup.1, moving the others down one and dropping the oldest. */
@@ -210,7 +230,12 @@ export function fromSaveText(text: string): Loaded | null {
     // Start from a fresh world for anything the save doesn't have (e.g. things added to the game since),
     // but without the fresh world's random vents and starting building.
     // (An empty surface for now: it's filled in below, from the save or made new.)
-    const w = createWorld({ map: new Uint8Array(count), poles: new Uint8Array(MAP_W * POLE_ROWS * 2), coldSeed: 0 });
+    const w = createWorld({
+      map: new Uint8Array(count),
+      poles: new Uint8Array(MAP_W * POLE_ROWS * 2),
+      height: new Uint8Array(MAP_W * GLOBE_H),
+      coldSeed: 0,
+    });
     w.buildings = [];
     w.tiles = new Array(count);
     w.vents = [];
@@ -264,16 +289,22 @@ export function fromSaveText(text: string): Loaded | null {
     // Saves from before mountains and lakes keep the fresh world's new surface, cleared
     // wherever the colony or the slime already is.
     // A save from a map of another size also gets the new surface (the old one doesn't fit, or join up across the seam).
+    // (Saves from before heights also get a new surface: there's no way to tell their heights.)
     const terrain = sameMap && typeof s.terrain === 'string' ? unpackBytes(s.terrain, count) : null;
-    if (terrain) {
+    const height = typeof s.height === 'string' ? unpackRaw(s.height, MAP_W * GLOBE_H) : null;
+    const poles = typeof s.poles === 'string' ? unpackBytes(s.poles, MAP_W * POLE_ROWS * 2) : null;
+    if (terrain && height && poles) {
       w.terrain = terrain;
-      const poles = typeof s.poles === 'string' ? unpackBytes(s.poles, MAP_W * POLE_ROWS * 2) : null;
-      w.poles = poles ?? mirroredPoles(terrain);
+      w.poles = poles;
+      w.planetHeight = height;
+      w.height = mapHeight(height);
       w.coldSeed = num(s.coldSeed, 0);
     } else {
       const planet = makeTerrain();
       w.terrain = planet.map;
       w.poles = planet.poles;
+      w.planetHeight = planet.height;
+      w.height = mapHeight(planet.height);
       w.coldSeed = planet.coldSeed;
       for (let i = 0; i < count; i++)
         if (isObstacle(w.terrain[i]) && (w.tiles[i] || w.slime[i])) w.terrain[i] = TERRAIN.ground;
@@ -324,7 +355,7 @@ export function fromSaveText(text: string): Loaded | null {
       : num(v?.zoomIndex, CONFIG.camera.startZoom - 1) + 1;
     const view = v && { camX: num(v.camX, 0) * k + shiftX, camY: num(v.camY, 0) * k + shiftY, zoomIndex };
     rebuildCaches(w);
-    return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()) };
+    return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()), run: num(data.run, 1) };
   } catch {
     return null;
   }
@@ -359,6 +390,12 @@ function unpackBytes(base64: string, count: number): Uint8Array | null {
   if (text.length !== count) return null;
   const known = new Set<number>(Object.values(TERRAIN));
   return Uint8Array.from(text, (c) => (known.has(c.charCodeAt(0)) ? c.charCodeAt(0) : TERRAIN.ground));
+}
+
+/** Back from packBytes, as they were. Null if it's damaged. */
+function unpackRaw(base64: string, count: number): Uint8Array | null {
+  const text = atob(base64);
+  return text.length === count ? Uint8Array.from(text, (c) => c.charCodeAt(0)) : null;
 }
 
 function unpackBits(base64: string, count: number): Uint8Array {

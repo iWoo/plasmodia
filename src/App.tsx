@@ -94,10 +94,11 @@ export default function App() {
       <div className="top-right">
       <div className="panel resources">
         {hud?.resources.map((r) => (
-          <div key={r.id} className={`res res-${r.id}`}>
+          // The row fills from left to right in the resource's colour as its income cycle goes by.
+          <div key={r.id} className={`res res-${r.id}`} style={{ '--p': `${r.progress}%` } as React.CSSProperties}>
             <span className="res-name"><img className="res-icon" src={r.icon} alt="" />{r.name}</span>
             <span className="res-amount">{whole(r.amount)}</span>
-            <span className="rate">+{fmt(r.rate)}/s</span>
+            <span className="rate" title={`Paid every ${r.cycle} seconds`}>+{fmt(r.perCycle)} /{r.cycle}s</span>
           </div>
         ))}
       </div>
@@ -136,6 +137,7 @@ export default function App() {
           <div className="title">{sel.name}</div>
           <div>Tier {sel.tier} / {sel.maxTier}</div>
           <div>Hit points: {sel.hp} / {sel.maxHp}</div>
+          {sel.buildLeft > 0 && <div className="dim">Under construction: ready in {clock(sel.buildLeft)}</div>}
           {sel.status === 'overgrown' && (
             <div className="problem">Overgrown by slime: switched off. Being consumed in {clock(sel.statusLeft)}</div>
           )}
@@ -151,7 +153,7 @@ export default function App() {
               ? sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')
               : 'nothing (switched off)'}
           </div>}
-          {sel.status !== 'ok' ? null : sel.upgrade ? (
+          {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>
               <div className="dim">
                 Tier {sel.tier + 1}: {sel.upgrade.nextOutput.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')}

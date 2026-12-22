@@ -18,6 +18,16 @@ export interface Building {
   status: 'ok' | 'overgrown' | 'consumed';
   /** Seconds left in the current status (overgrown or consumed). */
   statusLeft: number;
+  /** Seconds of building work left (0 = finished). It makes nothing and can't be upgraded until then. */
+  buildLeft: number;
+}
+
+/** One resource's income cycle: what's been made so far this cycle is paid out at its end. */
+export interface IncomeCycle {
+  /** Seconds into the current cycle. */
+  elapsed: number;
+  /** Made so far this cycle, not paid out yet. */
+  pending: number;
 }
 
 /** A source of slime: its patch grows one tile at a time. */
@@ -76,6 +86,8 @@ export interface World {
   nextChipId: number;
   /** Numbers about this run, for the run log. */
   stats: RunStats;
+  /** Each resource's income cycle. */
+  income: Record<Resource, IncomeCycle>;
   /** Sounds to play, by manifest name. Game.ts plays and clears them. */
   sounds: string[];
 }
@@ -99,6 +111,7 @@ export function createWorld(): World {
     researched: { yield: 0, cost: 0, durability: 0 },
     nextChipId: 1,
     stats: { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 },
+    income: newIncome(),
     sounds: [],
   };
   place(w, CONFIG.startBuilding, START_TILE.tx, START_TILE.ty);
@@ -106,19 +119,46 @@ export function createWorld(): World {
   return w;
 }
 
+export function newIncome(): Record<Resource, IncomeCycle> {
+  return Object.fromEntries(RESOURCES.map((r) => [r, { elapsed: 0, pending: 0 }])) as Record<Resource, IncomeCycle>;
+}
+
 /** Runs the colony for `dt` seconds. */
 export function updateWorld(w: World, dt: number) {
   w.time += dt;
   updateSlime(w, dt);
   updateResearch(w, dt);
+  for (const b of w.buildings) if (b.buildLeft > 0) b.buildLeft = Math.max(0, b.buildLeft - dt);
+  // Income builds up during each cycle and is paid out at its end.
   const rates = productionRates(w);
   let total = 0;
   for (const r of RESOURCES) {
-    w.resources[r] += rates[r] * dt;
+    const c = w.income[r];
+    c.pending += rates[r] * dt;
+    c.elapsed += dt;
     total += rates[r];
+    const length = cycleSeconds();
+    if (c.elapsed >= length) {
+      w.resources[r] += c.pending;
+      w.stats.gathered += c.pending;
+      c.pending = 0;
+      c.elapsed = Math.min(c.elapsed - length, length);
+    }
   }
-  w.stats.gathered += total * dt;
   w.stats.peakRate = Math.max(w.stats.peakRate, total);
+}
+
+/**
+ * Seconds per income cycle for a resource. This is where chips and unlocks that speed up
+ * income will come in (none yet): they'll need the world and the resource as inputs then.
+ */
+export function cycleSeconds(): number {
+  return CONFIG.income.cycleSeconds;
+}
+
+/** Whether a building is finished and working (not being built, not overgrown). */
+export function working(b: Building) {
+  return b.status === 'ok' && b.buildLeft <= 0;
 }
 
 /** What one building makes per second at its current tier, with its type's chips. */
@@ -136,7 +176,7 @@ export function maxHp(w: World, b: Building) {
 export function productionRates(w: World): Record<Resource, number> {
   const total = { energy: 0, metal: 0, water: 0, food: 0 };
   for (const b of w.buildings) {
-    if (b.status !== 'ok') continue;
+    if (!working(b)) continue;
     const out = outputOf(w, b);
     for (const r of RESOURCES) total[r] += out[r] ?? 0;
   }
@@ -191,7 +231,7 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
   const cost = buildCost(w, type);
   if (atLimit(w, type) || !canPlace(w, type, tx, ty) || !canAfford(w, cost)) return false;
   pay(w, cost);
-  place(w, type, tx, ty);
+  place(w, type, tx, ty, true);
   w.stats.built++;
   w.sounds.push('sfx.build');
   return true;
@@ -200,7 +240,7 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
 /** Pays for and does a building's next upgrade. Returns false if it can't. */
 export function tryUpgrade(w: World, b: Building) {
   const cost = upgradeCost(w, b);
-  if (!cost || !canAfford(w, cost) || b.status !== 'ok') return false;
+  if (!cost || !canAfford(w, cost) || !working(b)) return false;
   pay(w, cost);
   b.tier++;
   w.stats.highestTier = Math.max(w.stats.highestTier, b.tier);
@@ -208,8 +248,10 @@ export function tryUpgrade(w: World, b: Building) {
   return true;
 }
 
-function place(w: World, type: BuildingType, tx: number, ty: number) {
-  const b: Building = { type, tx, ty, tier: 1, hp: defOf(type).hitPoints, status: 'ok', statusLeft: 0 };
+/** Puts a building on the map: `construct`: it has to be built first (the starting building comes ready). */
+function place(w: World, type: BuildingType, tx: number, ty: number, construct = false) {
+  const def = defOf(type);
+  const b: Building = { type, tx, ty, tier: 1, hp: def.hitPoints, status: 'ok', statusLeft: 0, buildLeft: construct ? def.buildTime : 0 };
   w.buildings.push(b);
   forTiles(b, (i) => (w.tiles[i] = b));
 }
@@ -338,7 +380,8 @@ export function labOf(w: World) {
 
 /** Whether there's a lab that works (not overgrown by slime). */
 export function labWorks(w: World) {
-  return labOf(w)?.status === 'ok';
+  const lab = labOf(w);
+  return !!lab && working(lab);
 }
 
 /** The total strength of one kind of chip in a building type's slots. */

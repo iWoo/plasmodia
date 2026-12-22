@@ -538,6 +538,25 @@ export class PixelRenderer {
   }
 
   /** Plain rectangle in world coordinates (used for health bars). Never thinner than 1 pixel. */
+  /**
+   * A filled pie slice (like a pie-chart timer) centred at a world position, radius `r`, from
+   * angle `from` to `to` (radians, 0 = pointing right, increasing clockwise on screen).
+   */
+  fillPie(x: number, y: number, r: number, from: number, to: number, color: string, alpha = 1) {
+    const ws = this.worldScale;
+    const cx = (x - this.originX) * ws;
+    const cy = (y - this.originY) * ws;
+    const ctx = this.ctx;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r * ws, from, to);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
   fillRect(x: number, y: number, w: number, h: number, color: string) {
     const ws = this.worldScale;
     this.ctx.fillStyle = color;

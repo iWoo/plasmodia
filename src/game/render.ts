@@ -27,7 +27,11 @@ const COLORS = {
   hpBack: '#202030',
   hpGood: '#7dff8a',
   hpLow: '#ff6060',
+  /** The construction timer drawn over a building being built. */
+  building: '#40e8ff',
 };
+/** How solid the construction timer is (0.25 = mostly see-through). */
+const BUILDING_ALPHA = 0.25;
 
 /** How thickly slime is drawn over a building that is overgrown, or being consumed. */
 const OVERGROWTH_ALPHA = { overgrown: 0.6, consumed: 0.85 };
@@ -55,6 +59,13 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
       for (let i = 0; i < b.tier - 1; i++)
         r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
       if (b.status !== 'ok') r.drawSprite(assets.get('slime'), x + bw / 2, y + bh / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
+      // Being built: a pie timer over it. The slice that's left starts at the top and shrinks
+      // back counterclockwise, revealing the building as the work gets done.
+      if (b.buildLeft > 0) {
+        const left = b.buildLeft / def.buildTime;
+        const top = -Math.PI / 2;
+        r.fillPie(x + bw / 2, y + bh / 2, Math.min(bw, bh) / 2, top, top + left * Math.PI * 2, COLORS.building, BUILDING_ALPHA);
+      }
       // A health bar along the top once it's damaged.
       const maxHp = def.hitPoints;
       if (b.status === 'ok' && b.hp < maxHp) {

@@ -12,7 +12,7 @@ import {
 import { MAP_H, MAP_PX_H, MAP_PX_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { drawWorld, type Pointer } from './render';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, defOf, labOf, labWorks, maxHp, outputOf,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf,
   productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
   type Building, type Chip, type World,
 } from './world';
@@ -57,7 +57,18 @@ export interface Hud {
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
   /** Zoomed far out: the Command Module's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
-  resources: { id: Resource; name: string; icon: string; amount: number; rate: number }[];
+  resources: {
+    id: Resource;
+    name: string;
+    icon: string;
+    amount: number;
+    /** Paid out at the end of each cycle (at the current rate). */
+    perCycle: number;
+    /** Seconds per cycle. */
+    cycle: number;
+    /** How far through the current cycle, 0-100 (whole numbers, so the screen updates about 20 times per 5 s cycle). */
+    progress: number;
+  }[];
   build: {
     type: BuildingType;
     name: string;
@@ -80,6 +91,8 @@ export interface Hud {
     status: Building['status'];
     /** Whole seconds left as overgrown or consumed. */
     statusLeft: number;
+    /** Whole seconds of building work left (0 = finished). */
+    buildLeft: number;
     output: { resource: Resource; amount: number }[];
     /** Null at the top tier. */
     upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[] } | null;
@@ -640,7 +653,18 @@ export class Game {
     const up = s && upgradeCost(w, s);
     const hud: Hud = {
       // Rounded, so React only redraws when a shown number changes.
-      resources: RESOURCES.map((r) => ({ id: r, name: RESOURCE_NAMES[r], icon: this.fileFor(RESOURCE_ICONS[r]), amount: round(w.resources[r], 1), rate: round(rates[r], 2) })),
+      resources: RESOURCES.map((r) => {
+        const cycle = cycleSeconds();
+        return {
+          id: r,
+          name: RESOURCE_NAMES[r],
+          icon: this.fileFor(RESOURCE_ICONS[r]),
+          amount: round(w.resources[r], 1),
+          perCycle: round(rates[r] * cycle, 2),
+          cycle,
+          progress: Math.floor((w.income[r].elapsed / cycle) * 100),
+        };
+      }),
       build: BUILDABLE.map((type, n) => {
         const cost = buildCost(w, type);
         return {
@@ -663,6 +687,7 @@ export class Game {
         maxHp: Math.ceil(maxHp(w, s)),
         status: s.status,
         statusLeft: Math.ceil(s.statusLeft),
+        buildLeft: Math.ceil(s.buildLeft),
         output: list(outputOf(w, s)),
         upgrade: up ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 })) } : null,
       },

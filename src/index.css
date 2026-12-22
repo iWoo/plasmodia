@@ -51,13 +51,27 @@ canvas {
 .resources {
   /* One row per resource; the columns line the numbers up (room for 9,999,999). */
   display: grid;
-  grid-template-columns: auto minmax(9ch, auto) minmax(8ch, auto);
+  grid-template-columns: auto minmax(9ch, auto) minmax(9ch, auto);
   column-gap: 0.75rem;
   row-gap: 0.125rem;
   align-items: baseline;
   white-space: nowrap;
 }
-.res { display: contents; }
+/* Each row spans the table's columns, with a faint fill of its colour showing the income cycle (--p). */
+.res {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  margin: 0 -0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 0.1875rem;
+  background: linear-gradient(90deg, var(--fill) var(--p, 0%), transparent var(--p, 0%));
+}
+.res-energy { --fill: #ffd24a1a; }
+.res-metal { --fill: #b8c4d01a; }
+.res-water { --fill: #4ad0e01a; }
+.res-food { --fill: #5ac85a1a; }
 .res-amount, .rate { text-align: right; font-variant-numeric: tabular-nums; }
 .res-name { font-weight: bold; }
 .res-energy .res-name { color: #ffd24a; }

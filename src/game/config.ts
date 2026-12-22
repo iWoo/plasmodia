@@ -38,6 +38,8 @@ export interface BuildingDef {
   maxTier: number;
   /** How much damage it takes before slime overgrows it. */
   hitPoints: number;
+  /** Seconds it takes to build. It makes nothing until it's finished. */
+  buildTime: number;
   /** At most this many in the colony (leave out for no limit). */
   maxCount?: number;
 }
@@ -67,7 +69,7 @@ export const CONFIG = {
     /** The map is this many tiles across. It wraps: going off the right edge comes back on the left. (A multiple of 16.) */
     width: 800,
     /** The map is this many tiles down. The top and bottom are edges. (A multiple of 16.) */
-    height: 256,
+    height: 128,
     /** Game pixels per tile (the ground and building art are this size). */
     tileSize: 32,
   },
@@ -107,6 +109,12 @@ export const CONFIG = {
 
   /** What the colony starts with. */
   startResources: { energy: 15, metal: 15, water: 10, food: 10 } as Record<Resource, number>,
+
+  /** Income: what buildings make is paid out once per cycle, not every moment. */
+  income: {
+    /** Seconds per cycle, for every resource. (Chips and unlocks will be able to shorten it: see cycleSeconds in world.ts.) */
+    cycleSeconds: 5,
+  },
 
   /** Each new building costs this much times the previous one of its kind (1.15 = 15% more). */
   buildCostGrowth: 1.15,
@@ -194,6 +202,7 @@ export const CONFIG = {
       upgradeCost: {},
       maxTier: 1,
       hitPoints: 500,
+      buildTime: 0,
     },
     solar: {
       name: 'Solar Panel',
@@ -205,6 +214,7 @@ export const CONFIG = {
       upgradeCost: { metal: 25, energy: 10 },
       maxTier: 10,
       hitPoints: 100,
+      buildTime: 10,
     },
     mine: {
       name: 'Mine',
@@ -216,6 +226,7 @@ export const CONFIG = {
       upgradeCost: { energy: 25, metal: 10 },
       maxTier: 10,
       hitPoints: 100,
+      buildTime: 15,
     },
     water: {
       name: 'Water Generator',
@@ -227,6 +238,7 @@ export const CONFIG = {
       upgradeCost: { energy: 20, metal: 15 },
       maxTier: 10,
       hitPoints: 100,
+      buildTime: 12,
     },
     bio: {
       name: 'Bio-Generator',
@@ -238,6 +250,7 @@ export const CONFIG = {
       upgradeCost: { water: 20, energy: 15 },
       maxTier: 10,
       hitPoints: 100,
+      buildTime: 12,
     },
     lab: {
       name: 'Research Lab',
@@ -249,6 +262,7 @@ export const CONFIG = {
       upgradeCost: {},
       maxTier: 1,
       hitPoints: 150,
+      buildTime: 30,
       maxCount: 1,
     },
   } satisfies Record<string, BuildingDef>,

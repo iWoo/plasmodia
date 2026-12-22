@@ -52,6 +52,8 @@ interface SaveData {
     researched: Partial<Record<string, number>>;
     nextChipId: number;
     stats: World['stats'];
+    /** Each resource's income cycle. Older saves don't have it. */
+    income?: Partial<Record<string, { elapsed: number; pending: number }>>;
   };
 }
 
@@ -109,6 +111,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       researched: w.researched,
       nextChipId: w.nextChipId,
       stats: w.stats,
+      income: w.income,
     },
   };
   return JSON.stringify(data);
@@ -215,6 +218,8 @@ export function fromSaveText(text: string): Loaded | null {
         hp: num(b.hp, def.hitPoints),
         status: b.status === 'overgrown' || b.status === 'consumed' ? b.status : 'ok',
         statusLeft: num(b.statusLeft, 0),
+        // (Older saves didn't have building work: their buildings are finished.)
+        buildLeft: Math.max(0, num(b.buildLeft, 0)),
       };
       w.buildings.push(building);
       for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[tileIndex(x, y)] = building;
@@ -269,6 +274,11 @@ export function fromSaveText(text: string): Loaded | null {
       peakRate: num(st?.peakRate, 0),
       gathered: num(st?.gathered, 0),
     };
+
+    for (const r of RESOURCES) {
+      const c = s.income?.[r];
+      w.income[r] = { elapsed: Math.max(0, num(c?.elapsed, 0)), pending: Math.max(0, num(c?.pending, 0)) };
+    }
 
     const v = data.view;
     // (Moved to the same spot if the tile size has changed since.)

@@ -9,6 +9,7 @@ import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, type BuildingType, type ChipKind } from './config';
 import { createWorld, defOf, type Building, type Chip, type World } from './world';
 import { TERRAIN, isObstacle } from './terrain';
+import { MAP_H, MAP_W, START_TILE, tileIndex } from './grid';
 
 /** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
 const SAVE_VERSION = 1;
@@ -38,6 +39,9 @@ interface SaveData {
     slime: string;
     /** The surface (TERRAIN numbers), one byte per tile, as base64 text. Older saves don't have it. */
     terrain?: string;
+    /** The map's size in tiles when saved. Older saves didn't have it: their map was 255 x 255. */
+    mapWidth?: number;
+    mapHeight?: number;
     vents: World['vents'];
     nextVentIn: number;
     chips: Chip[];
@@ -93,6 +97,8 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       buildings: w.buildings.map((b) => ({ ...b })),
       slime: packBits(w.slime),
       terrain: packBytes(w.terrain),
+      mapWidth: MAP_W,
+      mapHeight: MAP_H,
       vents: w.vents,
       nextVentIn: w.nextVentIn,
       chips: w.chips,
@@ -173,12 +179,21 @@ export function fromSaveText(text: string): Loaded | null {
     const data = JSON.parse(text) as SaveData;
     if (typeof data !== 'object' || !data || typeof data.version !== 'number' || data.version > SAVE_VERSION) return null;
     const s = data.world;
-    const size = CONFIG.map.size;
+    const count = MAP_W * MAP_H;
+    // A save from a map of another size: everything moves so the middle of its map lands on the
+    // middle of this one (where the Command Module starts), and anything that falls off is dropped.
+    const oldW = num(s.mapWidth, 255);
+    const oldH = num(s.mapHeight, 255);
+    const sameMap = oldW === MAP_W && oldH === MAP_H;
+    const moveX = START_TILE.tx - Math.floor(oldW / 2);
+    const moveY = START_TILE.ty - Math.floor(oldH / 2);
+    /** An old tile index -> this map's, or -1 if it's off this map. */
+    const moved = (i: number) => (sameMap ? i : tileIndex((i % oldW) + moveX, Math.floor(i / oldW) + moveY));
     // Start from a fresh world for anything the save doesn't have (e.g. things added to the game since),
     // but without the fresh world's random vents and starting building.
     const w = createWorld();
     w.buildings = [];
-    w.tiles = new Array(size * size);
+    w.tiles = new Array(count);
     w.vents = [];
 
     w.time = num(s.time, 0);
@@ -187,9 +202,9 @@ export function fromSaveText(text: string): Loaded | null {
     for (const b of s.buildings ?? []) {
       if (!(b.type in CONFIG.buildings)) continue; // A building type that no longer exists.
       const def = defOf(b.type);
-      const tx = num(b.tx, -1);
-      const ty = num(b.ty, -1);
-      if (tx < 0 || ty < 0 || tx + def.tilesWide > size || ty + def.tilesHigh > size) continue;
+      const tx = num(b.tx, -1) + (sameMap ? 0 : moveX);
+      const ty = num(b.ty, -1) + (sameMap ? 0 : moveY);
+      if (tx < 0 || ty < 0 || tx >= MAP_W || ty + def.tilesHigh > MAP_H) continue;
       const building: Building = {
         type: b.type,
         tx,
@@ -200,22 +215,30 @@ export function fromSaveText(text: string): Loaded | null {
         statusLeft: num(b.statusLeft, 0),
       };
       w.buildings.push(building);
-      for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[y * size + x] = building;
+      for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[tileIndex(x, y)] = building;
     }
 
-    w.slime = unpackBits(String(s.slime ?? ''), size * size);
+    const oldSlime = unpackBits(String(s.slime ?? ''), oldW * oldH);
+    w.slime = new Uint8Array(count);
+    oldSlime.forEach((on, i) => {
+      const j = moved(i);
+      if (on && j >= 0) w.slime[j] = 1;
+    });
     for (const v of s.vents ?? []) {
-      const patch = (v.patch ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < size * size);
-      if (patch.length) w.vents.push({ tx: num(v.tx, 0), ty: num(v.ty, 0), patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile) });
+      const patch = (v.patch ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
+      const tx = num(v.tx, 0) + (sameMap ? 0 : moveX);
+      const ty = num(v.ty, 0) + (sameMap ? 0 : moveY);
+      if (patch.length && tileIndex(tx, ty) >= 0) w.vents.push({ tx: tx % MAP_W, ty, patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile) });
     }
     w.nextVentIn = num(s.nextVentIn, CONFIG.slime.newVentEvery);
 
     // Saves from before mountains and lakes keep the fresh world's new surface, cleared
     // wherever the colony or the slime already is.
-    const terrain = typeof s.terrain === 'string' ? unpackBytes(s.terrain, size * size) : null;
+    // A save from a map of another size also gets the new surface (the old one doesn't fit, or join up across the seam).
+    const terrain = sameMap && typeof s.terrain === 'string' ? unpackBytes(s.terrain, count) : null;
     if (terrain) w.terrain = terrain;
     else
-      for (let i = 0; i < size * size; i++)
+      for (let i = 0; i < count; i++)
         if (isObstacle(w.terrain[i]) && (w.tiles[i] || w.slime[i])) w.terrain[i] = TERRAIN.ground;
 
     const isChip = (c: unknown): c is Chip =>
@@ -247,8 +270,11 @@ export function fromSaveText(text: string): Loaded | null {
 
     const v = data.view;
     // (Moved to the same spot if the tile size has changed since.)
-    const k = v ? CONFIG.map.tileSize / num(v.tileSize, 16) : 1;
-    const view = v && { camX: num(v.camX, 0) * k, camY: num(v.camY, 0) * k, zoomIndex: num(v.zoomIndex, CONFIG.camera.startZoom) };
+    const ts = CONFIG.map.tileSize;
+    const k = v ? ts / num(v.tileSize, 16) : 1;
+    const shiftX = sameMap ? 0 : moveX * ts;
+    const shiftY = sameMap ? 0 : moveY * ts;
+    const view = v && { camX: num(v.camX, 0) * k + shiftX, camY: num(v.camY, 0) * k + shiftY, zoomIndex: num(v.zoomIndex, CONFIG.camera.startZoom) };
     return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()) };
   } catch {
     return null;

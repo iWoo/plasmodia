@@ -45,6 +45,21 @@ export default function App() {
     <>
       <canvas ref={canvas} />
 
+      {/* When the Command Module is off screen: an arrow at the screen edge pointing to it, with how many tiles away it is. Click to go there. */}
+      {hud?.commandPointer && (
+        <button
+          className="cc-pointer"
+          style={{ left: hud.commandPointer.x, top: hud.commandPointer.y }}
+          onClick={() => game.current?.centerOnCommand()}
+          title="Command Module (click to go there)"
+        >
+          <svg className="cc-arrow" viewBox="0 0 16 16" style={{ transform: `rotate(${hud.commandPointer.angle}deg)` }}>
+            <path d="M15 8 L5 2 L7 8 L5 14 Z" />
+          </svg>
+          <span className="cc-tiles">{hud.commandPointer.tiles}</span>
+        </button>
+      )}
+
       {/* Resources, stacked in the top-left corner: names, amounts and rates in lined-up columns */}
       <div className="panel resources">
         {hud?.resources.map((r) => (

@@ -4,6 +4,7 @@ import {
   CHIP_TYPES, CONFIG, RESOURCES, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
   type Resource,
 } from './config';
+import { MAP_H, MAP_W, START_TILE, distance, neighbours, tileIndex, tileOf } from './grid';
 import { isObstacle, makeTerrain } from './terrain';
 
 export interface Building {
@@ -82,14 +83,14 @@ export interface World {
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
 export function createWorld(): World {
-  const size = CONFIG.map.size;
+  const size = MAP_W * MAP_H;
   const w: World = {
     time: 0,
     resources: { ...CONFIG.startResources },
     buildings: [],
-    tiles: new Array(size * size),
+    tiles: new Array(size),
     terrain: makeTerrain(),
-    slime: new Uint8Array(size * size),
+    slime: new Uint8Array(size),
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
     chips: [],
@@ -100,8 +101,7 @@ export function createWorld(): World {
     stats: { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 },
     sounds: [],
   };
-  const mid = Math.floor(size / 2);
-  place(w, CONFIG.startBuilding, mid, mid);
+  place(w, CONFIG.startBuilding, START_TILE.tx, START_TILE.ty);
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
   return w;
 }
@@ -171,20 +171,17 @@ export function canAfford(w: World, cost: Amounts) {
 }
 
 export function buildingAt(w: World, tx: number, ty: number): Building | undefined {
-  const size = CONFIG.map.size;
-  if (tx < 0 || ty < 0 || tx >= size || ty >= size) return undefined;
-  return w.tiles[ty * size + tx];
+  const i = tileIndex(tx, ty);
+  return i < 0 ? undefined : w.tiles[i];
 }
 
 /** Whether every tile a building of this kind would cover (from tx, ty) is on the map and empty. */
 export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   const def = defOf(type);
-  const size = CONFIG.map.size;
   for (let y = ty; y < ty + def.tilesHigh; y++)
     for (let x = tx; x < tx + def.tilesWide; x++) {
-      if (x < 0 || y < 0 || x >= size || y >= size) return false;
-      const i = y * size + x;
-      if (w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) return false;
+      const i = tileIndex(x, y);
+      if (i < 0 || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) return false;
     }
   return true;
 }
@@ -271,14 +268,12 @@ function updateSlime(w: World, dt: number) {
 
 /** Puts a new vent on a random empty tile far enough from the Command Module. Gives up quietly if it can't find one. */
 function addVent(w: World) {
-  const size = CONFIG.map.size;
-  const mid = Math.floor(size / 2);
   const min = CONFIG.slime.minTilesFromStart;
   for (let tries = 0; tries < 200; tries++) {
-    const tx = Math.floor(Math.random() * size);
-    const ty = Math.floor(Math.random() * size);
-    const i = ty * size + tx;
-    if (Math.hypot(tx - mid, ty - mid) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
+    const tx = Math.floor(Math.random() * MAP_W);
+    const ty = Math.floor(Math.random() * MAP_H);
+    const i = tileIndex(tx, ty);
+    if (distance(tx, ty, START_TILE.tx, START_TILE.ty) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
     w.slime[i] = 1;
     w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile });
     return;
@@ -287,15 +282,11 @@ function addVent(w: World) {
 
 /** Spreads a vent's patch onto one empty tile next to it (a few random tries; a boxed-in patch just waits). */
 function grow(w: World, v: Vent) {
-  const size = CONFIG.map.size;
-  const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   for (let tries = 0; tries < 12; tries++) {
-    const from = v.patch[Math.floor(Math.random() * v.patch.length)];
-    const [dx, dy] = sides[Math.floor(Math.random() * 4)];
-    const x = (from % size) + dx;
-    const y = Math.floor(from / size) + dy;
-    if (x < 0 || y < 0 || x >= size || y >= size) continue;
-    const i = y * size + x;
+    const from = tileOf(v.patch[Math.floor(Math.random() * v.patch.length)]);
+    const next = neighbours(from.tx, from.ty);
+    const to = next[Math.floor(Math.random() * next.length)];
+    const i = tileIndex(to.tx, to.ty);
     if (w.slime[i] || w.tiles[i] || isObstacle(w.terrain[i])) continue;
     w.slime[i] = 1;
     v.patch.push(i);
@@ -306,10 +297,10 @@ function grow(w: World, v: Vent) {
 /** How many slime tiles touch the building's sides. */
 function slimeTouching(w: World, b: Building) {
   const def = defOf(b.type);
-  const size = CONFIG.map.size;
   let n = 0;
   const check = (x: number, y: number) => {
-    if (x >= 0 && y >= 0 && x < size && y < size && w.slime[y * size + x]) n++;
+    const i = tileIndex(x, y);
+    if (i >= 0 && w.slime[i]) n++;
   };
   for (let x = b.tx; x < b.tx + def.tilesWide; x++) {
     check(x, b.ty - 1);
@@ -333,7 +324,7 @@ function destroy(w: World, b: Building) {
 function forTiles(b: Building, fn: (i: number) => void) {
   const def = defOf(b.type);
   for (let y = b.ty; y < b.ty + def.tilesHigh; y++)
-    for (let x = b.tx; x < b.tx + def.tilesWide; x++) fn(y * CONFIG.map.size + x);
+    for (let x = b.tx; x < b.tx + def.tilesWide; x++) fn(tileIndex(x, y));
 }
 
 // ---------- Research lab and chips ----------

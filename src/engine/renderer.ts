@@ -136,9 +136,19 @@ export class PixelRenderer {
     // screen pixels, even with Windows display scaling (125%, 150%...).
     // `unrounded`: a brief dramatic zoom in between (pixels may be a little uneven meanwhile).
     // (At a lower render resolution the view stays exactly the same instead: pixels may be a little uneven there.)
-    const exact = step * this.zoomUnit;
-    this.targetScale = exact >= 1 && !unrounded && this.resolution >= 0.999 ? Math.round(exact) : exact;
+    this.targetScale = unrounded ? step * this.zoomUnit : this.scaleForStep(step);
     if (instant) this.scale = this.targetScale;
+  }
+
+  /** Screen pixels per game pixel that a zoom step gives (as setZoom sets it, before the detail factor). */
+  scaleForStep(step: number) {
+    const exact = step * this.zoomUnit;
+    return exact >= 1 && this.resolution >= 0.999 ? Math.round(exact) : exact;
+  }
+
+  /** How wide the view would be, in game pixels, at a zoom step. */
+  viewWidthAtStep(step: number) {
+    return this.screen.width / (this.scaleForStep(step) * this.targetDetail);
   }
 
   /** Set the detail factor (1 = normal, 1/1.5 per detail step). The change animates. */

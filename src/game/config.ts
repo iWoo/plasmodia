@@ -64,8 +64,10 @@ export const CONFIG = {
   masterVolume: 0.6,
 
   map: {
-    /** The map is this many tiles across and down. */
-    size: 255,
+    /** The map is this many tiles across. It wraps: going off the right edge comes back on the left. (A multiple of 16.) */
+    width: 256,
+    /** The map is this many tiles down. The top and bottom are edges. (A multiple of 16.) */
+    height: 400,
     /** Game pixels per tile (the ground and building art are this size). */
     tileSize: 32,
   },

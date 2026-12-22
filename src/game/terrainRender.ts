@@ -21,6 +21,7 @@
 import type { Assets, Frame, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
+import { MAP_H, MAP_PX_W, MAP_W, copiesInView, wrapX } from './grid';
 import { TERRAIN } from './terrain';
 import type { World } from './world';
 
@@ -63,7 +64,6 @@ let frameNo = 0;
 
 export function drawTerrain(r: PixelRenderer, assets: Assets, w: World) {
   const ts = CONFIG.map.tileSize;
-  const size = CONFIG.map.size;
   prepareArt(assets);
   if (map?.terrain !== w.terrain) prepareMap(w.terrain);
   const m = map!;
@@ -73,16 +73,17 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World) {
   // Screen (buffer) pixels each tile covers: the smallest picture that still has enough detail.
   const need = ts * ws;
   if (need <= 8) {
-    drawWhole(r, need <= 4 ? m.whole4 : m.whole8, ws);
+    drawWhole(r, need <= 4 ? m.whole4 : m.whole8);
     return;
   }
   const p = need <= 16 ? 16 : ts;
   const span = CHUNK * ts;
   const v = r.view;
-  const cx0 = Math.max(0, Math.floor(v.x / span));
+  // Left-right, chunks carry on past the edges (the map wraps); up-down they stop.
+  const cx0 = Math.floor(v.x / span);
+  const cx1 = Math.floor((v.x + v.w) / span);
   const cy0 = Math.max(0, Math.floor(v.y / span));
-  const cx1 = Math.min(Math.ceil(size / CHUNK) - 1, Math.floor((v.x + v.w) / span));
-  const cy1 = Math.min(Math.ceil(size / CHUNK) - 1, Math.floor((v.y + v.h) / span));
+  const cy1 = Math.min(MAP_H / CHUNK - 1, Math.floor((v.y + v.h) / span));
   const started = performance.now();
   let made = 0;
   let missing = false;
@@ -90,10 +91,11 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World) {
   const ready: [Chunk, number, number][] = [];
   for (let cy = cy0; cy <= cy1; cy++)
     for (let cx = cx0; cx <= cx1; cx++) {
-      const key = `${cx},${cy},${p}`;
+      const real = wrapX(cx, MAP_W / CHUNK);
+      const key = `${real},${cy},${p}`;
       let chunk = chunks.get(key);
       if (!chunk && (made === 0 || performance.now() - started < TIME_BUDGET)) {
-        chunk = makeChunk(m.terrain, cx, cy, p);
+        chunk = makeChunk(m.terrain, real, cy, p);
         chunks.set(key, chunk);
         pixelsKept += chunk.pixels;
         made++;
@@ -102,7 +104,8 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World) {
       else missing = true;
     }
   // Chunks not made yet: the whole-map picture shows through until they are.
-  if (missing) drawWhole(r, m.whole8, ws);
+  if (missing) drawWhole(r, m.whole8);
+  // (Drawn where they are on screen: cx can be past the edge, on a copy of the map.)
   for (const [chunk, cx, cy] of ready) {
     chunk.usedFrame = frameNo;
     const f = chunk.sprite.frames[0];
@@ -113,9 +116,10 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World) {
   forgetOld();
 }
 
-function drawWhole(r: PixelRenderer, whole: Sprite, ws: number) {
-  const mapPx = CONFIG.map.size * CONFIG.map.tileSize;
-  r.drawSprite(whole, 0, 0, 0, 0, 1, false, (ws * mapPx) / (ws * whole.frames[0].w));
+/** The whole-map picture, once for each copy of the map on screen (it wraps left-right). */
+function drawWhole(r: PixelRenderer, whole: Sprite) {
+  const v = r.view;
+  for (const x of copiesInView(v.x, v.w)) r.drawSprite(whole, x, 0, 0, 0, 1, false, MAP_PX_W / whole.frames[0].w);
 }
 
 /** Drops the longest-unused chunks while over the memory budget (never ones on screen now). */
@@ -211,9 +215,8 @@ function halve(src: Pixels): Pixels {
 
 /** Makes the two whole-map pictures for a new map. */
 function prepareMap(terrain: Uint8Array) {
-  const size = CONFIG.map.size;
-  const whole8 = toSprite(compose(terrain, 8, 0, 0, size, size));
-  const whole4 = toSprite(compose(terrain, 4, 0, 0, size, size));
+  const whole8 = toSprite(compose(terrain, 8, 0, 0, MAP_W, MAP_H));
+  const whole4 = toSprite(compose(terrain, 4, 0, 0, MAP_W, MAP_H));
   map = { terrain, whole8, whole4 };
   chunks.clear();
   pixelsKept = 0;
@@ -237,15 +240,14 @@ function toSprite(img: ImageData): Sprite {
 
 /** A picture of `tw` x `th` tiles from (tx0, ty0), at `p` pixels per tile. */
 function compose(terrain: Uint8Array, p: number, tx0: number, ty0: number, tw: number, th: number): ImageData {
-  const size = CONFIG.map.size;
   const a = art!;
   const half = p / 2;
-  const tx1 = Math.min(size, tx0 + tw);
-  const ty1 = Math.min(size, ty0 + th);
+  const tx1 = Math.min(MAP_W, tx0 + tw);
+  const ty1 = Math.min(MAP_H, ty0 + th);
   const out = new ImageData(tw * p, th * p);
   const kindAt = (x: number, y: number) =>
-    // Off the map counts as more of the same, so masses run off the edge instead of stopping short.
-    x < 0 || y < 0 || x >= size || y >= size ? -1 : terrain[y * size + x];
+    // Left-right the map wraps. Above and below it counts as more of the same, so masses run off the edge instead of stopping short.
+    y < 0 || y >= MAP_H ? -1 : terrain[y * MAP_W + wrapX(x)];
 
   // Plain ground everywhere first: one of its variations per tile, picked at random (but always the same for a tile).
   const ground = a.ground.get(p)!;
@@ -261,7 +263,7 @@ function compose(terrain: Uint8Array, p: number, tx0: number, ty0: number, tw: n
     };
     for (let ty = ty0; ty < ty1; ty++)
       for (let tx = tx0; tx < tx1; tx++) {
-        if (terrain[ty * size + tx] !== layer.kind) continue;
+        if (terrain[ty * MAP_W + tx] !== layer.kind) continue;
         // A tile surrounded on all 8 sides uses one of the middle tiles whole, for variety.
         let full = true;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) full &&= joined(tx + dx, ty + dy);

@@ -3,6 +3,7 @@
 import type { Assets } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG, type BuildingType } from './config';
+import { MAP_H, copiesInView, tileIndex } from './grid';
 import { drawTerrain } from './terrainRender';
 import { defOf, type Building, type World } from './world';
 
@@ -36,72 +37,78 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   r.begin(frameDt);
   drawTerrain(r, assets, w);
 
-  // Only draw what is on screen (the map is big).
+  // Only draw what is on screen (the map is big). The map wraps left-right, so near the seam
+  // things are drawn again on the copy of the map next door (each copy is an x offset).
   const v = r.view;
-  drawSlime(r, assets, w);
+  const copies = copiesInView(v.x, v.w, ts * 2);
+  drawSlime(r, assets, w, copies);
   for (const b of w.buildings) {
     const def = defOf(b.type);
-    const x = b.tx * ts;
-    const y = b.ty * ts;
     const bw = def.tilesWide * ts;
     const bh = def.tilesHigh * ts;
-    if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-    r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time);
-    // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
-    for (let i = 0; i < b.tier - 1; i++)
-      r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
-    if (b.status !== 'ok') r.drawSprite(assets.get('slime'), x + bw / 2, y + bh / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
-    // A health bar along the top once it's damaged.
-    const maxHp = def.hitPoints;
-    if (b.status === 'ok' && b.hp < maxHp) {
-      // (1 pixel down, so the selection frame doesn't cover it.)
-      r.fillRect(x + 1, y + 1, bw - 2, 2, COLORS.hpBack);
-      r.fillRect(x + 1, y + 1, (bw - 2) * (b.hp / maxHp), 2, b.hp / maxHp > 0.35 ? COLORS.hpGood : COLORS.hpLow);
+    const y = b.ty * ts;
+    for (const off of copies) {
+      const x = b.tx * ts + off;
+      if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
+      r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time);
+      // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
+      for (let i = 0; i < b.tier - 1; i++)
+        r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
+      if (b.status !== 'ok') r.drawSprite(assets.get('slime'), x + bw / 2, y + bh / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
+      // A health bar along the top once it's damaged.
+      const maxHp = def.hitPoints;
+      if (b.status === 'ok' && b.hp < maxHp) {
+        // (1 pixel down, so the selection frame doesn't cover it.)
+        r.fillRect(x + 1, y + 1, bw - 2, 2, COLORS.hpBack);
+        r.fillRect(x + 1, y + 1, (bw - 2) * (b.hp / maxHp), 2, b.hp / maxHp > 0.35 ? COLORS.hpGood : COLORS.hpLow);
+      }
     }
   }
 
-  if (p.selected) {
-    const def = defOf(p.selected.type);
-    outline(r, p.selected.tx, p.selected.ty, def.tilesWide, def.tilesHigh, COLORS.selected);
-  }
-  if (p.hover) {
-    if (p.placing) {
-      const def = defOf(p.placing);
-      const x = p.hover.tx * ts + (def.tilesWide * ts) / 2;
-      const y = p.hover.ty * ts + (def.tilesHigh * ts) / 2;
-      r.drawSprite(assets.get(def.sprite), x, y, 0, w.time, 0.6);
-      outline(r, p.hover.tx, p.hover.ty, def.tilesWide, def.tilesHigh, p.placeOk ? COLORS.placeOk : COLORS.placeBad);
-    } else {
-      outline(r, p.hover.tx, p.hover.ty, 1, 1, COLORS.hover);
+  for (const off of copies) {
+    if (p.selected) {
+      const def = defOf(p.selected.type);
+      outline(r, p.selected.tx, p.selected.ty, def.tilesWide, def.tilesHigh, COLORS.selected, off);
+    }
+    if (p.hover) {
+      if (p.placing) {
+        const def = defOf(p.placing);
+        const x = p.hover.tx * ts + (def.tilesWide * ts) / 2 + off;
+        const y = p.hover.ty * ts + (def.tilesHigh * ts) / 2;
+        r.drawSprite(assets.get(def.sprite), x, y, 0, w.time, 0.6);
+        outline(r, p.hover.tx, p.hover.ty, def.tilesWide, def.tilesHigh, p.placeOk ? COLORS.placeOk : COLORS.placeBad, off);
+      } else {
+        outline(r, p.hover.tx, p.hover.ty, 1, 1, COLORS.hover, off);
+      }
     }
   }
   r.end();
 }
 
 /** Slime tiles and vents in view. */
-function drawSlime(r: PixelRenderer, assets: Assets, w: World) {
+function drawSlime(r: PixelRenderer, assets: Assets, w: World, copies: number[]) {
   const ts = CONFIG.map.tileSize;
-  const size = CONFIG.map.size;
   const v = r.view;
-  const x0 = Math.max(0, Math.floor(v.x / ts));
+  // Columns past the left or right edge are the other side of the map (it wraps).
+  const x0 = Math.floor(v.x / ts);
+  const x1 = Math.floor((v.x + v.w) / ts);
   const y0 = Math.max(0, Math.floor(v.y / ts));
-  const x1 = Math.min(size - 1, Math.floor((v.x + v.w) / ts));
-  const y1 = Math.min(size - 1, Math.floor((v.y + v.h) / ts));
+  const y1 = Math.min(MAP_H - 1, Math.floor((v.y + v.h) / ts));
   const tile = assets.get('slime');
   for (let ty = y0; ty <= y1; ty++)
     for (let tx = x0; tx <= x1; tx++) {
-      const i = ty * size + tx;
+      const i = tileIndex(tx, ty);
       // Overgrown buildings draw their own slime on top of themselves.
       if (w.slime[i] && !w.tiles[i]) r.drawSprite(tile, tx * ts + ts / 2, ty * ts + ts / 2);
     }
   const vent = assets.get('slime.vent');
-  for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2, vt.ty * ts + ts / 2, 0, w.time);
+  for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
 }
 
 /** A 1-pixel frame around some tiles. */
-function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: number, color: string) {
+function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: number, color: string, offsetX = 0) {
   const ts = CONFIG.map.tileSize;
-  const x = tx * ts;
+  const x = tx * ts + offsetX;
   const y = ty * ts;
   const w = tw * ts;
   const h = th * ts;

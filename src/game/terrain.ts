@@ -2,6 +2,7 @@
 // dry riverbeds (just looks; they can be built on). Rules only, no drawing.
 
 import { CONFIG } from './config';
+import { MAP_H, MAP_W, START_TILE, distance, tileIndex, wrapX } from './grid';
 
 /** What each map tile is. Saved as one number per tile, so never change these numbers. */
 export const TERRAIN = {
@@ -21,18 +22,16 @@ export function isObstacle(t: number) {
 /** A new random surface for the whole map, with the start area (the middle) kept clear. */
 export function makeTerrain(): Uint8Array {
   const cfg = CONFIG.terrain;
-  const size = CONFIG.map.size;
-  const mid = (size - 1) / 2;
-  const t = new Uint8Array(size * size);
+  const t = new Uint8Array(MAP_W * MAP_H);
 
   // Smooth random "height" fields. Higher than some level = mountain, etc.
-  const mountains = noiseField(size, cfg.featureSize);
-  const lakes = noiseField(size, cfg.featureSize * 0.8);
-  const dust = noiseField(size, cfg.featureSize * 0.6);
+  const mountains = noiseField(cfg.featureSize);
+  const lakes = noiseField(cfg.featureSize * 0.8);
+  const dust = noiseField(cfg.featureSize * 0.6);
 
   // Keep the start area clear: push the fields down near the middle.
   const clear = (i: number) => {
-    const d = Math.hypot((i % size) - mid, Math.floor(i / size) - mid);
+    const d = distance(i % MAP_W, Math.floor(i / MAP_W), START_TILE.tx, START_TILE.ty);
     return d < cfg.clearRadius ? 10 : d < cfg.clearRadius * 2 ? (1 - (d - cfg.clearRadius) / cfg.clearRadius) * 0.6 : 0;
   };
   for (let i = 0; i < t.length; i++) {
@@ -52,7 +51,7 @@ export function makeTerrain(): Uint8Array {
   const open = all.filter((i) => t[i] === TERRAIN.ground);
   for (const i of topShare(open, dust, cfg.dustShare, all.length)) t[i] = TERRAIN.dust;
 
-  for (let n = 0; n < cfg.riverbeds; n++) carveRiverbed(t, size);
+  for (let n = 0; n < cfg.riverbeds; n++) carveRiverbed(t);
   return t;
 }
 
@@ -72,17 +71,20 @@ function cutoff(field: Float32Array, fraction: number): number {
  * A dry riverbed: starts beside a mountain and wanders off, turning gently, until it
  * reaches a lake, another riverbed, the map edge, or its length.
  */
-function carveRiverbed(t: Uint8Array, size: number) {
+function carveRiverbed(t: Uint8Array) {
   const cfg = CONFIG.terrain;
-  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= size || y >= size ? -1 : t[y * size + x]);
+  const at = (x: number, y: number) => {
+    const i = tileIndex(x, y);
+    return i < 0 ? -1 : t[i];
+  };
 
   // Start on open ground next to a mountain (where water would have run off).
   let x = 0;
   let y = 0;
   let found = false;
   for (let tries = 0; tries < 500 && !found; tries++) {
-    x = Math.floor(Math.random() * size);
-    y = Math.floor(Math.random() * size);
+    x = Math.floor(Math.random() * MAP_W);
+    y = Math.floor(Math.random() * MAP_H);
     const open = at(x, y) === TERRAIN.ground || at(x, y) === TERRAIN.dust;
     found = open && [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)].includes(TERRAIN.mountain);
   }
@@ -92,9 +94,8 @@ function carveRiverbed(t: Uint8Array, size: number) {
   let angle = Math.random() * Math.PI * 2;
   let fx = x + 0.5;
   let fy = y + 0.5;
-  const mid = (size - 1) / 2;
   for (let step = 0; step < length; step++) {
-    t[y * size + x] = TERRAIN.riverbed;
+    t[tileIndex(x, y)] = TERRAIN.riverbed;
     angle += (Math.random() - 0.5) * 0.7;
     // Move one tile at a time, sideways or up/down (never diagonally), so the bed stays joined up.
     let nx = x;
@@ -117,37 +118,45 @@ function carveRiverbed(t: Uint8Array, size: number) {
     const next = at(nx, ny);
     if (next === -1 || next === TERRAIN.lake || next === TERRAIN.riverbed) return;
     // Keep the start area clear and go around mountains.
-    if (next === TERRAIN.mountain || Math.hypot(nx - mid, ny - mid) < cfg.clearRadius) {
+    if (next === TERRAIN.mountain || distance(nx, ny, START_TILE.tx, START_TILE.ty) < cfg.clearRadius) {
       angle += Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1);
       fx = x + 0.5;
       fy = y + 0.5;
       continue;
     }
-    x = nx;
+    // (Across the seam, the bed carries on from the other side.)
+    const wrapped = wrapX(nx);
+    fx += wrapped - nx;
+    x = wrapped;
     y = ny;
   }
 }
 
-/** Smooth random values (about -1 to 1) for every tile: bumps about `scale` tiles across, plus smaller detail. */
-function noiseField(size: number, scale: number): Float32Array {
-  const out = new Float32Array(size * size);
+/**
+ * Smooth random values (about -1 to 1) for every tile: bumps about `scale` tiles across, plus smaller detail.
+ * It joins up across the left-right seam (the map wraps), so there's no visible line there.
+ */
+function noiseField(scale: number): Float32Array {
+  const out = new Float32Array(MAP_W * MAP_H);
   let amp = 1;
   for (let octave = 0; octave < 4; octave++) {
-    const cell = scale / 2 ** octave;
-    const n = Math.ceil(size / cell) + 2;
-    const grid = Float32Array.from({ length: n * n }, () => Math.random() * 2 - 1);
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
+    // A whole number of cells across the map, so the last one meets the first.
+    const across = Math.max(1, Math.round(MAP_W / (scale / 2 ** octave)));
+    const cell = MAP_W / across;
+    const rows = Math.ceil(MAP_H / cell) + 2;
+    const grid = Float32Array.from({ length: across * rows }, () => Math.random() * 2 - 1);
+    const g = (i: number, j: number) => grid[j * across + (i % across)];
+    for (let y = 0; y < MAP_H; y++)
+      for (let x = 0; x < MAP_W; x++) {
         const gx = x / cell;
         const gy = y / cell;
         const x0 = Math.floor(gx);
         const y0 = Math.floor(gy);
         const sx = smooth(gx - x0);
         const sy = smooth(gy - y0);
-        const g = (i: number, j: number) => grid[j * n + i];
         const top = g(x0, y0) + (g(x0 + 1, y0) - g(x0, y0)) * sx;
         const bottom = g(x0, y0 + 1) + (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * sx;
-        out[y * size + x] += (top + (bottom - top) * sy) * amp;
+        out[y * MAP_W + x] += (top + (bottom - top) * sy) * amp;
       }
     amp *= 0.5;
   }

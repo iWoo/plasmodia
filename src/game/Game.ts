@@ -9,6 +9,7 @@ import { Sounds } from '../engine/sound';
 import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
+import { MAP_H, MAP_PX_H, MAP_PX_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { drawWorld, type Pointer } from './render';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, defOf, labOf, labWorks, maxHp, outputOf,
@@ -52,6 +53,8 @@ export interface LabHud {
 
 /** What the React screen shows. */
 export interface Hud {
+  /** The arrow toward the Command Module when it's off screen (see Game.commandPointer). */
+  commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
   resources: { id: Resource; name: string; icon: string; amount: number; rate: number }[];
   build: {
     type: BuildingType;
@@ -117,8 +120,8 @@ export class Game {
   private onHud: (hud: Hud) => void;
 
   /** Camera centre, in game pixels. Starts on the Command Module. */
-  private camX = (CONFIG.map.size * CONFIG.map.tileSize) / 2;
-  private camY = (CONFIG.map.size * CONFIG.map.tileSize) / 2;
+  private camX = (START_TILE.tx + 0.5) * CONFIG.map.tileSize;
+  private camY = (START_TILE.ty + 0.5) * CONFIG.map.tileSize;
   private zoomIndex = CONFIG.camera.startZoom;
 
   /** Real seconds until the next autosave. */
@@ -248,7 +251,7 @@ export class Game {
   private setView(v: { camX: number; camY: number; zoomIndex: number }) {
     this.camX = v.camX;
     this.camY = v.camY;
-    this.zoomIndex = clamp(Math.round(v.zoomIndex), 0, CONFIG.camera.zoomSteps.length - 1);
+    this.zoomIndex = clamp(Math.round(v.zoomIndex), this.renderer ? this.widestZoom() : 0, CONFIG.camera.zoomSteps.length - 1);
     this.renderer?.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
   }
 
@@ -287,8 +290,8 @@ export class Game {
   private newGame() {
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
     this.replaceWorld(createWorld());
-    const mid = (CONFIG.map.size * CONFIG.map.tileSize) / 2;
-    this.setView({ camX: mid, camY: mid, zoomIndex: CONFIG.camera.startZoom });
+    const ts = CONFIG.map.tileSize;
+    this.setView({ camX: (START_TILE.tx + 0.5) * ts, camY: (START_TILE.ty + 0.5) * ts, zoomIndex: CONFIG.camera.startZoom });
     this.lastBackupAt = Date.now();
     this.save();
   }
@@ -463,7 +466,7 @@ export class Game {
   /** Zooms one step in (1) or out (-1), keeping the spot at `around` (CSS pixels; by default the mouse) in place. */
   private zoom(direction: number, around = { x: this.input.mouseX, y: this.input.mouseY }) {
     const steps = CONFIG.camera.zoomSteps;
-    const next = clamp(this.zoomIndex + direction, 0, steps.length - 1);
+    const next = clamp(this.zoomIndex + direction, this.widestZoom(), steps.length - 1);
     if (next === this.zoomIndex) return;
     const before = this.mouseWorld(around.x, around.y);
     this.zoomIndex = next;
@@ -474,10 +477,67 @@ export class Game {
     this.camY += before.y - after.y;
   }
 
+  /**
+   * The furthest-out zoom step allowed: the view must be narrower than the map, or the map
+   * would show twice side by side (it wraps left-right).
+   */
+  private widestZoom() {
+    const steps = CONFIG.camera.zoomSteps;
+    let i = 0;
+    while (i < steps.length - 1 && this.renderer.viewWidthAtStep(steps[i]) > MAP_PX_W) i++;
+    return i;
+  }
+
+  /** Left-right the camera goes round and round (the map wraps); up-down it stops at the edges. */
   private keepCameraOnMap() {
-    const size = CONFIG.map.size * CONFIG.map.tileSize;
-    this.camX = clamp(this.camX, 0, size);
-    this.camY = clamp(this.camY, 0, size);
+    this.camX = wrapX(this.camX, MAP_PX_W);
+    this.camY = clamp(this.camY, 0, MAP_PX_H);
+    // (The window may have grown so the current zoom now shows the map twice.)
+    if (this.zoomIndex < this.widestZoom()) {
+      this.zoomIndex = this.widestZoom();
+      this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
+    }
+  }
+
+  /** Moves the camera to the Command Module (when it still stands). */
+  centerOnCommand() {
+    const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
+    if (!cc) return;
+    const ts = CONFIG.map.tileSize;
+    this.camX = (cc.tx + 0.5) * ts;
+    this.camY = (cc.ty + 0.5) * ts;
+  }
+
+  /**
+   * Where the arrow to the Command Module goes (CSS pixels, at the screen edge in its direction),
+   * which way it points (degrees), and how many tiles away it is from the middle of the view.
+   * Null while the Command Module is on screen, or gone.
+   */
+  private commandPointer(): Hud['commandPointer'] {
+    const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
+    if (!cc) return null;
+    const ts = CONFIG.map.tileSize;
+    const ccX = (cc.tx + 0.5) * ts;
+    const ccY = (cc.ty + 0.5) * ts;
+    // The short way round (the map wraps).
+    const k = this.worldPerCssPixel();
+    const sx = deltaX(this.camX, ccX, MAP_PX_W) / k;
+    const sy = (ccY - this.camY) / k;
+    const rect = this.canvas.getBoundingClientRect();
+    const halfW = rect.width / 2;
+    const halfH = rect.height / 2;
+    const size = ts / 2 / k;
+    if (Math.abs(sx) < halfW - size && Math.abs(sy) < halfH - size) return null;
+    // Along the line from the middle of the screen toward it, as far as a frame a little inside the edges.
+    const edgeX = Math.max(10, halfW - 56);
+    const edgeY = Math.max(10, halfH - 64);
+    const t = Math.min(edgeX / Math.max(1e-6, Math.abs(sx)), edgeY / Math.max(1e-6, Math.abs(sy)));
+    return {
+      x: Math.round(halfW + sx * t),
+      y: Math.round(halfH + sy * t),
+      angle: Math.round((Math.atan2(sy, sx) * 180) / Math.PI),
+      tiles: Math.round(distance(this.camX / ts, this.camY / ts, ccX / ts, ccY / ts, MAP_PX_W / ts)),
+    };
   }
 
   /** Game pixels per CSS pixel at the current zoom. */
@@ -503,10 +563,10 @@ export class Game {
   /** The tile at a point on the canvas (CSS pixels), or null when that's off the map. */
   private tileAt(cssX: number, cssY: number) {
     const m = this.mouseWorld(cssX, cssY);
-    const tx = Math.floor(m.x / CONFIG.map.tileSize);
+    // Past the left or right edge is the other side of the map (it wraps).
+    const tx = wrapX(Math.floor(m.x / CONFIG.map.tileSize));
     const ty = Math.floor(m.y / CONFIG.map.tileSize);
-    const size = CONFIG.map.size;
-    return tx >= 0 && ty >= 0 && tx < size && ty < size ? { tx, ty } : null;
+    return ty >= 0 && ty < MAP_H ? { tx, ty } : null;
   }
 
   // ---------- Drawing and the on-screen text ----------
@@ -558,7 +618,8 @@ export class Game {
         output: list(outputOf(w, s)),
         upgrade: up ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 })) } : null,
       },
-      hoverSlime: !!hover && !!w.slime[hover.ty * CONFIG.map.size + hover.tx] && !buildingAt(w, hover.tx, hover.ty),
+      hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
+      commandPointer: this.commandPointer(),
       lab: this.labHud(price),
       save: {
         savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),

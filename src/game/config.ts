@@ -160,6 +160,8 @@ export const CONFIG = {
     selectTilePx: 8,
     /** Seconds the zoom between the flat map and the globe takes (the map curls up into a ball, or unrolls). */
     globeSeconds: 0.7,
+    /** How much touchpad pinching zooms one step (higher = pinch further for each step). */
+    pinchStep: 40,
     /** Seconds the quick zoom in on the Command Module takes (clicking its icon when zoomed far out). */
     flySeconds: 0.6,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */

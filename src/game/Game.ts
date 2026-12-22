@@ -239,6 +239,7 @@ export class Game {
     this.onHud = onHud;
     this.world = this.loadOnStart(loaded, terrain);
     this.input = new Input(canvas);
+    this.input.pinchStep = CONFIG.camera.pinchStep;
     this.renderer = new PixelRenderer(canvas);
     this.setupCrt(canvas);
     // The sky's nebula is made in the background, ready for the first zoom out.
@@ -786,11 +787,12 @@ export class Game {
     return { fps: ((loopStats.frames - last.frames) * 1000) / elapsed, cpu: ((ms - last.ms) / elapsed) * 100 };
   }
 
-  /** The mouse wheel turned over something on top of the map (the Command Module's icon or arrow): zoom as if over the map. `x`, `y`: where, in CSS pixels on the page. */
-  wheelOver(deltaY: number, x: number, y: number) {
-    if (deltaY === 0) return;
+  /** The mouse wheel turned (or a touchpad pinch, `pinch`) over something on top of the map (the Command Module's icon or arrow): zoom as if over the map. `x`, `y`: where, in CSS pixels on the page. */
+  wheelOver(deltaY: number, x: number, y: number, pinch = false) {
+    const turn = this.input.wheelTurn(deltaY, pinch);
+    if (turn === 0) return;
     const rect = this.canvas.getBoundingClientRect();
-    this.zoom(deltaY > 0 ? -1 : 1, { x: x - rect.left, y: y - rect.top });
+    this.zoom(turn > 0 ? -1 : 1, { x: x - rect.left, y: y - rect.top });
   }
 
   /** Moves the camera to the Command Module (when it still stands). Zoomed far out, it also zooms back in. */

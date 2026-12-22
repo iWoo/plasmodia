@@ -79,7 +79,7 @@ export default function App() {
       {hud?.commandIcon && (
         <button
           className="cc-icon"
-          onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY)}
+          onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.commandIcon.x, top: hud.commandIcon.y }}
           onClick={() => game.current?.centerOnCommand()}
           title="Command Module (click to zoom in)"
@@ -92,7 +92,7 @@ export default function App() {
       {hud?.commandPointer && (
         <button
           className="cc-pointer"
-          onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY)}
+          onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.commandPointer.x, top: hud.commandPointer.y }}
           onClick={() => game.current?.centerOnCommand()}
           title="Command Module (click to go there)"

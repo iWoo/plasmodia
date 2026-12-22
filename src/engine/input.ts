@@ -24,6 +24,10 @@ export class Input {
   onLockLost: (() => void) | null = null;
   /** When the lock was last lost (performance.now()), so the Esc that ended it isn't also read as a key press. */
   lockLostAt = -Infinity;
+  /** How much touchpad pinching counts as one turn of the mouse wheel (a pinch comes as many small turns). */
+  pinchStep = 40;
+  /** The pinch so far, not yet a whole turn. */
+  private pinchSum = 0;
   private releasing = false;
   private target: HTMLElement;
   private cleanup: (() => void)[] = [];
@@ -82,12 +86,36 @@ export class Input {
     });
     this.listen(target, 'contextmenu', (e) => e.preventDefault());
     // Mouse wheel over the game: "WheelDown" / "WheelUp" presses (read them with wasPressed).
+    // A touchpad pinch counts too (pinching in = wheel down).
     this.listen(target, 'wheel', (e) => {
-      const dy = (e as WheelEvent).deltaY;
-      if (dy === 0) return;
-      const code = dy > 0 ? 'WheelDown' : 'WheelUp';
+      const w = e as WheelEvent;
+      const turn = this.wheelTurn(w.deltaY, w.ctrlKey);
+      if (turn === 0) return;
+      const code = turn > 0 ? 'WheelDown' : 'WheelUp';
       this.presses.set(code, Math.min((this.presses.get(code) ?? 0) + 1, 20));
     });
+    // Anywhere on the page: a touchpad pinch must not zoom the whole page (the game's buttons
+    // and panels with it). Browsers send a pinch as the wheel with Ctrl held; Safari also sends
+    // "gesture" events. (Ctrl + and Ctrl - on the keyboard still zoom the page.)
+    this.listen(document, 'wheel', (e) => {
+      if ((e as WheelEvent).ctrlKey) e.preventDefault();
+    }, { passive: false });
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) this.listen(document, type, (e) => e.preventDefault());
+  }
+
+  /**
+   * One wheel event, as a turn of the wheel: 1 (down), -1 (up), or 0. A touchpad pinch
+   * (`pinch`: the event had Ctrl held) comes as many small turns, so it's added up and counts
+   * as one turn for every `pinchStep`.
+   */
+  wheelTurn(deltaY: number, pinch: boolean): number {
+    if (deltaY === 0) return 0;
+    if (!pinch) return Math.sign(deltaY);
+    this.pinchSum += deltaY;
+    if (Math.abs(this.pinchSum) < this.pinchStep) return 0;
+    const turn = Math.sign(this.pinchSum);
+    this.pinchSum = 0;
+    return turn;
   }
 
   /** True while the mouse is locked inside the game. */
@@ -114,9 +142,9 @@ export class Input {
     document.exitPointerLock();
   }
 
-  private listen(el: EventTarget, type: string, fn: (e: Event) => void) {
-    el.addEventListener(type, fn);
-    this.cleanup.push(() => el.removeEventListener(type, fn));
+  private listen(el: EventTarget, type: string, fn: (e: Event) => void, options?: AddEventListenerOptions) {
+    el.addEventListener(type, fn, options);
+    this.cleanup.push(() => el.removeEventListener(type, fn, options));
   }
 
   /** True if any of the given keys is held (uses KeyboardEvent.code, e.g. "KeyW"). */

@@ -5,7 +5,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Wider map:** the planet is now 400 tiles across and 256 tall (it was taller than wide). Saves move onto the new map, centred on the Command Module, with fresh terrain.
+- **Bigger, wider planet:** the map is now 800 tiles across and 256 tall (it was 256 across and 400 tall), with more riverbeds to match. Saves move onto the new map, centred on the Command Module, with fresh terrain.
+- **Frame rate limit:** choose 30, 60 or 120 frames per second in Options. Lower saves battery; buttons and the mouse pointer stay smooth either way.
+- **FPS meter:** switch on in Options to see frames per second and processor use, with a 30-second graph, in the top-left corner.
+- **Tidier screen:** the resources and the Options panel now sit together in the top-right corner. The controls list moved into Options, one per line. The selected building's panel is in the top-left.
 
 ## v17 (2026-12-21)
 

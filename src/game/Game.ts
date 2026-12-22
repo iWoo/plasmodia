@@ -2,7 +2,7 @@
 
 import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
-import { startLoop } from '../engine/loop';
+import { loopStats, startLoop } from '../engine/loop';
 import { clamp } from '../engine/math';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
@@ -113,6 +113,10 @@ export class Game {
   private world: World;
   private input: Input;
   private renderer: PixelRenderer;
+  /** Most frames drawn per second (Options). The mouse pointer and the panels aren't drawn by the game, so they stay smooth. */
+  private frameCap = CONFIG.frameCaps[0];
+  /** The loop's totals at the last performance reading (see readPerformance). */
+  private perfLast = { at: performance.now(), frames: 0, ms: 0 };
   private canvas: HTMLCanvasElement;
   private stopLoop: () => void;
   private lastHud = '';
@@ -197,7 +201,11 @@ export class Game {
       canvas.removeEventListener('pointerup', this.onUp);
       canvas.removeEventListener('pointercancel', this.onUp);
     });
-    this.stopLoop = startLoop((dt) => this.update(dt), (dt) => this.render(dt));
+    this.stopLoop = startLoop(
+      (dt) => this.update(dt),
+      (dt) => this.render(dt),
+      () => 1 / this.frameCap,
+    );
   }
 
   // ---------- Called by the on-screen buttons ----------
@@ -508,6 +516,24 @@ export class Game {
     const steps = CONFIG.camera.zoomSteps;
     const want = px / CONFIG.map.tileSize;
     return steps.reduce((best, s, i) => (Math.abs(s - want) < Math.abs(steps[best] - want) ? i : best), 0);
+  }
+
+  /** Sets the most frames drawn per second. */
+  setFrameCap(fps: number) {
+    this.frameCap = fps;
+  }
+
+  /**
+   * Frames drawn per second since the last reading, and how busy the game's own code kept the
+   * computer's processor (CPU) meanwhile, as a percentage of the time.
+   */
+  readPerformance() {
+    const now = performance.now();
+    const ms = loopStats.updateMs + loopStats.renderMs;
+    const last = this.perfLast;
+    const elapsed = Math.max(1, now - last.at);
+    this.perfLast = { at: now, frames: loopStats.frames, ms };
+    return { fps: ((loopStats.frames - last.frames) * 1000) / elapsed, cpu: ((ms - last.ms) / elapsed) * 100 };
   }
 
   /** Moves the camera to the Command Module (when it still stands). Zoomed far out, it also zooms back in. */

@@ -5,6 +5,7 @@ import { clock, fmt, whole } from './format'
 import { LabWindow } from './LabWindow'
 import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
+import { FpsMeter } from './FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
 import { RunLog } from './RunLog'
 
@@ -23,12 +24,29 @@ export default function App() {
     saveSetting('uiScale', String(uiScale))
   }, [uiScale])
 
+  // Frame rate limit and the FPS meter (Options). Remembered in this browser.
+  const [frameCap, setFrameCap] = useState(() => {
+    const saved = Number(loadSetting('frameCap'))
+    return CONFIG.frameCaps.includes(saved) ? saved : CONFIG.frameCaps[0]
+  })
+  const frameCapNow = useRef(frameCap)
+  useEffect(() => {
+    frameCapNow.current = frameCap
+    game.current?.setFrameCap(frameCap)
+    saveSetting('frameCap', String(frameCap))
+  }, [frameCap])
+  const [showFps, setShowFps] = useState(() => loadSetting('showFps') === '1')
+  useEffect(() => saveSetting('showFps', showFps ? '1' : '0'), [showFps])
+
   useEffect(() => {
     let closed = false
     Game.create(canvas.current!, setHud).then(
       (g) => {
         if (closed) g.destroy()
-        else game.current = g
+        else {
+          game.current = g
+          g.setFrameCap(frameCapNow.current)
+        }
       },
       (e: Error) => setError(e.message),
     )
@@ -72,7 +90,8 @@ export default function App() {
         </button>
       )}
 
-      {/* Resources, stacked in the top-left corner: names, amounts and rates in lined-up columns */}
+      {/* Top right: the resources (names, amounts and rates in lined-up columns), with the Options panel under them, the same width. */}
+      <div className="top-right">
       <div className="panel resources">
         {hud?.resources.map((r) => (
           <div key={r.id} className={`res res-${r.id}`}>
@@ -82,14 +101,19 @@ export default function App() {
           </div>
         ))}
       </div>
-
-      <div className="help">
-        <span className="help-mouse">
-          Drag or WASD: move · Wheel: zoom · 1-5: build · U: upgrade · L: lab · Esc / right-click: cancel · M: sound{' '}
-          {hud?.soundOn === false ? '(off)' : '(on)'}
-        </span>
-        <span className="help-touch">Drag: move · Pinch: zoom · Tap: build or select</span>
-        {import.meta.env.DEV && <div className="help-mouse">Testing: hold F to speed up time</div>}
+      {hud && (
+        <OptionsPanel
+          save={hud.save}
+          game={game.current}
+          uiScale={uiScale}
+          setUiScale={setUiScale}
+          frameCap={frameCap}
+          setFrameCap={setFrameCap}
+          showFps={showFps}
+          setShowFps={setShowFps}
+          soundOn={hud.soundOn}
+        />
+      )}
       </div>
 
       {/* Problems (missing art or sound) show on every screen size. */}
@@ -104,7 +128,9 @@ export default function App() {
         <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>
       )}
 
-      {/* The selected building */}
+      {/* Top left: the FPS meter (if switched on) and the selected building */}
+      <div className="top-left">
+      {showFps && <FpsMeter game={game.current} cap={frameCap} />}
       {sel && (
         <div className="panel selected">
           <div className="title">{sel.name}</div>
@@ -139,8 +165,8 @@ export default function App() {
           ) : null}
         </div>
       )}
+      </div>
 
-      {hud && <OptionsPanel save={hud.save} game={game.current} uiScale={uiScale} setUiScale={setUiScale} />}
       {hud?.runLog.open && <RunLog log={hud.runLog} game={game.current} />}
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}

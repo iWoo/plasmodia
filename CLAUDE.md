@@ -29,5 +29,5 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - Game design (what's built, what's decided, open questions): `docs/design.md`. Keep it up to date.
 - To test slow things (slime), hold F in `npm run dev` to fast-forward time.
 - Tuning page: http://localhost:5173/tuning.html (dev only). An attached `plasmodia-tuning-*.json` means: apply its `changes` to `config.ts` (check `from` still matches).
-- Map wraps left-right (400 across x 256 down). Positions, neighbours, ranges, projectile aim and enemy paths must use `src/game/grid.ts` (wrapX, deltaX, distance, neighbours), never plain subtraction.
+- Map wraps left-right (800 across x 256 down). Positions, neighbours, ranges, projectile aim and enemy paths must use `src/game/grid.ts` (wrapX, deltaX, distance, neighbours), never plain subtraction.
 - Saves: `src/game/save.ts`. When adding to `World`, also save and load it there (old saves must still load).

@@ -1,4 +1,5 @@
-// Top left: when the game last saved, and the Options menu (run log, ending the run, backups).
+// Top right, under the resources: when the game last saved, and the Options menu
+// (run log, ending the run, interface size, frame rate, FPS meter, controls, backups).
 
 import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
@@ -6,16 +7,42 @@ import { CONFIG } from './game/config'
 
 const UI_SCALE = CONFIG.uiScale
 
+/** The controls, listed in Options. */
+const KEYS: [string, string][] = [
+  ['Drag / WASD / arrows', 'Move the map'],
+  ['Mouse wheel', 'Zoom'],
+  ['1–5', 'Choose a building to place'],
+  ['U', 'Upgrade the selected building'],
+  ['L', 'Open the lab'],
+  ['Esc / right-click', 'Cancel'],
+  ['M', 'Sound on/off'],
+]
+const TOUCH: [string, string][] = [
+  ['Drag', 'Move the map'],
+  ['Pinch', 'Zoom'],
+  ['Tap', 'Build or select'],
+]
+
 export function OptionsPanel({
   save,
   game,
   uiScale,
   setUiScale,
+  frameCap,
+  setFrameCap,
+  showFps,
+  setShowFps,
+  soundOn,
 }: {
   save: Hud['save']
   game: Game | null
   uiScale: number
   setUiScale: (scale: number) => void
+  frameCap: number
+  setFrameCap: (fps: number) => void
+  showFps: boolean
+  setShowFps: (on: boolean) => void
+  soundOn: boolean
 }) {
   const [open, setOpen] = useState(false)
 
@@ -60,6 +87,43 @@ export function OptionsPanel({
             />
             <span>{Math.round(uiScale * 100)}%</span>
           </label>
+          <div className="title options-head">Frame rate limit</div>
+          <div className="save-line">
+            {[...CONFIG.frameCaps].sort((a, b) => a - b).map((fps) => (
+              <button key={fps} className={fps === frameCap ? 'active' : ''} onClick={() => setFrameCap(fps)}>
+                {fps}
+              </button>
+            ))}
+            <label className="toggle">
+              <input type="checkbox" checked={showFps} onChange={(e) => setShowFps(e.target.checked)} /> Show FPS
+            </label>
+          </div>
+          <div className="dim small">
+            Lower uses less battery. The screen's own refresh rate is the most it can show (often 60).
+          </div>
+          <div className="title options-head">Controls</div>
+          <dl className="keys help-mouse-block">
+            {KEYS.map(([key, what]) => (
+              <div key={key}>
+                <dt>{key}</dt>
+                <dd>{what}{key === 'M' ? (soundOn ? ' (now on)' : ' (now off)') : ''}</dd>
+              </div>
+            ))}
+            {import.meta.env.DEV && (
+              <div>
+                <dt>Hold F</dt>
+                <dd>Speed up time (testing only)</dd>
+              </div>
+            )}
+          </dl>
+          <dl className="keys help-touch-block">
+            {TOUCH.map(([key, what]) => (
+              <div key={key}>
+                <dt>{key}</dt>
+                <dd>{what}</dd>
+              </div>
+            ))}
+          </dl>
           <div className="title options-head">Backups</div>
           {save.backups.length === 0 ? (
             <div className="dim">No backups yet. One is made every 30 minutes.</div>

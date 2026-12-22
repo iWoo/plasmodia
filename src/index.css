@@ -35,9 +35,20 @@ canvas {
   padding: 0.5rem 0.75rem;
   box-sizing: border-box;
 }
-.resources {
+/* Corner columns: panels stacked one under another (the same width on the right). */
+.top-right, .top-left {
+  position: fixed;
   top: calc(0.625rem + env(safe-area-inset-top));
-  left: calc(0.75rem + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: calc(100vw - 1.5rem);
+  max-height: calc(100dvh - 7rem);
+}
+.top-right { right: calc(0.75rem + env(safe-area-inset-right)); align-items: stretch; }
+.top-left { left: calc(0.75rem + env(safe-area-inset-left)); align-items: flex-start; }
+.top-right > .panel, .top-left > .panel { position: static; }
+.resources {
   /* One row per resource; the columns line the numbers up (room for 9,999,999). */
   display: grid;
   grid-template-columns: auto minmax(9ch, auto) minmax(8ch, auto);
@@ -54,23 +65,24 @@ canvas {
 .res-water .res-name { color: #4ad0e0; }
 .res-food .res-name { color: #5ac85a; }
 .rate { color: #8a96a2; font-size: 0.8125rem; }
-.help {
-  position: fixed;
-  top: calc(0.75rem + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: 0.8125rem;
-  color: #a0aab4;
-  pointer-events: none;
-  text-shadow: 1px 1px #000;
-}
-/* Touch screens get touch help instead of keyboard help, and no keyboard shortcut hints. */
-.help-touch { display: none; }
+/* Touch screens get the touch controls instead of the keyboard ones, and no keyboard shortcut hints. */
+.help-touch-block { display: none; }
 @media (hover: none) {
-  .help-mouse, .key { display: none; }
-  .help-touch { display: inline; }
+  .help-mouse-block, .key { display: none; }
+  .help-touch-block { display: block; }
 }
+/* The controls list in Options: one per line, the key on the left. */
+.keys { margin: 0.25rem 0 0; }
+.keys > div { display: flex; justify-content: space-between; gap: 1rem; padding: 1px 0; }
+.keys dt { color: #ffd24a; white-space: nowrap; }
+.keys dd { margin: 0; color: #c8d0d8; text-align: right; }
+.toggle { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; cursor: pointer; }
+/* FPS meter (top left, if switched on). */
+.fps-meter { font-size: 0.75rem; padding: 0.375rem 0.5rem; }
+.fps-numbers { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.25rem; font-variant-numeric: tabular-nums; }
+.fps-value { color: #7dff8a; font-weight: bold; }
+.cpu-value { color: #ffa040; }
+.fps-meter canvas { display: block; width: 7.5rem; height: 2.25rem; }
 .problem { color: #ff8080; }
 .problems {
   position: fixed;
@@ -81,8 +93,6 @@ canvas {
   text-shadow: 1px 1px #000;
 }
 .selected {
-  right: calc(0.75rem + env(safe-area-inset-right));
-  top: calc(3.75rem + env(safe-area-inset-top));
   width: 16.25rem;
   line-height: 1.6;
 }
@@ -173,10 +183,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 
 /* ---------- Options menu ---------- */
 .save-panel {
-  top: calc(7.25rem + env(safe-area-inset-top));
-  left: calc(0.75rem + env(safe-area-inset-left));
   max-width: 22.5rem;
   font-size: 0.8125rem;
+  overflow-y: auto;
 }
 .save-line { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
 .save-line span { flex: 1; }
@@ -220,20 +229,14 @@ button.active { border-color: #7dff8a; background: #1e3226; }
     top: calc(0.375rem + env(safe-area-inset-top));
     max-height: calc(100dvh - 0.75rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
-  .help { display: none; }
-  .save-panel { top: calc(7rem + env(safe-area-inset-top)); }
 }
 /* Phone held upright, or any narrow screen: panels stack and stretch across. */
 @media (max-width: 700px) {
-  .resources { left: calc(0.375rem + env(safe-area-inset-left)); }
-  .help { display: none; }
-  .save-panel {
-    top: calc(7rem + env(safe-area-inset-top));
-    left: calc(0.375rem + env(safe-area-inset-left));
-    right: calc(0.375rem + env(safe-area-inset-right));
-    max-width: none;
-  }
-  .selected {
+  .top-right { right: calc(0.375rem + env(safe-area-inset-right)); max-width: calc(100vw - 0.75rem); }
+  .top-left { left: calc(0.375rem + env(safe-area-inset-left)); }
+  /* On a narrow screen the selected building goes along the bottom, above the build bar. */
+  .top-left > .selected {
+    position: fixed;
     top: auto;
     left: calc(0.375rem + env(safe-area-inset-left));
     right: calc(0.375rem + env(safe-area-inset-right));

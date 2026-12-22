@@ -1,0 +1,63 @@
+// Top left (when switched on in Options): frames per second, and a small graph of the last
+// 30 seconds: frames per second (green) and how busy the game's code keeps the processor (CPU, orange).
+// (Web pages can't read the graphics card's usage, so there's no GPU line.)
+
+import { useEffect, useRef, useState } from 'react'
+import type { Game } from './game/Game'
+
+const SAMPLES = 60
+const EVERY_MS = 500
+const W = 120
+const H = 36
+
+export function FpsMeter({ game, cap }: { game: Game | null; cap: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const history = useRef<{ fps: number; cpu: number }[]>([])
+  const [now, setNow] = useState({ fps: 0, cpu: 0 })
+
+  useEffect(() => {
+    if (!game) return
+    game.readPerformance() // start counting from now
+    const timer = setInterval(() => {
+      const p = game.readPerformance()
+      const h = history.current
+      h.push(p)
+      if (h.length > SAMPLES) h.shift()
+      setNow(p)
+      draw(canvas.current, h, cap)
+    }, EVERY_MS)
+    return () => clearInterval(timer)
+  }, [game, cap])
+
+  return (
+    <div className="panel fps-meter">
+      <div className="fps-numbers">
+        <span className="fps-value">{Math.round(now.fps)} FPS</span>
+        <span className="cpu-value">CPU {Math.round(now.cpu)}%</span>
+      </div>
+      <canvas ref={canvas} width={W} height={H} />
+    </div>
+  )
+}
+
+function draw(c: HTMLCanvasElement | null, h: { fps: number; cpu: number }[], cap: number) {
+  const ctx = c?.getContext('2d')
+  if (!ctx) return
+  ctx.clearRect(0, 0, W, H)
+  ctx.fillStyle = '#ffffff14'
+  ctx.fillRect(0, 0, W, H)
+  const line = (value: (s: { fps: number; cpu: number }) => number, top: number, color: string) => {
+    ctx.strokeStyle = color
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    h.forEach((s, i) => {
+      const x = W - (h.length - 1 - i) * (W / (SAMPLES - 1))
+      const y = H - 1 - (Math.min(top, value(s)) / top) * (H - 2)
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    })
+    ctx.stroke()
+  }
+  line((s) => s.fps, cap, '#7dff8a')
+  line((s) => s.cpu, 100, '#ffa040')
+}

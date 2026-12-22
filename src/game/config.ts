@@ -65,7 +65,7 @@ export const CONFIG = {
 
   map: {
     /** The map is this many tiles across. It wraps: going off the right edge comes back on the left. (A multiple of 16.) */
-    width: 400,
+    width: 800,
     /** The map is this many tiles down. The top and bottom are edges. (A multiple of 16.) */
     height: 256,
     /** Game pixels per tile (the ground and building art are this size). */
@@ -81,7 +81,7 @@ export const CONFIG = {
     /** Share of the map with patches of paler dust (just looks; can be built on). */
     dustShare: 0.12,
     /** Dry riverbeds snaking away from the mountains (just looks; can be built on). */
-    riverbeds: 40,
+    riverbeds: 120,
     /** Shortest and longest riverbed, in tiles. */
     riverbedLength: [30, 140],
     /** Roughly how many tiles across a mountain range or lake is. */
@@ -173,6 +173,9 @@ export const CONFIG = {
 
   /** The interface size slider in Options: smallest, largest, and step (0.1 = 10%). */
   uiScale: { min: 0.5, max: 2, step: 0.1 },
+
+  /** Frame rate limits offered in Options (frames drawn per second). The first is the default. */
+  frameCaps: [60, 30, 120],
 
   /** Holding F speeds time up this many times. Only while developing (npm run dev), for testing. */
   devFastForward: 20,

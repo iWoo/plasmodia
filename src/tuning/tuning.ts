@@ -1,6 +1,7 @@
 // The tuning page (http://localhost:5173/tuning.html while npm run dev is running).
 // It lists every number in src/game/config.ts. Edit them with the sliders or by typing,
-// then press Export: the downloaded file can be handed to Claude to update config.ts.
+// then press "Copy for Claude" and paste the text into the chat (or Export a file and attach
+// it): Claude then puts the new numbers into config.ts.
 // Nothing here changes the game directly.
 
 import { CONFIG, RESOURCES, RESOURCE_NAMES, type Resource } from '../game/config';
@@ -102,13 +103,36 @@ function humanize(key: string): string {
 
 // ---------- Slider ranges ----------
 
+/**
+ * A slider's range and step, picked from the setting's current value so each step is a
+ * sensible amount: 0.01 for shares and fractions (0.07 -> 0.08), as fine as the value's own
+ * decimals for numbers like 1.15, whole numbers for counts, and bigger steps for big numbers.
+ */
 function sliderRange(row: Row): { min: number; max: number; step: number } {
   const last = row.path.split('.').pop()!;
   const p = Math.abs(row.prev);
-  if (FRACTIONS.has(last)) return { min: 0, max: 1, step: 0.01 };
+  // Between 0 and 1 (shares, strengths, volumes): steps of 0.01, finer only if the value needs it.
+  if (FRACTIONS.has(last) || (p > 0 && p < 1)) return { min: 0, max: 1, step: Math.max(0.001, Math.min(0.01, 10 ** -decimals(p))) };
   if (p === 0) return { min: 0, max: 100, step: 1 };
-  const step = Number.isInteger(row.prev) ? 1 : 10 ** (Math.floor(Math.log10(p)) - 2);
-  return { min: 0, max: niceCeil(Math.max(p * 4, Number.isInteger(row.prev) ? p + 10 : 0)), step };
+  if (Number.isInteger(row.prev)) {
+    const step = p >= 10000 ? 100 : p >= 1000 ? 10 : p >= 200 ? 5 : 1;
+    return { min: 0, max: niceCeil(Math.max(p * 4, p + 10)), step };
+  }
+  // Numbers with decimals above 1 (growth rates like 1.15, speeds like 2.5): as fine as their own decimals.
+  return { min: 0, max: niceCeil(p * 4), step: 10 ** -Math.min(3, decimals(p)) };
+}
+
+/** How many digits after the decimal point (0.07 -> 2, 1.6 -> 1, 3 -> 0). */
+function decimals(n: number): number {
+  const text = fmt(n);
+  const dot = text.indexOf('.');
+  return dot < 0 ? 0 : text.length - dot - 1;
+}
+
+/** Rounds to the slider's step, without leftovers like 0.07999999. */
+function snap(v: number, step: number): number {
+  const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  return Number((Math.round(v / step) * step).toFixed(d));
 }
 
 /** Rounds up to 1, 2 or 5 times a power of ten (e.g. 1020 -> 2000). */
@@ -196,7 +220,7 @@ function makeRow(row: Row): HTMLTableRowElement {
     refresh();
   };
 
-  slider.addEventListener('input', () => set(Number(slider.value)));
+  slider.addEventListener('input', () => set(snap(Number(slider.value), Number(slider.step))));
   box.addEventListener('input', () => {
     const v = box.valueAsNumber;
     if (box.value === '' || !isFinite(v) || v < 0) box.classList.add('bad');
@@ -233,6 +257,41 @@ function exportFile() {
   });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+/** The changed settings as a short message to paste into the chat with Claude. */
+function promptText(): string {
+  const changed = changedRows();
+  return [
+    `Apply these tuning changes to src/game/config.ts (from the tuning page, build v${__BUILD__}; "was" is what config.ts had):`,
+    ...changed.map((r) => `- ${r.path}: ${fmt(valueOf(r))} (was ${fmt(r.prev)})`),
+  ].join('\n');
+}
+
+async function copyPrompt(button: HTMLButtonElement) {
+  if (!changedRows().length) {
+    flash(button, 'Nothing changed');
+    return;
+  }
+  const text = promptText();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Older browsers, or no permission: copy through a hidden text box instead.
+    const area = el('textarea', { value: text });
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+  flash(button, 'Copied!');
+}
+
+/** Shows a word on a button for a moment. */
+function flash(button: HTMLButtonElement, text: string) {
+  const old = button.textContent;
+  button.textContent = text;
+  setTimeout(() => (button.textContent = old), 1500);
 }
 
 function filterRows(text: string) {
@@ -282,8 +341,10 @@ function build() {
     }
   }
 
-  const exportBtn = el('button', { className: 'primary', textContent: 'Export settings' });
+  const exportBtn = el('button', { textContent: 'Export file' });
   exportBtn.addEventListener('click', exportFile);
+  const copyBtn = el('button', { className: 'primary', textContent: 'Copy for Claude', title: 'Copies the changed settings as a short message to paste into the chat' });
+  copyBtn.addEventListener('click', () => void copyPrompt(copyBtn));
   const resetAll = el('button', { textContent: 'Reset all' });
   resetAll.addEventListener('click', () => {
     if (edits.size && confirm('Put every setting back to its previous value?')) {
@@ -303,9 +364,9 @@ function build() {
       'p',
       {},
       'Change any number with its slider or by typing (you can type past the slider’s end). "Previous" is what the game uses now. ',
-      'Your edits are kept in this browser until you export. Export, then attach the file in the chat with Claude to put the new numbers into the game.',
+      'Your edits are kept in this browser. To put them into the game: press "Copy for Claude" and paste into the chat (or export a file and attach it).',
     ),
-    el('div', { className: 'bar' }, search, el('label', {}, changedOnly, ' Changed only'), countEl, resetAll, exportBtn),
+    el('div', { className: 'bar' }, search, el('label', {}, changedOnly, ' Changed only'), countEl, resetAll, exportBtn, copyBtn),
   );
   // On a narrow window the table scrolls sideways instead of being cut off.
   document.getElementById('tuning')!.append(header, el('div', { className: 'scroll' }, table));

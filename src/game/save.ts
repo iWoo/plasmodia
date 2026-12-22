@@ -1,0 +1,252 @@
+// Saving and loading, in this browser's storage (localStorage).
+//
+// Storage holds:
+//   save       the latest save (written every few seconds)
+//   backup.1   the newest backup ... backup.N the oldest (copies of earlier saves, made every 30 minutes)
+// Each is text (JSON) with a version number, so older saves can still be read after the game changes.
+
+import { GAME_ID } from '../engine/settings';
+import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, type BuildingType, type ChipKind } from './config';
+import { createWorld, defOf, type Building, type Chip, type World } from './world';
+
+/** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
+const SAVE_VERSION = 1;
+
+/** Where the camera was, so the game reopens looking at the same spot. */
+export interface View {
+  camX: number;
+  camY: number;
+  zoomIndex: number;
+}
+
+/** What goes into storage. */
+interface SaveData {
+  version: number;
+  /** When it was saved (milliseconds since 1970, as Date.now()). */
+  savedAt: number;
+  /** When the last backup was made. */
+  lastBackupAt: number;
+  view: View;
+  world: {
+    time: number;
+    resources: Record<string, number>;
+    buildings: Building[];
+    /** Slime tiles, one bit per tile, as base64 text. */
+    slime: string;
+    vents: World['vents'];
+    nextVentIn: number;
+    chips: Chip[];
+    sockets: Partial<Record<string, (Chip | null)[]>>;
+    research: World['research'];
+    researched: Partial<Record<string, number>>;
+    nextChipId: number;
+  };
+}
+
+/** A save that was read back: the world, the view, and save bookkeeping. */
+export interface Loaded {
+  world: World;
+  view: View | null;
+  savedAt: number;
+  lastBackupAt: number;
+}
+
+const key = (name: string) => `${GAME_ID}.${name}`;
+const backupKey = (n: number) => key(`backup.${n}`);
+
+function read(name: string): string | null {
+  try {
+    return localStorage.getItem(name);
+  } catch {
+    return null;
+  }
+}
+
+/** Returns false if storage is blocked or full. */
+function write(name: string, text: string): boolean {
+  try {
+    localStorage.setItem(name, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- Writing ----------
+
+/** Turns the world into save text. */
+export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: number): string {
+  const data: SaveData = {
+    version: SAVE_VERSION,
+    savedAt,
+    lastBackupAt,
+    view,
+    world: {
+      time: w.time,
+      resources: { ...w.resources },
+      buildings: w.buildings.map((b) => ({ ...b })),
+      slime: packBits(w.slime),
+      vents: w.vents,
+      nextVentIn: w.nextVentIn,
+      chips: w.chips,
+      sockets: w.sockets,
+      research: w.research,
+      researched: w.researched,
+      nextChipId: w.nextChipId,
+    },
+  };
+  return JSON.stringify(data);
+}
+
+/**
+ * Writes the save. If a backup is due, the save being replaced is first copied into
+ * backup.1 (the others move down one, and the oldest is dropped).
+ * Returns false if storage refused (full or blocked).
+ */
+export function writeSave(text: string, backupDue: boolean): boolean {
+  if (backupDue) {
+    const previous = read(key('save'));
+    if (previous) pushBackup(previous);
+  }
+  return write(key('save'), text);
+}
+
+/** Puts save text into backup.1, moving the others down one and dropping the oldest. */
+export function pushBackup(text: string) {
+  const kept = CONFIG.save.backupsKept;
+  for (let n = kept; n > 1; n--) {
+    const older = read(backupKey(n - 1));
+    if (older) write(backupKey(n), older);
+  }
+  write(backupKey(1), text);
+}
+
+// ---------- Reading ----------
+
+/** The latest save, or if that's missing or damaged, the newest backup that works. Null if there's nothing usable. */
+export function loadLatest(): (Loaded & { from: string; damaged: string[] }) | null {
+  const damaged: string[] = [];
+  const names = [key('save'), ...Array.from({ length: CONFIG.save.backupsKept }, (_, i) => backupKey(i + 1))];
+  for (const name of names) {
+    const text = read(name);
+    if (!text) continue;
+    const loaded = fromSaveText(text);
+    if (loaded) return { ...loaded, from: name, damaged };
+    damaged.push(name);
+    // Keep a copy of a damaged save, so it isn't lost when the game saves over it.
+    write(`${name}.damaged`, text);
+  }
+  return null;
+}
+
+/** The backups that exist, newest first: which one (1 = newest) and when it was saved. */
+export function listBackups(): { n: number; savedAt: number }[] {
+  const list: { n: number; savedAt: number }[] = [];
+  for (let n = 1; n <= CONFIG.save.backupsKept; n++) {
+    const text = read(backupKey(n));
+    if (!text) continue;
+    try {
+      list.push({ n, savedAt: Number(JSON.parse(text).savedAt) || 0 });
+    } catch {
+      // Damaged: not offered.
+    }
+  }
+  return list;
+}
+
+/** One backup's text, if it exists. */
+export function readBackup(n: number) {
+  return read(backupKey(n));
+}
+
+/** Rebuilds a world from save text. Returns null if the text isn't a save this game can read. */
+export function fromSaveText(text: string): Loaded | null {
+  try {
+    const data = JSON.parse(text) as SaveData;
+    if (typeof data !== 'object' || !data || typeof data.version !== 'number' || data.version > SAVE_VERSION) return null;
+    const s = data.world;
+    const size = CONFIG.map.size;
+    // Start from a fresh world for anything the save doesn't have (e.g. things added to the game since),
+    // but without the fresh world's random vents and starting building.
+    const w = createWorld();
+    w.buildings = [];
+    w.tiles = new Array(size * size);
+    w.vents = [];
+
+    w.time = num(s.time, 0);
+    for (const r of RESOURCES) w.resources[r] = num(s.resources?.[r], w.resources[r]);
+
+    for (const b of s.buildings ?? []) {
+      if (!(b.type in CONFIG.buildings)) continue; // A building type that no longer exists.
+      const def = defOf(b.type);
+      const tx = num(b.tx, -1);
+      const ty = num(b.ty, -1);
+      if (tx < 0 || ty < 0 || tx + def.tilesWide > size || ty + def.tilesHigh > size) continue;
+      const building: Building = {
+        type: b.type,
+        tx,
+        ty,
+        tier: Math.min(def.maxTier, Math.max(1, num(b.tier, 1))),
+        hp: num(b.hp, def.hitPoints),
+        status: b.status === 'overgrown' || b.status === 'consumed' ? b.status : 'ok',
+        statusLeft: num(b.statusLeft, 0),
+      };
+      w.buildings.push(building);
+      for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[y * size + x] = building;
+    }
+
+    w.slime = unpackBits(String(s.slime ?? ''), size * size);
+    for (const v of s.vents ?? []) {
+      const patch = (v.patch ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < size * size);
+      if (patch.length) w.vents.push({ tx: num(v.tx, 0), ty: num(v.ty, 0), patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile) });
+    }
+    w.nextVentIn = num(s.nextVentIn, CONFIG.slime.newVentEvery);
+
+    const isChip = (c: unknown): c is Chip =>
+      !!c && typeof c === 'object' && CHIP_KINDS.includes((c as Chip).kind) && typeof (c as Chip).id === 'number';
+    w.chips = (s.chips ?? []).filter(isChip);
+    for (const type of CHIP_TYPES) {
+      const saved = s.sockets?.[type] ?? [];
+      // Keep the game's current number of slots; a chip whose slot no longer exists goes back to the store.
+      const slots = w.sockets[type] as (Chip | null)[];
+      saved.forEach((c, i) => {
+        if (!isChip(c)) return;
+        if (i < slots.length) slots[i] = c;
+        else w.chips.push(c);
+      });
+    }
+    w.research = s.research && CHIP_KINDS.includes(s.research.kind) ? { kind: s.research.kind, left: num(s.research.left, 0) } : null;
+    for (const k of CHIP_KINDS) w.researched[k as ChipKind] = num(s.researched?.[k], 0);
+    const highestId = Math.max(0, ...w.chips.map((c) => c.id), ...CHIP_TYPES.flatMap((t) => (w.sockets[t as BuildingType] ?? []).map((c) => c?.id ?? 0)));
+    w.nextChipId = Math.max(num(s.nextChipId, 1), highestId + 1);
+
+    const v = data.view;
+    const view = v && { camX: num(v.camX, 0), camY: num(v.camY, 0), zoomIndex: num(v.zoomIndex, CONFIG.camera.startZoom) };
+    return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()) };
+  } catch {
+    return null;
+  }
+}
+
+/** A finite number, or the fallback. */
+function num(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
+/** 1 byte per tile -> 1 bit per tile, as base64 text (much smaller in storage). */
+function packBits(tiles: Uint8Array): string {
+  const bytes = new Uint8Array(Math.ceil(tiles.length / 8));
+  tiles.forEach((t, i) => {
+    if (t) bytes[i >> 3] |= 1 << (i & 7);
+  });
+  let text = '';
+  for (const b of bytes) text += String.fromCharCode(b);
+  return btoa(text);
+}
+
+function unpackBits(base64: string, count: number): Uint8Array {
+  const tiles = new Uint8Array(count);
+  const text = atob(base64);
+  for (let i = 0; i < count; i++) if ((text.charCodeAt(i >> 3) >> (i & 7)) & 1) tiles[i] = 1;
+  return tiles;
+}

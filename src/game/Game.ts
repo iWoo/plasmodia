@@ -13,8 +13,9 @@ import { drawWorld, type Pointer } from './render';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, defOf, labOf, labWorks, maxHp, outputOf,
   productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
-  type Building, type Chip,
+  type Building, type Chip, type World,
 } from './world';
+import { fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 
 /** One resource in a price, and whether the colony has enough of it. */
 export interface PriceLine {
@@ -76,13 +77,23 @@ export interface Hud {
   /** The mouse is over a slime tile (with no building on it). */
   hoverSlime: boolean;
   lab: LabHud;
+  save: {
+    /** Whole seconds since the last save, or null before the first. */
+    savedAgo: number | null;
+    /** Storage refused the last save (full or blocked). */
+    failed: boolean;
+    /** Something to tell the player about loading (e.g. a damaged save), or ''. */
+    notice: string;
+    /** Backups, newest first: which one and when it was saved (Date.now() style). */
+    backups: { n: number; savedAt: number }[];
+  };
   soundOn: boolean;
   /** Art or sound that failed to load. */
   problems: string[];
 }
 
 export class Game {
-  private world = createWorld();
+  private world: World;
   private input: Input;
   private renderer: PixelRenderer;
   private canvas: HTMLCanvasElement;
@@ -97,6 +108,15 @@ export class Game {
   private camX = (CONFIG.map.size * CONFIG.map.tileSize) / 2;
   private camY = (CONFIG.map.size * CONFIG.map.tileSize) / 2;
   private zoomIndex = CONFIG.camera.startZoom;
+
+  /** Real seconds until the next autosave. */
+  private saveIn = CONFIG.save.autosaveEvery;
+  /** When the game last saved / made a backup (Date.now() style). */
+  private lastSavedAt: number | null = null;
+  private lastBackupAt = Date.now();
+  private saveFailed = false;
+  private saveNotice = '';
+  private backups = listBackups();
 
   private placing: BuildingType | null = null;
   private labOpen = false;
@@ -120,6 +140,7 @@ export class Game {
     this.assets = assets;
     this.sounds = sounds;
     this.onHud = onHud;
+    this.world = this.loadOnStart();
     this.input = new Input(canvas);
     this.renderer = new PixelRenderer(canvas);
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
@@ -132,7 +153,16 @@ export class Game {
     canvas.addEventListener('mousedown', this.onDown);
     window.addEventListener('mousemove', this.onMove);
     window.addEventListener('mouseup', this.onUp);
+    // Save when the tab is hidden or closed (the game doesn't run in the background).
+    const saveIfHidden = () => {
+      if (document.visibilityState === 'hidden') this.save();
+    };
+    const saveNow = () => this.save();
+    document.addEventListener('visibilitychange', saveIfHidden);
+    window.addEventListener('pagehide', saveNow);
     this.cleanup.push(() => {
+      document.removeEventListener('visibilitychange', saveIfHidden);
+      window.removeEventListener('pagehide', saveNow);
       canvas.removeEventListener('mousedown', this.onDown);
       window.removeEventListener('mousemove', this.onMove);
       window.removeEventListener('mouseup', this.onUp);
@@ -174,6 +204,73 @@ export class Game {
     unsocketChip(this.world, type, slot);
   }
 
+  // ---------- Saving ----------
+
+  /** The saved game if there is one (or the newest working backup), otherwise a new one. */
+  private loadOnStart(): World {
+    const loaded = loadLatest();
+    if (!loaded) return createWorld();
+    if (loaded.view) this.setView(loaded.view);
+    this.lastSavedAt = loaded.savedAt;
+    this.lastBackupAt = loaded.lastBackupAt;
+    // (The latest save is tried first, so anything damaged means a backup was loaded instead.)
+    if (loaded.damaged.length)
+      this.saveNotice = `The save was damaged, so the newest working backup was loaded (from ${new Date(loaded.savedAt).toLocaleString()}).`;
+    return loaded.world;
+  }
+
+  private get view() {
+    return { camX: this.camX, camY: this.camY, zoomIndex: this.zoomIndex };
+  }
+
+  private setView(v: { camX: number; camY: number; zoomIndex: number }) {
+    this.camX = v.camX;
+    this.camY = v.camY;
+    this.zoomIndex = clamp(Math.round(v.zoomIndex), 0, CONFIG.camera.zoomSteps.length - 1);
+    this.renderer?.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
+  }
+
+  /** Saves now, first making a backup of the previous save if one is due. */
+  save() {
+    const now = Date.now();
+    const backupDue = now - this.lastBackupAt >= CONFIG.save.backupEveryMinutes * 60_000;
+    if (backupDue) this.lastBackupAt = now;
+    this.saveFailed = !writeSave(toSaveText(this.world, this.view, now, this.lastBackupAt), backupDue);
+    if (!this.saveFailed) this.lastSavedAt = now;
+    if (backupDue) this.backups = listBackups();
+    this.saveIn = CONFIG.save.autosaveEvery;
+  }
+
+  /** Starts over. The game being left is kept as the newest backup. */
+  newGame() {
+    pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
+    this.replaceWorld(createWorld());
+    const mid = (CONFIG.map.size * CONFIG.map.tileSize) / 2;
+    this.setView({ camX: mid, camY: mid, zoomIndex: CONFIG.camera.startZoom });
+    this.lastBackupAt = Date.now();
+    this.save();
+  }
+
+  /** Goes back to a backup (1 = newest). The game being left is kept as the newest backup. */
+  restoreBackup(n: number) {
+    const text = readBackup(n);
+    const loaded = text && fromSaveText(text);
+    if (!loaded) return;
+    pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
+    this.replaceWorld(loaded.world);
+    if (loaded.view) this.setView(loaded.view);
+    this.save();
+  }
+
+  private replaceWorld(w: World) {
+    this.world = w;
+    this.selected = null;
+    this.placing = null;
+    this.labOpen = false;
+    this.saveNotice = '';
+    this.backups = listBackups();
+  }
+
   // ---------- Each game step ----------
 
   private update(dt: number) {
@@ -206,6 +303,9 @@ export class Game {
     this.camY += (Number(i.isDown('KeyS', 'ArrowDown')) - Number(i.isDown('KeyW', 'ArrowUp'))) * speed;
 
     this.keepCameraOnMap();
+
+    this.saveIn -= dt;
+    if (this.saveIn <= 0) this.save();
 
     // While developing, holding F fast-forwards time (to test slow things like slime).
     const steps = import.meta.env.DEV && i.isDown('KeyF') ? CONFIG.devFastForward : 1;
@@ -355,6 +455,12 @@ export class Game {
       },
       hoverSlime: !!hover && !!w.slime[hover.ty * CONFIG.map.size + hover.tx] && !buildingAt(w, hover.tx, hover.ty),
       lab: this.labHud(price),
+      save: {
+        savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),
+        failed: this.saveFailed,
+        notice: this.saveNotice,
+        backups: this.backups,
+      },
       soundOn: this.sounds.enabled,
       problems: [...this.assets.problems, ...this.sounds.problems],
     };
@@ -387,6 +493,7 @@ export class Game {
   }
 
   destroy() {
+    this.save();
     this.stopLoop();
     this.input.destroy();
     this.cleanup.forEach((fn) => fn());

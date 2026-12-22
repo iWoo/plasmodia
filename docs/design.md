@@ -35,12 +35,19 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - Each type has **1 slot**. Chips can be swapped or taken out freely.
   - Chips have their own strength, so found chips can be stronger.
 
+- **Saving and loading:**
+  - Saves go in the browser's storage every 15 s, and whenever the tab is hidden or closed.
+  - Opening the game loads the last save. If it's damaged, the newest working backup loads instead.
+  - Every 30 minutes the previous save becomes a backup, and the 3 newest backups are kept.
+  - The Save panel can restore a backup or start a new game. Both keep the game being left as the newest backup.
+  - Time doesn't pass while the game is closed.
+
 ## Decided, not built yet
 - **Extra chip slots** that unlock through achievements.
 - **Found chips:** rarer, stronger chips as random rewards (e.g. from tower-defense waves).
 
 ### Later
-- **Saving and loading,** then the tech-tree upgrade that unlocks offline progress.
+- **Offline progress:** the tech-tree upgrade that unlocks it (worked out from the save's time when the game opens again).
 - **Tower-defense interludes.**
 - **Deeper tech tree:** more resources, buildings and tech layers, from human to alien tech.
 

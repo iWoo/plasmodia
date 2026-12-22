@@ -13,6 +13,7 @@
 //   down / up          press / release the left mouse button
 //   rclick             right-click (ability)
 //   wheel:down         one mouse-wheel step (down or up)
+//   reload             reload the page (saved games in browser storage are kept)
 //   shot:name          save a screenshot as <out>/name.png
 // With no steps: wait 1.5 s, then take one screenshot called "game".
 
@@ -44,6 +45,11 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') console.log(`[browser ${m.type()}] ${m.text()}`);
   });
+  // Confirmation pop-ups ("Start a new colony?") are answered OK, and noted.
+  page.on('dialog', (d) => {
+    console.log(`[pop-up answered OK] ${d.message()}`);
+    d.accept();
+  });
   page.on('pageerror', (e) => console.log(`[page error] ${e.message}`));
   page.on('response', (r) => {
     if (r.status() >= 400) console.log(`[missing file] ${r.status()} ${r.url()}`);
@@ -72,7 +78,10 @@ try {
       await page.mouse.move(mouseX, mouseY);
     } else if (cmd === 'down') await page.mouse.down();
     else if (cmd === 'up') await page.mouse.up();
-    else if (cmd === 'rclick') await page.mouse.click(mouseX, mouseY, { button: 'right' });
+    else if (cmd === 'reload') {
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.mouse.move(mouseX, mouseY);
+    } else if (cmd === 'rclick') await page.mouse.click(mouseX, mouseY, { button: 'right' });
     else if (cmd === 'wheel') {
       await page.mouse.wheel(0, arg === 'up' ? -100 : 100);
       await page.waitForTimeout(200); // let the game see this step before the next one

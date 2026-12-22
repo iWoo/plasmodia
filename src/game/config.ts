@@ -130,6 +130,15 @@ export const CONFIG = {
   /** Cost chips can never make something cheaper than this fraction of its price. */
   minCostFraction: 0.1,
 
+  save: {
+    /** Seconds between automatic saves (it also saves when the tab is closed or hidden). */
+    autosaveEvery: 15,
+    /** Minutes between backups: the previous save is copied into a backup. */
+    backupEveryMinutes: 30,
+    /** How many backups to keep (the oldest is dropped). */
+    backupsKept: 3,
+  },
+
   /** Holding F speeds time up this many times. Only while developing (npm run dev), for testing. */
   devFastForward: 20,
 

@@ -14,6 +14,12 @@
 //   rclick             right-click (ability)
 //   wheel:down         one mouse-wheel step (down or up)
 //   reload             reload the page (saved games in browser storage are kept)
+//   tap:200,400        tap with a finger (needs --mobile)
+//   touchdrag:200,400,250,300   drag one finger from x1,y1 to x2,y2 (needs --mobile)
+//   pinch:195,400,out  pinch two fingers apart (out = zoom in) or together (in) around x,y (needs --mobile)
+//
+// --mobile: act like an iPhone 13 held upright (390x844, touch screen, 3x pixels).
+//           Add --size 844x390 for the phone held sideways.
 //   shot:name          save a screenshot as <out>/name.png
 // With no steps: wait 1.5 s, then take one screenshot called "game".
 
@@ -31,7 +37,9 @@ const opt = (name, fallback) => {
 };
 const outDir = opt('--out', 'screenshots');
 const url = opt('--url', 'http://localhost:5173');
-const [width, height] = opt('--size', '1280x720').split('x').map(Number);
+const mobile = args.includes('--mobile');
+if (mobile) args.splice(args.indexOf('--mobile'), 1);
+const [width, height] = opt('--size', mobile ? '390x844' : '1280x720').split('x').map(Number);
 const steps = args.length ? args : ['wait:1500', 'shot:game'];
 
 mkdirSync(outDir, { recursive: true });
@@ -41,7 +49,22 @@ const browser = await chromium.launch({
   args: ['--no-sandbox'],
 });
 try {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const page = await browser.newPage(
+    mobile
+      ? { viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
+      : { viewport: { width, height }, deviceScaleFactor: 1 },
+  );
+  // Several fingers at once need the browser's own touch commands.
+  const cdp = mobile ? await page.context().newCDPSession(page) : null;
+  const touch = (type, points) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  /** Moves fingers smoothly from one set of points to another, in 10 small steps. */
+  const slide = async (from, to) => {
+    for (let k = 1; k <= 10; k++) {
+      await touch('touchMove', from.map(([x, y], i) => [x + ((to[i][0] - x) * k) / 10, y + ((to[i][1] - y) * k) / 10]));
+      await page.waitForTimeout(16);
+    }
+  };
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') console.log(`[browser ${m.type()}] ${m.text()}`);
   });
@@ -57,7 +80,8 @@ try {
   await page.goto(url, { waitUntil: 'networkidle' });
   let mouseX = width / 2 + 100;
   let mouseY = height / 2;
-  await page.mouse.move(mouseX, mouseY);
+  // (A phone has no mouse pointer.)
+  if (!mobile) await page.mouse.move(mouseX, mouseY);
 
   for (const step of steps) {
     const [cmd, ...rest] = step.split(':');
@@ -78,9 +102,30 @@ try {
       await page.mouse.move(mouseX, mouseY);
     } else if (cmd === 'down') await page.mouse.down();
     else if (cmd === 'up') await page.mouse.up();
-    else if (cmd === 'reload') {
+    else if (cmd === 'tap') {
+      const [x, y] = arg.split(',').map(Number);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(50);
+    } else if (cmd === 'touchdrag') {
+      const [x1, y1, x2, y2] = arg.split(',').map(Number);
+      await touch('touchStart', [[x1, y1]]);
+      await slide([[x1, y1]], [[x2, y2]]);
+      await touch('touchEnd', []);
+      await page.waitForTimeout(50);
+    } else if (cmd === 'pinch') {
+      const [x, y, dir] = arg.split(',');
+      const cx = Number(x);
+      const cy = Number(y);
+      const near = [[cx - 20, cy], [cx + 20, cy]];
+      const far = [[cx - 140, cy], [cx + 140, cy]];
+      const [from, to] = dir === 'in' ? [far, near] : [near, far];
+      await touch('touchStart', from);
+      await slide(from, to);
+      await touch('touchEnd', []);
+      await page.waitForTimeout(100);
+    } else if (cmd === 'reload') {
       await page.reload({ waitUntil: 'networkidle' });
-      await page.mouse.move(mouseX, mouseY);
+      if (!mobile) await page.mouse.move(mouseX, mouseY);
     } else if (cmd === 'rclick') await page.mouse.click(mouseX, mouseY, { button: 'right' });
     else if (cmd === 'wheel') {
       await page.mouse.wheel(0, arg === 'up' ? -100 : 100);

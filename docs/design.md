@@ -48,6 +48,12 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - The run log shows each value with a red bar compared with its column's best, and the best in yellow.
   - The build version is the number of commits.
 
+- **Phones and touch (tested as an iPhone 13):**
+  - Drag with one finger to move the map, pinch to zoom, tap to build or select. Tapping a building while building stops building.
+  - In the lab, drag chips between the store and slots (finger or mouse), tap a chip then a slot, or double-tap a fitted chip to take it out.
+  - Options has an interface size slider (50–200% in 10% steps), remembered per device.
+  - Panels stack on narrow screens and keep clear of the notch.
+
 ## Decided, not built yet
 - **Extra chip slots** that unlock through achievements.
 - **Found chips:** rarer, stronger chips as random rewards (e.g. from tower-defense waves).

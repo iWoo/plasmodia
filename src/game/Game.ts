@@ -136,11 +136,16 @@ export class Game {
   private selected: Building | null = null;
   /** Mouse is over the map itself (not over a menu or outside the window). */
   private mouseOnMap = false;
-  /** The left button is held: where it went down, and whether it has moved enough to drag the map. */
+  /** Fingers (or the mouse button) down on the map: where each is now, in CSS pixels on the canvas. */
+  private pointers = new Map<number, { x: number; y: number }>();
+  /** The current press: where it started, and whether it became a drag or pinch (so it isn't a tap). */
   private press: { x: number; y: number; dragging: boolean } | null = null;
-  /** Clicks (press and release without dragging) waiting to be handled: where they were, in CSS pixels on the canvas. */
+  /** While pinching: how far apart the two fingers were at the last zoom step. */
+  private pinchDistance = 0;
+  /** What was last used on the map: 'mouse', 'touch' or 'pen'. Only the mouse shows a hover outline. */
+  private pointerType = 'mouse';
+  /** Taps and clicks (press and release without dragging) waiting to be handled: where they were, in CSS pixels on the canvas. */
   private clicks: { x: number; y: number }[] = [];
-  private lastMouse = { x: 0, y: 0 };
   private cleanup: (() => void)[] = [];
 
   static async create(canvas: HTMLCanvasElement, onHud: (hud: Hud) => void) {
@@ -160,12 +165,12 @@ export class Game {
     window.addEventListener('resize', this.onResize);
     const enter = () => (this.mouseOnMap = true);
     const leave = () => (this.mouseOnMap = false);
-    canvas.addEventListener('mouseenter', enter);
-    canvas.addEventListener('mousemove', enter);
-    canvas.addEventListener('mouseleave', leave);
-    canvas.addEventListener('mousedown', this.onDown);
-    window.addEventListener('mousemove', this.onMove);
-    window.addEventListener('mouseup', this.onUp);
+    canvas.addEventListener('pointerenter', enter);
+    canvas.addEventListener('pointerleave', leave);
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointermove', this.onMove);
+    canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointercancel', this.onUp);
     // Save when the tab is hidden or closed (the game doesn't run in the background).
     const saveIfHidden = () => {
       if (document.visibilityState === 'hidden') this.save();
@@ -176,12 +181,12 @@ export class Game {
     this.cleanup.push(() => {
       document.removeEventListener('visibilitychange', saveIfHidden);
       window.removeEventListener('pagehide', saveNow);
-      canvas.removeEventListener('mousedown', this.onDown);
-      window.removeEventListener('mousemove', this.onMove);
-      window.removeEventListener('mouseup', this.onUp);
-      canvas.removeEventListener('mouseenter', enter);
-      canvas.removeEventListener('mousemove', enter);
-      canvas.removeEventListener('mouseleave', leave);
+      canvas.removeEventListener('pointerenter', enter);
+      canvas.removeEventListener('pointerleave', leave);
+      canvas.removeEventListener('pointerdown', this.onDown);
+      canvas.removeEventListener('pointermove', this.onMove);
+      canvas.removeEventListener('pointerup', this.onUp);
+      canvas.removeEventListener('pointercancel', this.onUp);
     });
     this.stopLoop = startLoop((dt) => this.update(dt), (dt) => this.render(dt));
   }
@@ -354,57 +359,113 @@ export class Game {
     this.world.sounds.length = 0;
   }
 
-  /** Dragging with the left button moves the map; a click without dragging builds or selects. */
+  /** Handles the taps and clicks noted since the last step (building or selecting). */
   private handleMouse() {
-    const i = this.input;
-    const mouse = { x: i.mouseX, y: i.mouseY };
-    if (this.press?.dragging) {
-      const k = this.worldPerCssPixel();
-      this.camX -= (mouse.x - this.lastMouse.x) * k;
-      this.camY -= (mouse.y - this.lastMouse.y) * k;
-    }
-    this.lastMouse = mouse;
     for (const c of this.clicks) this.click(c);
     this.clicks.length = 0;
   }
 
-  /** Mouse button events, noted the moment they happen (a quick click can fall between two game steps). */
-  private onDown = (e: MouseEvent) => {
-    if (e.button !== 0) return;
-    this.press = { x: e.clientX, y: e.clientY, dragging: false };
-    this.lastMouse = { x: this.input.mouseX, y: this.input.mouseY };
-  };
-  private onMove = (e: MouseEvent) => {
-    const p = this.press;
-    if (p && !p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > CONFIG.camera.dragThreshold) p.dragging = true;
-  };
-  private onUp = (e: MouseEvent) => {
-    if (e.button !== 0 || !this.press) return;
+  // Mouse, finger and pen events, handled the moment they happen (a quick tap can fall between two game steps):
+  //   one finger (or the left mouse button): drag to move the map; tap to build or select
+  //   two fingers: move together to move the map; pinch apart or together to zoom
+
+  /** A pointer event's position in CSS pixels on the canvas. */
+  private at(e: PointerEvent) {
     const rect = this.canvas.getBoundingClientRect();
-    if (!this.press.dragging) this.clicks.push({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-    this.press = null;
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  private onDown = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return; // Right-click is handled by Input.
+    this.pointerType = e.pointerType;
+    // Keep getting this finger's events even if it slides off the map onto a menu.
+    this.canvas.setPointerCapture?.(e.pointerId);
+    this.pointers.set(e.pointerId, this.at(e));
+    if (this.pointers.size === 1) {
+      this.press = { ...this.at(e), dragging: false };
+    } else if (this.pointers.size === 2) {
+      // A second finger: this is a pinch, not a tap.
+      if (this.press) this.press.dragging = true;
+      const [a, b] = [...this.pointers.values()];
+      this.pinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
+    }
   };
+
+  private onMove = (e: PointerEvent) => {
+    this.mouseOnMap = true;
+    if (e.pointerType === 'mouse') this.pointerType = 'mouse';
+    const old = this.pointers.get(e.pointerId);
+    if (!old) return;
+    const now = this.at(e);
+    if (this.pointers.size === 1 && this.press) {
+      // Fingers wobble more than a mouse, so a touch must move further to count as a drag.
+      const threshold = CONFIG.camera.dragThreshold * (e.pointerType === 'mouse' ? 1 : 2);
+      if (!this.press.dragging && Math.hypot(now.x - this.press.x, now.y - this.press.y) > threshold) {
+        this.press.dragging = true;
+        this.pan(now.x - this.press.x, now.y - this.press.y);
+      } else if (this.press.dragging) {
+        this.pan(now.x - old.x, now.y - old.y);
+      }
+    } else if (this.pointers.size === 2) {
+      const other = [...this.pointers.entries()].find(([id]) => id !== e.pointerId)![1];
+      // Move the map with the point between the two fingers...
+      this.pan((now.x - old.x) / 2, (now.y - old.y) / 2);
+      // ...and zoom one step each time they get 40% further apart (or that much closer together).
+      const distance = Math.hypot(now.x - other.x, now.y - other.y);
+      const middle = { x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 };
+      if (distance > this.pinchDistance * 1.4) {
+        this.zoom(1, middle);
+        this.pinchDistance = distance;
+      } else if (distance < this.pinchDistance / 1.4) {
+        this.zoom(-1, middle);
+        this.pinchDistance = distance;
+      }
+    }
+    this.pointers.set(e.pointerId, now);
+  };
+
+  private onUp = (e: PointerEvent) => {
+    if (!this.pointers.has(e.pointerId)) return;
+    const tap = e.type === 'pointerup' && this.pointers.size === 1 && this.press && !this.press.dragging;
+    if (tap) this.clicks.push(this.at(e));
+    this.pointers.delete(e.pointerId);
+    if (this.pointers.size === 0) this.press = null;
+    if (e.pointerType !== 'mouse') this.mouseOnMap = false;
+  };
+
+  /** Moves the map by a drag of (dx, dy) CSS pixels. */
+  private pan(dx: number, dy: number) {
+    const k = this.worldPerCssPixel();
+    this.camX -= dx * k;
+    this.camY -= dy * k;
+    this.keepCameraOnMap();
+  }
 
   private click(at: { x: number; y: number }) {
     const tile = this.tileAt(at.x, at.y);
     if (!tile) return;
-    if (this.placing) tryBuild(this.world, this.placing, tile.tx, tile.ty);
+    const there = buildingAt(this.world, tile.tx, tile.ty);
+    // While building, tapping an empty tile builds; tapping a building stops building and selects it
+    // (phones have no Esc key or right-click to stop building).
+    if (this.placing && !there) tryBuild(this.world, this.placing, tile.tx, tile.ty);
     else {
-      this.selected = buildingAt(this.world, tile.tx, tile.ty) ?? null;
+      this.placing = null;
+      this.selected = there ?? null;
       // Clicking the lab opens its window.
       if (this.selected?.type === 'lab') this.labOpen = true;
     }
   }
 
-  private zoom(direction: number) {
+  /** Zooms one step in (1) or out (-1), keeping the spot at `around` (CSS pixels; by default the mouse) in place. */
+  private zoom(direction: number, around = { x: this.input.mouseX, y: this.input.mouseY }) {
     const steps = CONFIG.camera.zoomSteps;
     const next = clamp(this.zoomIndex + direction, 0, steps.length - 1);
     if (next === this.zoomIndex) return;
-    const before = this.mouseWorld();
+    const before = this.mouseWorld(around.x, around.y);
     this.zoomIndex = next;
     this.renderer.setZoom(steps[next], true);
-    // Move the camera so the same spot stays under the mouse.
-    const after = this.mouseWorld();
+    // Move the camera so the same spot stays under the mouse (or between the fingers).
+    const after = this.mouseWorld(around.x, around.y);
     this.camX += before.x - after.x;
     this.camY += before.y - after.y;
   }
@@ -430,7 +491,9 @@ export class Game {
 
   /** The tile under the mouse, or null when it's off the map or over a menu. */
   private hoveredTile() {
-    return this.mouseOnMap ? this.tileAt(this.input.mouseX, this.input.mouseY) : null;
+    // Touch screens have no hover: a finger only touches the map to tap or drag.
+    if (!this.mouseOnMap || this.pointerType !== 'mouse') return null;
+    return this.tileAt(this.input.mouseX, this.input.mouseY);
   }
 
   /** The tile at a point on the canvas (CSS pixels), or null when that's off the map. */

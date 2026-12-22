@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Game, type Hud } from './game/Game'
-import { RESOURCE_NAMES } from './game/config'
+import { CONFIG, RESOURCE_NAMES } from './game/config'
 import { clock, fmt } from './format'
 import { LabWindow } from './LabWindow'
 import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
+import { loadSetting, saveSetting } from './engine/settings'
 import { RunLog } from './RunLog'
 
 export default function App() {
@@ -12,6 +13,15 @@ export default function App() {
   const game = useRef<Game | null>(null)
   const [hud, setHud] = useState<Hud | null>(null)
   const [error, setError] = useState('')
+  // Interface size (Options): 1 = normal. Remembered in this browser.
+  const [uiScale, setUiScale] = useState(() => {
+    const saved = Number(loadSetting('uiScale'))
+    return saved >= CONFIG.uiScale.min && saved <= CONFIG.uiScale.max ? saved : 1
+  })
+  useEffect(() => {
+    document.documentElement.style.setProperty('--ui', String(uiScale))
+    saveSetting('uiScale', String(uiScale))
+  }, [uiScale])
 
   useEffect(() => {
     let closed = false
@@ -46,12 +56,21 @@ export default function App() {
       </div>
 
       <div className="help">
-        Drag or WASD: move · Wheel: zoom · 1-5: build · U: upgrade · L: lab · Esc / right-click: cancel · M: sound{' '}
-        {hud?.soundOn === false ? '(off)' : '(on)'}
-        {error && <div className="problem">{error}</div>}
-        {import.meta.env.DEV && <div>Testing: hold F to speed up time</div>}
-        {hud?.problems.map((p) => <div key={p} className="problem">{p}</div>)}
+        <span className="help-mouse">
+          Drag or WASD: move · Wheel: zoom · 1-5: build · U: upgrade · L: lab · Esc / right-click: cancel · M: sound{' '}
+          {hud?.soundOn === false ? '(off)' : '(on)'}
+        </span>
+        <span className="help-touch">Drag: move · Pinch: zoom · Tap: build or select</span>
+        {import.meta.env.DEV && <div className="help-mouse">Testing: hold F to speed up time</div>}
       </div>
+
+      {/* Problems (missing art or sound) show on every screen size. */}
+      {(error || !!hud?.problems.length) && (
+        <div className="problems">
+          {error && <div className="problem">{error}</div>}
+          {hud?.problems.map((p) => <div key={p} className="problem">{p}</div>)}
+        </div>
+      )}
 
       {hud?.hoverSlime && (
         <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>
@@ -70,7 +89,7 @@ export default function App() {
             <div className="problem">Being consumed by slime: destroyed in {clock(sel.statusLeft)}</div>
           )}
           {sel.isLab && (
-            <button onClick={() => game.current?.toggleLab(true)}>Open lab (L)</button>
+            <button onClick={() => game.current?.toggleLab(true)}>Open lab<span className="key"> (L)</span></button>
           )}
           {!sel.isLab && <div>
             Makes:{' '}
@@ -84,7 +103,7 @@ export default function App() {
                 Tier {sel.tier + 1}: {sel.upgrade.nextOutput.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')}
               </div>
               <button disabled={!sel.upgrade.affordable} onClick={() => game.current?.upgradeSelected()}>
-                Upgrade (U) <Price price={sel.upgrade.price} />
+                Upgrade<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
               </button>
             </>
           ) : sel.maxTier > 1 ? (
@@ -93,7 +112,7 @@ export default function App() {
         </div>
       )}
 
-      {hud && <OptionsPanel save={hud.save} game={game.current} />}
+      {hud && <OptionsPanel save={hud.save} game={game.current} uiScale={uiScale} setUiScale={setUiScale} />}
       {hud?.runLog.open && <RunLog log={hud.runLog} game={game.current} />}
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
@@ -107,7 +126,7 @@ export default function App() {
             disabled={b.limitReached}
             onClick={() => game.current?.choose(b.type)}
           >
-            <div className="title">{b.key}. {b.name}</div>
+            <div className="title"><span className="key">{b.key}. </span>{b.name}</div>
             {b.limitReached ? <span className="price">Only one allowed</span> : <Price price={b.price} />}
           </button>
         ))}

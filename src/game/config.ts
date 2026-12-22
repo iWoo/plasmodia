@@ -139,6 +139,9 @@ export const CONFIG = {
     backupsKept: 3,
   },
 
+  /** The interface size slider in Options: smallest, largest, and step (0.1 = 10%). */
+  uiScale: { min: 0.5, max: 2, step: 0.1 },
+
   /** Holding F speeds time up this many times. Only while developing (npm run dev), for testing. */
   devFastForward: 20,
 

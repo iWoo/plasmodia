@@ -2,8 +2,21 @@
 
 import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
+import { CONFIG } from './game/config'
 
-export function OptionsPanel({ save, game }: { save: Hud['save']; game: Game | null }) {
+const UI_SCALE = CONFIG.uiScale
+
+export function OptionsPanel({
+  save,
+  game,
+  uiScale,
+  setUiScale,
+}: {
+  save: Hud['save']
+  game: Game | null
+  uiScale: number
+  setUiScale: (scale: number) => void
+}) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -34,6 +47,19 @@ export function OptionsPanel({ save, game }: { save: Hud['save']; game: Game | n
               End run
             </button>
           </div>
+          <div className="title options-head">Interface size</div>
+          <label className="ui-size">
+            <input
+              type="range"
+              min={UI_SCALE.min}
+              max={UI_SCALE.max}
+              step={UI_SCALE.step}
+              value={uiScale}
+              // Rounded to whole 10% steps (sliders can give 0.7000000001).
+              onChange={(e) => setUiScale(Math.round(Number(e.target.value) * 10) / 10)}
+            />
+            <span>{Math.round(uiScale * 100)}%</span>
+          </label>
           <div className="title options-head">Backups</div>
           {save.backups.length === 0 ? (
             <div className="dim">No backups yet. One is made every 30 minutes.</div>

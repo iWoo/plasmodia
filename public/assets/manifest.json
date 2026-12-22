@@ -1,5 +1,8 @@
 {
   "sprites": {
+    "ui.crt-mask": {
+      "file": "ui/crt-mask.png"
+    },
     "terrain.soil": {
       "file": "terrain/soil.png"
     },

@@ -966,6 +966,17 @@ chip('chips/yield.png', '#ffd24a');
 chip('chips/cost.png', '#7dff8a');
 chip('chips/durability.png', '#4aa8ff');
 
+// ---------- CRT screen effect: the tube's colour stripes (ui.crt-mask) ----------
+// One row, tiled across the screen: each pixel is one stripe (red, green, blue). Paint your
+// own pattern to change the look (see crt.ts).
+{
+  const mask = new Img(3, 1);
+  mask.set(0, 0, C('#ff6a5a'));
+  mask.set(1, 0, C('#6aff6a'));
+  mask.set(2, 0, C('#6a7aff'));
+  save('ui/crt-mask.png', mask);
+}
+
 // ---------- Resource icons: 16x16, in each resource's screen colour ----------
 function icon(file, rows, colors) {
   const img = fromRows(rows, colors);

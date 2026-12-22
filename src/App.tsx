@@ -37,6 +37,17 @@ export default function App() {
   }, [frameCap])
   const [showFps, setShowFps] = useState(() => loadSetting('showFps') === '1')
   useEffect(() => saveSetting('showFps', showFps ? '1' : '0'), [showFps])
+  // The CRT screen effect (Options): on unless the player switched it off.
+  const [crt, setCrt] = useState(() => {
+    const saved = loadSetting('crt')
+    return saved === null ? CONFIG.crt.enabled : saved === '1'
+  })
+  const crtNow = useRef(crt)
+  useEffect(() => {
+    crtNow.current = crt
+    game.current?.setCrt(crt)
+    saveSetting('crt', crt ? '1' : '0')
+  }, [crt])
 
   useEffect(() => {
     let closed = false
@@ -46,6 +57,7 @@ export default function App() {
         else {
           game.current = g
           g.setFrameCap(frameCapNow.current)
+          g.setCrt(crtNow.current)
         }
       },
       (e: Error) => setError(e.message),
@@ -114,6 +126,8 @@ export default function App() {
           setFrameCap={setFrameCap}
           showFps={showFps}
           setShowFps={setShowFps}
+          crt={crt}
+          setCrt={setCrt}
           soundOn={hud.soundOn}
         />
       )}

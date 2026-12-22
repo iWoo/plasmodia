@@ -4,6 +4,7 @@ import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { loopStats, startLoop } from '../engine/loop';
 import { clamp } from '../engine/math';
+import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
 import {
@@ -233,6 +234,7 @@ export class Game {
     this.world = this.loadOnStart(loaded, terrain);
     this.input = new Input(canvas);
     this.renderer = new PixelRenderer(canvas);
+    this.setupCrt(canvas);
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
     window.addEventListener('resize', this.onResize);
     const enter = () => (this.mouseOnMap = true);
@@ -713,6 +715,32 @@ export class Game {
     return steps.reduce((best, s, i) => (Math.abs(s - want) < Math.abs(steps[best] - want) ? i : best), 0);
   }
 
+  /** The CRT screen effect (engine/crt.ts), with its stripe picture (ui.crt-mask). Off until setCrt turns it on. */
+  private setupCrt(canvas: HTMLCanvasElement) {
+    // (The art is packed into one big picture: the stripes are copied out on their own.)
+    const f = this.assets.get('ui.crt-mask').frames[0];
+    const mask = document.createElement('canvas');
+    mask.width = f.w;
+    mask.height = f.h;
+    mask.getContext('2d')!.drawImage(f.image, f.sx, f.sy, f.w, f.h, 0, 0, f.w, f.h);
+    const filter = new CrtFilter(canvas, mask);
+    // On phones and tablets (touch screens) at half resolution: much cheaper, and it's soft anyway.
+    if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) filter.resolution = 0.5;
+    this.renderer.crt = { filter, params: { ...CONFIG.crt, enabled: false } };
+  }
+
+  /** Switches the CRT screen effect on or off (Options). */
+  setCrt(on: boolean) {
+    if (!this.renderer.crt) return;
+    this.renderer.crt.params.enabled = on;
+    this.drawAgain = true;
+  }
+
+  /** Whether this browser can show the CRT effect (it needs WebGL 2). */
+  get crtSupported() {
+    return !!this.renderer.crt?.filter.supported;
+  }
+
   /** Sets the most frames drawn per second. */
   setFrameCap(fps: number) {
     this.frameCap = fps;
@@ -1010,6 +1038,7 @@ export class Game {
   }
 
   destroy() {
+    this.renderer.crt?.filter.destroy();
     this.save();
     this.stopLoop();
     this.input.destroy();

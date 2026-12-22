@@ -336,6 +336,49 @@ export const CONFIG = {
   /** Frame rate limits offered in Options (frames drawn per second). The first is the default. */
   frameCaps: [60, 30, 120],
 
+  /**
+   * The CRT screen effect: an old tube screen look over the whole picture (engine/crt.ts).
+   * Switched on and off in Options. Sizes are in pixels of a 1080-pixel-tall screen.
+   * (Grain, flicker and the rolling band move by themselves, so they keep the screen redrawing
+   * every frame: they start at 0.)
+   */
+  crt: {
+    /** Starts on (the player's choice in Options is remembered). */
+    enabled: true,
+    /** Stripes and dark corners over the menus too, from a page overlay (not set up: keep false). */
+    hud: false,
+    /** How much the glass bulges (0 = flat). */
+    curvature: 0.03,
+    /** Colour fringes toward the edges, in pixels. */
+    aberration: 0.8,
+    /** Glow around bright things (0 = none). */
+    bloom: 0.3,
+    /** How far the glow spreads, in pixels. */
+    bloomRadius: 8,
+    /** How bright something must be to glow (0-1). */
+    bloomThreshold: 0.55,
+    /** How much the glow takes on bloomColor (0 = its own colour). */
+    bloomTint: 0.3,
+    bloomColor: '#ffc890',
+    /** How strong the colour stripes are (0-1). */
+    mask: 0.2,
+    /** Width of each stripe, in pixels. */
+    maskSize: 1,
+    /** How dark the scanlines are (0-1). */
+    scanlines: 0.2,
+    /** Darker corners (0-1). */
+    vignette: 0.35,
+    /** Lifts the blacks toward liftColor, like a tube that's never quite black (0-1). */
+    blackLift: 0.04,
+    liftColor: '#20143a',
+    /** Softens the pixels a little (0 = crisp, 1 = soft). */
+    softness: 0.25,
+    /** Grain, flicker and a faint band rolling down the screen. */
+    noise: 0,
+    flicker: 0,
+    rollBand: 0,
+  },
+
   /** F switches time to this many times faster (and back). Only while developing (npm run dev), for testing. */
   devFastForward: 20,
 

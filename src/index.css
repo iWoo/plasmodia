@@ -26,6 +26,14 @@ canvas {
   /* The game handles every touch on the map itself (drag, pinch). */
   touch-action: none;
 }
+/* Screen effects (engine/crt.ts, glow.ts) draw on their own canvases laid exactly over the
+   game's: clicks and touches go through them to the game. */
+.crt-canvas, .glow-canvas {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
 
 .panel {
   position: fixed;

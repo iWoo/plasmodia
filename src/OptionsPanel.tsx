@@ -32,6 +32,8 @@ export function OptionsPanel({
   setFrameCap,
   showFps,
   setShowFps,
+  crt,
+  setCrt,
   soundOn,
 }: {
   save: Hud['save']
@@ -42,6 +44,8 @@ export function OptionsPanel({
   setFrameCap: (fps: number) => void
   showFps: boolean
   setShowFps: (on: boolean) => void
+  crt: boolean
+  setCrt: (on: boolean) => void
   soundOn: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -97,6 +101,11 @@ export function OptionsPanel({
             <label className="toggle">
               <input type="checkbox" checked={showFps} onChange={(e) => setShowFps(e.target.checked)} /> Show FPS
             </label>
+            {game?.crtSupported !== false && (
+              <label className="toggle" title="An old tube screen look: glow, scanlines, colour stripes, curved glass">
+                <input type="checkbox" checked={crt} onChange={(e) => setCrt(e.target.checked)} /> CRT screen
+              </label>
+            )}
           </div>
           <div className="dim small">
             Lower uses less battery. The screen's own refresh rate is the most it can show (often 60).

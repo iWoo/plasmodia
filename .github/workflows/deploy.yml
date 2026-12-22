@@ -1,6 +1,9 @@
-# Builds the game and publishes it PUBLICLY to GitHub Pages.
+# Builds the game and publishes it PUBLICLY to GitHub Pages, then announces it:
+# the top "## v..." section of CHANGELOG.md becomes a GitHub release and a Discord post.
 # Runs only when started by hand (GitHub > Actions > Run workflow).
 # First switch on Settings > Pages > Source: GitHub Actions.
+# Discord: add the channel's webhook address as the secret DISCORD_WEBHOOK_URL
+# (Settings > Secrets and variables > Actions). Without it, the Discord post is skipped.
 name: Deploy to GitHub Pages
 
 on:
@@ -44,3 +47,42 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
+  announce:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Notes for this build
+        id: notes
+        run: |
+          build=$(git rev-list --count HEAD)
+          # The newest "## v..." section of the changelog, without its heading.
+          awk '/^## v/{n++} n==1 && !/^## v/' CHANGELOG.md > notes.md
+          heading=$(grep -m1 '^## v' CHANGELOG.md)
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "heading=$heading" >> "$GITHUB_OUTPUT"
+          if ! echo "$heading" | grep -q "^## v$build\b"; then
+            echo "::warning::The newest changelog section ($heading) is not for this build (v$build)."
+          fi
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ steps.notes.outputs.build }}" --title "Plasmodia v${{ steps.notes.outputs.build }}" --notes-file notes.md --target "${{ github.sha }}"
+      - name: Discord announcement
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "No DISCORD_WEBHOOK_URL secret: skipping."; exit 0; fi
+          build=${{ steps.notes.outputs.build }}
+          head="**Plasmodia v$build is out!** Play: https://iwoo.github.io/plasmodia/"
+          more="Full notes: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v$build"
+          # Discord messages are at most 2000 characters: long notes are cut short, with the link to the rest.
+          body=$(cat notes.md)
+          max=$((2000 - ${#head} - ${#more} - 10))
+          if [ ${#body} -gt $max ]; then body="${body:0:$max}…"; fi
+          jq -n --arg c "$head"$'\n'"$body"$'\n'"$more" '{content: $c, allowed_mentions: {parse: []}}' > message.json
+          curl -sS --fail -H 'Content-Type: application/json' -d @message.json "$WEBHOOK"

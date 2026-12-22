@@ -21,6 +21,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - Never run the game to test it (screenshot tool, rule simulations) unless the user says yes. When a test would help, suggest it and ask.
   The tool, when allowed: `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` for an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`).
 - Before finishing: `npm run build`. Commit when it works. Push or publish only when asked.
+- Publishing (only when asked): first turn CHANGELOG.md's "Unreleased" into `## vN (date)`: succinct but complete, for players. N = `git rev-list --count HEAD` after committing it. The deploy workflow then makes the GitHub release and the Discord post (secret DISCORD_WEBHOOK_URL).
 - The dev container's firewall only allows npm, GitHub and Claude.
 
 ## Decisions

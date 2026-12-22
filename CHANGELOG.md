@@ -1,0 +1,43 @@
+# Plasmodia changelog
+
+Newest first. The version number (v17, ...) is the build number shown in the game.
+Each published build's notes are posted as a GitHub release and announced on Discord.
+
+## Unreleased
+
+- **Wider map:** the planet is now 400 tiles across and 256 tall (it was taller than wide). Saves move onto the new map, centred on the Command Module, with fresh terrain.
+
+## v17 (2026-12-21)
+
+**New look**
+- All art redrawn at 32×32, seen from straight above, in darker dusk colours with warm lights.
+- Resource icons (energy, metal, water, food) in the resource list and in every price. Build buttons show the building's picture.
+- On-screen panels are now see-through.
+
+**The planet**
+- Mountains and lakes cover about 17% of the map. Nothing can be built on them, and slime can't cross them.
+- Pale dust patches and dry riverbeds snaking from the mountains (you can build on these).
+- The map wraps left-right: keep scrolling and you come back round.
+
+**Getting around**
+- Zoom out all the way to 1 pixel per tile. The map repeats side by side, like an unrolled globe.
+- When the Command Module is off screen, an arrow at the edge points to it and shows how many tiles away it is. Tap it to go there.
+- Zoomed far out, the Command Module shows as an icon (tap to zoom back in), and choosing a building zooms in on it.
+
+**Interface**
+- Resources stacked in the top-left corner with lined-up whole numbers. Prices show whole numbers too.
+- Browser tab is now called Plasmodia.
+
+**Speed**
+- Zooming out is instant: the map is prepared in advance at lower detail.
+
+Older saves still load: the colony moves onto the new map with fresh terrain.
+
+## v6 (2026-12-21)
+
+First test build.
+- Colony on a grid: Command Module, Solar Panels, Mines, Water Generators and Bio-Generators, each upgradable through 10 tiers.
+- Slime mould spreads from vents, overgrows buildings and destroys them.
+- Research Lab: research computer chips and fit them to building types (more output, cheaper, tougher).
+- Automatic saving with backups every 30 minutes, and a run log when a colony ends.
+- Plays on phones: touch controls, chip drag and drop, and an interface size slider.

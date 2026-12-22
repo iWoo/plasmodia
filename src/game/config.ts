@@ -377,13 +377,19 @@ export const CONFIG = {
       /** Shows while the sun is this close to the planet's edge; strongest right at it. */
       range: 20,
       /** Overall strength (0 to 1). */
-      strength: 0.9,
+      strength: 1,
       /** The band: how wide (across) and how long (along the planet's edge). */
       bandWidth: 90,
       bandLength: 900,
-      /** How much it shimmers (0 = steady, 1 = flickers right down), and how fast. */
-      shimmer: 0.45,
+      /** How much it shimmers (0 = steady, 1 = flickers right down), and how fast (higher = quicker flicker). */
+      shimmer: 0.75,
       shimmerSpeed: 7,
+      /** A random flicker on top, changing every frame (0 = none, 1 = strong). */
+      sparkle: 0.5,
+      /** A bright glint sweeping back and forth along the band, so different crystals catch the light: its strength (0 to 1, added on top), length, and sweeps per second. */
+      glint: 0.9,
+      glintLength: 220,
+      glintSpeed: 1.1,
     },
   },
 

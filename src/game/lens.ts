@@ -35,19 +35,30 @@ export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, 
   if (showing <= 0) return;
 
   const flare = CONFIG.sun.lensFlare;
-  if (edge < flare.range) {
-    const k = flare.strength * (1 - Math.max(0, edge) / flare.range) * showing;
+  // The flare only once the sun's middle is clear of the planet (fading in as the rest of it
+  // clears); none at all while it's behind.
+  const clear = Math.min(1, Math.max(0, edge / sunR));
+  if (clear > 0 && edge < flare.range) {
+    const k = flare.strength * (1 - edge / flare.range) * clear * clear * (3 - 2 * clear);
     if (k > 0.005) drawFlare(ctx, fw, fh, sun, k, P);
   }
 
   const lf = CONFIG.sun.lensFrost;
   if (frost && Math.abs(edge) < lf.range && away > 0) {
     const now = performance.now() / 1000;
-    // Shimmer: two slow waves and a little sparkle each frame.
+    // Shimmer: two waves and a random sparkle each frame.
     const wave = 0.5 + 0.25 * Math.sin(now * lf.shimmerSpeed) + 0.25 * Math.sin(now * lf.shimmerSpeed * 2.37 + 1.3);
-    const sparkle = (Math.random() - 0.5) * 0.3;
-    const k = lf.strength * (1 - Math.abs(edge) / lf.range) * Math.max(0, 1 - lf.shimmer * (wave + sparkle));
-    if (k > 0.005) drawFrost(ctx, fw, fh, sun, { x: dx / away, y: dy / away }, k, scale, now, frost);
+    const sparkle = (Math.random() - 0.5) * lf.sparkle;
+    const near = lf.strength * (1 - Math.abs(edge) / lf.range) * showing;
+    const k = near * Math.max(0, 1 - lf.shimmer * wave + sparkle);
+    const out = { x: dx / away, y: dy / away };
+    const width = lf.bandWidth * scale;
+    const length = lf.bandLength * scale;
+    if (k > 0.005) drawFrost(ctx, fw, fh, sun, out, k, width, length, 0, now, frost);
+    // The glint: a short, bright stretch sweeping along the band.
+    const glint = near * lf.glint * (0.75 + Math.random() * 0.5);
+    const at = Math.sin(now * lf.glintSpeed * Math.PI) * (length - lf.glintLength * scale) * 0.5;
+    if (glint > 0.005) drawFrost(ctx, fw, fh, sun, out, glint, width * 0.8, lf.glintLength * scale, at, now, frost);
   }
 }
 
@@ -108,12 +119,12 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
 }
 
 /**
- * The frost: the frost picture over the whole screen, cut down to a narrow band through the
- * sun along the planet's edge (`out`: the way out from the planet's middle to the sun), fading
- * toward its ends and sides, added as light.
+ * The frost: the frost picture over the whole screen, cut down to a narrow band along the
+ * planet's edge (`out`: the way out from the planet's middle to the sun), `width` across and
+ * `length` along, its middle `at` along the edge from the sun, fading toward its ends and
+ * sides, added as light (`k`: how much).
  */
-function drawFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, out: { x: number; y: number }, k: number, scale: number, now: number, frost: Frame) {
-  const lf = CONFIG.sun.lensFrost;
+function drawFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, out: { x: number; y: number }, k: number, width: number, length: number, at: number, now: number, frost: Frame) {
   if (!frostLayer || frostLayer.canvas.width !== fw || frostLayer.canvas.height !== fh) {
     const canvas = frostLayer?.canvas ?? document.createElement('canvas');
     canvas.width = fw;
@@ -130,11 +141,10 @@ function drawFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
   const ph = frost.h * cover;
   c.drawImage(frost.image, frost.sx, frost.sy, frost.w, frost.h, (fw - pw) / 2, (fh - ph) / 2, pw, ph);
   // Keep only the band: along the edge (across `out`), drifting a little in and out.
-  const width = lf.bandWidth * scale;
-  const length = lf.bandLength * scale;
   const drift = Math.sin(now * 1.7) * width * 0.15;
   c.translate(sun.x + out.x * drift, sun.y + out.y * drift);
   c.rotate(Math.atan2(out.y, out.x) + Math.PI / 2);
+  c.translate(at, 0);
   c.globalCompositeOperation = 'destination-in';
   const along = c.createLinearGradient(-length / 2, 0, length / 2, 0);
   along.addColorStop(0, 'rgba(255,255,255,0)');

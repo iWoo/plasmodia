@@ -1,22 +1,25 @@
 // Slow jobs done in the background (by jobs.worker.ts), so the game doesn't freeze while
-// they run: making a new planet's terrain, the zoomed-out pictures of the whole map, and
-// enemy routes (flow fields). Each returns a promise: the answer arrives a little later.
+// they run: making a new planet's terrain, the zoomed-out pictures of the whole map, the
+// nebula in the sky, and enemy routes (flow fields). Each returns a promise: the answer arrives a little later.
 // If the browser can't start a worker, the job just runs here instead (slower, same result).
 
 import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
+import { makeNebula } from './nebula';
 import { makeTerrain, type PlanetTerrain } from './terrain';
 import { artSizes, wholeMapPictures, type Pixels, type TerrainArt } from './terrainPixels';
 
 export type Job =
   | { kind: 'terrain' }
   | { kind: 'wholeMap'; art: TerrainArt; terrain: Uint8Array; poles: Uint8Array; height: Uint8Array; coldSeed: number }
-  | { kind: 'flowField'; cost: Uint8Array; targets: number[] };
+  | { kind: 'flowField'; cost: Uint8Array; targets: number[] }
+  | { kind: 'nebula' };
 
 export type JobResult =
   | { kind: 'terrain'; terrain: PlanetTerrain }
   | { kind: 'wholeMap'; four: Pixels; two: Pixels; one: Pixels; globe: Pixels; north: Pixels; south: Pixels }
-  | { kind: 'flowField'; dist: Float32Array };
+  | { kind: 'flowField'; dist: Float32Array }
+  | { kind: 'nebula'; fields: Uint8Array };
 
 let worker: Worker | null | undefined;
 let nextId = 1;
@@ -49,6 +52,7 @@ function getWorker(): Worker | null {
 function runHere(job: Job): JobResult {
   if (job.kind === 'terrain') return { kind: 'terrain', terrain: makeTerrain() };
   if (job.kind === 'wholeMap') return { kind: 'wholeMap', ...wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed) };
+  if (job.kind === 'nebula') return { kind: 'nebula', fields: makeNebula() };
   return { kind: 'flowField', dist: computeFlowField(job.cost, job.targets) };
 }
 
@@ -84,4 +88,10 @@ export async function wholeMapJob(art: TerrainArt, terrain: Uint8Array, poles: U
 export async function flowField(cost: Uint8Array, targets: number[]): Promise<Float32Array> {
   const r = await run({ kind: 'flowField', cost, targets });
   return (r as Extract<JobResult, { kind: 'flowField' }>).dist;
+}
+
+/** The nebula's shapes (see nebula.ts). */
+export async function nebulaJob(): Promise<Uint8Array> {
+  const r = await run({ kind: 'nebula' });
+  return (r as Extract<JobResult, { kind: 'nebula' }>).fields;
 }

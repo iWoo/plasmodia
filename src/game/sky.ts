@@ -5,27 +5,29 @@
 // down), the balls turn the same way, each a little slower than the one in front, which makes
 // the sky look deep.
 //
+// It's pixel art: everything is drawn in chunky "sky pixels" (CONFIG.sky.pixel screen pixels
+// each), on one grid, in a few flat colours, with no blur.
+//
 // How it's drawn: the screen is a window with a wide-angle lens (CONFIG.sky.fieldOfView).
 // Stars and galaxies are points on their ball, turned and then projected onto the screen. The
-// nebula is a picture wrapped round the furthest ball (made once, from smooth noise in 3D, so
-// it has no seam); for each pixel of a small copy of the screen, the spot of that picture it
-// shows is looked up, then the copy is smoothed up to full size. The nebula is only worked
-// out again when the furthest ball has turned.
+// nebula's shapes (nebula.ts, made once in the background) are wrapped round the furthest ball;
+// for each sky pixel, the spot of the ball it shows is looked up, and its amounts of gas, dust
+// and glow pick one colour from the palette. Which spot each sky pixel shows only needs working
+// out again when the ball tips; turning it round just slides along.
+//
+// The turn round (yaw) is the total the planet has turned, not where it is on the map: the
+// map wraps, but the balls turn slower than the planet, so they'd jump at the wrap.
 
 import { CONFIG } from './config';
+import { nebulaJob } from './jobs';
+import { NEB_H, NEB_W } from './nebula';
 
-/** How far the planet is turned: yaw round (radians, as the map scrolls), pitch tipped toward you (radians, north pole up). */
+/** How far the planet is turned: yaw round (radians, its total turn), pitch tipped toward you (radians, north pole up). */
 export interface SkyTurn {
   yaw: number;
   pitch: number;
 }
 
-/** The nebula picture: the whole ball, longitude across and latitude down. */
-const NEB_W = 512;
-const NEB_H = 256;
-/** The nebula is worked out at 1 pixel in this many across (it's soft anyway). */
-const NEB_STEP = 4;
-const BACKGROUND: [number, number, number] = [4, 3, 10];
 const TINTS = ['#ffffff', '#cfe0ff', '#ffe9c8'];
 
 /** Each star: x, y, z (a point on its ball), brightness, size, twinkle speed, twinkle offset, tint. */
@@ -34,22 +36,35 @@ let stars: { key: string; layers: Float32Array[] } | null = null;
 /** Each galaxy: x, y, z, length, width share, angle, brightness, warm (1) or cool (0). */
 const GALAXY_FIELDS = 8;
 let galaxies: { key: string; data: Float32Array } | null = null;
-/** The nebula picture (red, green, blue for each spot, 0 to 1, before brightness). */
-let nebulaTex: Float32Array | null = null;
-/** The small copy of the screen the nebula is worked out on, with each pixel's direction through the lens. */
+/** The nebula's shapes: gas, dust, hot for each spot of the ball, once they've arrived from the background. */
+let fields: Uint8Array | null = null;
+let fieldsAsked = false;
+/** The sky-pixel copy of the screen the nebula is drawn on. */
 let nebulaView: {
   key: string;
-  turnKey: string;
+  pitchKey: string;
+  drawnKey: string;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   img: ImageData;
-  dirs: Float32Array;
+  /** For each sky pixel, at the current tip: where on the nebula picture it looks (before the turn round). */
+  u: Float32Array;
+  v: Float32Array;
 } | null = null;
+
+/** Starts making the nebula in the background (call early, so it's ready by the first zoom out). */
+export function prepareSky() {
+  if (fieldsAsked) return;
+  fieldsAsked = true;
+  void nebulaJob().then((f) => (fields = f));
+}
 
 /** Draws the whole sky over the frame. `alpha`: how solid (while fading in). */
 export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, alpha = 1) {
+  prepareSky();
   const sky = CONFIG.sky;
   const n = sky.layers.length;
+  const P = Math.max(1, Math.round(sky.pixel));
   const f = focalLength(fw, fh);
   const cx = fw / 2;
   const cy = fh / 2;
@@ -58,8 +73,8 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  drawNebula(ctx, fw, fh, f, turn.yaw * speed(0), turn.pitch * speed(0));
-  drawGalaxies(ctx, cx, cy, f, turn.yaw * speed(0), turn.pitch * speed(0), alpha);
+  drawNebula(ctx, fw, fh, f, P, turn.yaw * speed(0), turn.pitch * speed(0));
+  drawGalaxies(ctx, cx, cy, f, P, turn.yaw * speed(0), turn.pitch * speed(0), alpha);
 
   makeStars();
   const now = performance.now() / 1000;
@@ -84,11 +99,11 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
       if (z <= 0.05) continue;
       const sx = cx + (f * x) / z;
       const sy = cy - (f * y) / z;
-      if (sx < -3 || sy < -3 || sx > fw + 3 || sy > fh + 3) continue;
+      if (sx < -3 * P || sy < -3 * P || sx > fw + 3 * P || sy > fh + 3 * P) continue;
       const twinkle = 1 - tw + tw * (0.5 + 0.5 * Math.sin(now * s[j + 5] + s[j + 6]));
       ctx.globalAlpha = alpha * s[j + 3] * twinkle;
       ctx.fillStyle = TINTS[s[j + 7]];
-      drawStar(ctx, Math.floor(sx), Math.floor(sy), s[j + 4]);
+      drawStar(ctx, Math.floor(sx / P) * P, Math.floor(sy / P) * P, s[j + 4], P);
     }
   }
   ctx.restore();
@@ -100,13 +115,13 @@ function focalLength(fw: number, fh: number) {
   return Math.max(fw, fh) / 2 / Math.tan(half);
 }
 
-/** A star of 1 pixel, a 2 x 2 square, or a small plus for 3. */
-function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  if (size <= 1) ctx.fillRect(x, y, 1, 1);
-  else if (size === 2) ctx.fillRect(x, y, 2, 2);
+/** A star of 1 sky pixel, a 2 x 2 square, or a small cross for 3 (P: screen pixels per sky pixel). */
+function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, P: number) {
+  if (size <= 1) ctx.fillRect(x, y, P, P);
+  else if (size === 2) ctx.fillRect(x, y, 2 * P, 2 * P);
   else {
-    ctx.fillRect(x - 1, y, 3, 1);
-    ctx.fillRect(x, y - 1, 1, 3);
+    ctx.fillRect(x - P, y, 3 * P, P);
+    ctx.fillRect(x, y - P, P, 3 * P);
   }
 }
 
@@ -151,7 +166,8 @@ function makeStars() {
   stars = { key, layers };
 }
 
-function drawGalaxies(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: number, yaw: number, pitch: number, alpha: number) {
+/** The galaxies: small pixel ovals in three shades (bright middle, then fainter outward). */
+function drawGalaxies(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: number, P: number, yaw: number, pitch: number, alpha: number) {
   const sky = CONFIG.sky;
   const key = `${sky.galaxies}|${sky.galaxySize}`;
   if (!galaxies || galaxies.key !== key) {
@@ -164,7 +180,7 @@ function drawGalaxies(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: 
       data[o + 1] = y;
       data[o + 2] = z;
       data[o + 3] = sky.galaxySize[0] + rand() * (sky.galaxySize[1] - sky.galaxySize[0]);
-      data[o + 4] = 0.25 + rand() * 0.55;
+      data[o + 4] = 0.3 + rand() * 0.5;
       data[o + 5] = rand() * Math.PI;
       data[o + 6] = 0.5 + rand() * 0.5;
       data[o + 7] = rand() < 0.5 ? 1 : 0;
@@ -182,165 +198,157 @@ function drawGalaxies(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: 
     const y = g[o + 1] * cp - z1 * sp;
     const z = g[o + 1] * sp + z1 * cp;
     if (z <= 0.05) continue;
-    const sx = cx + (f * x) / z;
-    const sy = cy - (f * y) / z;
-    const len = g[o + 3];
+    const gx = Math.floor((cx + (f * x) / z) / P);
+    const gy = Math.floor((cy - (f * y) / z) / P);
+    const half = g[o + 3] / 2;
+    const width = g[o + 4];
+    const ca = Math.cos(g[o + 5]);
+    const sa = Math.sin(g[o + 5]);
     const b = g[o + 6] * sky.galaxyBrightness;
-    const colour = g[o + 7] ? '255,226,196' : '200,214,255';
-    // A soft oval with a brighter middle.
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate(g[o + 5]);
-    ctx.scale(1, g[o + 4]);
-    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, len / 2);
-    glow.addColorStop(0, `rgba(${colour},${b})`);
-    glow.addColorStop(0.35, `rgba(${colour},${b * 0.45})`);
-    glow.addColorStop(1, `rgba(${colour},0)`);
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = glow;
-    ctx.fillRect(-len / 2, -len / 2, len, len);
-    ctx.restore();
+    ctx.fillStyle = g[o + 7] ? '#ffe2c4' : '#c8d6ff';
+    const reach = Math.ceil(half);
+    for (let j = -reach; j <= reach; j++)
+      for (let i = -reach; i <= reach; i++) {
+        // How far out this pixel is in the galaxy's own oval (1 = its edge).
+        const a = (i * ca + j * sa) / half;
+        const c = (-i * sa + j * ca) / (half * width);
+        const d = Math.sqrt(a * a + c * c);
+        if (d > 1) continue;
+        ctx.globalAlpha = alpha * b * (d < 0.35 ? 1 : d < 0.7 ? 0.5 : 0.22);
+        ctx.fillRect((gx + i) * P, (gy + j) * P, P, P);
+      }
   }
 }
 
 // ---------- The nebula ----------
 
-function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, yaw: number, pitch: number) {
-  const bw = Math.max(1, Math.ceil(fw / NEB_STEP));
-  const bh = Math.max(1, Math.ceil(fh / NEB_STEP));
-  const key = `${fw}x${fh}|${f}`;
+function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, yaw: number, pitch: number) {
+  const neb = CONFIG.sky.nebula;
+  if (!fields) {
+    // (Still being made: plain space until it arrives.)
+    ctx.fillStyle = neb.space;
+    ctx.fillRect(0, 0, fw, fh);
+    return;
+  }
+  const bw = Math.max(1, Math.ceil(fw / P));
+  const bh = Math.max(1, Math.ceil(fh / P));
+  const key = `${bw}x${bh}|${f}|${P}`;
   if (!nebulaView || nebulaView.key !== key) {
-    // Each small pixel's direction through the lens (it only changes with the screen size).
     const canvas = nebulaView?.canvas ?? document.createElement('canvas');
     canvas.width = bw;
     canvas.height = bh;
     const c = canvas.getContext('2d')!;
-    const dirs = new Float32Array(bw * bh * 3);
-    for (let py = 0; py < bh; py++)
-      for (let px = 0; px < bw; px++) {
-        const x = ((px + 0.5) * NEB_STEP - fw / 2) / f;
-        const y = -((py + 0.5) * NEB_STEP - fh / 2) / f;
-        const len = Math.hypot(x, y, 1);
-        const o = (py * bw + px) * 3;
-        dirs[o] = x / len;
-        dirs[o + 1] = y / len;
-        dirs[o + 2] = 1 / len;
-      }
-    nebulaView = { key, turnKey: '', canvas, ctx: c, img: c.createImageData(bw, bh), dirs };
+    nebulaView = { key, pitchKey: '', drawnKey: '', canvas, ctx: c, img: c.createImageData(bw, bh), u: new Float32Array(bw * bh), v: new Float32Array(bw * bh) };
   }
   const v = nebulaView;
-  const bright = CONFIG.sky.nebulaBrightness;
-  const turnKey = `${yaw.toFixed(4)}|${pitch.toFixed(4)}|${bright}`;
-  if (v.turnKey !== turnKey) {
-    v.turnKey = turnKey;
-    renderNebula(v.img, v.dirs, yaw, pitch, bright);
+  // Tipped in whole steps of about a sky pixel (so it isn't worked out again for tiny changes).
+  const step = P / f;
+  const pitchQ = Math.round(pitch / step) * step;
+  const pitchKey = pitchQ.toFixed(5);
+  if (v.pitchKey !== pitchKey) {
+    v.pitchKey = pitchKey;
+    v.drawnKey = '';
+    lookAt(v.u, v.v, bw, bh, fw, fh, f, P, pitchQ);
+  }
+  const shift = (yaw / (2 * Math.PI)) * NEB_W;
+  const palette = nebulaPalette();
+  const drawnKey = `${shift.toFixed(2)}|${palette.key}`;
+  if (v.drawnKey !== drawnKey) {
+    v.drawnKey = drawnKey;
+    paintNebula(v.img, v.u, v.v, shift, palette.colours);
     v.ctx.putImageData(v.img, 0, 0);
   }
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(v.canvas, 0, 0, bw, bh, 0, 0, bw * NEB_STEP, bh * NEB_STEP);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(v.canvas, 0, 0, bw, bh, 0, 0, bw * P, bh * P);
 }
 
-/** For each small pixel: its direction, turned back to the ball's own (untipped, unturned), then that spot of the nebula. */
-function renderNebula(img: ImageData, dirs: Float32Array, yaw: number, pitch: number, bright: number) {
-  const tex = nebulaTexture();
-  const out = img.data;
-  const cyw = Math.cos(yaw);
-  const syw = Math.sin(yaw);
+/** For each sky pixel, tipped by `pitch`: the spot of the nebula picture it shows, before the turn round. */
+function lookAt(us: Float32Array, vs: Float32Array, bw: number, bh: number, fw: number, fh: number, f: number, P: number, pitch: number) {
   const cp = Math.cos(pitch);
   const sp = Math.sin(pitch);
-  const k = 255 * bright;
-  for (let i = 0, o = 0; i < dirs.length; i += 3, o += 4) {
-    const X = dirs[i];
-    const Y = dirs[i + 1];
-    const Z = dirs[i + 2];
-    // Undo the tip, then the turn (the opposite of how stars are placed).
-    const y = Y * cp + Z * sp;
-    const z1 = -Y * sp + Z * cp;
-    const x = X * cyw + z1 * syw;
-    const z = -X * syw + z1 * cyw;
-    const u = (Math.atan2(x, z) / (2 * Math.PI) + 0.5) * NEB_W - 0.5;
-    const w = (0.5 - Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI) * NEB_H - 0.5;
-    // Blended from the 4 nearest spots (round the ball left-right; stopping at the poles).
+  for (let py = 0, i = 0; py < bh; py++)
+    for (let px = 0; px < bw; px++, i++) {
+      // Its direction through the lens, then the tip undone.
+      const X = ((px + 0.5) * P - fw / 2) / f;
+      const Y = -((py + 0.5) * P - fh / 2) / f;
+      const len = Math.hypot(X, Y, 1);
+      const y = (Y * cp + sp) / len;
+      const z = (-Y * sp + cp) / len;
+      us[i] = (Math.atan2(X / len, z) / (2 * Math.PI) + 0.5) * NEB_W - 0.5;
+      vs[i] = (0.5 - Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI) * NEB_H - 0.5;
+    }
+}
+
+/**
+ * Colours each sky pixel: its amounts of gas, dust and glow (blended from the 4 nearest spots
+ * of the picture, so edges are smooth curves of whole pixels) pick one flat palette colour.
+ */
+function paintNebula(img: ImageData, us: Float32Array, vs: Float32Array, shift: number, colours: Uint32Array) {
+  const t = fields!;
+  const out = new Uint32Array(img.data.buffer);
+  const neb = CONFIG.sky.nebula;
+  const [g0, g1] = neb.gasRange;
+  const gasN = neb.gas.length;
+  const dustN = neb.dust.length;
+  const GAS = 1;
+  const DUST = 1 + gasN;
+  const HOT = DUST + dustN;
+  const hotA = neb.hotFrom[0] * 255;
+  const hotB = neb.hotFrom[1] * 255;
+  for (let i = 0; i < out.length; i++) {
+    const u = us[i] + shift;
+    const w = vs[i];
     const u0 = Math.floor(u);
     const w0 = Math.floor(w);
     const fu = u - u0;
     const fw = w - w0;
     const ua = ((u0 % NEB_W) + NEB_W) % NEB_W;
-    const ub = (ua + 1) % NEB_W;
-    const wa = Math.max(0, Math.min(NEB_H - 1, w0));
-    const wb = Math.max(0, Math.min(NEB_H - 1, w0 + 1));
+    const ub = ua + 1 === NEB_W ? 0 : ua + 1;
+    const wa = w0 < 0 ? 0 : w0 >= NEB_H ? NEB_H - 1 : w0;
+    const wb = w0 + 1 < 0 ? 0 : w0 + 1 >= NEB_H ? NEB_H - 1 : w0 + 1;
     const a = (wa * NEB_W + ua) * 3;
     const b = (wa * NEB_W + ub) * 3;
     const c = (wb * NEB_W + ua) * 3;
     const d = (wb * NEB_W + ub) * 3;
-    for (let ch = 0; ch < 3; ch++) {
-      const top = tex[a + ch] + (tex[b + ch] - tex[a + ch]) * fu;
-      const bottom = tex[c + ch] + (tex[d + ch] - tex[c + ch]) * fu;
-      out[o + ch] = BACKGROUND[ch] + (top + (bottom - top) * fw) * k;
-    }
-    out[o + 3] = 255;
+    const k0 = (1 - fu) * (1 - fw);
+    const k1 = fu * (1 - fw);
+    const k2 = (1 - fu) * fw;
+    const k3 = fu * fw;
+    const gas = (t[a] * k0 + t[b] * k1 + t[c] * k2 + t[d] * k3) / 255;
+    const dust = (t[a + 1] * k0 + t[b + 1] * k1 + t[c + 1] * k2 + t[d + 1] * k3) / 255;
+    const hot = t[a + 2] * k0 + t[b + 2] * k1 + t[c + 2] * k2 + t[d + 2] * k3;
+    const g = (gas - g0) / (g1 - g0);
+    const lit = g >= 0;
+    let idx: number;
+    if (dust > 0.85) idx = DUST;
+    else if (lit && dust > 0.25 && hot >= hotA) idx = HOT + (hot >= hotB ? 1 : 0);
+    else if (dust > 0.6) idx = DUST + 1;
+    else if (dust > 0.4) idx = DUST + (lit ? 2 : 1);
+    else if (dust > 0.25 && lit) idx = DUST + 3;
+    else if (!lit) idx = 0;
+    else idx = GAS + Math.min(gasN - 1, Math.floor(g * gasN));
+    out[i] = colours[idx];
   }
 }
 
-/** The nebula round the whole ball: three clouds of colour (violet, teal and rose), each its own pattern. */
-function nebulaTexture() {
-  if (nebulaTex) return nebulaTex;
-  const t = new Float32Array(NEB_W * NEB_H * 3);
-  for (let row = 0; row < NEB_H; row++) {
-    const lat = (0.5 - (row + 0.5) / NEB_H) * Math.PI;
-    for (let col = 0; col < NEB_W; col++) {
-      const lon = ((col + 0.5) / NEB_W - 0.5) * 2 * Math.PI;
-      // The spot on the ball, so the pattern has no seam and isn't squeezed at the poles.
-      const x = Math.cos(lat) * Math.sin(lon) * 2.5;
-      const y = Math.sin(lat) * 2.5;
-      const z = Math.cos(lat) * Math.cos(lon) * 2.5;
-      const a = Math.max(0, fbm3(x, y, z, 4) - 0.42) * 2.2;
-      const b = Math.max(0, fbm3(x + 31, y + 17, z + 5, 4) - 0.5) * 2.4;
-      const c = Math.max(0, fbm3(x + 63, y + 47, z + 11, 4) - 0.52) * 2.6;
-      const o = (row * NEB_W + col) * 3;
-      t[o] = (110 * a + 30 * b + 170 * c) / 255;
-      t[o + 1] = (40 * a + 120 * b + 50 * c) / 255;
-      t[o + 2] = (170 * a + 140 * b + 120 * c) / 255;
-    }
-  }
-  nebulaTex = t;
-  return t;
-}
-
-/** Smooth random values in 3D, 0 to 1, in layers of finer detail. */
-function fbm3(x: number, y: number, z: number, layers: number) {
-  let sum = 0;
-  let amp = 0.5;
-  let total = 0;
-  let f = 1;
-  for (let i = 0; i < layers; i++) {
-    sum += noise3(x * f, y * f, z * f) * amp;
-    total += amp;
-    amp *= 0.5;
-    f *= 2;
-  }
-  return sum / total;
-}
-
-function noise3(x: number, y: number, z: number) {
-  const x0 = Math.floor(x);
-  const y0 = Math.floor(y);
-  const z0 = Math.floor(z);
-  const fx = x - x0;
-  const fy = y - y0;
-  const fz = z - z0;
-  const sx = fx * fx * (3 - 2 * fx);
-  const sy = fy * fy * (3 - 2 * fy);
-  const sz = fz * fz * (3 - 2 * fz);
-  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-  const layer = (zz: number) =>
-    lerp(lerp(hash3(x0, y0, zz), hash3(x0 + 1, y0, zz), sx), lerp(hash3(x0, y0 + 1, zz), hash3(x0 + 1, y0 + 1, zz), sx), sy);
-  return lerp(layer(z0), layer(z0 + 1), sz);
-}
-
-function hash3(x: number, y: number, z: number) {
-  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+let paletteCache: { key: string; colours: Uint32Array } | null = null;
+/** The nebula's colours, ready to write as pixels: space, the gas, the dust, the glow (at CONFIG.sky.nebula.brightness). */
+function nebulaPalette() {
+  const neb = CONFIG.sky.nebula;
+  const list = [neb.space, ...neb.gas, ...neb.dust, ...neb.hot];
+  // (The two glow colours must be there for the lookup in paintNebula.)
+  while (list.length < 1 + neb.gas.length + neb.dust.length + 2) list.push(neb.space);
+  const key = `${list.join(',')}|${neb.brightness}`;
+  if (paletteCache?.key === key) return paletteCache;
+  const colours = new Uint32Array(list.length);
+  list.forEach((hex, i) => {
+    const n = parseInt(hex.replace('#', ''), 16);
+    const k = Math.max(0, neb.brightness);
+    const r = Math.min(255, Math.round(((n >> 16) & 255) * k));
+    const g = Math.min(255, Math.round(((n >> 8) & 255) * k));
+    const b = Math.min(255, Math.round((n & 255) * k));
+    colours[i] = (255 << 24) | (b << 16) | (g << 8) | r;
+  });
+  paletteCache = { key, colours };
+  return paletteCache;
 }

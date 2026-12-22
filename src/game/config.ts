@@ -275,18 +275,40 @@ export const CONFIG = {
     nearSpeed: 0.3,
     /** Each ball further out turns this share of the one in front of it (lower = more depth). */
     layerSlowdown: 0.7,
-    /** How bright the nebula is (0 = invisible, 1 = full colour). */
-    nebulaBrightness: 0.35,
+    /** Size of one pixel of the sky, in screen pixels: the stars, galaxies and nebula are drawn in these chunky pixels. */
+    pixel: 2,
+    /**
+     * The nebula on the furthest ball, after the Flame Nebula: glowing violet gas, dark lanes
+     * of brown dust in front of it, and orange-gold glow inside the dust. A few flat colours,
+     * no blur. Each list goes from dark to bright.
+     */
+    nebula: {
+      /** How bright it all is (1 = the colours as given, 0 = black). */
+      brightness: 1,
+      /** Empty space. */
+      space: '#05030c',
+      /** The glowing gas: faintest to brightest. */
+      gas: ['#0c0718', '#160c2c', '#231343', '#331b5e', '#47267e', '#6136a3'],
+      /** Dust: thickest (darkest) to thinnest, where the gas behind shows through. */
+      dust: ['#080405', '#1a0b0a', '#36160e', '#5a2814'],
+      /** The glow inside the dust: orange, then gold. */
+      hot: ['#9a4a1c', '#d48636'],
+      /** How much gas there is: below the first, empty space; from the second up, the brightest gas. */
+      gasRange: [0.42, 0.68] as [number, number],
+      /** How hot it must be (0 to 1) to glow orange, then gold. */
+      hotFrom: [0.64, 0.71] as [number, number],
+    },
     /** Faint galaxies on the furthest ball. */
     galaxies: 14,
     /** Their brightness (0 to 1). */
     galaxyBrightness: 0.3,
-    /** Their length, in screen pixels: smallest and largest. */
-    galaxySize: [3, 9] as [number, number],
+    /** Their length, in sky pixels: smallest and largest. */
+    galaxySize: [3, 8] as [number, number],
     /**
      * The four balls, furthest first. stars: how many on the whole ball (about a twelfth are
      * on screen at once). brightness: faintest and brightest (0 to 1). maxSize: biggest star,
-     * in pixels (a few at most, so they look far away). twinkle: how much they twinkle (0 to 1).
+     * in sky pixels (a few at most, so they look far away; 3 is a small cross). twinkle: how
+     * much they twinkle (0 to 1).
      */
     layers: [
       { stars: 6000, brightness: [0.12, 0.4], maxSize: 1, twinkle: 0.1 },

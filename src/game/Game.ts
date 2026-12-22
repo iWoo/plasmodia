@@ -22,6 +22,7 @@ import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushB
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
+import { prepareSky } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, yAtLatitude, type MorphView } from './globeRender';
 import { nightSignature } from './nightRender';
 
@@ -176,6 +177,9 @@ export class Game {
 
   /** How far the globe is tipped toward you (radians: 0 = straight on at the equator, more = the north pole shows). Dragging up and down changes it. */
   private globeTilt = 0;
+  /** The total distance the view has gone round the planet (game pixels; unlike camX it doesn't wrap), so the sky turns smoothly past the map's seam. `shownX`: camX as last drawn. */
+  private turnX = 0;
+  private shownX = 0;
   /** Zooming between the flat map and the globe (t: 0 -> 1 as it plays). `fromCamX`/`fromTilt`: where the view started round the planet and how far it was tipped. `then`: what to do once it's over. */
   private morph: { toGlobe: boolean; t: number; fromCamX: number; fromTilt: number; then: (() => void) | null } | null = null;
   /** A quick zoom homing in on a spot (x, y game pixels), from zoom `from` to step `to`. `offX`/`offY`: where the camera started, from the spot. */
@@ -237,6 +241,8 @@ export class Game {
     this.input = new Input(canvas);
     this.renderer = new PixelRenderer(canvas);
     this.setupCrt(canvas);
+    // The sky's nebula is made in the background, ready for the first zoom out.
+    prepareSky();
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
     window.addEventListener('resize', this.onResize);
     const enter = () => (this.mouseOnMap = true);
@@ -685,6 +691,8 @@ export class Game {
       tilt: m.toGlobe ? m.fromTilt : latitudeAt(this.camY) + (m.fromTilt - latitudeAt(this.camY)) * (1 - e),
       // Strongest halfway through.
       glitch: Math.sin(Math.PI * Math.min(1, m.t)),
+      // (Filled in by render.)
+      turnX: this.turnX,
     };
   }
 
@@ -890,6 +898,9 @@ export class Game {
     this.animate(frameDt);
     const morph = this.morphView();
     this.renderer.camX = morph ? morph.camX : this.camX;
+    this.turnX += deltaX(this.shownX, this.renderer.camX, MAP_PX_W);
+    this.shownX = this.renderer.camX;
+    if (morph) morph.turnX = this.turnX;
     this.renderer.camY = this.camY;
     const hover = this.press?.dragging ? null : this.hoveredTile();
     const pointer: Pointer = {
@@ -901,7 +912,7 @@ export class Game {
     // Only draw when something on screen has changed (an idle colony is mostly still).
     const frame = this.frameSignature(pointer);
     if (this.drawAgain || frame !== this.lastFrame) {
-      const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt } : null;
+      const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt, turnX: this.turnX } : null;
       this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, globe, morph ?? undefined).unfinished;
       this.lastFrame = frame;
     }

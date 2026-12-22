@@ -7,6 +7,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 - **The globe, straight on:** the planet from space now faces you straight on, like the flat map, so zooming out simply wraps the map into a ball, with the middle of the view staying put. Drag up or down (or W/S) to tip the globe and look at a pole.
 - **A deep sky:** the stars, nebula and faint galaxies behind the planet now turn with it as you drag. The nearer, brighter stars move a little faster than the far ones, for a sense of depth.
+- **A new nebula:** a pixel-art nebula of glowing violet gas, dark dust lanes and an orange glow, inspired by the Flame Nebula. Stars are bigger and drawn in the same chunky pixels.
 - **Glitchy zoom:** zooming between the map and the globe is quicker, with a digital glitch across the picture as it changes.
 
 ## v39 (2026-12-22)

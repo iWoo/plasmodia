@@ -109,9 +109,9 @@ export function yAtLatitude(lat: number) {
   return ((0.5 - lat / Math.PI) * TH - BAND_TOP) * CONFIG.map.tileSize;
 }
 
-/** How far the sky is turned for a view of the globe (its turn round, and its tip). */
-function skyTurn(camX: number, tilt: number) {
-  return { yaw: (2 * Math.PI * viewCol(camX)) / TW, pitch: tilt };
+/** How far the sky is turned for a view of the globe: `turnX`, the total distance the view has gone round (game pixels, not wrapped), and its tip. */
+function skyTurn(turnX: number, tilt: number) {
+  return { yaw: (2 * Math.PI * viewCol(turnX)) / TW, pitch: tilt };
 }
 
 /** Latitude and longitude (from the middle of the view) at a point on the round globe (-1 to 1 across), tipped by t (radians). */
@@ -128,9 +128,9 @@ export function globeSignature(w: World, camX: number, tilt: number) {
   return `${Math.floor(performance.now() / 83)}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}`;
 }
 
-export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number) {
+export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number, turnX: number) {
   r.drawRaw((ctx, fw, fh) => {
-    drawSky(ctx, fw, fh, skyTurn(camX, tilt));
+    drawSky(ctx, fw, fh, skyTurn(turnX, tilt));
     const g = globeGeometry(fw, fh);
     const size = Math.max(16, Math.min(CONFIG.globe.detail, Math.round(g.r * 2)));
     updateTexture(assets, w);
@@ -166,6 +166,8 @@ export interface MorphView {
   tilt: number;
   /** How strong the glitch over the picture is now (0 to 1). */
   glitch: number;
+  /** The total distance the view has gone round (game pixels, not wrapped), for the sky. */
+  turnX: number;
 }
 
 const morphCanvas = document.createElement('canvas');
@@ -274,7 +276,7 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
       }
     morphCtx.putImageData(morphImg, 0, 0);
 
-    drawSky(ctx, fw, fh, skyTurn(m.camX, tau), m.alpha);
+    drawSky(ctx, fw, fh, skyTurn(m.turnX, tau), m.alpha);
     ctx.globalAlpha = m.alpha;
     const geo = globeGeometry(fw, fh);
     const haze = ctx.createRadialGradient(geo.cx, geo.cy, geo.r * 0.96, geo.cx, geo.cy, geo.r * 1.08);

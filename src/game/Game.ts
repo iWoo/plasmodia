@@ -10,7 +10,7 @@ import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
-import { drawWorld, isAnimated, type Pointer } from './render';
+import { drawWorld, isAnimated, waterSignature, type Pointer } from './render';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf,
   productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
@@ -769,6 +769,7 @@ export class Game {
       w.version,
       w.buildings.length,
       nightSignature(r, w),
+      waterSignature(w),
       tick,
       moving,
     ].join('|');

@@ -440,24 +440,23 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
   });
 }
 
-// Lakes: dark water, deeper toward the middle, with a pale shore and faint dusk reflections.
+// Lakes: a pale shore, a band of shallow water, then plain open water. The open water is one
+// flat colour on purpose: the map darkens it toward the middle of each lake (terrainPixels.ts),
+// so big lakes look deeper, and lakes/ripples (moving) are drawn on top.
 {
-  const ripples = noise(51, 8);
-  const glints = fbm(61, [16, 8]);
+  const shelf = noise(51, 8);
   terrainSheet('terrain/lake.png', {
+    dither: false,
+    colors: 5,
     inset: 4,
     wobble: 1.5,
     seed: 7,
     color: (p) => {
       if (p.d <= 0) return null;
       if (p.d < 1.5) return C('#4b3c39'); // shore
-      const depth = clamp01((p.d - 1.5) / 9);
-      let c = mix(C('#2a4250'), C('#122230'), depth);
-      if (p.dist(-2, -2) < 1.5) c = mix(c, C('#0b141c'), 0.6); // the bank's shadow on the water
-      const streak = ripples(p.x * 0.5, p.y * 2);
-      if (streak > 0.8 && glints(p.x, p.y) > 0.62) c = mix(c, C('#6a5a78'), 0.45); // the evening sky reflected
-      else if (streak > 0.86) c = mix(c, C('#34505e'), 0.5);
-      return c;
+      if (p.dist(-2, -2) < 1.5) return C('#16242e'); // the bank's shadow on the water
+      if (p.d < 3 + shelf(p.x, p.y) * 2) return C('#33505c'); // shallows
+      return C('#243c4a');
     },
   });
 }
@@ -469,6 +468,7 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
   const pebbles = new Set();
   for (let i = 0; i < 26; i++) pebbles.add(Math.floor(stones() * T) + Math.floor(stones() * T) * T);
   terrainSheet('terrain/riverbed.png', {
+    dither: false,
     inset: 9,
     wobble: 2,
     seed: 9,
@@ -483,16 +483,18 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
   });
 }
 
-// Dust: patches of paler, finer soil. Soft, speckled edges.
+// Dust: patches of paler, finer soil, with ragged edges that fray into specks.
 {
   const fine = fbm(91, [8, 4, 2]);
+  const fray = noise(97, 4);
   terrainSheet('terrain/dust.png', {
+    dither: false,
     inset: 3,
-    wobble: 2.5,
+    wobble: 3,
     seed: 11,
     color: (p) => {
       if (p.d <= 0) return null;
-      if (p.d < 2.5 && (p.x + p.y) % 2) return null;
+      if (p.d < 3 && fray(p.x, p.y) > 0.25 + p.d * 0.15) return null;
       return fine(p.x, p.y) > 0.55 ? C('#45332f') : C('#3c2d2c');
     },
   });
@@ -537,6 +539,83 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
       return lit > 0 ? mix(C('#b8c0cc'), C('#d8dce4'), lit * 4) : mix(C('#b8c0cc'), C('#7a8496'), -lit * 4);
     },
   });
+}
+
+// ---------- Craters: just looks, placed anywhere on the map (not on the grid) ----------
+// 6 sizes, smallest first, each centred in a 64x64 slot. See-through, so they shade whatever
+// ground they land on. Lit from the top-left: the far (bottom-right) inner wall catches the
+// light, the near one is in shadow, and the raised rim is lit on its top-left outside.
+{
+  const SLOT = 64;
+  const radii = [4, 6, 9, 13, 19, 27];
+  const strip = new Img(SLOT * radii.length, SLOT);
+  radii.forEach((R, f) => {
+    const bumps = noise(301 + f, 8, 64);
+    const img = new Img(SLOT, SLOT);
+    const c = SLOT / 2;
+    for (let y = 0; y < SLOT; y++)
+      for (let x = 0; x < SLOT; x++) {
+        const dx = x + 0.5 - c;
+        const dy = y + 0.5 - c;
+        const a = Math.atan2(dy, dx);
+        // A slightly uneven circle.
+        const r = R * (0.92 + 0.16 * bumps(32 + Math.cos(a) * 20, 32 + Math.sin(a) * 20));
+        const d = Math.hypot(dx, dy) / r;
+        const facing = (-dx - dy) / (Math.hypot(dx, dy) || 1); // 1 = this side faces the top-left
+        const rim = Math.max(1, R * 0.18) / r;
+        if (d < 1 - rim) {
+          // Inside the bowl.
+          if (facing > 0.2 && d > 0.45) img.set(x, y, C('#0c0609', 110)); // shadowed near wall
+          else if (facing < -0.35 && d > 0.55) img.set(x, y, C('#6a5650', 60)); // lit far wall
+          else img.set(x, y, C('#140c10', 55)); // floor
+        } else if (d < 1 + rim) {
+          img.set(x, y, facing > 0 ? C('#5e4a46', 70) : C('#120a0e', 60)); // rim
+        } else if (R > 10 && d < 1.6 && bumps(x * 2, y * 2) > 0.72) {
+          img.set(x, y, C('#4a3a38', 40)); // dust thrown out by the bigger ones
+        }
+      }
+    strip.blit(img, f * SLOT, 0);
+  });
+  save('terrain/craters.png', strip);
+}
+
+// ---------- Water: ripples (drawn moving over open water) and sparkles ----------
+// Ripples: 2 looks x 4 frames, side by side (frame = look * 4 + step). Short pale dashes that
+// drift a pixel each step, kept away from the edges so no line shows between tiles.
+{
+  const water = new Img(T * 8, T);
+  for (let look = 0; look < 2; look++) {
+    const rand = rng(401 + look);
+    const dashes = Array.from({ length: 5 }, () => ({ x: 4 + Math.floor(rand() * 20), y: 3 + Math.floor(rand() * 26), len: 2 + Math.floor(rand() * 4), phase: Math.floor(rand() * 4) }));
+    for (let f = 0; f < 4; f++) {
+      const img = new Img(T, T);
+      for (const d of dashes) {
+        const step = (f + d.phase) % 4;
+        const shift = [0, 1, 2, 1][step];
+        const fade = step === 3 ? 0.5 : 1;
+        for (let i = 0; i < d.len; i++) img.set(d.x + shift + i, d.y, C('#7a9cb0', Math.round(80 * fade)));
+        img.set(d.x + shift + 1, d.y + 1, C('#040a10', Math.round(60 * fade))); // a dark trough under it
+      }
+      water.blit(img, (look * 4 + f) * T, 0);
+    }
+  }
+  save('terrain/water.png', water);
+}
+// Sparkle: 8 frames of 7x7 (mostly nothing, then a quick twinkle), for sunlight on water.
+{
+  const shapes = ['', '', '', '', 'dot', 'small', 'big', 'small'];
+  const sparkle = new Img(7 * 8, 7);
+  shapes.forEach((s, f) => {
+    const ox = f * 7;
+    const put = (x, y, a) => sparkle.set(ox + 3 + x, 3 + y, C('#fff4d6', a));
+    if (s === 'dot') put(0, 0, 200);
+    if (s === 'small' || s === 'big') {
+      put(0, 0, 255);
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(x, y, 170);
+    }
+    if (s === 'big') for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) put(x, y, 90);
+  });
+  save('terrain/sparkle.png', sparkle);
 }
 
 // ---------- Slime mould: a 32x32 tile that joins up with its neighbours, with glowing veins ----------

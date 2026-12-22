@@ -9,8 +9,9 @@
 // Every map tile is drawn as four quarters. Each quarter picks its piece from the
 // neighbours on its side, so any shape of mass gets proper edges and corners.
 
+import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, wrapX } from './grid';
-import { TERRAIN, planetRows } from './terrain';
+import { TERRAIN, isObstacle, planetRows } from './terrain';
 
 /**
  * The joined-up kinds, in the order they're drawn (later ones on top): `on` = the tiles each
@@ -42,16 +43,24 @@ export interface TerrainArt {
   ground: Pixels;
   groundCount: number;
   layers: Pixels[];
+  /** Craters, smallest first, each in a square slot (the strip's height) side by side. */
+  craters: Pixels;
 }
 /** The same art at every size. */
 export interface ArtSizes {
   ground: Sizes;
   groundCount: number;
   layers: Sizes[];
+  craters: Sizes;
 }
 
 export function artSizes(full: TerrainArt, tileSize: number): ArtSizes {
-  return { ground: allSizes(full.ground, tileSize), groundCount: full.groundCount, layers: full.layers.map((l) => allSizes(l, tileSize)) };
+  return {
+    ground: allSizes(full.ground, tileSize),
+    groundCount: full.groundCount,
+    layers: full.layers.map((l) => allSizes(l, tileSize)),
+    craters: allSizes(full.craters, tileSize),
+  };
 }
 
 /** The art at full size, then halved again and again down to 2 pixels per tile. */
@@ -159,7 +168,152 @@ export function compose(art: ArtSizes, terrain: Uint8Array, p: number, tx0: numb
           }
       }
   });
+  shadeLakes(out, terrain, p, tx0, ty0, tx1, ty1, rows);
+  // (Not on the globe: too small to see there.)
+  if (rows === MAP_H) drawCraters(art, out, terrain, p, tx0, ty0, tw, th);
   return out;
+}
+
+// ---------- Lakes: deeper and darker toward the middle ----------
+
+/** For each lake tile, how many tiles it is from the shore (1 = next to land); 0 for land. Worked out once per map. */
+const shoreDistances = new WeakMap<Uint8Array, Float32Array>();
+function shoreDistance(terrain: Uint8Array, rows: number): Float32Array {
+  let dist = shoreDistances.get(terrain);
+  if (dist) return dist;
+  dist = new Float32Array(MAP_W * rows);
+  // Spreads out from the land one step at a time (the map wraps left-right).
+  let edge: number[] = [];
+  for (let i = 0; i < MAP_W * rows; i++) if (terrain[i] !== TERRAIN.lake) edge.push(i);
+  else dist[i] = -1;
+  for (let step = 1; edge.length; step++) {
+    const next: number[] = [];
+    for (const i of edge) {
+      const x = i % MAP_W;
+      const y = (i - x) / MAP_W;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= rows) continue;
+        const j = ny * MAP_W + wrapX(x + dx);
+        if (dist[j] === -1) {
+          dist[j] = step;
+          next.push(j);
+        }
+      }
+    }
+    edge = next;
+  }
+  for (let i = 0; i < dist.length; i++) if (dist[i] < 0) dist[i] = CONFIG.terrain.lakeDepthTiles + 1; // lakes running off the map
+  shoreDistances.set(terrain, dist);
+  return dist;
+}
+
+/** Darkens lake water by how deep it is: smooth between tile middles, made uneven by noise, then cut into a few flat steps. */
+function shadeLakes(out: Pixels, terrain: Uint8Array, p: number, tx0: number, ty0: number, tx1: number, ty1: number, rows: number) {
+  const cfg = CONFIG.terrain;
+  const dist = shoreDistance(terrain, rows);
+  const deep = [1, 3, 5].map((k) => parseInt(cfg.lakeDeepColor.slice(k, k + 2), 16));
+  const at = (x: number, y: number) => (y < 0 || y >= rows ? cfg.lakeDepthTiles + 1 : dist[y * MAP_W + wrapX(x)]);
+  for (let ty = ty0; ty < ty1; ty++)
+    for (let tx = tx0; tx < tx1; tx++) {
+      if (terrain[ty * MAP_W + tx] !== TERRAIN.lake) continue;
+      for (let y = 0; y < p; y++)
+        for (let x = 0; x < p; x++) {
+          // Position in tiles, measured from tile middles.
+          const u = tx + (x + 0.5) / p - 0.5;
+          const v = ty + (y + 0.5) / p - 0.5;
+          const ux = Math.floor(u);
+          const vy = Math.floor(v);
+          const fx = u - ux;
+          const fy = v - vy;
+          const d =
+            (at(ux, vy) * (1 - fx) + at(ux + 1, vy) * fx) * (1 - fy) + (at(ux, vy + 1) * (1 - fx) + at(ux + 1, vy + 1) * fx) * fy;
+          // (The unevenness fades in from the shore, so shallow water starts smoothly at no change.)
+          const past = d - 1.5;
+          if (past <= 0) continue;
+          const bumpy = past + (smoothNoise(u / 4, v / 4) - 0.5) * 2 * cfg.lakeDepthWobble * Math.min(1, past);
+          const depth = Math.min(1, Math.max(0, bumpy / cfg.lakeDepthTiles));
+          const step = Math.round(depth * cfg.lakeDepthSteps) / cfg.lakeDepthSteps;
+          if (step <= 0) continue;
+          const k = step * cfg.lakeDeepest;
+          const o = (((ty - ty0) * p + y) * out.w + (tx - tx0) * p + x) * 4;
+          for (let c = 0; c < 3; c++) out.data[o + c] += (deep[c] - out.data[o + c]) * k;
+        }
+    }
+}
+
+/** Smooth random values 0-1, one per whole number, blended between (wraps left-right with the map at 4 tiles a step). */
+function smoothNoise(x: number, y: number): number {
+  const n = MAP_W / 4;
+  const g = (i: number, j: number) => hash(((i % n) + n) % n, j + 7919) / 4294967296;
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const sx = x - i;
+  const sy = y - j;
+  const a = sx * sx * (3 - 2 * sx);
+  const b = sy * sy * (3 - 2 * sy);
+  const top = g(i, j) + (g(i + 1, j) - g(i, j)) * a;
+  const bot = g(i, j + 1) + (g(i + 1, j + 1) - g(i, j + 1)) * a;
+  return top + (bot - top) * b;
+}
+
+// ---------- Craters: just looks, scattered off the grid ----------
+
+/** The map is split into areas this many tiles across; each may have a crater or two, anywhere inside it. */
+const CRATER_AREA = 4;
+
+/**
+ * Draws the craters that overlap this picture. Where they go is worked out from the map
+ * position alone, so neighbouring pictures agree and craters run across their edges.
+ */
+function drawCraters(art: ArtSizes, out: Pixels, terrain: Uint8Array, p: number, tx0: number, ty0: number, tw: number, th: number) {
+  const strip = art.craters.get(p);
+  if (!strip) return;
+  const slot = strip.h;
+  const count = Math.floor(strip.w / slot);
+  const reach = slot / p / 2 + CRATER_AREA; // tiles
+  const areasAcross = MAP_W / CRATER_AREA;
+  const kind = (x: number, y: number) => {
+    const ty = Math.floor(y);
+    return ty < 0 || ty >= MAP_H ? TERRAIN.mountain : terrain[ty * MAP_W + wrapX(Math.floor(x))];
+  };
+  const blocked = (k: number) => isObstacle(k) || k === TERRAIN.riverbed;
+  for (let ay = Math.floor((ty0 - reach) / CRATER_AREA); ay <= Math.floor((ty0 + th + reach) / CRATER_AREA); ay++)
+    for (let ax = Math.floor((tx0 - reach) / CRATER_AREA); ax <= Math.floor((tx0 + tw + reach) / CRATER_AREA); ax++) {
+      const wx = ((ax % areasAcross) + areasAcross) % areasAcross;
+      for (let k = 0; k < 2; k++) {
+        const h1 = hash(wx * 2 + k, ay + 100003);
+        if (h1 / 4294967296 > CONFIG.terrain.craterChance / 2) continue;
+        const h2 = hash(wx + 31 * k, ay * 3 + 7);
+        const h3 = hash(ay + 17 * k, wx * 5 + 11);
+        const u = ax * CRATER_AREA + ((h2 & 0xffff) / 65536) * CRATER_AREA;
+        const v = ay * CRATER_AREA + ((h2 >>> 16) / 65536) * CRATER_AREA;
+        // Small ones are common, big ones rare.
+        const r = (h3 & 0xffff) / 65536;
+        const frame = Math.min(count - 1, Math.floor(count * r * r * r));
+        // Only on open ground: not on (or half on) mountains, lakes or riverbeds.
+        const rad = ((frame + 1) / count) * (slot / p / 2) * 0.9;
+        if ([[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]].some(([dx, dy]) => blocked(kind(u + dx, v + dy)))) continue;
+        blend(strip, frame * slot, slot, out, Math.round((u - tx0) * p - slot / 2), Math.round((v - ty0) * p - slot / 2));
+      }
+    }
+}
+
+/** Mixes an n x n square of see-through art into a picture, at (dx, dy), clipped to the picture. */
+function blend(src: Pixels, sx: number, n: number, dst: Pixels, dx: number, dy: number) {
+  const s = src.data;
+  const d = dst.data;
+  for (let y = Math.max(0, -dy); y < n && dy + y < dst.h; y++)
+    for (let x = Math.max(0, -dx); x < n && dx + x < dst.w; x++) {
+      const si = (y * src.w + sx + x) * 4;
+      const al = s[si + 3];
+      if (!al) continue;
+      const di = ((dy + y) * dst.w + dx + x) * 4;
+      const k = al / 255;
+      d[di] += (s[si] - d[di]) * k;
+      d[di + 1] += (s[si + 1] - d[di + 1]) * k;
+      d[di + 2] += (s[si + 2] - d[di + 2]) * k;
+    }
 }
 
 /** Copies an n x n square of pixels; `blend`: see-through pixels mix with what's already there. */

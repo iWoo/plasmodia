@@ -25,6 +25,9 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
 - **Terrain** (new for each colony, `src/game/terrain.ts`):
   - **Mountains** (~10% of the map) and **lakes** (~7%) are obstacles: nothing can be built on them and slime can't spread onto them.
   - **Dust patches** and **dry riverbeds** (snaking away from mountains) are just looks: they can be built on and slime can cover them.
+  - **Craters** are just looks: drawn into the terrain pictures at spots worked out from the map position (any pixel, not the grid), on open ground only. Art: `terrain.craters` (6 sizes in 64x64 slots).
+  - **Lake depth:** water is darkened in a few flat steps by distance from shore (with some unevenness), so big lakes look deep in the middle (`terrain.lakeDepth*` settings).
+  - **Moving water** (zoomed in only, `water` settings): slow ripples (`terrain.water`, a few frames a second) over open water away from shores, and sparkles (`terrain.sparkle`) within `sparkleTiles` of noon. They're drawn each frame, not kept in the pictures, and the screen is only redrawn as often as they change.
   - The start area around the Command Module is kept clear.
   - Terrain sheets (`public/assets/terrain/`): 4x3 tiles. Columns 0-2 are a 3x3 mass (corners, sides, middle); column 3 is inner corners (row 0) and two extra middle tiles (rows 1-2). Each map tile is drawn as four quarters picked from its neighbours, so touching tiles merge into one shape.
 - **Day and night** (`src/game/sun.ts`, drawing in `nightRender.ts`):

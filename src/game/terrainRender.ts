@@ -180,7 +180,8 @@ function prepareArt(assets: Assets) {
   const ts = CONFIG.map.tileSize;
   const groundFrames = assets.get('terrain.ground').frames;
   const sheets = LAYERS.map((l) => assets.get(l.sprite).frames[0]);
-  const key = [...groundFrames, ...sheets];
+  const craters = assets.get('terrain.craters').frames[0];
+  const key = [...groundFrames, ...sheets, craters];
   if (art && art.key.length === key.length && art.key.every((f, i) => f === key[i])) return;
 
   // All the ground variations side by side.
@@ -200,6 +201,7 @@ function prepareArt(assets: Assets) {
       ctx.drawImage(f.image, f.sx, f.sy, c.width, c.height, 0, 0, c.width, c.height);
       return pixelsOf(ctx.getImageData(0, 0, c.width, c.height));
     }),
+    craters: framePixels(craters),
   };
   art = { key, full, sizes: artSizes(full, ts) };
   // The map pictures were made from the old art.
@@ -209,6 +211,14 @@ function prepareArt(assets: Assets) {
 }
 
 const pixelsOf = (img: ImageData): Pixels => ({ data: img.data, w: img.width, h: img.height });
+function framePixels(f: Frame): Pixels {
+  const c = document.createElement('canvas');
+  c.width = f.w;
+  c.height = f.h;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, 0, 0, f.w, f.h);
+  return pixelsOf(ctx.getImageData(0, 0, f.w, f.h));
+}
 
 /** A new map: asks the background worker for the whole-map pictures, and forgets the old chunks. */
 function prepareMap(w: World) {

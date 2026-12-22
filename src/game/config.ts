@@ -92,6 +92,29 @@ export const CONFIG = {
     featureSize: 22,
     /** Tiles around the Command Module kept free of mountains, lakes and riverbeds. */
     clearRadius: 7,
+    /** Small craters (just looks), scattered anywhere off the grid: chance of one in each 4x4-tile area (tried twice per area). */
+    craterChance: 0.45,
+    /** Lakes get darker toward the middle: how many tiles from the shore until they're darkest. */
+    lakeDepthTiles: 5,
+    /** How dark the deepest water gets (0 = no change, 1 = all the way to lakeDeepColor). */
+    lakeDeepest: 0.75,
+    lakeDeepColor: '#050b14',
+    /** How many flat steps of depth there are (pixel-art bands instead of a smooth fade). */
+    lakeDepthSteps: 4,
+    /** How uneven the lake bottom is, in tiles of depth (deeper holes and shallower shelves). */
+    lakeDepthWobble: 1.6,
+  },
+
+  /** Water moving on lakes (drawn over open water, away from shores, only when zoomed in). */
+  water: {
+    /** Only drawn when a tile is at least this many screen pixels across. */
+    minTilePx: 24,
+    /** Frames per second of the ripples (low, for a calm, low-fi look). */
+    rippleFps: 2.5,
+    /** Sparkles on the water when the sun is high: how many tiles either side of noon. */
+    sparkleTiles: 70,
+    /** Share of open-water tiles with a sparkle. */
+    sparkleShare: 0.3,
   },
 
   camera: {

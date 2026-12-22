@@ -3,7 +3,9 @@
 import type { Assets, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG, type BuildingType } from './config';
-import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex } from './grid';
+import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex, wrapX } from './grid';
+import { noonX } from './sun';
+import { TERRAIN } from './terrain';
 import { drawGlobe } from './globeRender';
 import { drawNight } from './nightRender';
 import { CHUNK, OVERHANG, drawTerrain, markChanged, planetPixels } from './terrainRender';
@@ -74,6 +76,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const picture = slimePicture(w);
     for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, ts);
   }
+  drawWater(r, assets, w, copies);
   const vent = assets.get('slime.vent');
   for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
   // Night on the dark side, with the colony's lights (too small to see when zoomed far out).
@@ -206,6 +209,74 @@ function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: numbe
 
 /** The slime art darkened by sunlight: one copy per shade, made when first needed. */
 const shades = new Map<Sprite, Sprite[]>();
+// ---------- Water moving on lakes ----------
+
+/** How often the water's look changes (0 = none on screen last frame), for Game.ts's frameSignature. */
+let waterFps = 0;
+export function waterSignature(w: World): number {
+  return waterFps ? Math.floor(w.time * waterFps) : 0;
+}
+
+/** Lake tiles with lake all round them (open water, away from any shore). Worked out once per map. */
+const openWaters = new WeakMap<Uint8Array, Uint8Array>();
+function openWater(terrain: Uint8Array): Uint8Array {
+  let open = openWaters.get(terrain);
+  if (open) return open;
+  open = new Uint8Array(terrain.length);
+  for (let ty = 1; ty < MAP_H - 1; ty++)
+    for (let tx = 0; tx < MAP_W; tx++) {
+      let all = true;
+      for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1 && all; dx++) all = terrain[tileIndex(tx + dx, ty + dy)] === TERRAIN.lake;
+      if (all) open[ty * MAP_W + tx] = 1;
+    }
+  openWaters.set(terrain, open);
+  return open;
+}
+
+/**
+ * Slow ripples over open water when zoomed in, and sparkles where the sun is high. A few
+ * frames a second at most (low-fi, and the screen only needs drawing again that often).
+ */
+function drawWater(r: PixelRenderer, assets: Assets, w: World, copies: number[]) {
+  const cfg = CONFIG.water;
+  const ts = CONFIG.map.tileSize;
+  waterFps = 0;
+  if (r.worldScale * ts < cfg.minTilePx) return;
+  const ripples = assets.get('terrain.water');
+  const sparkle = assets.get('terrain.sparkle');
+  const looks = Math.floor(ripples.frames.length / 4);
+  const open = openWater(w.terrain);
+  const v = r.view;
+  const noon = noonX(w.dayPhase);
+  const step = Math.floor(w.time * cfg.rippleFps);
+  let sparkled = false;
+  let drew = false;
+  for (const off of copies) {
+    const x0 = Math.max(Math.floor((v.x - off) / ts), Math.floor(-off / ts));
+    const x1 = Math.min(Math.floor((v.x + v.w - off) / ts), Math.floor(-off / ts) + MAP_W - 1);
+    const y0 = Math.max(1, Math.floor(v.y / ts));
+    const y1 = Math.min(MAP_H - 2, Math.floor((v.y + v.h) / ts));
+    for (let ty = y0; ty <= y1; ty++)
+      for (let tx = x0; tx <= x1; tx++) {
+        const wx = wrapX(tx);
+        if (!open[ty * MAP_W + wx]) continue;
+        const h = tileHash(wx, ty);
+        const cx = tx * ts + ts / 2 + off;
+        const cy = ty * ts + ts / 2;
+        if (looks) {
+          drew = true;
+          r.drawSprite(webPiece(ripples, (h % looks) * 4 + ((step + (h >>> 8)) % 4)), cx, cy);
+        }
+        // Sunlight glinting off the water, near noon only.
+        if (Math.abs(deltaX(noon, wx)) < cfg.sparkleTiles && (h >>> 16) / 65536 < cfg.sparkleShare) {
+          sparkled = true;
+          r.drawSprite(sparkle, cx + ((h >>> 4) % 20) - 10, cy + ((h >>> 12) % 20) - 10, 0, w.time + (h % 97) / 12);
+        }
+      }
+  }
+  waterFps = sparkled ? sparkle.fps : drew ? cfg.rippleFps : 0;
+}
+
 /** One piece of the slime web sheet as a sprite of its own (made once, then kept). */
 const webPieces = new Map<Sprite, Sprite[]>();
 function webPiece(web: Sprite, frame: number): Sprite {

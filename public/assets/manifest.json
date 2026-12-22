@@ -42,6 +42,20 @@
     "slime": {
       "file": "slime/slime.png"
     },
+    "terrain.craters": {
+      "file": "terrain/craters.png"
+    },
+    "terrain.water": {
+      "file": "terrain/water.png",
+      "frameWidth": 32,
+      "frames": 8
+    },
+    "terrain.sparkle": {
+      "file": "terrain/sparkle.png",
+      "frameWidth": 7,
+      "frames": 8,
+      "fps": 8
+    },
     "slime.web": {
       "file": "slime/web.png",
       "frameWidth": 32,

@@ -10,7 +10,7 @@ import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
-import { drawWorld, isAnimated, waterSignature, type Pointer } from './render';
+import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
@@ -20,6 +20,7 @@ import { loadRuns, recordRun, type RunRecord } from './runlog';
 import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
+import { sunlightSignature } from './buildingLight';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, type MorphView } from './globeRender';
 import { nightSignature } from './nightRender';
 
@@ -887,6 +888,7 @@ export class Game {
       w.version,
       w.buildings.length,
       nightSignature(r, w),
+      sunlightSignature(r, w, buildingsOnScreen(r, w), this.assets),
       waterSignature(w),
       tick,
       moving,

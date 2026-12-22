@@ -177,18 +177,12 @@ function domeLight(nx, ny) {
   const [lx, ly, lz] = [-0.55, -0.55, 0.63];
   return clamp01(nx * lx + ny * ly + nz * lz);
 }
-/** A shaded dome between a dark and a light colour. */
-const dome = (dark, light, shine) => (nx, ny) => {
-  const l = domeLight(nx, ny);
-  return shine && l > 0.93 ? C(shine) : mix(C(dark), C(light), l);
-};
-/** A soft shadow down and to the right of everything already drawn (things standing up off the ground). */
-function dropShadow(img, off = 2) {
-  const solid = (x, y) => img.alpha(x, y) > 200;
-  const add = [];
-  for (let y = 0; y < img.h; y++)
-    for (let x = 0; x < img.w; x++) if (!solid(x, y) && solid(x - off, y - off)) add.push([x, y]);
-  for (const [x, y] of add) paint(img, x, y, C('#0a0609', 120));
+/**
+ * Soft shading for buildings, lit from straight above: no direction and no shiny highlight,
+ * because the game adds the sun's highlights, glints and shadows itself as the sun moves.
+ */
+function topLight(nx, ny) {
+  return clamp01(Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)));
 }
 /** A 1-pixel darker line around the edge of what's drawn. */
 function outline(img, color = '#120d12') {
@@ -811,11 +805,12 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
 }
 
 // ---------- Buildings: 32x32, seen from above ----------
+// No shadow and no shiny highlights in the art: the game draws shadows, highlights and
+// glints that follow the sun (buildingLight.ts).
 function building(file, draw) {
   const img = new Img(T, T);
   draw(img);
   outline(img);
-  dropShadow(img, 2);
   save(file, img);
 }
 
@@ -827,16 +822,16 @@ building('buildings/command-module.png', (img) => {
     rect(img, x, y, 1, h, C('#6a6e7a'));
   }
   for (const [x, y] of [[14, 2], [14, 28], [2, 14], [28, 14]]) rect(img, x, y, 4, 2, C('#2a2c34')); // docking ports
-  disc(img, 16, 16, 10, (nx, ny, d) => (d > 0.85 ? C('#3a3e48') : mix(C('#4e525e'), C('#6a6e7a'), domeLight(nx, ny))));
+  disc(img, 16, 16, 10, (nx, ny, d) => (d > 0.85 ? C('#3a3e48') : mix(C('#4e525e'), C('#6a6e7a'), topLight(nx, ny))));
   for (let a = 0; a < 12; a++) {
     const ang = (a / 12) * Math.PI * 2;
     paint(img, Math.round(16 + Math.cos(ang) * 8.2 - 0.5), Math.round(16 + Math.sin(ang) * 8.2 - 0.5), C('#ffb050'));
   }
-  disc(img, 16, 16, 6, dome('#4a4e5c', '#c8ccd8', '#f0f2f8'));
+  disc(img, 16, 16, 6, (nx, ny) => mix(C('#4a4e5c'), C('#aeb2be'), topLight(nx, ny)));
   paint(img, 3, 15, C('#ff4a3a')); // beacon
 });
 
-// Solar Panel: four dark blue panels on a frame, catching a gleam on their top-left edges.
+// Solar Panel: four dark blue panels on a frame (on a tall pole: see its shadow in the game).
 building('buildings/solar-panel.png', (img) => {
   rect(img, 3, 3, 26, 26, C('#3a3e48'));
   for (const [x, y] of [[4, 4], [17, 4], [4, 17], [17, 17]]) {
@@ -847,11 +842,10 @@ building('buildings/solar-panel.png', (img) => {
         paint(img, x + i, y + k, C('#24386a'));
       }
     }
-    rect(img, x, y, 11, 1, C('#4a6aa8'));
-    rect(img, x, y, 1, 11, C('#4a6aa8'));
-    for (let i = 0; i < 4; i++) paint(img, x + 2 + i, y + 5 - i, C('#3a5890')); // gleam
+    rect(img, x, y, 11, 1, C('#34508a'));
+    rect(img, x, y, 1, 11, C('#34508a'));
   }
-  disc(img, 16, 16, 2, dome('#3a3e48', '#9aa0b0'));
+  disc(img, 16, 16, 2, (nx, ny) => mix(C('#3a3e48'), C('#8a90a0'), topLight(nx, ny)));
 });
 
 // Mine: an open pit stepping down in rings, with a yellow crane over it and a pile of ore.
@@ -869,7 +863,7 @@ building('buildings/mine.png', (img) => {
     paint(img, 5 + i, 4 + i, C('#8a6a2a'));
   }
   rect(img, 3, 3, 4, 4, C('#a07a2a'));
-  disc(img, 25, 26, 4, (nx, ny) => (domeLight(nx, ny) > 0.8 ? C('#b8b8c8') : mix(C('#3a3a48'), C('#6a6a7a'), domeLight(nx, ny))));
+  disc(img, 25, 26, 4, (nx, ny) => mix(C('#3a3a48'), C('#6a6a7a'), topLight(nx, ny)));
 });
 
 // Water Generator: a round tank with a ribbed lid, a glowing blue light, and pipes out to the sides.
@@ -879,7 +873,7 @@ building('buildings/water-generator.png', (img) => {
   rect(img, 25, 3, 5, 6, C('#3a404c'));
   rect(img, 25, 3, 5, 1, C('#5a6270'));
   disc(img, 16, 16, 11, (nx, ny, d) => {
-    if (d > 0.86) return mix(C('#4a5260'), C('#8a94a4'), domeLight(nx, ny));
+    if (d > 0.86) return mix(C('#4a5260'), C('#7a8494'), topLight(nx, ny));
     const ring = Math.floor(d * 6) % 2;
     return ring ? C('#3a4250') : C('#424a58');
   });
@@ -895,9 +889,7 @@ building('buildings/bio-generator.png', (img) => {
     if (d > 0.9) return C('#5a6068');
     if (x % 6 === 0 || y % 6 === 0) return C('#6a7a70'); // glass frame
     const l = leaves(x, y);
-    let c = mix(C('#1a3a1e'), C('#4a8a34'), (l - 0.3) * 2);
-    if (domeLight(nx, ny) > 0.9) c = mix(c, C('#d8f0dc'), 0.6); // shine on the glass
-    return c;
+    return mix(C('#1a3a1e'), C('#4a8a34'), (l - 0.3) * 2);
   });
   disc(img, 16, 16, 3, (nx, ny, d) => mix(C('#e8ffb0'), C('#7ab83a'), d));
 });
@@ -910,10 +902,9 @@ building('buildings/research-lab.png', (img) => {
   rect(img, 3, 28, 26, 1, C('#30333c'));
   rect(img, 28, 3, 1, 26, C('#30333c'));
   for (const y of [7, 10, 13]) rect(img, 6, y, 7, 1, C('#22242c')); // vents
-  disc(img, 22, 9, 4, (nx, ny, d) => (d < 0.35 ? C('#30333c') : mix(C('#6a6e7a'), C('#d0d4dc'), domeLight(-nx, -ny)))); // dish
+  disc(img, 22, 9, 4, (nx, ny, d) => (d < 0.35 ? C('#30333c') : mix(C('#9a9eaa'), C('#6a6e7a'), topLight(nx, ny)))); // dish (a shallow bowl: lighter toward its rim)
   disc(img, 16, 20, 6, (nx, ny, d) => {
-    const l = domeLight(nx, ny);
-    return l > 0.92 ? C('#e8ffe8') : mix(C('#1e5a2e'), C('#7dff8a'), l * (1 - d * 0.3));
+    return mix(C('#1e5a2e'), C('#6ad87a'), topLight(nx, ny) * (1 - d * 0.3));
   });
   for (const [x, y] of [[6, 25], [9, 25]]) paint(img, x, y, C('#ffb050')); // window lights
 });

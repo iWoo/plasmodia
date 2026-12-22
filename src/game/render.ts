@@ -8,7 +8,8 @@ import { noonX } from './sun';
 import { isWater } from './terrain';
 import { drawGlobe, drawMorph, type MorphView } from './globeRender';
 import { drawNight } from './nightRender';
-import { CHUNK, OVERHANG, drawTerrain, markChanged, planetPixels } from './terrainRender';
+import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
+import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { SLIME_SHADES, defOf, slimeLinks, slimeShade, type Building, type World } from './world';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
@@ -87,43 +88,56 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   drawWater(r, assets, w, copies);
   const vent = assets.get('slime.vent');
   for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
+  // Buildings: their shadows on the ground first, then the buildings, then shadows falling on
+  // buildings, and the sun's highlights and glints on them (buildingLight.ts).
+  const onScreen = buildingsOnScreen(r, w, copies);
+  const lit = sunlightShows(r);
+  const casts = lit ? shadowsOnGround(r, assets, w, onScreen) : [];
+  for (const { b, off } of onScreen) {
+    const def = defOf(b.type);
+    const bw = def.tilesWide * ts;
+    const bh = def.tilesHigh * ts;
+    const x = b.tx * ts + off;
+    const y = b.ty * ts;
+    if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
+    r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time);
+    // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
+    for (let i = 0; i < b.tier - 1; i++) r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
+  }
+  if (lit) {
+    shadowsOnBuildings(r, assets, w, casts);
+    sunOnBuildings(r, assets, w, onScreen);
+  }
+  // Overgrown buildings: slime over them (and over any shadow on them).
+  for (const { b, off } of onScreen) {
+    if (b.status === 'ok') continue;
+    const def = defOf(b.type);
+    r.drawSprite(assets.get('slime'), b.tx * ts + off + (def.tilesWide * ts) / 2, b.ty * ts + (def.tilesHigh * ts) / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
+  }
+
   // Night on the dark side, with the colony's lights (too small to see when zoomed far out).
   drawNight(r, w, drawn.objects);
 
-  for (const b of w.buildings) {
+  for (const { b, off } of onScreen) {
     const def = defOf(b.type);
-    const sprite = assets.get(def.sprite);
-    const kept = drawn.objects && !isAnimated(sprite);
     const maxHp = def.hitPoints;
     const damaged = b.status === 'ok' && b.hp < maxHp;
-    // Nothing that changes by itself: it's all in the terrain pictures already.
-    if (kept && b.buildLeft <= 0 && !damaged) continue;
     const bw = def.tilesWide * ts;
     const bh = def.tilesHigh * ts;
     const y = b.ty * ts;
-    for (const off of copies) {
-      const x = b.tx * ts + off;
-      if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-      if (!kept) {
-        r.drawSprite(sprite, x + bw / 2, y + bh / 2, 0, w.time);
-        // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
-        for (let i = 0; i < b.tier - 1; i++)
-          r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
-        if (b.status !== 'ok') r.drawSprite(assets.get('slime'), x + bw / 2, y + bh / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
-      }
-      // Being built: a pie timer over it. The slice that's left starts at the top and shrinks
-      // back counterclockwise, revealing the building as the work gets done.
-      if (b.buildLeft > 0) {
-        const left = b.buildLeft / def.buildTime;
-        const top = -Math.PI / 2;
-        r.fillPie(x + bw / 2, y + bh / 2, Math.min(bw, bh) / 2, top, top + left * Math.PI * 2, COLORS.building, BUILDING_ALPHA);
-      }
-      // A health bar along the top once it's damaged.
-      if (damaged) {
-        // (1 pixel down, so the selection frame doesn't cover it.)
-        r.fillRect(x + 1, y + 1, bw - 2, 2, COLORS.hpBack);
-        r.fillRect(x + 1, y + 1, (bw - 2) * (b.hp / maxHp), 2, b.hp / maxHp > 0.35 ? COLORS.hpGood : COLORS.hpLow);
-      }
+    const x = b.tx * ts + off;
+    // Being built: a pie timer over it. The slice that's left starts at the top and shrinks
+    // back counterclockwise, revealing the building as the work gets done.
+    if (b.buildLeft > 0) {
+      const left = b.buildLeft / def.buildTime;
+      const top = -Math.PI / 2;
+      r.fillPie(x + bw / 2, y + bh / 2, Math.min(bw, bh) / 2, top, top + left * Math.PI * 2, COLORS.building, BUILDING_ALPHA);
+    }
+    // A health bar along the top once it's damaged.
+    if (damaged) {
+      // (1 pixel down, so the selection frame doesn't cover it.)
+      r.fillRect(x + 1, y + 1, bw - 2, 2, COLORS.hpBack);
+      r.fillRect(x + 1, y + 1, (bw - 2) * (b.hp / maxHp), 2, b.hp / maxHp > 0.35 ? COLORS.hpGood : COLORS.hpLow);
     }
   }
 
@@ -150,9 +164,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 }
 
 /**
- * Paints the slime and buildings on a chunk of tiles into its picture (terrainRender.ts
- * calls this when making a chunk), at p pixels per tile. Art that animates is left out:
- * drawWorld draws it each frame.
+ * Paints the slime on a chunk of tiles into its picture (terrainRender.ts calls this when
+ * making a chunk), at p pixels per tile. Buildings aren't kept in the pictures: drawWorld
+ * draws them each frame, over the shadows that move with the sun.
  */
 function paintObjects(ctx: CanvasRenderingContext2D, assets: Assets, w: World, tx0: number, ty0: number, p: number) {
   const ts = CONFIG.map.tileSize;
@@ -179,28 +193,28 @@ function paintObjects(ctx: CanvasRenderingContext2D, assets: Assets, w: World, t
       const piece = variants ? webPiece(web, (tileHash(tx, ty) % variants) * 16 + slimeLinks(w, tx, ty)) : plain;
       put(shadedSlime(piece, slimeShade(w.slimeSun[i])), (tx - tx0) * ts + ts / 2, (ty - ty0) * ts + ts / 2);
     }
+}
 
-  // Buildings on (or sticking out over) these tiles.
-  const found = new Set<Building>();
-  for (let ty = Math.max(0, ty0 - OVERHANG); ty < Math.min(MAP_H, ty0 + CHUNK + OVERHANG); ty++)
-    for (let tx = tx0 - OVERHANG; tx < tx0 + CHUNK + OVERHANG; tx++) {
-      const b = w.tiles[tileIndex(tx, ty)];
-      if (b) found.add(b);
-    }
-  for (const b of found) {
+/**
+ * The buildings on screen, or near enough to it that their shadows might be (each copy of
+ * the map on screen: see copiesInView).
+ */
+export function buildingsOnScreen(r: PixelRenderer, w: World, copies = copiesInView(r.view.x, r.view.w, CONFIG.map.tileSize * 2)): Placed[] {
+  const ts = CONFIG.map.tileSize;
+  const v = r.view;
+  // (Shadows reach out at most this far.)
+  const reach = ts * 2;
+  const out: Placed[] = [];
+  for (const b of w.buildings) {
     const def = defOf(b.type);
-    const sprite = assets.get(def.sprite);
-    if (isAnimated(sprite)) continue;
-    const bw = def.tilesWide * ts;
-    const bh = def.tilesHigh * ts;
-    // (The short way round: a building just across the seam is next door.)
-    const x = deltaX(tx0, b.tx) * ts;
-    const y = (b.ty - ty0) * ts;
-    put(sprite, x + bw / 2, y + bh / 2);
-    ctx.fillStyle = COLORS.tierPip;
-    for (let i = 0; i < b.tier - 1; i++) ctx.fillRect((x + 2 + (i % 5) * 4) * k, (y + bh - 4 - Math.floor(i / 5) * 3) * k, 2 * k, 2 * k);
-    if (b.status !== 'ok') put(plain, x + bw / 2, y + bh / 2, OVERGROWTH_ALPHA[b.status]);
+    const y = b.ty * ts;
+    for (const off of copies) {
+      const x = b.tx * ts + off;
+      if (x + def.tilesWide * ts + reach < v.x || y + def.tilesHigh * ts + reach < v.y || x - reach > v.x + v.w || y - reach > v.y + v.h) continue;
+      out.push({ b, off });
+    }
   }
+  return out;
 }
 
 /** A 1-pixel frame around some tiles. */

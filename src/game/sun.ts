@@ -42,3 +42,34 @@ export function daylightColumns(dayPhase: number, out = new Float32Array(MAP_W))
   for (let x = 0; x < MAP_W; x++) out[x] = daylight(dayPhase, x);
   return out;
 }
+
+/**
+ * Noon for shadows and highlights: like noonX, but moving in CONFIG.sunlight.steps steps a day,
+ * so they shift now and then instead of every frame (the screen is redrawn less often).
+ */
+export function steppedNoon(dayPhase: number): number {
+  const q = MAP_W / CONFIG.sunlight.steps;
+  return wrapX(Math.round(noonX(dayPhase) / q) * q);
+}
+
+/**
+ * The sun as seen from tile column x (`noon`: the noon column, e.g. steppedNoon).
+ * dx, dy: where a shadow falls, in pixels per pixel of height (dx east, dy south). Before noon
+ * the sun is to the east, so shadows point west; after noon, east. The sun sits a little north,
+ * so shadows always point a little south. Longer as the sun gets lower (up to maxLength).
+ * up: the sun's height (1 overhead, 0 on the horizon). strength: daylight, 0 at night.
+ */
+export function sunAt(noon: number, x: number) {
+  const cfg = CONFIG.sunlight;
+  const angle = (2 * Math.PI * deltaX(noon, x)) / MAP_W;
+  const up = Math.cos(angle);
+  const lift = Math.max(0.05, up);
+  let dx = Math.sin(angle) / lift;
+  let dy = cfg.northSun / lift;
+  const length = Math.hypot(dx, dy);
+  if (length > cfg.maxLength) {
+    dx *= cfg.maxLength / length;
+    dy *= cfg.maxLength / length;
+  }
+  return { dx, dy, up, strength: lightFromHeight(up) };
+}

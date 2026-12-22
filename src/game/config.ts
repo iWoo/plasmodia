@@ -51,6 +51,15 @@ export interface BuildingDef {
    * nextToWater: when a lake or river is next to it.
    */
   terrain?: { perMountain?: number; maxMountains?: number; perStepUp?: number; nextToWater?: number };
+  /**
+   * How the sun lights it (see buildingLight.ts). Positions are in art pixels from the
+   * picture's top-left corner: update them if the art changes.
+   * height: how tall it stands, in art pixels (longer shadows).
+   * pole: it stands up high on a single pole: its shadow is its shape moved away, joined back by the pole's shadow.
+   * highlights: domes and glass ([x, y, radius]): a soft patch of light on the side facing the sun.
+   * glints: spots of metal or glass ([x, y]) that glint for a few seconds around noon.
+   */
+  light?: { height: number; pole?: boolean; highlights?: [number, number, number][]; glints?: [number, number][] };
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -182,6 +191,30 @@ export const CONFIG = {
     nightStrength: 0.8,
     /** The night colour (dark purple). */
     nightColor: '#1b0a30',
+  },
+
+  /** Buildings in sunlight: their shadows, highlights and glints (see light in each building). */
+  sunlight: {
+    /** How dark building shadows are (0-1), in full daylight. */
+    shadowDarkness: 0.4,
+    /** How far north the sun sits: at noon, shadows point south this many pixels per pixel of height. */
+    northSun: 0.35,
+    /** Longest shadow, as times the building's height (when the sun is low). */
+    maxLength: 3,
+    /** Width of a pole's shadow (solar panels), in art pixels. */
+    poleWidth: 3,
+    /** A shadow falling on higher ground moves back toward the building by this many art pixels per height step. */
+    terraceHeight: 4,
+    /** The sun's direction moves in this many steps a day (fewer = the screen is redrawn less often). */
+    steps: 256,
+    /** How bright the highlights on domes and glass are (0-1). */
+    highlight: 0.35,
+    /** Highlight size, as a share of its dome's radius. */
+    highlightSize: 0.5,
+    /** Glints show this many seconds before and after noon (where the building is). */
+    glintSeconds: 4,
+    /** Shadows, highlights and glints only show at this many screen pixels per tile or more. */
+    minTilePx: 8,
   },
 
   /** Building lights at night. */
@@ -318,6 +351,7 @@ export const CONFIG = {
       upgradeCost: {},
       maxTier: 1,
       hitPoints: 500,
+      light: { height: 11, highlights: [[16, 16, 6]], glints: [[14, 13]] },
       buildTime: 0,
     },
     solar: {
@@ -331,6 +365,7 @@ export const CONFIG = {
       upgradeCost: { metal: 25, energy: 10 },
       maxTier: 10,
       hitPoints: 100,
+      light: { height: 18, pole: true, glints: [[10, 9], [23, 22]] },
       buildTime: 10,
     },
     mine: {
@@ -344,6 +379,7 @@ export const CONFIG = {
       upgradeCost: { energy: 25, metal: 10 },
       maxTier: 10,
       hitPoints: 100,
+      light: { height: 3, highlights: [[25, 26, 4]], glints: [[24, 25]] },
       buildTime: 15,
     },
     water: {
@@ -357,6 +393,7 @@ export const CONFIG = {
       upgradeCost: { energy: 20, metal: 15 },
       maxTier: 10,
       hitPoints: 100,
+      light: { height: 7, highlights: [[16, 16, 11]], glints: [[27, 5]] },
       buildTime: 12,
     },
     bio: {
@@ -369,6 +406,7 @@ export const CONFIG = {
       upgradeCost: { water: 20, energy: 15 },
       maxTier: 10,
       hitPoints: 100,
+      light: { height: 9, highlights: [[16, 16, 13]], glints: [[11, 11]] },
       buildTime: 12,
     },
     lab: {
@@ -381,6 +419,7 @@ export const CONFIG = {
       upgradeCost: {},
       maxTier: 1,
       hitPoints: 150,
+      light: { height: 10, highlights: [[16, 20, 6]], glints: [[22, 9]] },
       buildTime: 30,
       maxCount: 1,
     },

@@ -310,11 +310,13 @@ function wobbler(seed, amount) {
 }
 
 /**
- * Pixel-art look: the image's colours cut down to a few (`count`), with a small checkerboard
- * pattern (ordered dithering) where it shades from one to the next, instead of smooth gradients.
+ * Pixel-art look: the image's colours cut down to a few (`count`). With `dither`, a small
+ * checkerboard pattern (ordered dithering) where it shades from one to the next; without it,
+ * flat bands of colour, then stray single pixels are tidied into their neighbours so each
+ * colour sits in solid clusters, as if placed by hand.
  */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-function limitPalette(img, count, spread = 16) {
+function limitPalette(img, count, { dither = true, spread = 16 } = {}) {
   const px = [];
   for (let i = 0; i < img.data.length; i += 4) if (img.data[i + 3]) px.push(i);
   if (!px.length) return;
@@ -347,15 +349,50 @@ function limitPalette(img, count, spread = 16) {
   for (const i of px) {
     const x = (i / 4) % img.w;
     const y = Math.floor(i / 4 / img.w);
-    const d = (BAYER[(y % 4) * 4 + (x % 4)] / 16 - 0.5) * spread;
+    const d = dither ? (BAYER[(y % 4) * 4 + (x % 4)] / 16 - 0.5) * spread : 0;
     const k = nearest(col(i).map((v) => v + d));
     img.data[i] = pal[k][0];
     img.data[i + 1] = pal[k][1];
     img.data[i + 2] = pal[k][2];
   }
+  if (!dither) for (let pass = 0; pass < 2; pass++) tidyStrays(img);
 }
 
-function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6 }) {
+/**
+ * A pixel whose colour none of its 4 neighbours share takes the colour most of them have.
+ * Only looks within its own 32x32 tile (pieces of a sheet sit side by side), and never
+ * changes which pixels are see-through.
+ */
+function tidyStrays(img) {
+  const key = (x, y) => {
+    const i = (y * img.w + x) * 4;
+    return img.data[i + 3] ? (img.data[i] << 16) | (img.data[i + 1] << 8) | img.data[i + 2] : -1;
+  };
+  const changes = [];
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) {
+      const me = key(x, y);
+      if (me < 0) continue;
+      const counts = new Map();
+      let same = false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (Math.floor(nx / T) !== Math.floor(x / T) || Math.floor(ny / T) !== Math.floor(y / T)) continue;
+        if (!img.inside(nx, ny)) continue;
+        const k = key(nx, ny);
+        if (k < 0) continue;
+        if (k === me) same = true;
+        counts.set(k, (counts.get(k) ?? 0) + 1);
+      }
+      if (same || !counts.size) continue;
+      const [best, n] = [...counts].sort((a, b) => b[1] - a[1])[0];
+      if (n >= 2) changes.push([x, y, best]);
+    }
+  for (const [x, y, k] of changes) img.set(x, y, [k >> 16, (k >> 8) & 255, k & 255, img.alpha(x, y)]);
+}
+
+function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither = true }) {
   const img = new Img(T * 4, T * 3);
   const wob = wobbler(seed, wobble);
   for (const piece of PIECES) {
@@ -366,7 +403,7 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6 }) {
         if (c) paint(img, piece.col * T + x, piece.row * T + y, c);
       }
   }
-  limitPalette(img, colors);
+  limitPalette(img, colors, { dither });
   save(file, img);
 }
 
@@ -385,6 +422,7 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6 }) {
     return rise * (0.45 + 0.55 * r);
   };
   terrainSheet('terrain/mountain.png', {
+    dither: false,
     inset: 3,
     wobble: 1.5,
     seed: 5,
@@ -464,14 +502,16 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6 }) {
 {
   const sheen = fbm(101, [16, 8, 4]);
   const cracks = fbm(111, [8, 4]);
+  const rim = noise(131, 4);
   terrainSheet('terrain/ice.png', {
     colors: 5,
+    dither: false,
     inset: 3,
     wobble: 2,
     seed: 13,
     color: (p) => {
       if (p.d <= 0) return null;
-      if (p.d < 2 && (p.x * 3 + p.y) % 3 === 0) return null; // frosty, broken rim
+      if (p.d < 2 && rim(p.x, p.y) > 0.6) return null; // frosty, broken rim
       let c = mix(C('#5d6878'), C('#8494a6'), sheen(p.x, p.y));
       if (Math.abs(cracks(p.x, p.y) - 0.5) < 0.03) c = mix(c, C('#3a4250'), 0.7);
       if (p.dist(-1.5, -1.5) < 0.5) c = mix(c, C('#2e3440'), 0.5); // shade along the top-left rim
@@ -485,6 +525,7 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6 }) {
   const drift = fbm(121, [16, 8, 4]);
   terrainSheet('terrain/snow.png', {
     colors: 4,
+    dither: false,
     inset: 6,
     wobble: 3,
     seed: 15,
@@ -513,6 +554,159 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6 }) {
       slime.set(x, y, c);
     }
   save('slime/slime.png', slime);
+}
+
+// ---------- Slime web: see-through pieces of branching strands, like slime mould on a dish ----------
+// 48 frames side by side: frame = variant * 16 + links, where links says which sides the main
+// strands cross into the next tile (north 1, east 2, south 4, west 8). render.ts picks the frame.
+// Where they cross a side, main strands are always the same: straight, 2 pixels wide, across
+// the middle of the side, so they meet the next tile's strand with no seam. Everything else
+// (twigs, the fine web) stays 3+ pixels inside the tile.
+{
+  const VARIANTS = 3;
+  const sheet = new Img(T * 16 * VARIANTS, T);
+  const SIDES = [
+    { bit: 1, x: 16, y: 0, dx: 0, dy: 1 }, // north: enters from the top, heading down
+    { bit: 2, x: T, y: 16, dx: -1, dy: 0 }, // east
+    { bit: 4, x: 16, y: T, dx: 0, dy: -1 }, // south
+    { bit: 8, x: 0, y: 16, dx: 1, dy: 0 }, // west
+  ];
+  const IN = 3; // twigs and web stay this far inside
+  for (let v = 0; v < VARIANTS; v++)
+    for (let links = 0; links < 16; links++) {
+      const rand = rng(5000 + v * 16 + links);
+      const r = (a, b) => a + rand() * (b - a);
+      // Each pixel keeps its strongest part: 1 film, 2 web, 3 twig, 4 strand, 5 node, 6 tip.
+      const part = new Uint8Array(T * T);
+      const mark = (x, y, k) => {
+        x = Math.floor(x);
+        y = Math.floor(y);
+        if (x < 0 || y < 0 || x >= T || y >= T) return;
+        if (part[y * T + x] < k) part[y * T + x] = k;
+      };
+      const inside = (x, y) => x >= IN && y >= IN && x < T - IN && y < T - IN;
+      /** A line of 1-pixel dots (or 2 wide when `thick`). */
+      const line = (x0, y0, x1, y1, k, thick = false) => {
+        const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2) + 1;
+        for (let s = 0; s <= n; s++) {
+          const x = x0 + ((x1 - x0) * s) / n;
+          const y = y0 + ((y1 - y0) * s) / n;
+          if (!thick) mark(x, y, k);
+          else for (const [ox, oy] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) mark(x + ox, y + oy, k);
+        }
+      };
+      /** A twig that forks as it goes (dendritic), ending in a bright tip. */
+      const twig = (x, y, ang, len, depth) => {
+        let px = x;
+        let py = y;
+        const steps = Math.max(2, Math.round(len));
+        for (let s = 0; s < steps; s++) {
+          ang += r(-0.35, 0.35);
+          const nx = px + Math.cos(ang);
+          const ny = py + Math.sin(ang);
+          if (!inside(nx, ny)) break;
+          line(px, py, nx, ny, 3);
+          px = nx;
+          py = ny;
+        }
+        if (depth > 0 && rand() < 0.8) {
+          twig(px, py, ang + r(0.4, 0.9), len * r(0.5, 0.75), depth - 1);
+          twig(px, py, ang - r(0.4, 0.9), len * r(0.5, 0.75), depth - 1);
+        } else mark(px, py, 6);
+      };
+      const sides = SIDES.filter((sd) => links & sd.bit);
+      const n = sides.length;
+      // Where the strands meet: near the middle, a little off so tiles don't look the same.
+      // A dead end (one link) stops partway in and spreads into a fan of twigs.
+      let hx = 16 + r(-4, 4);
+      let hy = 16 + r(-4, 4);
+      if (n === 1) {
+        const sd = sides[0];
+        const reach = r(13, 18);
+        hx = sd.x + sd.dx * reach + sd.dy * r(-3, 3);
+        hy = sd.y + sd.dy * reach + sd.dx * r(-3, 3);
+      }
+      const strands = []; // points along main strands, for twigs to grow from
+      for (const sd of sides) {
+        // Straight in from the side for 4 pixels, then curving to the meeting point.
+        const sx = sd.x + sd.dx * 4;
+        const sy = sd.y + sd.dy * 4;
+        line(sd.x + sd.dx * 0.5, sd.y + sd.dy * 0.5, sx, sy, 4, true);
+        const cx = sx + sd.dx * 5 + sd.dy * r(-5, 5);
+        const cy = sy + sd.dy * 5 + sd.dx * r(-5, 5);
+        let lx = sx;
+        let ly = sy;
+        for (let s = 1; s <= 16; s++) {
+          const t = s / 16;
+          const x = (1 - t) ** 2 * sx + 2 * (1 - t) * t * cx + t * t * hx;
+          const y = (1 - t) ** 2 * sy + 2 * (1 - t) * t * cy + t * t * hy;
+          // Strands thin toward the middle when several meet; full width to a dead end.
+          line(lx, ly, x, y, 4, n === 1 || t < 0.7);
+          strands.push([x, y, Math.atan2(y - ly, x - lx)]);
+          lx = x;
+          ly = y;
+        }
+      }
+      // Twigs off the main strands, angled away from them.
+      const twigCount = n === 0 ? 0 : 2 + Math.floor(rand() * 3);
+      for (let k = 0; k < twigCount && strands.length; k++) {
+        const [x, y, a] = strands[Math.floor(r(0.3, 1) * strands.length) % strands.length];
+        if (!inside(x, y)) continue;
+        twig(x, y, a + (rand() < 0.5 ? 1 : -1) * r(0.6, 1.2), r(4, 7), 1 + Math.floor(rand() * 2));
+      }
+      // The end of the line: a fan of forking twigs (dead end), a thick knot (junction), or a small patch (alone).
+      if (n === 1) {
+        const a = Math.atan2(sides[0].dy, sides[0].dx);
+        const fan = 3 + Math.floor(rand() * 3);
+        for (let k = 0; k < fan; k++) twig(hx, hy, a + ((k / (fan - 1)) - 0.5) * 2.4 + r(-0.2, 0.2), r(4, 7), 2);
+      } else if (n === 0) {
+        for (let k = 0; k < 6; k++) twig(16, 16, (k / 6) * Math.PI * 2 + r(-0.3, 0.3), r(3, 6), 1);
+        hx = 16;
+        hy = 16;
+      }
+      const knot = n >= 3 ? 2.6 : n === 2 ? 1.6 : 1.8;
+      for (let y = 0; y < T; y++)
+        for (let x = 0; x < T; x++) if (Math.hypot(x + 0.5 - hx, y + 0.5 - hy) <= knot) mark(x, y, 5);
+      // The fine web: scattered points, each joined to its two nearest (a net between the strands).
+      const pts = [[hx, hy]];
+      const webCount = 9 + n * 2 + Math.floor(rand() * 4);
+      for (let k = 0; k < webCount; k++) pts.push([r(IN + 1, T - IN - 1), r(IN + 1, T - IN - 1)]);
+      for (let k = 1; k < pts.length; k++) {
+        const near = pts
+          .map((q, j) => [Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]), j])
+          .filter(([d, j]) => j !== k && d < 12)
+          .sort((a, b) => a[0] - b[0])
+          .slice(0, 3);
+        for (const [, j] of near) line(pts[k][0], pts[k][1], pts[j][0], pts[j][1], 2);
+      }
+      // A faint film of slime around the strands (2 pixels).
+      const solid = part.slice();
+      for (let y = 0; y < T; y++)
+        for (let x = 0; x < T; x++) {
+          if (solid[y * T + x]) continue;
+          let near = false;
+          for (let oy = -2; oy <= 2 && !near; oy++)
+            for (let ox = -2; ox <= 2 && !near; ox++) {
+              const qx = x + ox;
+              const qy = y + oy;
+              if (qx >= 0 && qy >= 0 && qx < T && qy < T && solid[qy * T + qx] >= 4 && ox * ox + oy * oy <= 4) near = true;
+            }
+          if (near) part[y * T + x] = 1;
+        }
+      const COLORS = [null, C('#3a4a16', 120), C('#6a7e22', 235), C('#8ea42c'), C('#b4cc3a'), C('#c8dc50'), C('#e4f27a')];
+      const img = new Img(T, T);
+      for (let y = 0; y < T; y++)
+        for (let x = 0; x < T; x++) {
+          const k = part[y * T + x];
+          if (!k) continue;
+          // Strands get a darker rim on their bottom-right side (lit from the top-left).
+          let c = COLORS[k];
+          if (k === 4 && x + 1 < T && y + 1 < T && part[(y + 1) * T + x + 1] < 3 && part[y * T + x + 1] < 4) c = C('#7e9a2a');
+          img.set(x, y, c);
+        }
+      sheet.blit(img, (v * 16 + links) * T, 0);
+    }
+  save('slime/web.png', sheet);
 }
 
 // A slime vent: a crater with a glowing, pulsing middle (2 frames side by side).

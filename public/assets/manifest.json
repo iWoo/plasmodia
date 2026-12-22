@@ -42,6 +42,11 @@
     "slime": {
       "file": "slime/slime.png"
     },
+    "slime.web": {
+      "file": "slime/web.png",
+      "frameWidth": 32,
+      "frames": 48
+    },
     "slime.vent": {
       "file": "slime/vent.png",
       "frameWidth": 32,

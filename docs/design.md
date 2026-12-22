@@ -38,6 +38,7 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
 - **Slime mould (hazard):**
   - Vents appear at random, never near the start, and more appear over time. Each vent's patch spreads slowly, one tile at a time (every 5 s), only in the dark.
   - Nothing can be built on slime.
+  - **Looks:** a web of branching strands like slime mould on a dish, not solid tiles. Each slime tile remembers which neighbour it grew from (`World.slimeFrom`, saved), so strands follow the real growth paths and each patch forms a tree out from its vent. The art (`slime.web`, 16 connection shapes × 3 variants) is see-through pieces whose main strands cross each side at the same place, so they join without seams; dead ends spread into fans of fine twigs. Vents and the cold tendrils don't know where they grew from, so they connect to every slime neighbour.
   - A building touching slime loses hit points.
   - At 0 HP it is **overgrown**: covered and switched off.
   - After 5 minutes it starts being **consumed**: a second countdown, after which it is **destroyed** and its tile stays slime.

@@ -42,6 +42,8 @@ interface SaveData {
     buildings: Building[];
     /** Slime tiles, one bit per tile, as base64 text. */
     slime: string;
+    /** Which neighbour each slime tile grew from: tile index * 5 + direction, only for tiles that know (older saves: none). */
+    slimeFrom?: number[];
     /** The surface (TERRAIN numbers), one byte per tile, as base64 text. Older saves don't have it. */
     terrain?: string;
     /** The polar regions beyond the map (older saves: made from the map's edges). */
@@ -108,6 +110,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       resources: { ...w.resources },
       buildings: w.buildings.map((b) => ({ ...b })),
       slime: packBits(w.slime),
+      slimeFrom: [...w.slimeFrom.keys()].filter((i) => w.slimeFrom[i]).map((i) => i * 5 + w.slimeFrom[i]),
       terrain: packBytes(w.terrain),
       poles: packBytes(w.poles),
       coldSeed: w.coldSeed,
@@ -243,6 +246,13 @@ export function fromSaveText(text: string): Loaded | null {
       const j = moved(i);
       if (on && j >= 0) w.slime[j] = 1;
     });
+    w.slimeFrom = new Uint8Array(count);
+    for (const n of Array.isArray(s.slimeFrom) ? s.slimeFrom : []) {
+      if (!Number.isInteger(n) || n < 0) continue;
+      const i = Math.floor(n / 5);
+      const j = i < oldW * oldH ? moved(i) : -1;
+      if (j >= 0 && w.slime[j]) w.slimeFrom[j] = n % 5;
+    }
     for (const v of s.vents ?? []) {
       const patch = (v.patch ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
       const tx = num(v.tx, 0) + (sameMap ? 0 : moveX);

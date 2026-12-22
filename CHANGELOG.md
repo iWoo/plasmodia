@@ -11,7 +11,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Slime and sunlight:** slime spreads 4 times faster than before, but only in the dark. Sunlight stops it spreading and slowly darkens it; it recovers at night.
 - **The planet from space:** zoom all the way out to see the planet as a globe in front of a dim nebula and twinkling stars. Drag to turn it; tap a spot to zoom in there. Its poles are covered in slime tendrils, then ice.
 - **A whole planet:** the terrain carries on past the map into the polar regions, getting colder toward the poles: frost, slime tendrils, then ice caps. The cold reaches unevenly into the map in places, bringing icy patches and a few slime tendrils near its top and bottom edges. The highest mountain tops are snow-capped.
-- **Terrain art:** mountains, lakes, ice and the rest now use a few flat colours with pixel-art shading, to match the pixel look of the rest of the map.
+- **Slime looks alive:** slime is now a web of branching strands, like real slime mould. Strands follow the way it actually grew, so each patch forms a tree reaching out from its vent, with dead ends spreading into fans of fine twigs.
+- **Terrain art:** mountains, lakes, ice and the rest now use a few flat colours with pixel-art shading, to match the pixel look of the rest of the map. Mountains, ice and snow use solid clusters of colour, without checkerboard shading.
 
 ## v23 (2026-12-21)
 

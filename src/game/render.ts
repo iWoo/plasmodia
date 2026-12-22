@@ -7,7 +7,7 @@ import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex } from './grid';
 import { drawGlobe } from './globeRender';
 import { drawNight } from './nightRender';
 import { CHUNK, OVERHANG, drawTerrain, markChanged, planetPixels } from './terrainRender';
-import { SLIME_SHADES, defOf, slimeShade, type Building, type World } from './world';
+import { SLIME_SHADES, defOf, slimeLinks, slimeShade, type Building, type World } from './world';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
@@ -155,12 +155,17 @@ function paintObjects(ctx: CanvasRenderingContext2D, assets: Assets, w: World, t
     ctx.globalAlpha = 1;
   };
 
-  // Slime: overgrown buildings draw their own slime on top of themselves.
-  const slime = assets.get('slime');
+  // Slime: a web of strands, each tile's piece chosen by which neighbours it connects to
+  // (so strands run on into the next tile). Overgrown buildings draw their own slime on top of themselves.
+  const web = assets.get('slime.web');
+  const plain = assets.get('slime');
+  const variants = Math.floor(web.frames.length / 16);
   for (let ty = ty0; ty < ty0 + CHUNK; ty++)
     for (let tx = tx0; tx < tx0 + CHUNK; tx++) {
       const i = ty * MAP_W + tx;
-      if (w.slime[i] && !w.tiles[i]) put(shadedSlime(slime, slimeShade(w.slimeSun[i])), (tx - tx0) * ts + ts / 2, (ty - ty0) * ts + ts / 2);
+      if (!w.slime[i] || w.tiles[i]) continue;
+      const piece = variants ? webPiece(web, (tileHash(tx, ty) % variants) * 16 + slimeLinks(w, tx, ty)) : plain;
+      put(shadedSlime(piece, slimeShade(w.slimeSun[i])), (tx - tx0) * ts + ts / 2, (ty - ty0) * ts + ts / 2);
     }
 
   // Buildings on (or sticking out over) these tiles.
@@ -182,7 +187,7 @@ function paintObjects(ctx: CanvasRenderingContext2D, assets: Assets, w: World, t
     put(sprite, x + bw / 2, y + bh / 2);
     ctx.fillStyle = COLORS.tierPip;
     for (let i = 0; i < b.tier - 1; i++) ctx.fillRect((x + 2 + (i % 5) * 4) * k, (y + bh - 4 - Math.floor(i / 5) * 3) * k, 2 * k, 2 * k);
-    if (b.status !== 'ok') put(slime, x + bw / 2, y + bh / 2, OVERGROWTH_ALPHA[b.status]);
+    if (b.status !== 'ok') put(plain, x + bw / 2, y + bh / 2, OVERGROWTH_ALPHA[b.status]);
   }
 }
 
@@ -201,6 +206,20 @@ function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: numbe
 
 /** The slime art darkened by sunlight: one copy per shade, made when first needed. */
 const shades = new Map<Sprite, Sprite[]>();
+/** One piece of the slime web sheet as a sprite of its own (made once, then kept). */
+const webPieces = new Map<Sprite, Sprite[]>();
+function webPiece(web: Sprite, frame: number): Sprite {
+  let list = webPieces.get(web);
+  if (!list) webPieces.set(web, (list = []));
+  return (list[frame] ??= { ...web, frames: [web.frames[frame]] });
+}
+/** A steady "random" number for a tile, so its look doesn't change each time it's drawn. */
+function tileHash(tx: number, ty: number): number {
+  let h = Math.imul(tx, 374761393) + Math.imul(ty, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
 function shadedSlime(s: Sprite, shade: number): Sprite {
   if (shade <= 0) return s;
   let list = shades.get(s);

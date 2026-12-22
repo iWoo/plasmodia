@@ -188,6 +188,11 @@ export class PixelRenderer {
   }
 
   /** Start a new frame. `dt` is the real time since the last frame. */
+  /** True when the zoom has finished moving (nothing animates on its own between frames). */
+  get settled() {
+    return this.scale === this.targetScale && this.detail === this.targetDetail;
+  }
+
   begin(dt: number) {
     // Smooth zoom transition between steps.
     const diff = this.targetScale - this.scale;

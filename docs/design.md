@@ -65,6 +65,14 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - Options has an interface size slider (50–200% in 10% steps), remembered per device.
   - Panels stack on narrow screens and keep clear of the notch.
 
+- **Speed and memory** (so late games with many buildings, enemies and towers stay smooth):
+  - **Pictures kept, not redrawn:** zoomed far out (4 px/tile or less), one whole-map picture (4, 2 or 1 px/tile) is drawn, made in a background worker. Closer in, 16x16-tile chunks at 8/16/32 px/tile have the terrain, buildings and slime painted in. Only chunks whose tiles changed (`World.changed`) are made again. Chunk memory: ~96 MB on computers, ~32 MB on touch devices.
+  - **Drawing only when needed:** a frame is drawn only when something on it changed (camera, zoom, pointer, world changes, animations, timers). The on-screen panels refresh about 10 times a second, or at once after a button or camera move.
+  - **Slow systems run slower:** slime and research run 4 times a second; moving things (later: enemies, projectiles) get every step. Production totals are kept until something changes.
+  - **All art in one picture** (an atlas) after loading.
+  - **Background worker** (`jobs.ts`): new planets' terrain, the whole-map pictures, and enemy routes.
+  - **Ready for enemies and towers, not used yet:** wrap-aware spatial grid for "what's near" (`spatial.ts`), flow-field routes shared by all enemies (`flowfield.ts`), object pools for projectiles and effects (`engine/pool.ts`).
+
 ## Decided, not built yet
 - **Extra chip slots** that unlock through achievements.
 - **Found chips:** rarer, stronger chips as random rewards (e.g. from tower-defense waves).

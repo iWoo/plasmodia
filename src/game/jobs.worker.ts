@@ -1,0 +1,37 @@
+// The background worker: does slow, self-contained jobs off the main thread, so the game
+// keeps running smoothly while they happen. jobs.ts sends the jobs and gets the results.
+// Only rules and pixel maths here: a worker can't draw on the page.
+
+import { CONFIG } from './config';
+import { computeFlowField } from './flowfield';
+import { makeTerrain } from './terrain';
+import { artSizes, wholeMapPictures } from './terrainPixels';
+import type { Job, JobResult } from './jobs';
+
+const me = self as unknown as {
+  onmessage: (e: MessageEvent<{ id: number; job: Job }>) => void;
+  postMessage: (msg: { id: number; result?: JobResult; error?: string }, transfer: Transferable[]) => void;
+};
+
+me.onmessage = (e) => {
+  const { id, job } = e.data;
+  try {
+    const [result, transfer] = run(job);
+    me.postMessage({ id, result }, transfer);
+  } catch (err) {
+    me.postMessage({ id, error: String(err) }, []);
+  }
+};
+
+function run(job: Job): [JobResult, Transferable[]] {
+  if (job.kind === 'terrain') {
+    const terrain = makeTerrain();
+    return [{ kind: 'terrain', terrain }, [terrain.buffer]];
+  }
+  if (job.kind === 'wholeMap') {
+    const pics = wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain);
+    return [{ kind: 'wholeMap', ...pics }, [pics.four.data.buffer, pics.two.data.buffer, pics.one.data.buffer]];
+  }
+  const dist = computeFlowField(job.cost, job.targets);
+  return [{ kind: 'flowField', dist }, [dist.buffer]];
+}

@@ -10,6 +10,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Construction takes time:** new buildings take 10–30 seconds to build, shown by a cyan pie timer that winds back to reveal the finished building. They start working once done.
 - **Frame rate limit:** choose 30, 60 or 120 frames per second in Options. Lower saves battery; buttons and the mouse pointer stay smooth either way.
 - **FPS meter:** switch on in Options to see frames per second and processor use, with a 30-second graph, in the top-left corner.
+- **Smoother and lighter:** the game now only redraws the screen when something on it changes, keeps buildings and slime in ready-made map pictures, runs slow systems (slime, research) less often, and makes new planets and zoomed-out map pictures in the background. Uses much less memory zoomed out, and less again on phones.
 - **Tidier screen:** the resources and the Options panel now sit together in the top-right corner. The controls list moved into Options, one per line. The selected building's panel is in the top-left.
 
 ## v17 (2026-12-21)

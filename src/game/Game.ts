@@ -10,7 +10,7 @@ import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
-import { drawWorld, type Pointer } from './render';
+import { drawWorld, isAnimated, type Pointer } from './render';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf,
   productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
@@ -18,6 +18,9 @@ import {
 } from './world';
 import { loadRuns, recordRun, type RunRecord } from './runlog';
 import { fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
+import { newTerrain } from './jobs';
+
+type Loaded = ReturnType<typeof loadLatest>;
 
 /** One resource in a price, and whether the colony has enough of it. */
 export interface PriceLine {
@@ -133,6 +136,14 @@ export class Game {
   private canvas: HTMLCanvasElement;
   private stopLoop: () => void;
   private lastHud = '';
+  /** When the on-screen panels were last worked out (performance.now() ms), and what they depended on then. */
+  private hudAt = 0;
+  private hudState = '';
+  /** What the last drawn frame showed (see frameSignature): when nothing changed, drawing is skipped. */
+  private lastFrame = '';
+  private drawAgain = true;
+  /** A new planet is being made in the background (no time passes meanwhile). */
+  private starting = false;
   private onResize = () => this.renderer.resize();
   private assets: Assets;
   private sounds: Sounds;
@@ -175,16 +186,20 @@ export class Game {
   private cleanup: (() => void)[] = [];
 
   static async create(canvas: HTMLCanvasElement, onHud: (hud: Hud) => void) {
-    const [assets, sounds] = await Promise.all([Assets.load(), Sounds.load(CONFIG.masterVolume)]);
-    return new Game(canvas, assets, sounds, onHud);
+    const loaded = loadLatest();
+    // No save yet: the new planet's terrain is made in the background while the art loads.
+    const [assets, sounds, terrain] = await Promise.all([Assets.load(), Sounds.load(CONFIG.masterVolume), loaded ? null : newTerrain()]);
+    // All the art in one picture: faster to draw and lighter on memory.
+    assets.packAtlas();
+    return new Game(canvas, assets, sounds, onHud, loaded, terrain);
   }
 
-  private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void) {
+  private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void, loaded: Loaded, terrain: Uint8Array | null) {
     this.canvas = canvas;
     this.assets = assets;
     this.sounds = sounds;
     this.onHud = onHud;
-    this.world = this.loadOnStart();
+    this.world = this.loadOnStart(loaded, terrain);
     this.input = new Input(canvas);
     this.renderer = new PixelRenderer(canvas);
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
@@ -225,39 +240,44 @@ export class Game {
 
   /** Pick a building to place (picking the same one again stops placing). */
   choose(type: BuildingType) {
+    this.hudAt = 0;
     this.placing = this.placing === type ? null : type;
     if (this.placing) this.selected = null;
   }
 
   upgradeSelected() {
+    this.hudAt = 0;
     if (this.selected) tryUpgrade(this.world, this.selected);
   }
 
   /** Open or close the lab window (it only opens if the colony has a lab). */
   toggleLab(open = !this.labOpen) {
+    this.hudAt = 0;
     this.labOpen = open && !!labOf(this.world);
   }
 
   research(kind: ChipKind) {
+    this.hudAt = 0;
     tryResearch(this.world, kind);
   }
 
   /** Put a chip from the store into a slot (swapping out what's there). */
   socket(chipId: number, type: BuildingType, slot: number) {
+    this.hudAt = 0;
     socketChip(this.world, chipId, type, slot);
   }
 
   /** Take a chip out of a slot, back into the store. */
   unsocket(type: BuildingType, slot: number) {
+    this.hudAt = 0;
     unsocketChip(this.world, type, slot);
   }
 
   // ---------- Saving ----------
 
   /** The saved game if there is one (or the newest working backup), otherwise a new one. */
-  private loadOnStart(): World {
-    const loaded = loadLatest();
-    if (!loaded) return createWorld();
+  private loadOnStart(loaded: Loaded, terrain: Uint8Array | null): World {
+    if (!loaded) return createWorld(terrain ?? undefined);
     if (loaded.view) this.setView(loaded.view);
     this.lastSavedAt = loaded.savedAt;
     this.lastBackupAt = loaded.lastBackupAt;
@@ -294,25 +314,32 @@ export class Game {
    * starts a new colony, and opens the run log.
    */
   endRun(how: RunRecord['how'] = 'ended') {
+    if (this.starting) return;
     this.justEnded = recordRun(this.world, how);
-    this.newGame();
+    void this.newGame();
     this.openRunLog();
   }
 
   openRunLog() {
+    this.hudAt = 0;
     this.runs = loadRuns();
     this.runLogOpen = true;
   }
 
   closeRunLog() {
+    this.hudAt = 0;
     this.runLogOpen = false;
     this.justEnded = null;
   }
 
   /** Starts over. The game being left is kept as the newest backup. */
-  private newGame() {
+  private async newGame() {
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
-    this.replaceWorld(createWorld());
+    // (Nothing happens in the old colony while the new planet is made.)
+    this.starting = true;
+    const terrain = await newTerrain();
+    this.starting = false;
+    this.replaceWorld(createWorld(terrain));
     const ts = CONFIG.map.tileSize;
     this.setView({ camX: (START_TILE.tx + 0.5) * ts, camY: (START_TILE.ty + 0.5) * ts, zoomIndex: CONFIG.camera.startZoom });
     this.lastBackupAt = Date.now();
@@ -321,6 +348,7 @@ export class Game {
 
   /** Goes back to a backup (1 = newest). The game being left is kept as the newest backup. */
   restoreBackup(n: number) {
+    this.hudAt = 0;
     const text = readBackup(n);
     const loaded = text && fromSaveText(text);
     if (!loaded) return;
@@ -342,6 +370,8 @@ export class Game {
   // ---------- Each game step ----------
 
   private update(dt: number) {
+    // A new planet is being made: wait for it.
+    if (this.starting) return;
     const i = this.input;
     // Clicks first: they happened before any key handled in this same step.
     this.handleMouse();
@@ -643,7 +673,60 @@ export class Game {
       placeOk: !!hover && !!this.placing && canPlace(w, this.placing, hover.tx, hover.ty) && canAfford(w, buildCost(w, this.placing)),
       selected: this.selected,
     };
-    drawWorld(this.renderer, this.assets, w, pointer, frameDt);
+    // Only draw when something on screen has changed (an idle colony is mostly still).
+    const frame = this.frameSignature(pointer);
+    if (this.drawAgain || frame !== this.lastFrame) {
+      this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt).unfinished;
+      this.lastFrame = frame;
+    }
+    this.updateHud(hover);
+  }
+
+  /**
+   * Everything a frame's picture depends on, in one string. The same string as last frame
+   * means the picture would be the same, so it isn't drawn again.
+   */
+  private frameSignature(p: Pointer): string {
+    const w = this.world;
+    const r = this.renderer;
+    let tick = 0;
+    let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;
+    let moving = 0;
+    for (const b of w.buildings) {
+      const def = defOf(b.type);
+      const sprite = this.assets.get(def.sprite);
+      if (isAnimated(sprite)) fps = Math.max(fps, sprite.fps);
+      // Construction pies and health bars: change in small steps.
+      if (b.buildLeft > 0) moving += Math.floor((b.buildLeft / def.buildTime) * 120);
+      if (b.status === 'ok' && b.hp < def.hitPoints) moving += Math.floor((b.hp / def.hitPoints) * 100) * 7;
+    }
+    if (p.placing) fps = Math.max(fps, isAnimated(this.assets.get(defOf(p.placing).sprite)) ? this.assets.get(defOf(p.placing).sprite).fps : 0);
+    if (fps) tick = Math.floor(w.time * fps);
+    return [
+      this.camX,
+      this.camY,
+      r.settled ? r.worldScale : Math.random(),
+      this.canvas.width,
+      this.canvas.height,
+      p.hover ? `${p.hover.tx},${p.hover.ty}` : '',
+      p.placing,
+      p.placeOk,
+      p.selected ? w.buildings.indexOf(p.selected) : -1,
+      w.version,
+      w.buildings.length,
+      tick,
+      moving,
+    ].join('|');
+  }
+
+  /** The on-screen panels: worked out about 10 times a second, or straight away after a button or a camera move. */
+  private updateHud(hover: { tx: number; ty: number } | null) {
+    const w = this.world;
+    const now = performance.now();
+    const state = [this.camX, this.camY, this.zoomIndex, this.placing, this.selected && w.buildings.indexOf(this.selected), this.labOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    if (now - this.hudAt < 100 && state === this.hudState) return;
+    this.hudAt = now;
+    this.hudState = state;
 
     const rates = productionRates(w);
     const price = (cost: Amounts): PriceLine[] =>

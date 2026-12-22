@@ -3,8 +3,8 @@
 import type { Assets, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG, type BuildingType } from './config';
-import { MAP_H, MAP_W, copiesInView, tileIndex } from './grid';
-import { drawTerrain } from './terrainRender';
+import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex } from './grid';
+import { CHUNK, OVERHANG, drawTerrain } from './terrainRender';
 import { defOf, type Building, type World } from './world';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
@@ -36,29 +36,55 @@ const BUILDING_ALPHA = 0.25;
 /** How thickly slime is drawn over a building that is overgrown, or being consumed. */
 const OVERGROWTH_ALPHA = { overgrown: 0.6, consumed: 0.85 };
 
-export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number) {
+/** What drawWorld did. */
+export interface WorldDrawn {
+  /** Something is still being made (map pictures): draw again next frame even if nothing changed. */
+  unfinished: boolean;
+}
+
+/** Art with more than one frame that changes over time: drawn every frame, never kept in a picture. */
+export const isAnimated = (s: Sprite) => s.frames.length > 1 && s.fps > 0;
+
+export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number): WorldDrawn {
   const ts = CONFIG.map.tileSize;
   r.begin(frameDt);
-  drawTerrain(r, assets, w);
+  // Close up, the terrain pictures already have the buildings and slime painted in
+  // (terrainRender.ts); only things that move or count down are drawn here each frame.
+  const drawn = drawTerrain(r, assets, w, (ctx, tx0, ty0, px) => paintObjects(ctx, assets, w, tx0, ty0, px));
 
   // Only draw what is on screen (the map is big). The map wraps left-right, so near the seam
   // things are drawn again on the copy of the map next door (each copy is an x offset).
   const v = r.view;
   const copies = copiesInView(v.x, v.w, ts * 2);
-  drawSlime(r, assets, w, copies);
+  if (!drawn.objects) {
+    // Zoomed far out: one small picture of all the slime (1 pixel per tile), on each copy of the map.
+    const picture = slimePicture(w);
+    for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, ts);
+  }
+  const vent = assets.get('slime.vent');
+  for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
+
   for (const b of w.buildings) {
     const def = defOf(b.type);
+    const sprite = assets.get(def.sprite);
+    const kept = drawn.objects && !isAnimated(sprite);
+    const maxHp = def.hitPoints;
+    const damaged = b.status === 'ok' && b.hp < maxHp;
+    // Nothing that changes by itself: it's all in the terrain pictures already.
+    if (kept && b.buildLeft <= 0 && !damaged) continue;
     const bw = def.tilesWide * ts;
     const bh = def.tilesHigh * ts;
     const y = b.ty * ts;
     for (const off of copies) {
       const x = b.tx * ts + off;
       if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-      r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time);
-      // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
-      for (let i = 0; i < b.tier - 1; i++)
-        r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
-      if (b.status !== 'ok') r.drawSprite(assets.get('slime'), x + bw / 2, y + bh / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
+      if (!kept) {
+        r.drawSprite(sprite, x + bw / 2, y + bh / 2, 0, w.time);
+        // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
+        for (let i = 0; i < b.tier - 1; i++)
+          r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
+        if (b.status !== 'ok') r.drawSprite(assets.get('slime'), x + bw / 2, y + bh / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
+      }
       // Being built: a pie timer over it. The slice that's left starts at the top and shrinks
       // back counterclockwise, revealing the building as the work gets done.
       if (b.buildLeft > 0) {
@@ -67,8 +93,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
         r.fillPie(x + bw / 2, y + bh / 2, Math.min(bw, bh) / 2, top, top + left * Math.PI * 2, COLORS.building, BUILDING_ALPHA);
       }
       // A health bar along the top once it's damaged.
-      const maxHp = def.hitPoints;
-      if (b.status === 'ok' && b.hp < maxHp) {
+      if (damaged) {
         // (1 pixel down, so the selection frame doesn't cover it.)
         r.fillRect(x + 1, y + 1, bw - 2, 2, COLORS.hpBack);
         r.fillRect(x + 1, y + 1, (bw - 2) * (b.hp / maxHp), 2, b.hp / maxHp > 0.35 ? COLORS.hpGood : COLORS.hpLow);
@@ -94,33 +119,56 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     }
   }
   r.end();
+  return { unfinished: drawn.unfinished };
 }
 
-/** Slime tiles and vents in view. */
-function drawSlime(r: PixelRenderer, assets: Assets, w: World, copies: number[]) {
+/**
+ * Paints the slime and buildings on a chunk of tiles into its picture (terrainRender.ts
+ * calls this when making a chunk), at p pixels per tile. Art that animates is left out:
+ * drawWorld draws it each frame.
+ */
+function paintObjects(ctx: CanvasRenderingContext2D, assets: Assets, w: World, tx0: number, ty0: number, p: number) {
   const ts = CONFIG.map.tileSize;
-  const v = r.view;
-  // Columns past the left or right edge are the other side of the map (it wraps).
-  const x0 = Math.floor(v.x / ts);
-  const x1 = Math.floor((v.x + v.w) / ts);
-  const y0 = Math.max(0, Math.floor(v.y / ts));
-  const y1 = Math.min(MAP_H - 1, Math.floor((v.y + v.h) / ts));
-  // Zoomed far out, a tile is a few pixels and there can be a million on screen: draw one
-  // small picture of all the slime instead (1 pixel per tile), on each copy of the map.
-  if (ts * r.worldScale <= CONFIG.camera.overviewTilePx) {
-    const picture = slimePicture(w);
-    for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, ts);
-  } else {
-    const tile = assets.get('slime');
-    for (let ty = y0; ty <= y1; ty++)
-    for (let tx = x0; tx <= x1; tx++) {
-      const i = tileIndex(tx, ty);
-      // Overgrown buildings draw their own slime on top of themselves.
-        if (w.slime[i] && !w.tiles[i]) r.drawSprite(tile, tx * ts + ts / 2, ty * ts + ts / 2);
-      }
+  const k = p / ts;
+  ctx.imageSmoothingEnabled = p < ts;
+  ctx.imageSmoothingQuality = 'high';
+  /** Draws a sprite's first frame centred on (x, y), in game pixels from the chunk's top-left corner. */
+  const put = (s: Sprite, x: number, y: number, alpha = 1) => {
+    const f = s.frames[0];
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, (x - s.anchorX) * k, (y - s.anchorY) * k, f.w * k, f.h * k);
+    ctx.globalAlpha = 1;
+  };
+
+  // Slime: overgrown buildings draw their own slime on top of themselves.
+  const slime = assets.get('slime');
+  for (let ty = ty0; ty < ty0 + CHUNK; ty++)
+    for (let tx = tx0; tx < tx0 + CHUNK; tx++) {
+      const i = ty * MAP_W + tx;
+      if (w.slime[i] && !w.tiles[i]) put(slime, (tx - tx0) * ts + ts / 2, (ty - ty0) * ts + ts / 2);
+    }
+
+  // Buildings on (or sticking out over) these tiles.
+  const found = new Set<Building>();
+  for (let ty = Math.max(0, ty0 - OVERHANG); ty < Math.min(MAP_H, ty0 + CHUNK + OVERHANG); ty++)
+    for (let tx = tx0 - OVERHANG; tx < tx0 + CHUNK + OVERHANG; tx++) {
+      const b = w.tiles[tileIndex(tx, ty)];
+      if (b) found.add(b);
+    }
+  for (const b of found) {
+    const def = defOf(b.type);
+    const sprite = assets.get(def.sprite);
+    if (isAnimated(sprite)) continue;
+    const bw = def.tilesWide * ts;
+    const bh = def.tilesHigh * ts;
+    // (The short way round: a building just across the seam is next door.)
+    const x = deltaX(tx0, b.tx) * ts;
+    const y = (b.ty - ty0) * ts;
+    put(sprite, x + bw / 2, y + bh / 2);
+    ctx.fillStyle = COLORS.tierPip;
+    for (let i = 0; i < b.tier - 1; i++) ctx.fillRect((x + 2 + (i % 5) * 4) * k, (y + bh - 4 - Math.floor(i / 5) * 3) * k, 2 * k, 2 * k);
+    if (b.status !== 'ok') put(slime, x + bw / 2, y + bh / 2, OVERGROWTH_ALPHA[b.status]);
   }
-  const vent = assets.get('slime.vent');
-  for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
 }
 
 /** A 1-pixel frame around some tiles. */
@@ -136,19 +184,18 @@ function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: numbe
   r.fillRect(x + w - 1, y, 1, h, color);
 }
 
-/** The slime picture for far zoom: 1 pixel per tile, made again at most twice a second (slime grows slowly). */
+/** The slime picture for far zoom: 1 pixel per tile, made again only when the world has changed. */
 const SLIME_COLOR = [154, 184, 50];
-let slimePic: { sprite: Sprite; ctx: CanvasRenderingContext2D; img: ImageData; madeAt: number; slime: Uint8Array } | null = null;
+let slimePic: { sprite: Sprite; ctx: CanvasRenderingContext2D; img: ImageData; version: number; slime: Uint8Array } | null = null;
 function slimePicture(w: World): Sprite {
-  const now = performance.now();
-  if (slimePic && slimePic.slime === w.slime && now - slimePic.madeAt < 500) return slimePic.sprite;
+  if (slimePic && slimePic.slime === w.slime && slimePic.version === w.version) return slimePic.sprite;
   if (!slimePic) {
     const canvas = document.createElement('canvas');
     canvas.width = MAP_W;
     canvas.height = MAP_H;
     const ctx = canvas.getContext('2d')!;
     const sprite: Sprite = { frames: [{ image: canvas, sx: 0, sy: 0, w: MAP_W, h: MAP_H }], fps: 0, loop: true, anchorX: 0, anchorY: 0 };
-    slimePic = { sprite, ctx, img: ctx.createImageData(MAP_W, MAP_H), madeAt: 0, slime: w.slime };
+    slimePic = { sprite, ctx, img: ctx.createImageData(MAP_W, MAP_H), version: -1, slime: w.slime };
   }
   const d = slimePic.img.data;
   for (let i = 0; i < w.slime.length; i++) {
@@ -159,7 +206,7 @@ function slimePicture(w: World): Sprite {
     d[o + 3] = w.slime[i] ? 255 : 0;
   }
   slimePic.ctx.putImageData(slimePic.img, 0, 0);
-  slimePic.madeAt = now;
+  slimePic.version = w.version;
   slimePic.slime = w.slime;
   return slimePic.sprite;
 }

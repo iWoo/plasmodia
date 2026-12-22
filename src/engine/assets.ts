@@ -97,6 +97,48 @@ export class Assets {
     return assets;
   }
 
+  /**
+   * Copies every sprite's frames into one big picture (an "atlas") and points the frames at it.
+   * Drawing from one picture is faster than switching between many small ones, and each
+   * picture has its own memory overhead. The art files and the manifest don't change:
+   * this happens after loading, so art is still swapped by replacing files.
+   * Frames that don't fit in `maxSize` x `maxSize` stay in their own pictures.
+   */
+  packAtlas(maxSize = 2048) {
+    const frames = [...this.sprites.values()].flatMap((s) => s.frames);
+    // Tallest first, in rows ("shelves"), with a 1-pixel gap so smoothing never borrows a neighbour's pixels.
+    const order = [...frames].sort((a, b) => b.h - a.h || b.w - a.w);
+    const spots = new Map<Frame, { x: number; y: number }>();
+    let x = 0;
+    let y = 0;
+    let rowH = 0;
+    let width = 0;
+    for (const f of order) {
+      if (f.w + 1 > maxSize) continue;
+      if (x + f.w + 1 > maxSize) {
+        y += rowH;
+        x = 0;
+        rowH = 0;
+      }
+      if (y + f.h + 1 > maxSize) continue;
+      spots.set(f, { x, y });
+      x += f.w + 1;
+      rowH = Math.max(rowH, f.h + 1);
+      width = Math.max(width, x);
+    }
+    if (spots.size === 0) return;
+    const atlas = document.createElement('canvas');
+    atlas.width = width;
+    atlas.height = y + rowH;
+    const ctx = atlas.getContext('2d')!;
+    for (const [f, at] of spots) {
+      ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, at.x, at.y, f.w, f.h);
+      f.image = atlas;
+      f.sx = at.x;
+      f.sy = at.y;
+    }
+  }
+
   private async loadSprite(name: string, entry: ManifestEntry) {
     const paths = entry.files ?? (entry.file ? [entry.file] : []);
     if (paths.length === 0) {

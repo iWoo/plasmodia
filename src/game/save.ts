@@ -7,8 +7,8 @@
 
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, type BuildingType, type ChipKind } from './config';
-import { createWorld, defOf, type Building, type Chip, type World } from './world';
-import { TERRAIN, isObstacle } from './terrain';
+import { createWorld, defOf, rebuildCaches, type Building, type Chip, type World } from './world';
+import { TERRAIN, isObstacle, makeTerrain } from './terrain';
 import { MAP_H, MAP_W, START_TILE, tileIndex } from './grid';
 
 /** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
@@ -196,7 +196,8 @@ export function fromSaveText(text: string): Loaded | null {
     const moved = (i: number) => (sameMap ? i : tileIndex((i % oldW) + moveX, Math.floor(i / oldW) + moveY));
     // Start from a fresh world for anything the save doesn't have (e.g. things added to the game since),
     // but without the fresh world's random vents and starting building.
-    const w = createWorld();
+    // (An empty surface for now: it's filled in below, from the save or made new.)
+    const w = createWorld(new Uint8Array(count));
     w.buildings = [];
     w.tiles = new Array(count);
     w.vents = [];
@@ -244,9 +245,11 @@ export function fromSaveText(text: string): Loaded | null {
     // A save from a map of another size also gets the new surface (the old one doesn't fit, or join up across the seam).
     const terrain = sameMap && typeof s.terrain === 'string' ? unpackBytes(s.terrain, count) : null;
     if (terrain) w.terrain = terrain;
-    else
+    else {
+      w.terrain = makeTerrain();
       for (let i = 0; i < count; i++)
         if (isObstacle(w.terrain[i]) && (w.tiles[i] || w.slime[i])) w.terrain[i] = TERRAIN.ground;
+    }
 
     const isChip = (c: unknown): c is Chip =>
       !!c && typeof c === 'object' && CHIP_KINDS.includes((c as Chip).kind) && typeof (c as Chip).id === 'number';
@@ -292,6 +295,7 @@ export function fromSaveText(text: string): Loaded | null {
       ? steps.reduce((best, s, i) => (Math.abs(s - v.zoomStep!) < Math.abs(steps[best] - v.zoomStep!) ? i : best), 0)
       : num(v?.zoomIndex, CONFIG.camera.startZoom - 1) + 1;
     const view = v && { camX: num(v.camX, 0) * k + shiftX, camY: num(v.camY, 0) * k + shiftY, zoomIndex };
+    rebuildCaches(w);
     return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()) };
   } catch {
     return null;

@@ -88,20 +88,36 @@ export interface World {
   stats: RunStats;
   /** Each resource's income cycle. */
   income: Record<Resource, IncomeCycle>;
+  /**
+   * Worked out from the rest and kept until something changes (not saved):
+   * `rates` = what the colony makes per second (null = work it out again);
+   * `constructing` = buildings still being built.
+   */
+  cache: { rates: Record<Resource, number> | null; constructing: Set<Building> };
+  /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
+  changed: number[];
+  /** Goes up with every change to how the map looks (not saved). */
+  version: number;
+  /** Seconds toward the next slow update (slime, research): see SLOW_STEP. */
+  slowTime: number;
   /** Sounds to play, by manifest name. Game.ts plays and clears them. */
   sounds: string[];
 }
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
-export function createWorld(): World {
+/**
+ * A new colony. `terrain`: the surface, if it's already made (e.g. in the background by
+ * jobs.ts); otherwise one is made now.
+ */
+export function createWorld(terrain?: Uint8Array): World {
   const size = MAP_W * MAP_H;
   const w: World = {
     time: 0,
     resources: { ...CONFIG.startResources },
     buildings: [],
     tiles: new Array(size),
-    terrain: makeTerrain(),
+    terrain: terrain ?? makeTerrain(),
     slime: new Uint8Array(size),
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
@@ -112,6 +128,10 @@ export function createWorld(): World {
     nextChipId: 1,
     stats: { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 },
     income: newIncome(),
+    cache: { rates: null, constructing: new Set() },
+    changed: [],
+    version: 0,
+    slowTime: 0,
     sounds: [],
   };
   place(w, CONFIG.startBuilding, START_TILE.tx, START_TILE.ty);
@@ -123,12 +143,29 @@ export function newIncome(): Record<Resource, IncomeCycle> {
   return Object.fromEntries(RESOURCES.map((r) => [r, { elapsed: 0, pending: 0 }])) as Record<Resource, IncomeCycle>;
 }
 
+/**
+ * Slow things (slime, research) only need updating a few times a second, not 60: this many seconds apart.
+ * (Fast things, like enemies and projectiles later, belong in the every-step part of updateWorld.)
+ */
+export const SLOW_STEP = 0.25;
+
 /** Runs the colony for `dt` seconds. */
 export function updateWorld(w: World, dt: number) {
   w.time += dt;
-  updateSlime(w, dt);
-  updateResearch(w, dt);
-  for (const b of w.buildings) if (b.buildLeft > 0) b.buildLeft = Math.max(0, b.buildLeft - dt);
+  w.slowTime += dt;
+  while (w.slowTime >= SLOW_STEP) {
+    w.slowTime -= SLOW_STEP;
+    updateSlime(w, SLOW_STEP);
+    updateResearch(w, SLOW_STEP);
+  }
+  // Building work (every step, so the construction timers move smoothly; only the few being built are looked at).
+  for (const b of w.cache.constructing) {
+    b.buildLeft = Math.max(0, b.buildLeft - dt);
+    if (b.buildLeft === 0) {
+      w.cache.constructing.delete(b);
+      w.cache.rates = null;
+    }
+  }
   // Income builds up during each cycle and is paid out at its end.
   const rates = productionRates(w);
   let total = 0;
@@ -172,15 +209,36 @@ export function maxHp(w: World, b: Building) {
   return defOf(b.type).hitPoints * (1 + chipBonus(w, b.type, 'durability'));
 }
 
-/** What the whole colony makes per second. */
+/** What the whole colony makes per second (remembered until a building or chip changes). */
 export function productionRates(w: World): Record<Resource, number> {
+  if (w.cache.rates) return w.cache.rates;
   const total = { energy: 0, metal: 0, water: 0, food: 0 };
   for (const b of w.buildings) {
     if (!working(b)) continue;
     const out = outputOf(w, b);
     for (const r of RESOURCES) total[r] += out[r] ?? 0;
   }
+  w.cache.rates = total;
   return total;
+}
+
+/** Notes that a tile looks different now (for the drawing code). */
+function touch(w: World, i: number) {
+  w.changed.push(i);
+  w.version++;
+}
+
+/** Notes that a building looks different, and the colony's output needs working out again. */
+function buildingChanged(w: World, b: Building) {
+  forTiles(b, (i) => touch(w, i));
+  w.cache.rates = null;
+}
+
+/** Fills in the remembered values for a world just made or loaded. */
+export function rebuildCaches(w: World) {
+  w.cache = { rates: null, constructing: new Set(w.buildings.filter((b) => b.buildLeft > 0)) };
+  w.changed = [];
+  w.version++;
 }
 
 /** The price of the next building of this kind (more for each one already built). */
@@ -243,6 +301,7 @@ export function tryUpgrade(w: World, b: Building) {
   if (!cost || !canAfford(w, cost) || !working(b)) return false;
   pay(w, cost);
   b.tier++;
+  buildingChanged(w, b);
   w.stats.highestTier = Math.max(w.stats.highestTier, b.tier);
   w.sounds.push('sfx.build');
   return true;
@@ -254,6 +313,8 @@ function place(w: World, type: BuildingType, tx: number, ty: number, construct =
   const b: Building = { type, tx, ty, tier: 1, hp: def.hitPoints, status: 'ok', statusLeft: 0, buildLeft: construct ? def.buildTime : 0 };
   w.buildings.push(b);
   forTiles(b, (i) => (w.tiles[i] = b));
+  if (b.buildLeft > 0) w.cache.constructing.add(b);
+  buildingChanged(w, b);
 }
 
 function pay(w: World, cost: Amounts) {
@@ -294,6 +355,7 @@ function updateSlime(w: World, dt: number) {
         b.status = 'overgrown';
         b.statusLeft = cfg.overgrownTime;
         forTiles(b, (i) => (w.slime[i] = 1));
+        buildingChanged(w, b);
       }
       continue;
     }
@@ -301,6 +363,7 @@ function updateSlime(w: World, dt: number) {
     if (b.statusLeft > 0) continue;
     if (b.status === 'overgrown') {
       b.status = 'consumed';
+      buildingChanged(w, b);
       b.statusLeft = cfg.consumeTime;
     } else {
       destroy(w, b);
@@ -317,6 +380,7 @@ function addVent(w: World) {
     const i = tileIndex(tx, ty);
     if (distance(tx, ty, START_TILE.tx, START_TILE.ty) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
     w.slime[i] = 1;
+    touch(w, i);
     w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile });
     return;
   }
@@ -331,6 +395,7 @@ function grow(w: World, v: Vent) {
     const i = tileIndex(to.tx, to.ty);
     if (w.slime[i] || w.tiles[i] || isObstacle(w.terrain[i])) continue;
     w.slime[i] = 1;
+    touch(w, i);
     v.patch.push(i);
     return;
   }
@@ -359,6 +424,8 @@ function slimeTouching(w: World, b: Building) {
 function destroy(w: World, b: Building) {
   forTiles(b, (i) => (w.tiles[i] = undefined));
   w.buildings.splice(w.buildings.indexOf(b), 1);
+  w.cache.constructing.delete(b);
+  buildingChanged(w, b);
   w.stats.lost++;
 }
 
@@ -456,6 +523,7 @@ function changeChips(w: World, type: BuildingType, change: () => void) {
   const of = w.buildings.filter((b) => b.type === type && b.status === 'ok');
   const before = of.map((b) => maxHp(w, b));
   change();
+  w.cache.rates = null;
   of.forEach((b, i) => {
     const after = maxHp(w, b);
     b.hp = Math.min(after, Math.max(1, b.hp + after - before[i]));

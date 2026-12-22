@@ -1,7 +1,22 @@
 {
   "sprites": {
-    "ground": {
-      "file": "ground.png"
+    "terrain.ground": {
+      "file": "terrain/ground.png",
+      "frameWidth": 32,
+      "frames": 8,
+      "fps": 0
+    },
+    "terrain.dust": {
+      "file": "terrain/dust.png"
+    },
+    "terrain.riverbed": {
+      "file": "terrain/riverbed.png"
+    },
+    "terrain.lake": {
+      "file": "terrain/lake.png"
+    },
+    "terrain.mountain": {
+      "file": "terrain/mountain.png"
     },
     "building.command": {
       "file": "buildings/command-module.png"
@@ -23,7 +38,7 @@
     },
     "slime.vent": {
       "file": "slime/vent.png",
-      "frameWidth": 16,
+      "frameWidth": 32,
       "frames": 2,
       "fps": 1.5
     },

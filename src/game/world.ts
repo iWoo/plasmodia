@@ -4,6 +4,7 @@ import {
   CHIP_TYPES, CONFIG, RESOURCES, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
   type Resource,
 } from './config';
+import { isObstacle, makeTerrain } from './terrain';
 
 export interface Building {
   type: BuildingType;
@@ -56,6 +57,8 @@ export interface World {
   buildings: Building[];
   /** Which building covers each tile (index: ty * size + tx). */
   tiles: (Building | undefined)[];
+  /** What the ground is on each tile: see TERRAIN in terrain.ts (same index as tiles). */
+  terrain: Uint8Array;
   /** 1 where a tile is covered in slime (same index as tiles). */
   slime: Uint8Array;
   vents: Vent[];
@@ -85,6 +88,7 @@ export function createWorld(): World {
     resources: { ...CONFIG.startResources },
     buildings: [],
     tiles: new Array(size * size),
+    terrain: makeTerrain(),
     slime: new Uint8Array(size * size),
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
@@ -179,7 +183,8 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   for (let y = ty; y < ty + def.tilesHigh; y++)
     for (let x = tx; x < tx + def.tilesWide; x++) {
       if (x < 0 || y < 0 || x >= size || y >= size) return false;
-      if (w.tiles[y * size + x] || w.slime[y * size + x]) return false;
+      const i = y * size + x;
+      if (w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) return false;
     }
   return true;
 }
@@ -273,7 +278,7 @@ function addVent(w: World) {
     const tx = Math.floor(Math.random() * size);
     const ty = Math.floor(Math.random() * size);
     const i = ty * size + tx;
-    if (Math.hypot(tx - mid, ty - mid) < min || w.tiles[i] || w.slime[i]) continue;
+    if (Math.hypot(tx - mid, ty - mid) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
     w.slime[i] = 1;
     w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile });
     return;
@@ -291,7 +296,7 @@ function grow(w: World, v: Vent) {
     const y = Math.floor(from / size) + dy;
     if (x < 0 || y < 0 || x >= size || y >= size) continue;
     const i = y * size + x;
-    if (w.slime[i] || w.tiles[i]) continue;
+    if (w.slime[i] || w.tiles[i] || isObstacle(w.terrain[i])) continue;
     w.slime[i] = 1;
     v.patch.push(i);
     return;

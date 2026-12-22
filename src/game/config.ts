@@ -59,12 +59,30 @@ export const CONFIG = {
     /** The map is this many tiles across and down. */
     size: 255,
     /** Game pixels per tile (the ground and building art are this size). */
-    tileSize: 16,
+    tileSize: 32,
+  },
+
+  /** The planet's surface, made new for each colony. */
+  terrain: {
+    /** Share of the map covered by mountains (0.1 = 10%). Nothing can be built on them; slime can't cross them. */
+    mountainShare: 0.1,
+    /** Share of the map covered by lakes. Same rules as mountains. */
+    lakeShare: 0.07,
+    /** Share of the map with patches of paler dust (just looks; can be built on). */
+    dustShare: 0.12,
+    /** Dry riverbeds snaking away from the mountains (just looks; can be built on). */
+    riverbeds: 40,
+    /** Shortest and longest riverbed, in tiles. */
+    riverbedLength: [30, 140],
+    /** Roughly how many tiles across a mountain range or lake is. */
+    featureSize: 22,
+    /** Tiles around the Command Module kept free of mountains, lakes and riverbeds. */
+    clearRadius: 7,
   },
 
   camera: {
     /** Zoom levels the mouse wheel steps through (screen pixels per art pixel on a 1080-pixel-tall monitor). */
-    zoomSteps: [0.25, 0.5, 1, 2, 3, 4, 6],
+    zoomSteps: [0.125, 0.25, 0.5, 1, 1.5, 2, 3],
     /** Which of zoomSteps the game starts at (counting from 0). */
     startZoom: 5,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */

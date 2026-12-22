@@ -1,8 +1,9 @@
 // Draws the world. Art is asked for by manifest name, never by file.
 
-import type { Assets, Sprite } from '../engine/assets';
+import type { Assets } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG, type BuildingType } from './config';
+import { drawTerrain } from './terrainRender';
 import { defOf, type Building, type World } from './world';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
@@ -33,7 +34,7 @@ const OVERGROWTH_ALPHA = { overgrown: 0.6, consumed: 0.85 };
 export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number) {
   const ts = CONFIG.map.tileSize;
   r.begin(frameDt);
-  r.drawSprite(groundSprite(assets), 0, 0);
+  drawTerrain(r, assets, w);
 
   // Only draw what is on screen (the map is big).
   const v = r.view;
@@ -48,7 +49,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time);
     // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
     for (let i = 0; i < b.tier - 1; i++)
-      r.fillRect(x + 1 + (i % 5) * 3, y + bh - 2 - Math.floor(i / 5) * 2, 1, 1, COLORS.tierPip);
+      r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
     if (b.status !== 'ok') r.drawSprite(assets.get('slime'), x + bw / 2, y + bh / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
     // A health bar along the top once it's damaged.
     const maxHp = def.hitPoints;
@@ -108,24 +109,4 @@ function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: numbe
   r.fillRect(x, y + h - 1, w, 1, color);
   r.fillRect(x, y, 1, h, color);
   r.fillRect(x + w - 1, y, 1, h, color);
-}
-
-/**
- * The whole map's ground as one big picture, made once from the "ground" tile.
- * One big picture is much faster to draw than 65,000 small tiles when zoomed out.
- */
-let ground: { source: Sprite; sprite: Sprite } | null = null;
-function groundSprite(assets: Assets): Sprite {
-  const tile = assets.get('ground');
-  if (ground?.source === tile) return ground.sprite;
-  const size = CONFIG.map.size * CONFIG.map.tileSize;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const f = tile.frames[0];
-  for (let y = 0; y < size; y += f.h)
-    for (let x = 0; x < size; x += f.w) ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, x, y, f.w, f.h);
-  const sprite: Sprite = { frames: [{ image: canvas, sx: 0, sy: 0, w: size, h: size }], fps: 0, loop: true, anchorX: 0, anchorY: 0 };
-  ground = { source: tile, sprite };
-  return sprite;
 }

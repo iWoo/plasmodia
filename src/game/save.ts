@@ -8,6 +8,7 @@
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, type BuildingType, type ChipKind } from './config';
 import { createWorld, defOf, type Building, type Chip, type World } from './world';
+import { TERRAIN, isObstacle } from './terrain';
 
 /** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
 const SAVE_VERSION = 1;
@@ -17,6 +18,8 @@ export interface View {
   camX: number;
   camY: number;
   zoomIndex: number;
+  /** Game pixels per tile when it was saved (camX/camY are in game pixels). Older saves didn't have it: they used 16. */
+  tileSize?: number;
 }
 
 /** What goes into storage. */
@@ -33,6 +36,8 @@ interface SaveData {
     buildings: Building[];
     /** Slime tiles, one bit per tile, as base64 text. */
     slime: string;
+    /** The surface (TERRAIN numbers), one byte per tile, as base64 text. Older saves don't have it. */
+    terrain?: string;
     vents: World['vents'];
     nextVentIn: number;
     chips: Chip[];
@@ -81,12 +86,13 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
     version: SAVE_VERSION,
     savedAt,
     lastBackupAt,
-    view,
+    view: { ...view, tileSize: CONFIG.map.tileSize },
     world: {
       time: w.time,
       resources: { ...w.resources },
       buildings: w.buildings.map((b) => ({ ...b })),
       slime: packBits(w.slime),
+      terrain: packBytes(w.terrain),
       vents: w.vents,
       nextVentIn: w.nextVentIn,
       chips: w.chips,
@@ -204,6 +210,14 @@ export function fromSaveText(text: string): Loaded | null {
     }
     w.nextVentIn = num(s.nextVentIn, CONFIG.slime.newVentEvery);
 
+    // Saves from before mountains and lakes keep the fresh world's new surface, cleared
+    // wherever the colony or the slime already is.
+    const terrain = typeof s.terrain === 'string' ? unpackBytes(s.terrain, size * size) : null;
+    if (terrain) w.terrain = terrain;
+    else
+      for (let i = 0; i < size * size; i++)
+        if (isObstacle(w.terrain[i]) && (w.tiles[i] || w.slime[i])) w.terrain[i] = TERRAIN.ground;
+
     const isChip = (c: unknown): c is Chip =>
       !!c && typeof c === 'object' && CHIP_KINDS.includes((c as Chip).kind) && typeof (c as Chip).id === 'number';
     w.chips = (s.chips ?? []).filter(isChip);
@@ -232,7 +246,9 @@ export function fromSaveText(text: string): Loaded | null {
     };
 
     const v = data.view;
-    const view = v && { camX: num(v.camX, 0), camY: num(v.camY, 0), zoomIndex: num(v.zoomIndex, CONFIG.camera.startZoom) };
+    // (Moved to the same spot if the tile size has changed since.)
+    const k = v ? CONFIG.map.tileSize / num(v.tileSize, 16) : 1;
+    const view = v && { camX: num(v.camX, 0) * k, camY: num(v.camY, 0) * k, zoomIndex: num(v.zoomIndex, CONFIG.camera.startZoom) };
     return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()) };
   } catch {
     return null;
@@ -253,6 +269,21 @@ function packBits(tiles: Uint8Array): string {
   let text = '';
   for (const b of bytes) text += String.fromCharCode(b);
   return btoa(text);
+}
+
+/** 1 byte per tile, as base64 text. */
+function packBytes(tiles: Uint8Array): string {
+  let text = '';
+  for (const b of tiles) text += String.fromCharCode(b);
+  return btoa(text);
+}
+
+/** Back from packBytes. Anything that isn't a known surface becomes plain ground. Null if it's damaged. */
+function unpackBytes(base64: string, count: number): Uint8Array | null {
+  const text = atob(base64);
+  if (text.length !== count) return null;
+  const known = new Set<number>(Object.values(TERRAIN));
+  return Uint8Array.from(text, (c) => (known.has(c.charCodeAt(0)) ? c.charCodeAt(0) : TERRAIN.ground));
 }
 
 function unpackBits(base64: string, count: number): Uint8Array {

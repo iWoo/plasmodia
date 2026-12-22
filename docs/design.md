@@ -16,6 +16,12 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - Each new one of a kind costs more than the last.
   - Each can be upgraded through tiers. Every tier makes more, but upgrade prices grow faster than output.
 - **Camera:** the mouse wheel zooms around the pointer. Drag or WASD moves the map.
+- **Map and art:** 32x32-pixel tiles, all art seen from straight above, dusk colours (dark and muted, warm lights).
+- **Terrain** (new for each colony, `src/game/terrain.ts`):
+  - **Mountains** (~10% of the map) and **lakes** (~7%) are obstacles: nothing can be built on them and slime can't spread onto them.
+  - **Dust patches** and **dry riverbeds** (snaking away from mountains) are just looks: they can be built on and slime can cover them.
+  - The start area around the Command Module is kept clear.
+  - Terrain sheets (`public/assets/terrain/`): 4x3 tiles. Columns 0-2 are a 3x3 mass (corners, sides, middle); column 3 is inner corners (row 0) and two extra middle tiles (rows 1-2). Each map tile is drawn as four quarters picked from its neighbours, so touching tiles merge into one shape.
 - **Slime mould (hazard):**
   - Vents appear at random, never near the start, and more appear over time. Each vent's patch spreads very slowly, one tile at a time.
   - Nothing can be built on slime.

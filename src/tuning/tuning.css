@@ -1,0 +1,138 @@
+/* The tuning page only (tuning.html). */
+body {
+  margin: 0;
+  background: #0b0e14;
+  color: #e8eef4;
+  font: 14px monospace;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #10141c;
+  border-bottom: 1px solid #3a4656;
+  padding: 12px 16px;
+}
+h1 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+header p {
+  margin: 0 0 10px;
+  color: #9aa8b8;
+  max-width: 90ch;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.search {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+.count {
+  color: #ffd23f;
+  margin-left: auto;
+}
+input,
+button {
+  font: inherit;
+  color: inherit;
+  background: #1a202c;
+  border: 1px solid #3a4656;
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  border-color: #8fa3ba;
+}
+button.primary {
+  background: #1f5130;
+  border-color: #3fae64;
+}
+
+table {
+  border-collapse: collapse;
+  margin: 0 16px 40px;
+  width: calc(100% - 32px);
+}
+thead th {
+  text-align: left;
+  color: #9aa8b8;
+  font-weight: normal;
+  padding: 10px 8px 4px;
+}
+tr.section th {
+  text-align: left;
+  font-size: 16px;
+  padding: 22px 8px 6px;
+  border-bottom: 2px solid #3a4656;
+  color: #8fd3ff;
+}
+tr.group th {
+  text-align: left;
+  padding: 12px 8px 4px;
+  color: #c9b6ff;
+}
+.doc {
+  color: #8592a3;
+  font-weight: normal;
+  font-size: 12px;
+}
+tr.row td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #1f2733;
+  vertical-align: middle;
+}
+tr.row:hover {
+  background: #121822;
+}
+tr.row.changed {
+  background: #2a2410;
+}
+td.name {
+  width: 45%;
+}
+.label {
+  font-weight: bold;
+}
+.path {
+  color: #5d6a7a;
+  font-size: 11px;
+}
+td.prev {
+  color: #9aa8b8;
+  text-align: right;
+  white-space: nowrap;
+}
+td.slider input {
+  width: 100%;
+  min-width: 140px;
+  accent-color: #3fae64;
+}
+input.value {
+  width: 9ch;
+}
+input.value.bad {
+  border-color: #ff6060;
+}
+td.diff {
+  white-space: nowrap;
+}
+.change {
+  display: inline-block;
+  min-width: 6ch;
+  color: #ffd23f;
+}
+.reset {
+  padding: 0 6px;
+  visibility: hidden;
+}
+tr.changed .reset {
+  visibility: visible;
+}

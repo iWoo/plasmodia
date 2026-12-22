@@ -27,4 +27,5 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 (Short, one line each. This file is read in every session, so keep it small; put long plans in `docs/`.)
 - Game design (what's built, what's decided, open questions): `docs/design.md`. Keep it up to date.
 - To test slow things (slime), hold F in `npm run dev` to fast-forward time.
+- Tuning page: http://localhost:5173/tuning.html (dev only). An attached `plasmodia-tuning-*.json` means: apply its `changes` to `config.ts` (check `from` still matches).
 - Saves: `src/game/save.ts`. When adding to `World`, also save and load it there (old saves must still load).

@@ -17,6 +17,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 
 ## Rules
 - Art must be easy to swap: image files and the manifest, no shapes hard-coded in game logic, collision sizes separate from image sizes.
+  Exception: effects drawn in code (slime, steam, sun, sky) are fine when they look or run better, if the pixel-art style stays consistent and their numbers are in `config.ts`.
 - `npm run dev` -> http://localhost:5173. Keep polling in `vite.config.ts` (Windows folder shared into Docker).
 - Never run the game to test it (screenshot tool, rule simulations) unless the user says yes. When a test would help, suggest it and ask.
   The tool, when allowed: `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` for an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`). `--profile <dir>` keeps the save between runs (end with `reload`).
@@ -31,4 +32,4 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - Tuning page: http://localhost:5173/tuning.html (dev only). An attached `plasmodia-tuning-*.json`, or a pasted "Apply these tuning changes" list, means: apply the changes to `config.ts` (check `from`/`was` still matches).
 - Map wraps left-right (800 across x 128 down). Positions, neighbours, ranges, projectile aim and enemy paths must use `src/game/grid.ts` (wrapX, deltaX, distance, neighbours), never plain subtraction.
 - Saves: `src/game/save.ts`. When adding to `World`, also save and load it there (old saves must still load).
-- Terrain with height levels: built, not yet seen running. Notes: `docs/plans/terrain-heights.md`.
+- Terrain with height levels: built and in play. Notes: `docs/plans/terrain-heights.md`.

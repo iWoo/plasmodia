@@ -60,6 +60,24 @@ export interface BuildingDef {
    * glints: spots of metal or glass ([x, y]) that glint for a few seconds around noon.
    */
   light?: { height: number; pole?: boolean; highlights?: [number, number, number][]; glints?: [number, number][] };
+  /** Can only be built on a steaming geothermal vent. */
+  onVent?: boolean;
+  /** Has to be researched in the lab before it can be built (a key of CONFIG.techs). */
+  tech?: TechKind;
+}
+
+/** One-off research in the lab that unlocks something (CONFIG.techs). */
+export type TechKind = 'geothermal';
+
+export interface TechDef {
+  name: string;
+  /** Picture for the lab (manifest name). */
+  sprite: string;
+  /** What it unlocks, in a few words for the lab. */
+  effect: string;
+  researchCost: Amounts;
+  /** Seconds the lab takes. */
+  researchTime: number;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -438,6 +456,45 @@ export const CONFIG = {
     rate: 24,
   },
 
+  /**
+   * Geothermal vents: hot springs on the map. Steaming (awake) ones are food for the slime: it
+   * senses their heat and grows toward them (slime.seek). Dormant ones are quiet until they
+   * wake: as the noon line passes over one, it may wake (wakeChance), at most wakesPerDay a day.
+   * A Geothermal Generator can be built on an awake one.
+   */
+  geothermal: {
+    /** Awake at the start, and dormant (can wake later). */
+    startAwake: 10,
+    dormant: 20,
+    /** Never closer than this many tiles to the Command Module, nor to each other. */
+    minTilesFromStart: 15,
+    minSpacing: 18,
+    wakeChance: 0.2,
+    wakesPerDay: 2,
+  },
+
+  /**
+   * The steam from awake geothermal vents (and Geothermal Generators): see-through puffs that
+   * rise, spread and drift with the wind (steamRender.ts).
+   * - perSecond: puffs a second; the rate wanders between these, in surges of surgeSeconds.
+   * - life: seconds a puff lasts (shortest, longest). size: game pixels across (new, old).
+   * - spread: how fast a puff drifts out on its own (game pixels a second). windFollow: how
+   *   much of the wind it takes on (it takes it on as it rises).
+   * - alpha: how solid a new puff is. color.
+   */
+  steam: { perSecond: [3, 14], surgeSeconds: 3, life: [1.5, 3.5], size: [3, 12], spread: 6, windFollow: 1, alpha: 0.35, color: '#e6eef6' },
+
+  /**
+   * Wind across the map, in three bands from top to bottom: the top and bottom thirds blow
+   * east to west, the middle third west to east (wind.ts).
+   * - speed: game pixels a second (it varies by up to `gusts` of it either way).
+   * - wander: how far the direction drifts from the band's own (radians), over wanderSeconds.
+   * - shiftChance: chance each shiftEvery seconds that a band's direction suddenly swings, by up
+   *   to shiftSize (radians); it settles back over settleSeconds.
+   * - blend: tiles over which neighbouring bands blend into each other.
+   */
+  wind: { speed: 14, gusts: 0.4, wander: 0.5, wanderSeconds: 40, shiftChance: 0.25, shiftEvery: 30, shiftSize: 1.2, settleSeconds: 25, blend: 6 },
+
   slime: {
     /** Slime vents on the map at the start. */
     startVents: 4,
@@ -505,6 +562,19 @@ export const CONFIG = {
      * (tiles) and colour.
      */
     tips: { growHz: 3, sunHz: 0.5, dim: 0.15, length: 0.55, color: '#fbffb0' },
+    /**
+     * Slime senses heat and grows toward it (world.ts):
+     * - reach: tiles out from a steaming geothermal vent that its heat can be sensed (around
+     *   mountains and lakes, the way slime has to go).
+     * - pull: how strongly growth is drawn toward that heat (0 = not at all).
+     * - generatorBonus: a Geothermal Generator smells this many tiles closer than a bare vent.
+     * - commandPull: a weak, map-wide pull toward the Command Module.
+     * - feedBoost: a slime vent's patch grows this much faster for each geothermal vent it has
+     *   covered (0.5 = 50%). A covered vent stops drawing other slime but keeps feeding its patch.
+     * - feedFlow: how much thicker the tubes on the way to a covered vent are drawn.
+     * - tries: how many spots of the patch it looks at each time it grows.
+     */
+    seek: { reach: 60, pull: 4, generatorBonus: 25, commandPull: 1.2, feedBoost: 0.5, feedFlow: 200, tries: 30 },
     /** Hit points a building loses per second for each slime tile touching one of its sides. */
     damagePerSecond: 0.25,
     /** Seconds a building at 0 hit points stays overgrown (switched off) before it starts being consumed. */
@@ -536,6 +606,17 @@ export const CONFIG = {
       researchTime: 60,
     },
   } satisfies Record<ChipKind, ChipDef>,
+  /** One-off research in the lab that unlocks things. */
+  techs: {
+    geothermal: {
+      name: 'Geothermal Power',
+      sprite: 'building.geo',
+      effect: 'Unlocks the Geothermal Generator',
+      researchCost: { metal: 60, energy: 40 },
+      researchTime: 90,
+    },
+  } satisfies Record<TechKind, TechDef>,
+
   /** Each chip researched makes the next one of the same kind cost this much times more. */
   researchCostGrowth: 1.5,
   /** Chip slots each building type starts with. (More will come from achievements.) */
@@ -692,12 +773,29 @@ export const CONFIG = {
       buildTime: 30,
       maxCount: 1,
     },
+    geo: {
+      name: 'Geothermal Generator',
+      sprite: 'building.geo',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: { energy: 1.5 },
+      cost: { metal: 40, energy: 20 },
+      upgradeCost: { metal: 60, energy: 30 },
+      maxTier: 10,
+      hitPoints: 150,
+      light: { height: 6, highlights: [[16, 16, 5]], glints: [[16, 16]] },
+      buildTime: 25,
+      onVent: true,
+      tech: 'geothermal',
+    },
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'lab';
-/** Buildings the player can place, in the order of the build buttons. */
-export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'lab'];
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'lab' | 'geo';
+/** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
+export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'lab', 'geo'];
+/** Technologies the lab can research, in the order it shows them. */
+export const TECH_KINDS: TechKind[] = ['geothermal'];
 /** Building types that have chip slots, in the order the lab window shows them. */
 export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio'];
 /** Chips the lab can research, in the order it shows them. */

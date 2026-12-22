@@ -1,12 +1,12 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
 import {
-  CHIP_TYPES, CONFIG, RESOURCES, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
-  type Resource,
+  CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
+  type Resource, type TechKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
 import { MAP_H, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
-import { START_PHASE, daylight, daylightColumns } from './sun';
+import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
 export interface Building {
@@ -40,6 +40,15 @@ export interface Vent {
   patch: number[];
   /** Seconds until it grows again. */
   growIn: number;
+  /** Geothermal vents its patch has covered (each makes it grow faster), by tile index, in the order reached. */
+  food: number[];
+}
+
+/** A geothermal vent: a hot spring. Awake ones steam (and draw the slime); dormant ones may wake. */
+export interface HeatVent {
+  tx: number;
+  ty: number;
+  awake: boolean;
 }
 
 /** A computer chip: in the colony's store, or in a building type's slot. */
@@ -99,8 +108,15 @@ export interface World {
   chips: Chip[];
   /** Each building type's chip slots (null = empty). Chips affect every building of that type. */
   sockets: Partial<Record<BuildingType, (Chip | null)[]>>;
-  /** The chip the lab is making, if any. */
-  research: { kind: ChipKind; left: number } | null;
+  /** What the lab is making, if anything: a chip, or a technology. */
+  research: { kind: ChipKind | TechKind; left: number } | null;
+  /** Technologies researched (each once). */
+  techs: TechKind[];
+  /** Geothermal vents on the map. */
+  heatVents: HeatVent[];
+  /** The day (whole days since the start) that `wakesToday` counts for: dormant vents that woke that day. */
+  wakeDay: number;
+  wakesToday: number;
   /** How many of each kind the lab has made (each makes the next one pricier). */
   researched: Record<ChipKind, number>;
   nextChipId: number;
@@ -114,7 +130,20 @@ export interface World {
    * `constructing` = buildings still being built;
    * `light` = daylight on each tile column (see sun.ts), updated with the slow systems.
    */
-  cache: { rates: Record<Resource, number> | null; constructing: Set<Building>; light: Float32Array };
+  cache: {
+    rates: Record<Resource, number> | null;
+    constructing: Set<Building>;
+    light: Float32Array;
+    /** The geothermal vent on each tile that has one. */
+    heatAt: Map<number, HeatVent>;
+    /** How far each tile is from the heat the slime senses (see heatField), and what it was worked out from. */
+    heat: Float32Array | null;
+    heatKey: string;
+    /** How far each tile is from the Command Module (for the slime's pull toward it). */
+    toCommand: Float32Array | null;
+    /** The noon column at the last slow update (for vents waking as noon passes). */
+    lastNoon: number;
+  };
   /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
   changed: number[];
   /** Goes up with every change to how the map looks (not saved). */
@@ -159,10 +188,14 @@ export function createWorld(planet?: PlanetTerrain): World {
     sockets: Object.fromEntries(CHIP_TYPES.map((t) => [t, new Array(CONFIG.startChipSlots).fill(null)])),
     research: null,
     researched: { yield: 0, cost: 0, durability: 0 },
+    techs: [],
+    heatVents: [],
+    wakeDay: 0,
+    wakesToday: 0,
     nextChipId: 1,
     stats: { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 },
     income: newIncome(),
-    cache: { rates: null, constructing: new Set(), light: daylightColumns(START_PHASE) },
+    cache: newCache(START_PHASE, []),
     changed: [],
     version: 0,
     slowTime: 0,
@@ -171,7 +204,21 @@ export function createWorld(planet?: PlanetTerrain): World {
   place(w, CONFIG.startBuilding, START_TILE.tx, START_TILE.ty);
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
   addColdSlime(w);
+  addHeatVents(w);
   return w;
+}
+
+function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
+  return {
+    rates: null,
+    constructing: new Set(buildings.filter((b) => b.buildLeft > 0)),
+    light: daylightColumns(dayPhase),
+    heatAt: new Map(),
+    heat: null,
+    heatKey: '',
+    toCommand: null,
+    lastNoon: noonX(dayPhase),
+  };
 }
 
 export function newIncome(): Record<Resource, IncomeCycle> {
@@ -319,7 +366,8 @@ function buildingChanged(w: World, b: Building) {
 
 /** Fills in the remembered values for a world just made or loaded. */
 export function rebuildCaches(w: World) {
-  w.cache = { rates: null, constructing: new Set(w.buildings.filter((b) => b.buildLeft > 0)), light: daylightColumns(w.dayPhase) };
+  w.cache = newCache(w.dayPhase, w.buildings);
+  for (const h of w.heatVents) w.cache.heatAt.set(h.ty * MAP_W + h.tx, h);
   w.changed = [];
   w.version++;
 }
@@ -363,14 +411,23 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
     for (let x = tx; x < tx + def.tilesWide; x++) {
       const i = tileIndex(x, y);
       if (i < 0 || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) return false;
+      // Geothermal vents: only for buildings made for them, and only once awake.
+      const vent = w.cache.heatAt.get(i);
+      if (def.onVent ? !vent?.awake : vent) return false;
     }
   return true;
+}
+
+/** Whether a building type can be built yet (some need research first). */
+export function unlocked(w: World, type: BuildingType) {
+  const tech = defOf(type).tech;
+  return !tech || w.techs.includes(tech);
 }
 
 /** Pays for and places a building. Returns false (and changes nothing) if it can't. */
 export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
   const cost = buildCost(w, type);
-  if (atLimit(w, type) || !canPlace(w, type, tx, ty) || !canAfford(w, cost)) return false;
+  if (!unlocked(w, type) || atLimit(w, type) || !canPlace(w, type, tx, ty) || !canAfford(w, cost)) return false;
   pay(w, cost);
   place(w, type, tx, ty, true);
   w.stats.built++;
@@ -421,10 +478,14 @@ function updateSlime(w: World, dt: number) {
     addVent(w);
     w.nextVentIn += cfg.newVentEvery;
   }
+  wakeHeatVents(w);
+  heatField(w);
   for (const v of w.vents) {
     v.growIn -= dt;
     // (Each move takes longer uphill, less downhill.)
-    while (v.growIn <= 0) v.growIn += cfg.secondsPerTile * grow(w, v);
+    // (Each geothermal vent its patch has covered feeds it: it grows faster.)
+    const fed = 1 + cfg.seek.feedBoost * v.food.length;
+    while (v.growIn <= 0) v.growIn += (cfg.secondsPerTile * grow(w, v)) / fed;
   }
   for (const b of [...w.buildings]) {
     if (b.status === 'ok') {
@@ -478,7 +539,7 @@ function addVent(w: World) {
     if (distance(tx, ty, START_TILE.tx, START_TILE.ty) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
     w.slime[i] = 1;
     touch(w, i);
-    w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile });
+    w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
     return;
   }
 }
@@ -499,8 +560,13 @@ function slimeMoveCost(w: World, from: number, to: number): number {
  * A boxed-in patch just waits (as long as a move on flat ground).
  */
 function grow(w: World, v: Vent): number {
-  const moves: { from: { tx: number; ty: number }; to: { tx: number; ty: number }; i: number; cost: number }[] = [];
-  for (let tries = 0; tries < 12 && moves.length < 4; tries++) {
+  const seek = CONFIG.slime.seek;
+  const heat = w.cache.heat;
+  const home = w.cache.toCommand;
+  const reach = Math.max(1, seek.reach);
+  const far = Math.max(1, MAP_W / 2);
+  const moves: { from: { tx: number; ty: number }; to: { tx: number; ty: number }; i: number; cost: number; weight: number }[] = [];
+  for (let tries = 0; tries < seek.tries && moves.length < 6; tries++) {
     const fi = v.patch[Math.floor(Math.random() * v.patch.length)];
     const from = tileOf(fi);
     const next = neighbours(from.tx, from.ty);
@@ -509,22 +575,136 @@ function grow(w: World, v: Vent): number {
     if (w.slime[i] || w.tiles[i] || isObstacle(w.terrain[i])) continue;
     // Sunlight stops it spreading.
     if (w.cache.light[wrapX(to.tx)] > 0.5) continue;
-    moves.push({ from, to, i, cost: slimeMoveCost(w, fi, i) });
+    const cost = slimeMoveCost(w, fi, i);
+    // Easier moves much more often; and toward heat it senses, and a little toward the Command Module.
+    let weight = 1 / (cost * cost);
+    if (heat) weight *= Math.exp(seek.pull * (1 - Math.min(reach, heat[i]) / reach));
+    if (home) weight *= Math.exp(seek.commandPull * (1 - Math.min(far, home[i]) / far));
+    moves.push({ from, to, i, cost, weight });
   }
   if (!moves.length) return 1;
-  // Picked at random, but easier moves much more often.
-  const weight = (c: number) => 1 / (c * c);
-  let pick = Math.random() * moves.reduce((sum, m) => sum + weight(m.cost), 0);
-  const move = moves.find((m) => (pick -= weight(m.cost)) <= 0) ?? moves[moves.length - 1];
+  let pick = Math.random() * moves.reduce((sum, m) => sum + m.weight, 0);
+  const move = moves.find((m) => (pick -= m.weight) <= 0) ?? moves[moves.length - 1];
   const { from, to, i } = move;
   w.slime[i] = 1;
-  // Remember the way back to the tile it grew from (for how its strands are drawn).
+  // Remember the way back to the tile it grew from (for how its tubes are drawn).
   const dx = deltaX(to.tx, from.tx);
   const dy = from.ty - to.ty;
   w.slimeFrom[i] = dy < 0 ? SLIME_FROM.north : dx > 0 ? SLIME_FROM.east : dy > 0 ? SLIME_FROM.south : SLIME_FROM.west;
   touch(w, i);
   v.patch.push(i);
+  // Reached a steaming geothermal vent: it feeds this patch from now on (and stops drawing the others).
+  if (w.cache.heatAt.get(i)?.awake) {
+    v.food.push(i);
+    w.cache.heatKey = '';
+  }
   return move.cost;
+}
+
+// ---------- Geothermal vents ----------
+
+/** Puts the geothermal vents on a new map: some awake, the rest dormant, spread apart and away from the colony. */
+export function addHeatVents(w: World) {
+  const g = CONFIG.geothermal;
+  w.heatVents = [];
+  w.cache.heatAt.clear();
+  const total = g.startAwake + g.dormant;
+  for (let tries = 0; tries < 5000 && w.heatVents.length < total; tries++) {
+    const tx = Math.floor(Math.random() * MAP_W);
+    const ty = 2 + Math.floor(Math.random() * (MAP_H - 4));
+    const i = ty * MAP_W + tx;
+    if (w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
+    if (distance(tx, ty, START_TILE.tx, START_TILE.ty) < g.minTilesFromStart) continue;
+    // (Spread out less strictly if they don't all fit.)
+    const spacing = tries < 3000 ? g.minSpacing : g.minSpacing / 2;
+    if (w.heatVents.some((h) => distance(tx, ty, h.tx, h.ty) < spacing)) continue;
+    const h = { tx, ty, awake: w.heatVents.length < g.startAwake };
+    w.heatVents.push(h);
+    w.cache.heatAt.set(i, h);
+    touch(w, i);
+  }
+  w.cache.heatKey = '';
+}
+
+/** As the noon line passes over a dormant vent, it may wake (at most wakesPerDay a day). */
+function wakeHeatVents(w: World) {
+  const g = CONFIG.geothermal;
+  const noon = noonX(w.dayPhase);
+  const before = w.cache.lastNoon;
+  w.cache.lastNoon = noon;
+  const day = Math.floor(w.time / CONFIG.day.length);
+  if (day !== w.wakeDay) {
+    w.wakeDay = day;
+    w.wakesToday = 0;
+  }
+  const moved = deltaX(before, noon);
+  if (!moved || w.wakesToday >= g.wakesPerDay) return;
+  for (const h of w.heatVents) {
+    if (h.awake) continue;
+    // Did noon just pass over its column? (Between where it was and where it is now.)
+    const d = deltaX(before, h.tx + 0.5);
+    if (Math.sign(d) !== Math.sign(moved) || Math.abs(d) > Math.abs(moved)) continue;
+    if (Math.random() >= g.wakeChance) continue;
+    h.awake = true;
+    w.wakesToday++;
+    w.cache.heatKey = '';
+    touch(w, h.ty * MAP_W + h.tx);
+    if (w.wakesToday >= g.wakesPerDay) return;
+  }
+}
+
+/**
+ * How far each tile is from the heat the slime senses, going round mountains and lakes:
+ * steaming geothermal vents not yet covered by slime, and Geothermal Generators (which smell
+ * closer: generatorBonus). Worked out again only when those change. Also, once, how far each
+ * tile is from the Command Module.
+ */
+function heatField(w: World) {
+  const c = w.cache;
+  if (!c.toCommand) c.toCommand = distances(w, [{ i: START_TILE.ty * MAP_W + START_TILE.tx, start: 0 }]);
+  const sources: { i: number; start: number }[] = [];
+  for (const h of w.heatVents) {
+    const i = h.ty * MAP_W + h.tx;
+    if (!h.awake || w.slime[i]) continue;
+    const generator = w.tiles[i]?.type === 'geo' && w.tiles[i]!.buildLeft <= 0;
+    sources.push({ i, start: generator ? -CONFIG.slime.seek.generatorBonus : 0 });
+  }
+  const key = sources.map((s) => `${s.i}:${s.start}`).join(',');
+  if (key === c.heatKey && c.heat) return;
+  c.heatKey = key;
+  c.heat = sources.length ? distances(w, sources) : null;
+}
+
+/** Steps from the nearest of `sources` (each starting at its own whole-number value) to every tile, round obstacles (Infinity where unreachable). */
+function distances(w: World, sources: { i: number; start: number }[]): Float32Array {
+  const size = MAP_W * MAP_H;
+  const dist = new Float32Array(size).fill(Infinity);
+  // Every step costs the same, so it spreads out in rings: one list per distance.
+  const lowest = Math.min(...sources.map((s) => Math.round(s.start)));
+  const rings: number[][] = [];
+  for (const s of sources) {
+    const d = Math.round(s.start);
+    if (d >= dist[s.i]) continue;
+    dist[s.i] = d;
+    (rings[d - lowest] ??= []).push(s.i);
+  }
+  for (let r = 0; r < rings.length; r++) {
+    const ring = rings[r];
+    if (!ring) continue;
+    const d = r + lowest;
+    for (const i of ring) {
+      if (dist[i] < d) continue;
+      const tx = i % MAP_W;
+      const ty = (i - tx) / MAP_W;
+      for (const n of neighbours(tx, ty)) {
+        const j = n.ty * MAP_W + n.tx;
+        if (isObstacle(w.terrain[j]) || d + 1 >= dist[j]) continue;
+        dist[j] = d + 1;
+        (rings[r + 1] ??= []).push(j);
+      }
+    }
+  }
+  return dist;
 }
 
 /** Directions in World.slimeFrom: which neighbour a slime tile grew from. */
@@ -632,14 +812,33 @@ export function tryResearch(w: World, kind: ChipKind) {
   return true;
 }
 
+/** Whether a research kind is a technology (not a chip). */
+export const isTech = (kind: ChipKind | TechKind): kind is TechKind => (TECH_KINDS as string[]).includes(kind);
+export const techDef = (kind: TechKind) => CONFIG.techs[kind];
+/** Seconds a piece of research takes. */
+export const researchTime = (kind: ChipKind | TechKind) => (isTech(kind) ? techDef(kind).researchTime : chipDef(kind).researchTime);
+
+/** Pays for and starts researching a technology. Returns false if it can't (no working lab, busy, done already, or too expensive). */
+export function tryResearchTech(w: World, kind: TechKind) {
+  const cost = techDef(kind).researchCost;
+  if (!labWorks(w) || w.research || w.techs.includes(kind) || !canAfford(w, cost)) return false;
+  pay(w, cost);
+  w.research = { kind, left: techDef(kind).researchTime };
+  return true;
+}
+
 /** Research only moves on while the lab works. */
 function updateResearch(w: World, dt: number) {
   const r = w.research;
   if (!r || !labWorks(w)) return;
   r.left -= dt;
   if (r.left > 0) return;
-  w.chips.push({ id: w.nextChipId++, kind: r.kind, strength: chipDef(r.kind).strength });
-  w.researched[r.kind]++;
+  if (isTech(r.kind)) {
+    if (!w.techs.includes(r.kind)) w.techs.push(r.kind);
+  } else {
+    w.chips.push({ id: w.nextChipId++, kind: r.kind, strength: chipDef(r.kind).strength });
+    w.researched[r.kind]++;
+  }
   w.research = null;
   w.sounds.push('sfx.build');
 }

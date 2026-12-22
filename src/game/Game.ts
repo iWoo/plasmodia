@@ -8,15 +8,17 @@ import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
 import {
-  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
+  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { slimeTipSignature } from './slimeRender';
+import { steamSignature } from './steamRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
-  productionRates, researchCost, socketChip, tryBuild, tryResearch, tryUpgrade, unsocketChip, updateWorld, upgradeCost,
+  productionRates, researchCost, researchTime, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
+  isTech,
   type Building, type Chip, type World,
 } from './world';
 import { loadRuns, recordRun, type RunRecord } from './runlog';
@@ -54,9 +56,11 @@ export interface LabHud {
   open: boolean;
   /** The lab works (not overgrown by slime). */
   works: boolean;
-  /** The chip being made, if any. */
-  research: { name: string; icon: string; left: number; total: number } | null;
+  /** The chip or technology being made, if any. */
+  research: { name: string; icon: string; left: number; total: number; tech: boolean } | null;
   options: { kind: ChipKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
+  /** Technologies not researched yet. */
+  techs: { kind: TechKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
   /** Chips made and not in a slot. */
   store: ChipView[];
   slots: { type: BuildingType; name: string; slots: (ChipView | null)[] }[];
@@ -98,6 +102,8 @@ export interface Hud {
     active: boolean;
     /** The colony already has as many as it may. */
     limitReached: boolean;
+    /** Where it can go, if that's limited (a tooltip). */
+    hint: string;
   }[];
   selected: {
     name: string;
@@ -324,6 +330,11 @@ export class Game {
     tryResearch(this.world, kind);
   }
 
+  researchTech(kind: TechKind) {
+    this.hudAt = 0;
+    tryResearchTech(this.world, kind);
+  }
+
   /** Put a chip from the store into a slot (swapping out what's there). */
   socket(chipId: number, type: BuildingType, slot: number) {
     this.hudAt = 0;
@@ -440,7 +451,7 @@ export class Game {
     this.handleMouse();
     if (i.wasPressed('KeyM')) this.sounds.toggle();
     BUILDABLE.forEach((type, n) => {
-      if (i.wasPressed(`Digit${n + 1}`)) this.choose(type);
+      if (i.wasPressed(`Digit${n + 1}`) && unlocked(this.world, type)) this.choose(type);
     });
     if (i.wasPressed('KeyL')) this.toggleLab();
     if (i.wasPressed('Escape')) {
@@ -1044,6 +1055,7 @@ export class Game {
       sunlightSignature(r, w, buildingsOnScreen(r, w), this.assets),
       waterSignature(w),
       slimeTipSignature(w),
+      steamSignature(w),
       tick,
       moving,
     ].join('|');
@@ -1078,7 +1090,9 @@ export class Game {
           progress: Math.floor((w.income[r].elapsed / cycle) * 100),
         };
       }),
-      build: BUILDABLE.map((type, n) => {
+      // (Buildings that need research show once it's done.)
+      build: BUILDABLE.flatMap((type, n) => {
+        if (!unlocked(w, type)) return [];
         const cost = buildCost(w, type);
         return {
           type,
@@ -1089,6 +1103,7 @@ export class Game {
           affordable: canAfford(w, cost),
           active: this.placing === type,
           limitReached: atLimit(w, type),
+          hint: defOf(type).onVent ? 'Build on a steaming geothermal vent' : '',
         };
       }),
       selected: s && {
@@ -1144,10 +1159,21 @@ export class Game {
     const icon = (kind: ChipKind) => this.fileFor(chipDef(kind).sprite);
     const view = (c: Chip): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: icon(c.kind), effect: chipEffect(c.kind, c.strength) });
     const r = w.research;
+    const techIcon = (kind: TechKind) => this.fileFor(techDef(kind).sprite);
     return {
       open: this.labOpen,
       works: labWorks(w),
-      research: r && { name: chipDef(r.kind).name, icon: icon(r.kind), left: Math.ceil(r.left), total: chipDef(r.kind).researchTime },
+      research: r && {
+        name: isTech(r.kind) ? techDef(r.kind).name : chipDef(r.kind).name,
+        icon: isTech(r.kind) ? techIcon(r.kind) : icon(r.kind),
+        left: Math.ceil(r.left),
+        total: researchTime(r.kind),
+        tech: isTech(r.kind),
+      },
+      techs: TECH_KINDS.filter((kind) => !w.techs.includes(kind)).map((kind) => {
+        const def = techDef(kind);
+        return { kind, name: def.name, icon: techIcon(kind), effect: def.effect, time: def.researchTime, price: price(def.researchCost), affordable: canAfford(w, def.researchCost) };
+      }),
       options: CHIP_KINDS.map((kind) => {
         const cost = researchCost(w, kind);
         const def = chipDef(kind);

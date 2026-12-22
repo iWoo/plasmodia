@@ -53,6 +53,7 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
 - **Slime mould (hazard):**
   - Vents appear at random, never near the start, and more appear over time. Each vent's patch spreads slowly, one tile at a time (every 1 s), only in the dark.
   - Nothing can be built on slime.
+  - **Seeks heat** (`slime.seek`, world.ts `grow`/`heatField`): the slime senses how far each tile is from the nearest steaming geothermal vent (round mountains and lakes, within `reach` tiles) and grows toward it, with a weak map-wide pull toward the Command Module. A Geothermal Generator smells closer than a bare vent. When a patch covers a steaming vent, that vent stops drawing other slime but keeps **feeding** its patch: each one it has covered (`Vent.food`, saved) makes it grow `feedBoost` faster, and its tubes on the way to it are drawn thicker (`feedFlow`), like the reinforced trunk in real slime mould.
   - **Looks** (`slimeRender.ts`, `slime.look`, `slime.tips`): tubes along each patch's real growth tree (`World.slimeFrom`: each tile to the one it grew from), as thick as what they carry (the tiles that grew out beyond them), so a thick trunk forks into finer tubes toward the edge; thin ones in older parts are starved away. Tile points are shifted off-centre and smoothed, so tubes bend gradually. A solid band runs along the growing edge; a newly grown tile fills in slowly from the side it came from (`creepSeconds`). Behind the edge a fine lace, fading in older slime. Worked out again every `reshapeEvery` tiles a patch grows. The cold's slime gets roughly parallel tubes from the map's top and bottom. Twigs at the growing edge pulse: 3 times a second where it can grow, once every 2 s where sunlight stops it. At 8 and 16 px/tile a simpler stand-in (one whole-map picture at 4 px/tile, no lace, changed only where the slime changed) replaces it, so the terrain chunks aren't remade for slime there. (The old `slime.web` art is no longer used.)
   - A building touching slime loses hit points.
   - At 0 HP it is **overgrown**: covered and switched off.
@@ -60,9 +61,14 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - The Command Module can be damaged too (500 HP).
   - **There is no way to remove slime or restore a building yet.**
 
+- **Geothermal vents** (`geothermal` settings; `World.heatVents`, saved; older saves get new ones): hot springs scattered on the map, 10 steaming at the start and 20 dormant, away from the colony and from each other. As the noon line passes over a dormant one it may wake (`wakeChance`), at most `wakesPerDay` a day. Steaming ones are food for the slime (above). Steam (`steamRender.ts`, `steam` settings): see-through puffs that rise, spread, fade and drift with the wind, drawn each frame from 4 px per tile.
+- **Wind** (`wind.ts`, `wind` settings; only looks, for the steam): three bands across the map: the top and bottom thirds blow east to west, the middle third west to east (not Earth's layout: the whole map is within Earth's trade-wind band). Each band's direction drifts gradually and sometimes swings suddenly, then settles back toward its own. Worked out from the time, so nothing is saved.
+- **Geothermal Generator** (`buildings.geo`): makes energy (1.5/s), only on a steaming geothermal vent, unlocked by researching **Geothermal Power** in the lab. It steams more, and smells closer to slime than a bare vent: good energy, but it draws slime.
+
 - **Research Laboratory and computer chips:**
   - One lab per colony. Clicking it (or pressing L) opens the lab window.
   - The lab researches one chip at a time, for resources and time. Each chip of a kind costs more than the last.
+  - **Technologies** (`techs`, `World.techs`, saved): one-off research that unlocks something (so far: Geothermal Power → the Geothermal Generator). Buildings that need one only show in the build bar once it's done.
   - Research stops while the lab is overgrown.
   - Chips go into slots for a *building type* (all Solar Panels, all Mines...) and affect every building of that type.
   - Chip kinds: Yield (+25% output), Cost (−15% build and upgrade prices), Durability (+50% hit points).

@@ -12,6 +12,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { defOf, type Building, type World } from './world';
 import { drawSlimeTips, paintSlime, slimeFront, slimeStandIn } from './slimeRender';
+import { drawSteam, type SteamSource } from './steamRender';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
@@ -101,6 +102,16 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   drawWater(r, assets, w, copies);
   const vent = assets.get('slime.vent');
   for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
+  // Geothermal vents (a building on one covers it; slime over one shows it faintly), and what steams.
+  const geoAwake = assets.get('geo.vent');
+  const geoDormant = assets.get('geo.vent.dormant');
+  const steaming: SteamSource[] = [];
+  for (const h of w.heatVents) {
+    const i = h.ty * MAP_W + h.tx;
+    const on = w.tiles[i];
+    if (!on) for (const off of copies) r.drawSprite(h.awake ? geoAwake : geoDormant, h.tx * ts + ts / 2 + off, h.ty * ts + ts / 2, 0, w.time, w.slime[i] ? 0.4 : 1);
+    if (h.awake) steaming.push({ tx: h.tx, ty: h.ty, rate: on?.type === 'geo' && on.buildLeft <= 0 ? 1.5 : on ? 0 : w.slime[i] ? 0.5 : 1 });
+  }
   // Buildings: their shadows on the ground first, then the buildings, then shadows falling on
   // buildings, and the sun's highlights and glints on them (buildingLight.ts).
   const onScreen = buildingsOnScreen(r, w, copies);
@@ -127,6 +138,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const def = defOf(b.type);
     r.drawSprite(assets.get('slime'), b.tx * ts + off + (def.tilesWide * ts) / 2, b.ty * ts + (def.tilesHigh * ts) / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
   }
+
+  // Steam, over the buildings (too small to see when zoomed far out).
+  drawSteam(r, w, copies, tilePx >= 4 ? steaming : []);
 
   // Night on the dark side, with the colony's lights (too small to see when zoomed far out).
   drawNight(r, w, drawn.objects);

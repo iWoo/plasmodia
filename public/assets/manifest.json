@@ -79,6 +79,15 @@
     "building.lab": {
       "file": "buildings/research-lab.png"
     },
+    "building.geo": {
+      "file": "buildings/geothermal-generator.png"
+    },
+    "geo.vent": {
+      "file": "geothermal/vent.png"
+    },
+    "geo.vent.dormant": {
+      "file": "geothermal/vent-dormant.png"
+    },
     "chip.yield": {
       "file": "chips/yield.png"
     },

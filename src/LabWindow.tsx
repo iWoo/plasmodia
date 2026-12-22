@@ -117,7 +117,7 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
         <div className="researching">
           <ChipIcon icon={lab.research.icon} />
           <div>
-            Making a {lab.research.name}: {clock(lab.research.left)} left
+            {lab.research.tech ? 'Researching' : 'Making a'} {lab.research.name}: {clock(lab.research.left)} left
             <div className="bar">
               <div style={{ width: `${100 * (1 - lab.research.left / lab.research.total)}%` }} />
             </div>
@@ -144,6 +144,31 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
           </button>
         ))}
       </div>
+
+      {lab.techs.length > 0 && (
+        <>
+          <h3>Technologies</h3>
+          <div className="dim">Researched once, to unlock something new.</div>
+          <div className="row">
+            {lab.techs.map((t) => (
+              <button
+                key={t.kind}
+                className="chip-button"
+                disabled={!t.affordable || !!lab.research || !lab.works}
+                onClick={() => game?.researchTech(t.kind)}
+              >
+                <ChipIcon icon={t.icon} />
+                <div>
+                  <div className="title">{t.name}</div>
+                  <div className="dim">{t.effect}</div>
+                  <div className="dim">{clock(t.time)}</div>
+                  <Price price={t.price} />
+                </div>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <h3>Chips in store</h3>
       {/* The store is also where a fitted chip can be dragged back to. */}

@@ -941,6 +941,45 @@ building('buildings/research-lab.png', (img) => {
   for (const [x, y] of [[6, 25], [9, 25]]) paint(img, x, y, C('#ffb050')); // window lights
 });
 
+// Geothermal Generator: a ring of heavy pipework round a capped well, with orange heat
+// glowing through vents (it's built on a geothermal vent).
+building('buildings/geothermal-generator.png', (img) => {
+  for (const [x, y, w, h] of [[2, 14, 28, 4], [14, 2, 4, 28]]) {
+    rect(img, x, y, w, h, C('#4a4448'));
+    rect(img, x, y, w, 1, C('#6e6668'));
+    rect(img, x, y, 1, h, C('#6e6668'));
+  }
+  disc(img, 16, 16, 11, (nx, ny, d) => (d > 0.84 ? mix(C('#4e4a50'), C('#7a7478'), topLight(nx, ny)) : C('#3a3438')));
+  for (let a = 0; a < 8; a++) {
+    const ang = (a / 8) * Math.PI * 2 + Math.PI / 8;
+    const x = Math.round(16 + Math.cos(ang) * 7 - 0.5);
+    const y = Math.round(16 + Math.sin(ang) * 7 - 0.5);
+    paint(img, x, y, C('#ff8a2a'));
+  }
+  disc(img, 16, 16, 4.5, (nx, ny, d) => mix(C('#ffe08a'), C('#c8501a'), d));
+  disc(img, 16, 16, 2, (nx, ny) => mix(C('#5a5458'), C('#9a9498'), topLight(nx, ny)));
+});
+
+// ---------- Geothermal vents: 32x32, a cracked mound of mineral crust round a hole ----------
+// Awake: the crust is pale and wet, the hole glows. Dormant: dull, dry and dark.
+function geoVent(file, awake) {
+  const img = new Img(T, T);
+  const crust = fbm(awake ? 811 : 812, [8, 4, 2]);
+  disc(img, 16, 16, 12, (nx, ny, d) => {
+    const x = Math.round(16 + nx * 12);
+    const y = Math.round(16 + ny * 12);
+    const c = crust(x, y);
+    if (d < 0.28) return awake ? mix(C('#ffd070'), C('#c04a18'), d / 0.28) : C('#141014');
+    if (d < 0.4) return awake ? C('#6a3a26') : C('#2a2226');
+    const terrace = Math.floor(d * 4) % 2 ? 0.15 : 0;
+    const base = awake ? mix(C('#8a7a6a'), C('#d8cfb8'), c + terrace) : mix(C('#3a3034'), C('#5a4e4c'), c + terrace);
+    return d > 0.9 ? mix(base, C('#2f2329'), 0.6) : base;
+  });
+  save(file, img);
+}
+geoVent('geothermal/vent.png', true);
+geoVent('geothermal/vent-dormant.png', false);
+
 // ---------- Computer chips: 32x32 icons (a board with gold pins and a coloured core) ----------
 function chip(file, core) {
   const img = new Img(T, T);

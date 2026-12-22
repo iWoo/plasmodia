@@ -5,6 +5,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Geothermal vents:** hot springs dot the map, puffing steam that drifts on the wind. Ten steam from the start; others lie dormant and may wake as noon passes over them, a couple a day at most.
+- **Hungry slime:** slime now senses the heat of steaming vents and grows toward them, and slowly drifts toward your Command Module. Once it covers a vent, that patch feeds on it and grows faster, and the trunk leading to it thickens.
+- **Geothermal Power:** research it in the lab to unlock the Geothermal Generator, built on a steaming vent for plenty of energy. But its heat draws slime even more.
+- **Wind:** three wind bands cross the map: east to west near the top and bottom, west to east in the middle, shifting now and then.
 - **Living slime mould:** close up, slime is now a network of tubes that follows how each patch really grew: a thick trunk from the vent forks into ever finer tubes, and tubes that lead nowhere wither away in older slime. A solid band runs along its growing edge, creeping forward onto each new tile. Twigs at the edge pulse quickly where it can grow and slowly where sunlight has stopped it. Slime no longer darkens in the sun.
 - **Faster zoomed-out views:** the slime at the middle zoom levels is drawn far more simply, so panning and sunlight no longer slow the game down there.
 - **The globe, straight on:** the planet from space now faces you straight on, like the flat map, so zooming out simply wraps the map into a ball, with the middle of the view staying put. Drag up or down (or W/S) to tip the globe and look at a pole.

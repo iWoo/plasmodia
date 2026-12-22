@@ -234,6 +234,7 @@ export default function App() {
               key={b.type}
               className={`build-button${b.active ? ' active' : ''}`}
               disabled={b.limitReached}
+              title={b.hint || undefined}
               onClick={() => game.current?.choose(b.type)}
             >
               <img className="build-icon" src={b.icon} alt="" />

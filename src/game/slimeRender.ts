@@ -104,7 +104,7 @@ export function slimeFront(w: World) {
 // ---------- The tubes ----------
 
 /** Each vent's tubes (and how many tiles its patch had then), the cold's, and all of them by block. */
-let veins: { vents: { tiles: number; segs: Seg[] }[]; cold: Seg[] | null; byBlock: Map<number, Seg[]> } | null = null;
+let veins: { vents: { tiles: number; food: number; segs: Seg[] }[]; cold: Seg[] | null; byBlock: Map<number, Seg[]> } | null = null;
 
 /** The tubes, worked out again for any vent whose patch has grown enough since. */
 function veinsOf(w: World) {
@@ -116,8 +116,9 @@ function veinsOf(w: World) {
   w.vents.forEach((v, n) => {
     const have = vs.vents[n];
     const tiles = o.seen[n];
-    if (have && (have.tiles === tiles || (tiles - have.tiles < every && have.tiles >= every))) return;
-    vs.vents[n] = { tiles, segs: treeVeins(w, n, o) };
+    // (Straight away when it has reached food.)
+    if (have && have.food === v.food.length && (have.tiles === tiles || (tiles - have.tiles < every && have.tiles >= every))) return;
+    vs.vents[n] = { tiles, food: v.food.length, segs: treeVeins(w, n, o) };
     changed = true;
     // The tubes all along the patch may have thickened: its close-up pictures need painting
     // again (not the stand-in's: too fine to see there; it catches up as the slime grows).
@@ -182,6 +183,11 @@ function treeVeins(w: World, n: number, o: NonNullable<typeof owners>): Seg[] {
   // What each carries: itself and everything that grew out beyond it.
   const carries = new Float32Array(L).fill(1);
   for (let k = L - 1; k > 0; k--) if (parent[k] >= 0) carries[parent[k]] += carries[k];
+  // The way to each geothermal vent it reached carries its food back: thicker all the way.
+  for (const f of v.food) {
+    if (o.owner[f] !== n) continue;
+    for (let k = o.rank[f]; k >= 0 && k < L; k = parent[k]) carries[k] += CONFIG.slime.seek.feedFlow;
+  }
   // Each tile's point: its middle, shifted a steady random amount, then smoothed toward its neighbours in the tree.
   let x = new Float32Array(L);
   let y = new Float32Array(L);

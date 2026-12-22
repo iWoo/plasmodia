@@ -7,8 +7,8 @@
 
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
-import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, type BuildingType, type ChipKind } from './config';
-import { createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type World } from './world';
+import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
+import { addHeatVents, createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type World } from './world';
 import { TERRAIN, isObstacle, makeTerrain } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
 
@@ -69,6 +69,12 @@ interface SaveData {
     sockets: Partial<Record<string, (Chip | null)[]>>;
     research: World['research'];
     researched: Partial<Record<string, number>>;
+    /** Technologies researched (older saves: none). */
+    techs?: string[];
+    /** Geothermal vents (older saves: none, so they get new ones). */
+    heatVents?: World['heatVents'];
+    wakeDay?: number;
+    wakesToday?: number;
     nextChipId: number;
     stats: World['stats'];
     /** Each resource's income cycle. Older saves don't have it. */
@@ -136,6 +142,10 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       sockets: w.sockets,
       research: w.research,
       researched: w.researched,
+      techs: w.techs,
+      heatVents: w.heatVents,
+      wakeDay: w.wakeDay,
+      wakesToday: w.wakesToday,
       nextChipId: w.nextChipId,
       stats: w.stats,
       income: w.income,
@@ -282,7 +292,9 @@ export function fromSaveText(text: string): Loaded | null {
       const patch = (v.patch ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
       const tx = num(v.tx, 0) + (sameMap ? 0 : moveX);
       const ty = num(v.ty, 0) + (sameMap ? 0 : moveY);
-      if (patch.length && tileIndex(tx, ty) >= 0) w.vents.push({ tx: tx % MAP_W, ty, patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile) });
+      // (Older saves: no geothermal vents reached yet.)
+      const food = (Array.isArray(v.food) ? v.food : []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
+      if (patch.length && tileIndex(tx, ty) >= 0) w.vents.push({ tx: tx % MAP_W, ty, patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile), food });
     }
     w.nextVentIn = num(s.nextVentIn, CONFIG.slime.newVentEvery);
 
@@ -309,6 +321,15 @@ export function fromSaveText(text: string): Loaded | null {
       for (let i = 0; i < count; i++)
         if (isObstacle(w.terrain[i]) && (w.tiles[i] || w.slime[i])) w.terrain[i] = TERRAIN.ground;
     }
+    // Geothermal vents: the saved ones on the saved surface; otherwise (older saves, or a new surface) new ones.
+    const heat = terrain && height && poles && Array.isArray(s.heatVents) ? s.heatVents : null;
+    if (heat) {
+      w.heatVents = heat
+        .map((h) => ({ tx: num(h.tx, -1), ty: num(h.ty, -1), awake: !!h.awake }))
+        .filter((h) => tileIndex(h.tx, h.ty) >= 0 && h.tx < MAP_W && !isObstacle(w.terrain[h.ty * MAP_W + h.tx]));
+    } else addHeatVents(w);
+    w.wakeDay = num(s.wakeDay, 0);
+    w.wakesToday = num(s.wakesToday, 0);
 
     const isChip = (c: unknown): c is Chip =>
       !!c && typeof c === 'object' && CHIP_KINDS.includes((c as Chip).kind) && typeof (c as Chip).id === 'number';
@@ -323,7 +344,9 @@ export function fromSaveText(text: string): Loaded | null {
         else w.chips.push(c);
       });
     }
-    w.research = s.research && CHIP_KINDS.includes(s.research.kind) ? { kind: s.research.kind, left: num(s.research.left, 0) } : null;
+    const known = (k: unknown): k is ChipKind | TechKind => CHIP_KINDS.includes(k as ChipKind) || TECH_KINDS.includes(k as TechKind);
+    w.research = s.research && known(s.research.kind) ? { kind: s.research.kind, left: num(s.research.left, 0) } : null;
+    w.techs = (Array.isArray(s.techs) ? s.techs : []).filter((k): k is TechKind => TECH_KINDS.includes(k as TechKind));
     for (const k of CHIP_KINDS) w.researched[k as ChipKind] = num(s.researched?.[k], 0);
     const highestId = Math.max(0, ...w.chips.map((c) => c.id), ...CHIP_TYPES.flatMap((t) => (w.sockets[t as BuildingType] ?? []).map((c) => c?.id ?? 0)));
     w.nextChipId = Math.max(num(s.nextChipId, 1), highestId + 1);

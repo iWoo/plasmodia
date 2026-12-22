@@ -211,20 +211,22 @@ export default function App() {
       {hud?.globeCamera ? (
         <div className="panel build">
           <button
-            className={`build-button${hud.globeCamera === 'colony' ? ' active' : ''}`}
+            className={`build-button${hud.globeCamera.mode === 'colony' ? ' active' : ''}`}
             onClick={() => chooseGlobeCamera('colony')}
           >
+            <img className="build-icon" src={hud.globeCamera.icons.colony} alt="" />
             <div>
-              <div className="title">Over colony</div>
+              <div className="title">Geostationary</div>
               <div className="dim">Hover over the colony: the sun and stars wheel round</div>
             </div>
           </button>
           <button
-            className={`build-button${hud.globeCamera === 'space' ? ' active' : ''}`}
+            className={`build-button${hud.globeCamera.mode === 'space' ? ' active' : ''}`}
             onClick={() => chooseGlobeCamera('space')}
           >
+            <img className="build-icon" src={hud.globeCamera.icons.space} alt="" />
             <div>
-              <div className="title">Still in space</div>
+              <div className="title">Orbit</div>
               <div className="dim">The planet spins under the sun</div>
             </div>
           </button>

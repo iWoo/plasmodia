@@ -85,6 +85,12 @@
     "chip.durability": {
       "file": "chips/durability.png"
     },
+    "icon.camera.geostationary": {
+      "file": "icons/camera-geostationary.png"
+    },
+    "icon.camera.orbit": {
+      "file": "icons/camera-orbit.png"
+    },
     "icon.energy": {
       "file": "icons/energy.png"
     },

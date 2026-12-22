@@ -143,8 +143,8 @@ export interface Hud {
   fastForward: boolean;
   /** Art or sound that failed to load. */
   problems: string[];
-  /** On the globe: which camera it uses (buttons in place of the build buttons). Null when not on the globe. */
-  globeCamera: GlobeCamera | null;
+  /** On the globe: which camera it uses, and the buttons' pictures (they replace the build buttons). Null when not on the globe. */
+  globeCamera: { mode: GlobeCamera; icons: Record<GlobeCamera, string> } | null;
 }
 
 export class Game {
@@ -1110,7 +1110,9 @@ export class Game {
           : null,
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),
-      globeCamera: this.globe ? this.globeCamera : null,
+      globeCamera: this.globe
+        ? { mode: this.globeCamera, icons: { colony: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
+        : null,
       lab: this.labHud(price),
       save: {
         savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),

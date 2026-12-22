@@ -998,6 +998,67 @@ chip('chips/durability.png', '#4aa8ff');
   save('sky/sun.png', sun);
 }
 
+// ---------- Globe camera buttons: 32x32 ----------
+// A satellite at the top and the planet's curved edge across the bottom (concentric circles,
+// worked out so the curves stay round). Geostationary: a dotted line straight down from the
+// satellite to the planet, with a small X on the ground below it (the colony). Orbit: a dashed
+// arc behind the satellite, following the planet's curve (its path round the planet).
+function cameraIcon(file, orbit) {
+  const S = 32;
+  const img = new Img(S, S);
+  // Everything is centred on column 16 (pixel middles at x + 0.5).
+  const cx = 16.5;
+  const planetY = 40.5;
+  const planetR = 15.6;
+  const satY = 7;
+  const rim = C('#9a7ae0');
+  const ground = C('#221636');
+  const line = C('#cfe0ff');
+  // The planet: dark, with a lit edge.
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - planetY);
+      if (d <= planetR) img.set(x, y, d > planetR - 1.2 ? rim : ground);
+    }
+  if (orbit) {
+    // The orbit: a circle round the planet through the satellite, dashed (3 on, 2 off).
+    const R = planetY - (satY + 0.5);
+    const half = Math.asin(Math.min(1, cx / R)) + 0.05;
+    // (From the middle outward, both sides at once, so they match.)
+    for (let a = 0; a <= half; a += 0.3 / R) {
+      if ((a * R) % 5 >= 3) continue;
+      const y = Math.floor(planetY - Math.cos(a) * R);
+      const dx = Math.sin(a) * R;
+      img.set(Math.floor(cx + dx), y, line);
+      img.set(Math.floor(cx - dx), y, line);
+    }
+  } else {
+    // Straight down to the ground, dotted (2 on, 2 off), then the colony's X just inside the edge.
+    for (let y = 13; y < planetY - planetR - 1; y += 4) {
+      img.set(16, y, line);
+      img.set(16, y + 1, line);
+    }
+    const mark = C('#ffcf60');
+    const top = Math.round(planetY - planetR) + 2;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]]) img.set(16 + dx, top + dy, mark);
+  }
+  // The satellite (over the orbit): a body with two solar panels on struts, and a short antenna.
+  const panel = C('#2d4fa0');
+  const panelGrid = C('#1a2c60');
+  const panelLight = C('#5a82d8');
+  for (const x0 of [9, 20])
+    for (let y = 6; y <= 9; y++)
+      for (let x = x0; x < x0 + 4; x++) img.set(x, y, y === 6 ? panelLight : y === 8 || x === x0 + 2 ? panelGrid : panel);
+  const strut = C('#8a90a0');
+  for (const x of [13, 14, 18, 19]) img.set(x, 7, strut);
+  for (let y = 5; y <= 10; y++)
+    for (let x = 15; x <= 17; x++) img.set(x, y, y === 5 ? C('#eef1f6') : x === 17 ? strut : C('#c9ced8'));
+  img.set(16, 11, C('#c9ced8'));
+  save(file, img);
+}
+cameraIcon('icons/camera-geostationary.png', false);
+cameraIcon('icons/camera-orbit.png', true);
+
 // ---------- Resource icons: 16x16, in each resource's screen colour ----------
 function icon(file, rows, colors) {
   const img = fromRows(rows, colors);

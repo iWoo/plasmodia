@@ -5,6 +5,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+(Nothing yet.)
+
+## v23 (2026-12-21)
+
 - **Bigger, wider planet:** the map is now 800 tiles across and 128 tall (it was 256 across and 400 tall), with more riverbeds to match. Saves move onto the new map, centred on the Command Module, with fresh terrain.
 - **Income every 5 seconds:** resources are now paid out once per cycle instead of trickling in. Each resource row slowly fills with its colour to show the cycle, and shows what the next payout will be.
 - **Construction takes time:** new buildings take 10–30 seconds to build, shown by a cyan pie timer that winds back to reveal the finished building. They start working once done.

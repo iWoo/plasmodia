@@ -1,0 +1,38 @@
+# Posts one prepared notice to Discord: a markdown file in docs/announcements/.
+# Runs only when started by hand (GitHub > Actions > Post to Discord > Run workflow).
+# Uses the secret DISCORD_WEBHOOK_URL. Discord messages are at most 2000 characters,
+# so a longer file is refused rather than cut short.
+name: Post to Discord
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: The notice to post, e.g. docs/announcements/v23-1-intro.md
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          FILE: ${{ inputs.file }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "::error::No DISCORD_WEBHOOK_URL secret."; exit 1; fi
+          case "$FILE" in
+            docs/announcements/*.md) ;;
+            *) echo "::error::Only files in docs/announcements/ can be posted."; exit 1 ;;
+          esac
+          case "$FILE" in *..*) echo "::error::Bad file name."; exit 1 ;; esac
+          if [ ! -f "$FILE" ]; then echo "::error::$FILE not found."; exit 1; fi
+          body=$(cat "$FILE")
+          if [ ${#body} -gt 2000 ]; then echo "::error::$FILE is ${#body} characters; Discord allows 2000."; exit 1; fi
+          jq -n --arg c "$body" '{content: $c, allowed_mentions: {parse: []}}' > message.json
+          curl -sS --fail -H 'Content-Type: application/json' -d @message.json "$WEBHOOK"

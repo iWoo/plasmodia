@@ -4,10 +4,17 @@
 # First switch on Settings > Pages > Source: GitHub Actions.
 # Discord: add the channel's webhook address as the secret DISCORD_WEBHOOK_URL
 # (Settings > Secrets and variables > Actions). Without it, the Discord post is skipped.
+# The "discord" input switches the post off (the release is still made), e.g. when custom
+# notices go out instead with discord-post.yml.
 name: Deploy to GitHub Pages
 
 on:
   workflow_dispatch:
+    inputs:
+      discord:
+        description: Post the release notes to Discord (switch off when posting custom notices with "Post to Discord")
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -73,6 +80,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "v${{ steps.notes.outputs.build }}" --title "Plasmodia v${{ steps.notes.outputs.build }}" --notes-file notes.md --target "${{ github.sha }}"
       - name: Discord announcement
+        if: ${{ inputs.discord }}
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |

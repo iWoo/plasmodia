@@ -160,6 +160,8 @@ export const CONFIG = {
     selectTilePx: 8,
     /** Seconds the zoom between the flat map and the globe takes (the map curls up into a ball, or unrolls). */
     globeSeconds: 0.7,
+    /** Seconds the globe camera takes to fly over the colony (switching to "Over colony"): it speeds up, then slows down. */
+    orbitSeconds: 1.6,
     /** How much touchpad pinching zooms one step (higher = pinch further for each step). */
     pinchStep: 40,
     /** Seconds the quick zoom in on the Command Module takes (clicking its icon when zoomed far out). */
@@ -318,6 +320,28 @@ export const CONFIG = {
       { stars: 800, brightness: [0.45, 0.85], maxSize: 2, twinkle: 0.3 },
       { stars: 300, brightness: [0.6, 1], maxSize: 3, twinkle: 0.3 },
     ] as { stars: number; brightness: [number, number]; maxSize: number; twinkle: number }[],
+  },
+
+  /**
+   * The sun, seen from space (the globe). It stays still in space: the planet turning makes day
+   * and night. Its disc is the art sky.sun (in the manifest), drawn in sky pixels.
+   */
+  sun: {
+    /** The glow round it: radius in sky pixels, strength at the middle (0 to 1), how quickly it fades (higher = tighter), how many bands it's drawn in (pixel art), and its colour. */
+    glow: { radius: 90, strength: 0.9, falloff: 2.2, bands: 7, color: '#ffcf78' },
+    /** Small flares rising off its surface: how many start each second, most at once, how long each lasts (seconds), how fast it rises (sky pixels a second), how much it curls (radians a second), and their colours (hottest first). */
+    flares: {
+      perSecond: 4,
+      most: 40,
+      life: [1.2, 3.5] as [number, number],
+      speed: [1.5, 5] as [number, number],
+      curl: 0.5,
+      colors: ['#fff2b8', '#ffbc55', '#ff7a32'],
+    },
+    /** The planet's edge lit by the sun: strength (0 to 1; brightest with the sun right behind the planet), width in sky pixels, colour. */
+    rim: { strength: 0.75, width: 2, color: '#ffc27a' },
+    /** Light from the edge of the screen when the sun is just out of view: strength (0 to 1), how far past the edge it still shows (degrees), colour. */
+    edgeGlow: { strength: 0.35, reach: 50, color: '#ffcf80' },
   },
 
   /** The glitch over the picture (not the buttons and panels) while zooming between the flat map and the globe. */

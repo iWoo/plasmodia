@@ -2,8 +2,13 @@
 // The furthest is black, with the nebula, faint galaxies and the faintest stars. The three
 // nearer ones are see-through, with brighter stars (none bigger than a few pixels, so they
 // still look far away). When the planet turns (dragging the globe round or tipping it up and
-// down), the balls turn the same way, each a little slower than the one in front, which makes
-// the sky look deep.
+// down), the balls turn too, each a little slower than the one in front, which makes the sky
+// look deep. That slowing is only for the player's own dragging: when the planet's day turns
+// the sky, or the game moves the camera, every ball turns together, as the real sky would.
+//
+// Which way: the camera circles the planet, so the sky behind it moves the opposite way to the
+// planet's near side (drag the planet right, the stars go left), like any view orbiting a
+// thing in front of a far background. The sun (skySun.ts) is part of the same sky.
 //
 // It's pixel art: everything is drawn in chunky "sky pixels" (CONFIG.sky.pixel screen pixels
 // each), on one grid, in a few flat colours, with no blur.
@@ -15,17 +20,36 @@
 // and glow pick one colour from the palette. Which spot each sky pixel shows only needs working
 // out again when the ball tips; turning it round just slides along.
 //
-// The turn round (yaw) is the total the planet has turned, not where it is on the map: the
-// map wraps, but the balls turn slower than the planet, so they'd jump at the wrap.
+// The camera's angle (yaw) is a running total, not where it is on the map: the map wraps, but
+// the balls turn slower than the camera when dragging, so they'd jump at the wrap.
 
 import { CONFIG } from './config';
 import { nebulaJob } from './jobs';
 import { NEB_H, NEB_W } from './nebula';
 
-/** How far the planet is turned: yaw round (radians, its total turn), pitch tipped toward you (radians, north pole up). */
+/**
+ * Where the camera is, round the planet, in space. yaw: its angle round from the sun
+ * (radians, a running total; 0 = the sun right behind the camera), pitch: how far it's tipped
+ * north (radians). dragYaw, dragPitch: how much of that the player dragged by hand (running
+ * totals): only that part is slowed for the further balls.
+ */
 export interface SkyTurn {
   yaw: number;
   pitch: number;
+  dragYaw: number;
+  dragPitch: number;
+}
+
+/** How far ball i (0 = furthest) turns when the player drags: the nearest by nearSpeed, each further one a share of that. */
+function dragSpeed(i: number) {
+  const sky = CONFIG.sky;
+  return sky.nearSpeed * sky.layerSlowdown ** (sky.layers.length - 1 - i);
+}
+
+/** How a sky ball is turned (as yaw, pitch for turning its points; see project). `speed`: its drag speed (1 = the sun, which can't lag). */
+export function ballTurn(turn: SkyTurn, speed: number) {
+  // The opposite way to the camera's own turn (see the top of this file).
+  return { yaw: -(turn.yaw - (1 - speed) * turn.dragYaw), pitch: -(turn.pitch - (1 - speed) * turn.dragPitch) };
 }
 
 const TINTS = ['#ffffff', '#cfe0ff', '#ffe9c8'];
@@ -64,25 +88,23 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   prepareSky();
   const sky = CONFIG.sky;
   const n = sky.layers.length;
-  const P = Math.max(1, Math.round(sky.pixel));
+  const P = skyPixel();
   const f = focalLength(fw, fh);
   const cx = fw / 2;
   const cy = fh / 2;
-  // How far each ball turns: the nearest by nearSpeed, each further one a share of that.
-  const speed = (i: number) => sky.nearSpeed * sky.layerSlowdown ** (n - 1 - i);
+  const far = ballTurn(turn, dragSpeed(0));
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  drawNebula(ctx, fw, fh, f, P, turn.yaw * speed(0), turn.pitch * speed(0));
-  drawGalaxies(ctx, cx, cy, f, P, turn.yaw * speed(0), turn.pitch * speed(0), alpha);
+  drawNebula(ctx, fw, fh, f, P, far.yaw, far.pitch);
+  drawGalaxies(ctx, cx, cy, f, P, far.yaw, far.pitch, alpha);
 
   makeStars();
   const now = performance.now() / 1000;
   for (let i = 0; i < n; i++) {
     const s = stars!.layers[i];
     const tw = sky.layers[i].twinkle;
-    const yaw = turn.yaw * speed(i);
-    const pitch = turn.pitch * speed(i);
+    const { yaw, pitch } = ballTurn(turn, dragSpeed(i));
     const cyw = Math.cos(yaw);
     const syw = Math.sin(yaw);
     const cp = Math.cos(pitch);
@@ -109,8 +131,13 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   ctx.restore();
 }
 
+/** Screen pixels per sky pixel. */
+export function skyPixel() {
+  return Math.max(1, Math.round(CONFIG.sky.pixel));
+}
+
 /** Lens: frame pixels per unit of distance at depth 1, so the wider side shows fieldOfView degrees. */
-function focalLength(fw: number, fh: number) {
+export function focalLength(fw: number, fh: number) {
   const half = (CONFIG.sky.fieldOfView * Math.PI) / 360;
   return Math.max(fw, fh) / 2 / Math.tan(half);
 }
@@ -250,7 +277,9 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
     v.drawnKey = '';
     lookAt(v.u, v.v, bw, bh, fw, fh, f, P, pitchQ);
   }
-  const shift = (yaw / (2 * Math.PI)) * NEB_W;
+  // Turned in whole steps of a sky pixel, so it moves like pixel art (and is worked out again less often).
+  const texelsPerPixel = (step / (2 * Math.PI)) * NEB_W;
+  const shift = Math.round((yaw / (2 * Math.PI)) * NEB_W / texelsPerPixel) * texelsPerPixel;
   const palette = nebulaPalette();
   const drawnKey = `${shift.toFixed(2)}|${palette.key}`;
   if (v.drawnKey !== drawnKey) {

@@ -977,6 +977,27 @@ chip('chips/durability.png', '#4aa8ff');
   save('ui/crt-mask.png', mask);
 }
 
+// ---------- The sun, seen from space (sky.sun) ----------
+// A disc 23 pixels across, drawn in sky pixels (each CONFIG.sky.pixel screen pixels). Brightest
+// in the middle, darker and redder toward the edge (like a real star), with a few faint
+// mottled spots. The glow and flares round it are added by the game (sky.ts).
+{
+  const S = 23;
+  const sun = new Img(S, S);
+  const rings = ['#fffbea', '#fff1b4', '#ffdc7c', '#ffb84c', '#f48c34'].map((c) => C(c));
+  const rand = rng(7);
+  const r0 = S / 2;
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const d = Math.hypot(x + 0.5 - r0, y + 0.5 - r0) / r0;
+      if (d > 1) continue;
+      // Bands by distance from the middle (limb darkening), nudged a little at random for a mottled surface.
+      const k = Math.min(rings.length - 1, Math.max(0, Math.floor(d ** 1.6 * rings.length + (rand() - 0.5) * 0.9)));
+      sun.set(x, y, rings[k]);
+    }
+  save('sky/sun.png', sun);
+}
+
 // ---------- Resource icons: 16x16, in each resource's screen colour ----------
 function icon(file, rows, colors) {
   const img = fromRows(rows, colors);

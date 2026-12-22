@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Game, type Hud } from './game/Game'
+import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
 import { clock, fmt, whole } from './format'
 import { LabWindow } from './LabWindow'
@@ -14,6 +14,13 @@ export default function App() {
   const game = useRef<Game | null>(null)
   const [hud, setHud] = useState<Hud | null>(null)
   const [error, setError] = useState('')
+  // The globe's camera (buttons on the globe view): over the colony, unless the player chose otherwise.
+  const globeCameraNow = useRef<GlobeCamera>(loadSetting('globeCamera') === 'space' ? 'space' : 'colony')
+  const chooseGlobeCamera = (mode: GlobeCamera) => {
+    globeCameraNow.current = mode
+    saveSetting('globeCamera', mode)
+    game.current?.setGlobeCamera(mode)
+  }
   // Interface size (Options): 1 = normal. Remembered in this browser.
   const [uiScale, setUiScale] = useState(() => {
     const saved = Number(loadSetting('uiScale'))
@@ -58,6 +65,7 @@ export default function App() {
           game.current = g
           g.setFrameCap(frameCapNow.current)
           g.setCrt(crtNow.current)
+          g.setGlobeCamera(globeCameraNow.current, false)
         }
       },
       (e: Error) => setError(e.message),
@@ -199,23 +207,46 @@ export default function App() {
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
 
-      {/* Build buttons along the bottom */}
-      <div className="panel build">
-        {hud?.build.map((b) => (
+      {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}
+      {hud?.globeCamera ? (
+        <div className="panel build">
           <button
-            key={b.type}
-            className={`build-button${b.active ? ' active' : ''}`}
-            disabled={b.limitReached}
-            onClick={() => game.current?.choose(b.type)}
+            className={`build-button${hud.globeCamera === 'colony' ? ' active' : ''}`}
+            onClick={() => chooseGlobeCamera('colony')}
           >
-            <img className="build-icon" src={b.icon} alt="" />
             <div>
-              <div className="title"><span className="key">{b.key}. </span>{b.name}</div>
-              {b.limitReached ? <span className="price">Only one allowed</span> : <Price price={b.price} />}
+              <div className="title">Over colony</div>
+              <div className="dim">Hover over the colony: the sun and stars wheel round</div>
             </div>
           </button>
-        ))}
-      </div>
+          <button
+            className={`build-button${hud.globeCamera === 'space' ? ' active' : ''}`}
+            onClick={() => chooseGlobeCamera('space')}
+          >
+            <div>
+              <div className="title">Still in space</div>
+              <div className="dim">The planet spins under the sun</div>
+            </div>
+          </button>
+        </div>
+      ) : (
+        <div className="panel build">
+          {hud?.build.map((b) => (
+            <button
+              key={b.type}
+              className={`build-button${b.active ? ' active' : ''}`}
+              disabled={b.limitReached}
+              onClick={() => game.current?.choose(b.type)}
+            >
+              <img className="build-icon" src={b.icon} alt="" />
+              <div>
+                <div className="title"><span className="key">{b.key}. </span>{b.name}</div>
+                {b.limitReached ? <span className="price">Only one allowed</span> : <Price price={b.price} />}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
     </>
   )
 }

@@ -3,6 +3,9 @@
     "ui.crt-mask": {
       "file": "ui/crt-mask.png"
     },
+    "sky.sun": {
+      "file": "sky/sun.png"
+    },
     "terrain.soil": {
       "file": "terrain/soil.png"
     },

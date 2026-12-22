@@ -23,7 +23,8 @@ import { coldAt } from './cold';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
 import { FAR_SLIME, coolColour } from './terrainPixels';
-import { drawSky } from './sky';
+import { drawSky, type SkyTurn } from './sky';
+import { drawSun, drawSunlight } from './skySun';
 import { SLIME_SHADES, slimeShade, type World } from './world';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
@@ -109,9 +110,12 @@ export function yAtLatitude(lat: number) {
   return ((0.5 - lat / Math.PI) * TH - BAND_TOP) * CONFIG.map.tileSize;
 }
 
-/** How far the sky is turned for a view of the globe: `turnX`, the total distance the view has gone round (game pixels, not wrapped), and its tip. */
-function skyTurn(turnX: number, tilt: number) {
-  return { yaw: (2 * Math.PI * viewCol(turnX)) / TW, pitch: tilt };
+/** Where the camera is in space, apart from its tip (Game works it out; see SkyTurn in sky.ts). */
+export type SkyAngles = Omit<SkyTurn, 'pitch'>;
+
+/** The sun's art (the first frame of sky.sun). */
+function sunFrame(assets: Assets) {
+  return assets.get('sky.sun').frames[0] ?? null;
 }
 
 /** Latitude and longitude (from the middle of the view) at a point on the round globe (-1 to 1 across), tipped by t (radians). */
@@ -125,12 +129,15 @@ function latLon(x: number, y: number, t: number) {
 
 /** What the globe view on screen depends on (for skipping frames that wouldn't change): it's redrawn about 12 times a second for the twinkling stars. */
 export function globeSignature(w: World, camX: number, tilt: number) {
-  return `${Math.floor(performance.now() / 83)}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}`;
+  // (About 30 times a second, for the sun's flares and the turning.)
+  return `${Math.floor(performance.now() / 33)}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}`;
 }
 
-export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number, turnX: number) {
+export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number, sky: SkyAngles) {
   r.drawRaw((ctx, fw, fh) => {
-    drawSky(ctx, fw, fh, skyTurn(turnX, tilt));
+    const turn = { ...sky, pitch: tilt };
+    drawSky(ctx, fw, fh, turn);
+    drawSun(ctx, fw, fh, turn, 1, sunFrame(assets));
     const g = globeGeometry(fw, fh);
     const size = Math.max(16, Math.min(CONFIG.globe.detail, Math.round(g.r * 2)));
     updateTexture(assets, w);
@@ -146,6 +153,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(pic, 0, 0, size, size, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
+    drawSunlight(ctx, fw, fh, turn, g, 1, 1);
   });
 }
 
@@ -166,8 +174,8 @@ export interface MorphView {
   tilt: number;
   /** How strong the glitch over the picture is now (0 to 1). */
   glitch: number;
-  /** The total distance the view has gone round (game pixels, not wrapped), for the sky. */
-  turnX: number;
+  /** Where the camera is in space, for the sky and the sun. */
+  sky: SkyAngles;
 }
 
 const morphCanvas = document.createElement('canvas');
@@ -276,7 +284,9 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
       }
     morphCtx.putImageData(morphImg, 0, 0);
 
-    drawSky(ctx, fw, fh, skyTurn(m.turnX, tau), m.alpha);
+    const turn = { ...m.sky, pitch: tau };
+    drawSky(ctx, fw, fh, turn, m.alpha);
+    drawSun(ctx, fw, fh, turn, m.alpha, sunFrame(assets));
     ctx.globalAlpha = m.alpha;
     const geo = globeGeometry(fw, fh);
     const haze = ctx.createRadialGradient(geo.cx, geo.cy, geo.r * 0.96, geo.cx, geo.cy, geo.r * 1.08);
@@ -287,6 +297,8 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(morphCanvas, 0, 0, bw * k, bh * k);
+    // (The lit edge only once it's nearly a ball.)
+    drawSunlight(ctx, fw, fh, turn, geo, g ** 6, m.alpha);
     ctx.globalAlpha = 1;
     // The glitch, over everything on the canvas (the flat map under it too).
     const gl = CONFIG.glitch;
@@ -300,8 +312,9 @@ function renderGlobe(size: number, w: World, camX: number, tilt: number) {
   if (!disc || disc.size !== size || disc.tilt !== tilt) prepareDisc(size, tilt);
   const d = disc!;
   const view4 = Math.round(viewCol(camX) * 4);
-  // (The sun in whole columns: it moves slowly, so the globe needs redrawing less often.)
-  const noon4 = Math.round(noonX(w.dayPhase)) * 4;
+  // (The sun in quarter columns, like the view: in "still in space" both move together, so
+  // they must step together, or the line between day and night would jitter.)
+  const noon4 = Math.round(noonX(w.dayPhase) * 4);
   const day = CONFIG.day;
   const key = `${size}|${tilt}|${view4}|${noon4}|${tex!.stamp}|${day.duskTiles}|${day.nightStrength}|${day.nightColor}`;
   if (key === picKey) return;

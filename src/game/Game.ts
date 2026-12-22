@@ -10,7 +10,8 @@ import { Sounds } from '../engine/sound';
 import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
-import { MAP_H, MAP_PX_H, MAP_PX_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
+import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
+import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
@@ -23,7 +24,7 @@ import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
 import { prepareSky } from './sky';
-import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, yAtLatitude, type MorphView } from './globeRender';
+import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 
 type Loaded = ReturnType<typeof loadLatest>;
@@ -61,6 +62,13 @@ export interface LabHud {
 }
 
 /** What the React screen shows. */
+/**
+ * The globe's camera (the furthest zoom). 'colony': it hovers over the ground, turning with the
+ * planet, so the colony stays put and the sun and sky wheel round once a day. 'space': it stays
+ * still in space, so the sun and sky stay put and the planet spins (its turning makes day and night).
+ */
+export type GlobeCamera = 'colony' | 'space';
+
 export interface Hud {
   /** The arrow toward the Command Module when it's off screen (see Game.commandPointer). */
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
@@ -135,6 +143,8 @@ export interface Hud {
   fastForward: boolean;
   /** Art or sound that failed to load. */
   problems: string[];
+  /** On the globe: which camera it uses (buttons in place of the build buttons). Null when not on the globe. */
+  globeCamera: GlobeCamera | null;
 }
 
 export class Game {
@@ -180,6 +190,16 @@ export class Game {
   /** The total distance the view has gone round the planet (game pixels; unlike camX it doesn't wrap), so the sky turns smoothly past the map's seam. `shownX`: camX as last drawn. */
   private turnX = 0;
   private shownX = 0;
+  /** The globe's camera (see GlobeCamera). */
+  private globeCamera: GlobeCamera = 'colony';
+  /** The planet's turning so far: the noon column as a running total (not wrapped; null until first seen), and as last seen. */
+  private noonTurn = 0;
+  private lastNoon: number | null = null;
+  /** How far the player has turned the globe by hand, as running totals (game pixels round, radians of tip). Only that part turns the further sky balls slower. */
+  private dragX = 0;
+  private dragTilt = 0;
+  /** Flying the globe camera over the colony (switching to 'colony'), like a satellite moving into a new orbit: t 0 -> 1, from where, how far round (game pixels) and to what tip. */
+  private orbitFly: { t: number; fromX: number; dx: number; fromTilt: number; toTilt: number } | null = null;
   /** Zooming between the flat map and the globe (t: 0 -> 1 as it plays). `fromCamX`/`fromTilt`: where the view started round the planet and how far it was tipped. `then`: what to do once it's over. */
   private morph: { toGlobe: boolean; t: number; fromCamX: number; fromTilt: number; then: (() => void) | null } | null = null;
   /** A quick zoom homing in on a spot (x, y game pixels), from zoom `from` to step `to`. `offX`/`offY`: where the camera started, from the spot. */
@@ -440,10 +460,14 @@ export class Game {
 
     // Scroll with the keyboard (on the globe: turn it round, and tip it up or down).
     const speed = this.animating ? 0 : CONFIG.camera.panSpeed * dt * this.worldPerCssPixel();
-    this.camX += (Number(i.isDown('KeyD', 'ArrowRight')) - Number(i.isDown('KeyA', 'ArrowLeft'))) * speed;
+    const across = (Number(i.isDown('KeyD', 'ArrowRight')) - Number(i.isDown('KeyA', 'ArrowLeft'))) * speed;
+    this.camX += across;
     const upDown = Number(i.isDown('KeyS', 'ArrowDown')) - Number(i.isDown('KeyW', 'ArrowUp'));
-    if (this.globe) this.tiltGlobe(this.animating ? 0 : -upDown * dt * 1.2);
-    else this.camY += upDown * speed;
+    if (this.globe) {
+      // (Turning the globe by hand, like dragging.)
+      this.dragX += across;
+      this.tiltGlobe(this.animating ? 0 : -upDown * dt * 1.2, true);
+    } else this.camY += upDown * speed;
 
     this.keepCameraOnMap();
 
@@ -545,9 +569,11 @@ export class Game {
       // Dragging turns the globe: across its radius turns it by about a radian.
       const { fw, fh } = this.frameSize();
       const radius = globeGeometry(fw, fh).r;
-      this.camX -= ((dx * this.framePerCss()) / radius) * (MAP_PX_W / (2 * Math.PI));
+      const round = -((dx * this.framePerCss()) / radius) * (MAP_PX_W / (2 * Math.PI));
+      this.camX += round;
+      this.dragX += round;
       // Up and down tips it (dragging down brings the north pole toward you).
-      this.tiltGlobe((dy * this.framePerCss()) / radius);
+      this.tiltGlobe((dy * this.framePerCss()) / radius, true);
       this.keepCameraOnMap();
       return;
     }
@@ -557,10 +583,48 @@ export class Game {
     this.keepCameraOnMap();
   }
 
-  /** Tips the globe by `by` radians, no further than CONFIG.globe.maxTilt either way. */
-  private tiltGlobe(by: number) {
+  /** Tips the globe by `by` radians, no further than CONFIG.globe.maxTilt either way. `byHand`: the player did it (see dragTilt). */
+  private tiltGlobe(by: number, byHand = false) {
     const max = (CONFIG.globe.maxTilt * Math.PI) / 180;
+    const before = this.globeTilt;
     this.globeTilt = clamp(this.globeTilt + by, -max, max);
+    if (byHand) this.dragTilt += this.globeTilt - before;
+  }
+
+  /**
+   * Chooses the globe's camera (the buttons on the globe view). Choosing 'colony' (even again)
+   * flies it over the Command Module, unless `fly` is false (setting it at the start).
+   */
+  setGlobeCamera(mode: GlobeCamera, fly = true) {
+    this.globeCamera = mode;
+    if (mode === 'colony' && fly && this.globe && !this.animating) this.flyOverColony();
+    this.drawAgain = true;
+  }
+
+  /** Flies the globe camera round to look straight down on the Command Module. */
+  private flyOverColony() {
+    const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
+    if (!cc) return;
+    const ts = CONFIG.map.tileSize;
+    const max = (CONFIG.globe.maxTilt * Math.PI) / 180;
+    this.orbitFly = {
+      t: 0,
+      fromX: this.camX,
+      dx: deltaX(this.camX, (cc.tx + 0.5) * ts, MAP_PX_W),
+      fromTilt: this.globeTilt,
+      toTilt: clamp(latitudeAt((cc.ty + 0.5) * ts), -max, max),
+    };
+  }
+
+  /** Where the camera is in space, apart from its tip, for the sky and the sun (see SkyTurn in sky.ts). */
+  private skyAngles(): SkyAngles {
+    const ts = CONFIG.map.tileSize;
+    return {
+      // Its angle round from the sun: from the noon column to the column it's over.
+      yaw: (2 * Math.PI * (this.turnX / ts - this.noonTurn)) / MAP_W,
+      dragYaw: (2 * Math.PI * this.dragX) / MAP_PX_W,
+      dragPitch: this.dragTilt,
+    };
   }
 
   private click(at: { x: number; y: number }) {
@@ -612,7 +676,7 @@ export class Game {
 
   /** A zoom animation is playing (the map can't be moved or clicked meanwhile). */
   private get animating() {
-    return !!this.morph || !!this.fly;
+    return !!this.morph || !!this.fly || !!this.orbitFly;
   }
 
   /** From the flat map (at zoom step 1) to the globe: the map curls up into a ball. */
@@ -656,6 +720,15 @@ export class Game {
         m.then?.();
       }
     }
+    const o = this.orbitFly;
+    if (o) {
+      // Speeding up, then slowing down as it arrives.
+      o.t = Math.min(1, o.t + dt / cam.orbitSeconds);
+      const e = o.t < 0.5 ? 4 * o.t ** 3 : 1 - (-2 * o.t + 2) ** 3 / 2;
+      this.camX = wrapX(o.fromX + o.dx * e, MAP_PX_W);
+      this.globeTilt = o.fromTilt + (o.toTilt - o.fromTilt) * e;
+      if (o.t >= 1) this.orbitFly = null;
+    }
     const f = this.fly;
     if (f) {
       f.t = Math.min(1, f.t + dt / cam.flySeconds);
@@ -693,7 +766,7 @@ export class Game {
       // Strongest halfway through.
       glitch: Math.sin(Math.PI * Math.min(1, m.t)),
       // (Filled in by render.)
-      turnX: this.turnX,
+      sky: this.skyAngles(),
     };
   }
 
@@ -898,11 +971,22 @@ export class Game {
   private render(frameDt: number) {
     const w = this.world;
     this.animate(frameDt);
+    // The planet's turning, as a running total.
+    const noon = noonX(w.dayPhase);
+    if (this.lastNoon === null) this.noonTurn = noon;
+    else {
+      const turned = deltaX(this.lastNoon, noon, MAP_W);
+      this.noonTurn += turned;
+      // Camera still in space: it turns back by as much as the planet turned, so the sun and
+      // sky stay put and the planet spins under them.
+      if (this.globe && this.globeCamera === 'space' && !this.animating) this.camX = wrapX(this.camX + turned * CONFIG.map.tileSize, MAP_PX_W);
+    }
+    this.lastNoon = noon;
     const morph = this.morphView();
     this.renderer.camX = morph ? morph.camX : this.camX;
     this.turnX += deltaX(this.shownX, this.renderer.camX, MAP_PX_W);
     this.shownX = this.renderer.camX;
-    if (morph) morph.turnX = this.turnX;
+    if (morph) morph.sky = this.skyAngles();
     this.renderer.camY = this.camY;
     const hover = this.press?.dragging ? null : this.hoveredTile();
     const pointer: Pointer = {
@@ -914,7 +998,7 @@ export class Game {
     // Only draw when something on screen has changed (an idle colony is mostly still).
     const frame = this.frameSignature(pointer);
     if (this.drawAgain || frame !== this.lastFrame) {
-      const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt, turnX: this.turnX } : null;
+      const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt, sky: this.skyAngles() } : null;
       this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, globe, morph ?? undefined).unfinished;
       this.lastFrame = frame;
     }
@@ -1026,6 +1110,7 @@ export class Game {
           : null,
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),
+      globeCamera: this.globe ? this.globeCamera : null,
       lab: this.labHud(price),
       save: {
         savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),

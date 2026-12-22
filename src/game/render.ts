@@ -6,7 +6,7 @@ import { CONFIG, type BuildingType } from './config';
 import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { isWater } from './terrain';
-import { drawGlobe, drawMorph, type MorphView } from './globeRender';
+import { drawGlobe, drawMorph, type MorphView, type SkyAngles } from './globeRender';
 import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
@@ -55,7 +55,7 @@ export const isAnimated = (s: Sprite) => s.frames.length > 1 && s.fps > 0;
  * turned so the column at `camX` faces you and tipped toward you by `tilt` (radians).
  */
 /** `morph`: partway between the flat map and the globe (see drawMorph), drawn over the flat map. */
-export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number, globe: { camX: number; tilt: number; turnX: number } | null, morph?: MorphView): WorldDrawn {
+export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number, globe: { camX: number; tilt: number; sky: SkyAngles } | null, morph?: MorphView): WorldDrawn {
   const ts = CONFIG.map.tileSize;
   r.begin(frameDt);
   // (When it covers the flat map, the map isn't drawn under it.)
@@ -68,7 +68,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   if (globe) {
     // (The map pictures aren't drawn, but they still need to hear what changed.)
     markChanged(w);
-    drawGlobe(r, assets, w, globe.camX, globe.tilt, globe.turnX);
+    drawGlobe(r, assets, w, globe.camX, globe.tilt, globe.sky);
     r.end();
     return { unfinished: !planetPixels(assets, w) };
   }

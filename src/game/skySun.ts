@@ -1,0 +1,220 @@
+// The sun, seen from space (the globe and the zoom to it). It's part of the sky (sky.ts), but
+// it always turns at the camera's full speed (never slowed for depth), so it always agrees with
+// the lit side of the planet. It sits over the equator, in line with the day and night rules
+// (sun.ts): the camera's angle round from it is the same angle as from the noon column.
+//
+// Drawn in pixel art, in sky pixels: a strong glow in bands of light behind the disc (the art
+// sky.sun), and small flares rising off its edge and curling as they fade. With the planet in
+// front, the planet hides them, and its edge lights up instead: a lit rim on the sun's side,
+// all the way round when the sun is right behind it (an eclipse). When the sun is just out of
+// view, a soft light comes in from that edge of the screen.
+
+import type { Frame } from '../engine/assets';
+import { CONFIG } from './config';
+import { ballTurn, focalLength, skyPixel, type SkyTurn } from './sky';
+
+/** The sun's direction from the camera, 1 long: X right, Y up, Z ahead (into the screen; below 0 = behind the camera). */
+export function sunInCamera(turn: SkyTurn) {
+  // The sun is the sky's point (0, 0, -1), turned like a sky ball at full speed (see sky.ts).
+  const { yaw, pitch } = ballTurn(turn, 1);
+  const c = Math.cos(yaw);
+  return { X: Math.sin(yaw), Y: c * Math.sin(pitch), Z: -c * Math.cos(pitch) };
+}
+
+/** Small flares: when each started (seconds), how long it lasts, where on the edge (angle), how fast it rises, how it curls. */
+interface Flare {
+  born: number;
+  life: number;
+  angle: number;
+  speed: number;
+  curl: number;
+}
+const flares: Flare[] = [];
+let lastFlareTime = 0;
+let flareDue = 0;
+
+/** The glow, made once (per setting) in sky pixels: one colour, in bands of strength. */
+let glowPic: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+/** The sun with its glow and flares (drawn after the sky, before the planet, which hides it). `frame`: the sun's art. */
+export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, alpha: number, frame: Frame | null) {
+  const s = sunInCamera(turn);
+  const now = performance.now() / 1000;
+  updateFlares(now);
+  if (s.Z <= 0.05) return;
+  const P = skyPixel();
+  const f = focalLength(fw, fh);
+  // Where it is, in whole sky pixels.
+  const gx = Math.floor((fw / 2 + (f * s.X) / s.Z) / P);
+  const gy = Math.floor((fh / 2 - (f * s.Y) / s.Z) / P);
+  const glow = glowPicture();
+  const reach = glow.width / 2;
+  const bw = fw / P;
+  const bh = fh / P;
+  if (gx < -reach || gy < -reach || gx > bw + reach || gy > bh + reach) return;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  // The glow, added as light.
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  const half = Math.floor(glow.width / 2);
+  ctx.drawImage(glow, (gx - half) * P, (gy - half) * P, glow.width * P, glow.height * P);
+  // The disc.
+  ctx.globalCompositeOperation = 'source-over';
+  const radius = frame ? frame.w / 2 : 8;
+  if (frame) {
+    const fx = gx - Math.floor(frame.w / 2);
+    const fy = gy - Math.floor(frame.h / 2);
+    ctx.drawImage(frame.image, frame.sx, frame.sy, frame.w, frame.h, fx * P, fy * P, frame.w * P, frame.h * P);
+  }
+  // The flares: rising off the edge, curling, cooling from pale yellow to red as they fade.
+  const cfg = CONFIG.sun.flares;
+  const colours = cfg.colors;
+  for (const fl of flares) {
+    const age = now - fl.born;
+    const k = age / fl.life;
+    if (k < 0 || k >= 1) continue;
+    const dist = radius + fl.speed * age;
+    const a = fl.angle + fl.curl * age;
+    const x = gx + Math.round(Math.cos(a) * dist);
+    const y = gy + Math.round(Math.sin(a) * dist);
+    ctx.globalAlpha = alpha * (1 - k) * (k < 0.15 ? k / 0.15 : 1);
+    ctx.fillStyle = colours[Math.min(colours.length - 1, Math.floor(k * colours.length))];
+    ctx.fillRect(x * P, y * P, P, P);
+  }
+  ctx.restore();
+}
+
+/** Starts new flares and forgets finished ones (they keep going even while the sun is out of view). */
+function updateFlares(now: number) {
+  const cfg = CONFIG.sun.flares;
+  // (After a long pause, don't start a burst of them at once.)
+  const dt = Math.min(0.25, Math.max(0, now - lastFlareTime));
+  lastFlareTime = now;
+  flareDue += dt * cfg.perSecond;
+  while (flareDue >= 1) {
+    flareDue -= 1;
+    if (flares.length >= cfg.most) continue;
+    const r = Math.random;
+    flares.push({
+      born: now,
+      life: cfg.life[0] + r() * (cfg.life[1] - cfg.life[0]),
+      angle: r() * Math.PI * 2,
+      speed: cfg.speed[0] + r() * (cfg.speed[1] - cfg.speed[0]),
+      curl: (r() * 2 - 1) * cfg.curl,
+    });
+  }
+  for (let i = flares.length - 1; i >= 0; i--) if (now - flares[i].born >= flares[i].life) flares.splice(i, 1);
+}
+
+/** The glow picture: one pixel per sky pixel, its strength in `bands` steps (pixel art, no smooth fade). */
+function glowPicture() {
+  const g = CONFIG.sun.glow;
+  const key = `${g.radius}|${g.strength}|${g.falloff}|${g.bands}|${g.color}`;
+  if (glowPic && glowPic.key === key) return glowPic.canvas;
+  const R = Math.max(1, Math.round(g.radius));
+  const size = R * 2 + 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const c = canvas.getContext('2d')!;
+  const img = c.createImageData(size, size);
+  const n = parseInt(g.color.replace('#', ''), 16);
+  const bands = Math.max(1, Math.round(g.bands));
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x - R, y - R) / R;
+      if (d >= 1) continue;
+      const level = Math.ceil((1 - d) ** g.falloff * bands) / bands;
+      const o = (y * size + x) * 4;
+      img.data[o] = (n >> 16) & 255;
+      img.data[o + 1] = (n >> 8) & 255;
+      img.data[o + 2] = n & 255;
+      img.data[o + 3] = Math.round(255 * Math.min(1, g.strength * level));
+    }
+  c.putImageData(img, 0, 0);
+  glowPic = { key, canvas };
+  return canvas;
+}
+
+/**
+ * Sunlight over the picture (drawn after the planet): its edge lit on the sun's side (`rim`:
+ * how much, 0 to 1, e.g. while the planet is still forming in the zoom), and light coming in
+ * from the edge of the screen when the sun is just out of view.
+ */
+export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, rim: number, alpha: number) {
+  const s = sunInCamera(turn);
+  const sun = CONFIG.sun;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // The lit edge. Toward the sun's side on screen, stronger the further behind the planet it
+  // is; with the sun right behind, a ring all the way round.
+  const side = Math.hypot(s.X, s.Y);
+  const behind = Math.max(0, s.Z);
+  const width = Math.max(1, sun.rim.width) * skyPixel();
+  const r = globe.r + width / 2;
+  const colour = rgbOf(sun.rim.color);
+  const lit = sun.rim.strength * rim * alpha;
+  if (lit > 0.005) {
+    ctx.lineWidth = width;
+    if (side > 0.001) {
+      const dx = s.X / side;
+      const dy = -s.Y / side;
+      const grad = ctx.createLinearGradient(globe.cx - dx * r, globe.cy - dy * r, globe.cx + dx * r, globe.cy + dy * r);
+      const a = lit * (0.3 + 0.7 * behind) * Math.min(1, side * 2);
+      grad.addColorStop(0, `rgba(${colour},0)`);
+      grad.addColorStop(0.45, `rgba(${colour},0)`);
+      grad.addColorStop(1, `rgba(${colour},${a})`);
+      ctx.strokeStyle = grad;
+      ctx.beginPath();
+      ctx.arc(globe.cx, globe.cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const ring = lit * behind ** 8;
+    if (ring > 0.005) {
+      ctx.strokeStyle = `rgba(${colour},${ring})`;
+      ctx.beginPath();
+      ctx.arc(globe.cx, globe.cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // Light from the screen's edge, when the sun is just past it.
+  const edge = sun.edgeGlow;
+  const f = focalLength(fw, fh);
+  if (side > 0.001 && edge.strength > 0) {
+    const dx = s.X / side;
+    const dy = -s.Y / side;
+    // How far it is from the middle of the view, and how far the screen's edge is that way (both as angles).
+    const toEdge = Math.min(fw / 2 / Math.max(1e-6, Math.abs(dx)), fh / 2 / Math.max(1e-6, Math.abs(dy)));
+    const edgeAngle = Math.atan(toEdge / f);
+    const angle = Math.acos(Math.max(-1, Math.min(1, s.Z)));
+    const past = ((angle - edgeAngle) * 180) / Math.PI;
+    const k = past <= 0 ? 0 : edge.strength * Math.max(0, 1 - past / edge.reach) * alpha;
+    if (k > 0.005) {
+      const ex = fw / 2 + dx * toEdge;
+      const ey = fh / 2 + dy * toEdge;
+      const radius = 0.7 * Math.max(fw, fh);
+      const glow = ctx.createRadialGradient(ex, ey, 0, ex, ey, radius);
+      const ec = rgbOf(edge.color);
+      // In bands, like the sun's own glow (two stops at each step make a sharp edge).
+      const bands = Math.max(1, Math.round(sun.glow.bands));
+      for (let i = 0; i < bands; i++) {
+        const a = k * (1 - i / bands) ** 2;
+        glow.addColorStop(i / bands, `rgba(${ec},${a})`);
+        glow.addColorStop(Math.min(1, (i + 1) / bands - 0.0001), `rgba(${ec},${a})`);
+      }
+      glow.addColorStop(1, `rgba(${ec},0)`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, fw, fh);
+    }
+  }
+  ctx.restore();
+}
+
+function rgbOf(hex: string) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+}

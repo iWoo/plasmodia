@@ -11,7 +11,7 @@
 
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
-import { MAP_PX_W, MAP_W, copiesInView, wrapX } from './grid';
+import { MAP_PX_H, MAP_PX_W, MAP_W, copiesInView, wrapX } from './grid';
 import { daylight, lightFromHeight, noonX } from './sun';
 import { defOf, working, type Building, type World } from './world';
 
@@ -94,9 +94,12 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
     const noon = noonX(w.dayPhase) * ts;
     const first = Math.floor((v.x - noon) / MAP_PX_W);
     const last = Math.floor((v.x + v.w - noon) / MAP_PX_W);
+    // (Only over the map's own rows: above and below it is empty space.)
+    const top = Math.max(0, r.toFrame(0, 0).y);
+    const bottom = Math.min(fh, r.toFrame(0, MAP_PX_H).y);
     for (let k = first; k <= last; k++) {
       const at = r.toFrame(noon + k * MAP_PX_W, 0);
-      d.drawImage(night, 0, 0, MAP_W, 1, at.x, 0, MAP_PX_W * ws, fh);
+      d.drawImage(night, 0, 0, MAP_W, 1, at.x, top, MAP_PX_W * ws, bottom - top);
     }
 
     // Bio-Generator lamps light up the tiles around them: holes in the night.

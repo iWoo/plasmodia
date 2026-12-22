@@ -402,7 +402,7 @@ export const CONFIG = {
        *   (share of the screen across).
        * - fadeOut: once the sun is on screen, it fades out over this many degrees.
        */
-      offScreen: { strength: 2, reach: 30, width: 300, fade: 0.33, travel: 0.25, fadeOut: 4 },
+      offScreen: { strength: 0.8, reach: 30, width: 300, fade: 0.33, travel: 0.25, fadeOut: 4 },
       /**
        * Glints in the lit frost (the water's sparkle animation, terrain.sparkle): each plays once
        * at a random spot, as bright as the frost there. How many start each second (at full

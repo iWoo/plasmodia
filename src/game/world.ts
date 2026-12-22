@@ -4,9 +4,10 @@ import {
   CHIP_TYPES, CONFIG, RESOURCES, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
   type Resource,
 } from './config';
-import { MAP_H, MAP_W, START_TILE, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
+import { coldAt, toPoleAt } from './cold';
+import { MAP_H, MAP_W, POLE_ROWS, START_TILE, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { START_PHASE, daylight, daylightColumns } from './sun';
-import { isObstacle, makeTerrain } from './terrain';
+import { isObstacle, makeTerrain, type PlanetTerrain } from './terrain';
 
 export interface Building {
   type: BuildingType;
@@ -73,6 +74,10 @@ export interface World {
   tiles: (Building | undefined)[];
   /** What the ground is on each tile: see TERRAIN in terrain.ts (same index as tiles). */
   terrain: Uint8Array;
+  /** The polar regions beyond the map's top and bottom (only seen on the globe): see PlanetTerrain in terrain.ts. */
+  poles: Uint8Array;
+  /** Makes this planet's cold its own (see cold.ts). */
+  coldSeed: number;
   /** 1 where a tile is covered in slime (same index as tiles). */
   slime: Uint8Array;
   /** How long each slime tile has been in sunlight, 0 -> 255 (it darkens; recovers at night). Not saved. */
@@ -113,18 +118,21 @@ export interface World {
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
 /**
- * A new colony. `terrain`: the surface, if it's already made (e.g. in the background by
+ * A new colony. `planet`: the surface, if it's already made (e.g. in the background by
  * jobs.ts); otherwise one is made now.
  */
-export function createWorld(terrain?: Uint8Array): World {
+export function createWorld(planet?: PlanetTerrain): World {
   const size = MAP_W * MAP_H;
+  const surface = planet ?? makeTerrain();
   const w: World = {
     time: 0,
     dayPhase: START_PHASE,
     resources: { ...CONFIG.startResources },
     buildings: [],
     tiles: new Array(size),
-    terrain: terrain ?? makeTerrain(),
+    terrain: surface.map,
+    poles: surface.poles,
+    coldSeed: surface.coldSeed,
     slime: new Uint8Array(size),
     slimeSun: new Uint8Array(size),
     vents: [],
@@ -144,6 +152,7 @@ export function createWorld(terrain?: Uint8Array): World {
   };
   place(w, CONFIG.startBuilding, START_TILE.tx, START_TILE.ty);
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
+  addColdSlime(w);
   return w;
 }
 
@@ -396,6 +405,22 @@ function updateSlime(w: World, dt: number) {
       destroy(w, b);
     }
   }
+}
+
+/**
+ * Slime tendrils reaching into the map from the cold poles (the same tendrils the globe
+ * shows over the polar regions, see cold.ts). They don't grow: only vents do.
+ */
+function addColdSlime(w: World) {
+  for (let ty = 0; ty < MAP_H; ty++)
+    for (let tx = 0; tx < MAP_W; tx++) {
+      const row = ty + POLE_ROWS;
+      if (toPoleAt(tx, row, w.coldSeed) < -0.1) continue;
+      const i = ty * MAP_W + tx;
+      if (w.tiles[i] || isObstacle(w.terrain[i])) continue;
+      if (distance(tx, ty, START_TILE.tx, START_TILE.ty) < CONFIG.terrain.clearRadius * 2) continue;
+      if (coldAt(tx, row, w.coldSeed).slime > 0.35) w.slime[i] = 1;
+    }
 }
 
 /** Puts a new vent on a random empty tile far enough from the Command Module. Gives up quietly if it can't find one. */

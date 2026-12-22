@@ -5,17 +5,17 @@
 
 import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
-import { makeTerrain } from './terrain';
+import { makeTerrain, type PlanetTerrain } from './terrain';
 import { artSizes, wholeMapPictures, type Pixels, type TerrainArt } from './terrainPixels';
 
 export type Job =
   | { kind: 'terrain' }
-  | { kind: 'wholeMap'; art: TerrainArt; terrain: Uint8Array }
+  | { kind: 'wholeMap'; art: TerrainArt; terrain: Uint8Array; poles: Uint8Array }
   | { kind: 'flowField'; cost: Uint8Array; targets: number[] };
 
 export type JobResult =
-  | { kind: 'terrain'; terrain: Uint8Array }
-  | { kind: 'wholeMap'; four: Pixels; two: Pixels; one: Pixels }
+  | { kind: 'terrain'; terrain: PlanetTerrain }
+  | { kind: 'wholeMap'; four: Pixels; two: Pixels; one: Pixels; globe: Pixels }
   | { kind: 'flowField'; dist: Float32Array };
 
 let worker: Worker | null | undefined;
@@ -48,7 +48,7 @@ function getWorker(): Worker | null {
 
 function runHere(job: Job): JobResult {
   if (job.kind === 'terrain') return { kind: 'terrain', terrain: makeTerrain() };
-  if (job.kind === 'wholeMap') return { kind: 'wholeMap', ...wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain) };
+  if (job.kind === 'wholeMap') return { kind: 'wholeMap', ...wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles) };
   return { kind: 'flowField', dist: computeFlowField(job.cost, job.targets) };
 }
 
@@ -64,14 +64,17 @@ function run(job: Job): Promise<JobResult> {
 }
 
 /** A new planet's terrain. */
-export async function newTerrain(): Promise<Uint8Array> {
+export async function newTerrain(): Promise<PlanetTerrain> {
   const r = await run({ kind: 'terrain' });
   return (r as Extract<JobResult, { kind: 'terrain' }>).terrain;
 }
 
-/** The zoomed-out pictures of the whole map (4, 2 and 1 pixels per tile). The terrain is copied, not handed over. */
-export async function wholeMapJob(art: TerrainArt, terrain: Uint8Array) {
-  const r = await run({ kind: 'wholeMap', art, terrain: terrain.slice() });
+/**
+ * The zoomed-out pictures of the whole map (4, 2 and 1 pixels per tile), and the whole
+ * planet's surface for the globe (1 pixel per tile, poles included). The terrain is copied.
+ */
+export async function wholeMapJob(art: TerrainArt, terrain: Uint8Array, poles: Uint8Array) {
+  const r = await run({ kind: 'wholeMap', art, terrain, poles });
   return r as Extract<JobResult, { kind: 'wholeMap' }>;
 }
 

@@ -10,6 +10,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
   - At night Bio-Generators light up one by one and light the tiles around them. Solar Panels show a small pulsing red light from dusk.
 - **Slime and sunlight:** slime spreads 4 times faster than before, but only in the dark. Sunlight stops it spreading and slowly darkens it; it recovers at night.
 - **The planet from space:** zoom all the way out to see the planet as a globe in front of a dim nebula and twinkling stars. Drag to turn it; tap a spot to zoom in there. Its poles are covered in slime tendrils, then ice.
+- **A whole planet:** the terrain carries on past the map into the polar regions, getting colder toward the poles: frost, slime tendrils, then ice caps. The cold reaches unevenly into the map in places, bringing icy patches and a few slime tendrils near its top and bottom edges. The highest mountain tops are snow-capped.
+- **Terrain art:** mountains, lakes, ice and the rest now use a few flat colours with pixel-art shading, to match the pixel look of the rest of the map.
 
 ## v23 (2026-12-21)
 

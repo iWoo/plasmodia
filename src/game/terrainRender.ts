@@ -49,7 +49,7 @@ interface Chunk {
 /** The art at every size (made again only if the art changes). */
 let art: { key: Frame[]; full: TerrainArt; sizes: ArtSizes } | null = null;
 /** Pictures of the current map (null until the background job sends them). */
-let map: { terrain: Uint8Array; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null; pixels1: Pixels | null } | null = null;
+let map: { terrain: Uint8Array; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null; planet: Pixels | null } | null = null;
 const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
 let frameNo = 0;
@@ -65,7 +65,7 @@ export interface TerrainDrawn {
 export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: PaintObjects): TerrainDrawn {
   const ts = CONFIG.map.tileSize;
   prepareArt(assets);
-  if (map?.terrain !== w.terrain) prepareMap(w.terrain);
+  if (map?.terrain !== w.terrain) prepareMap(w);
   const m = map!;
   frameNo++;
   markChanged(w);
@@ -120,13 +120,13 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
 }
 
 /**
- * The terrain at 1 pixel per tile (for the globe), once the background job has made it.
- * Asks for it if this map's pictures aren't being made yet.
+ * The whole planet's surface at 1 pixel per tile, polar regions included (GLOBE_H rows, for
+ * the globe), once the background job has made it. Asks for it if it isn't being made yet.
  */
-export function terrainPixels1(assets: Assets, w: World): Pixels | null {
+export function planetPixels(assets: Assets, w: World): Pixels | null {
   prepareArt(assets);
-  if (map?.terrain !== w.terrain) prepareMap(w.terrain);
-  return map!.pixels1;
+  if (map?.terrain !== w.terrain) prepareMap(w);
+  return map!.planet;
 }
 
 /** Goes through the tiles that changed since last time and marks their chunks to be made again. */
@@ -156,7 +156,10 @@ export function markChanged(w: World) {
 /** The whole-map picture, once for each copy of the map on screen (it wraps left-right). */
 function drawWhole(r: PixelRenderer, whole: Sprite) {
   const v = r.view;
-  for (const x of copiesInView(v.x, v.w)) r.drawSprite(whole, x, 0, 0, 0, 1, false, MAP_PX_W / whole.frames[0].w);
+  const ws = r.worldScale;
+  // Each copy 1 screen pixel wider, so where two copies meet (the map's wrap point) there's no faint gap.
+  const scale = (MAP_PX_W * ws + 1) / (ws * whole.frames[0].w);
+  for (const x of copiesInView(v.x, v.w)) r.drawSprite(whole, x, 0, 0, 0, 1, false, scale);
 }
 
 /** Drops the longest-unused chunks while over the memory budget (never ones on screen now). */
@@ -208,18 +211,19 @@ function prepareArt(assets: Assets) {
 const pixelsOf = (img: ImageData): Pixels => ({ data: img.data, w: img.width, h: img.height });
 
 /** A new map: asks the background worker for the whole-map pictures, and forgets the old chunks. */
-function prepareMap(terrain: Uint8Array) {
-  const m: NonNullable<typeof map> = { terrain, whole4: null, whole2: null, whole1: null, pixels1: null };
+function prepareMap(w: World) {
+  const terrain = w.terrain;
+  const m: NonNullable<typeof map> = { terrain, whole4: null, whole2: null, whole1: null, planet: null };
   map = m;
   chunks.clear();
   pixelsKept = 0;
-  void wholeMapJob(art!.full, terrain).then((pics) => {
+  void wholeMapJob(art!.full, terrain, w.poles).then((pics) => {
     // (Another map may have appeared while it was being made.)
     if (map !== m) return;
     m.whole4 = toCanvasSprite(pics.four).sprite;
     m.whole2 = toCanvasSprite(pics.two).sprite;
     m.whole1 = toCanvasSprite(pics.one).sprite;
-    m.pixels1 = pics.one;
+    m.planet = pics.globe;
   });
 }
 

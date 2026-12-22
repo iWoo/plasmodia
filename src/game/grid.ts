@@ -19,6 +19,14 @@ export const MAP_H = CONFIG.map.height;
 export const MAP_PX_W = MAP_W * CONFIG.map.tileSize;
 export const MAP_PX_H = MAP_H * CONFIG.map.tileSize;
 
+/**
+ * The whole planet, as seen on the globe: the map is a band round its middle, and beyond the
+ * top and bottom edges are the polar regions (looks only, nothing happens there). The planet
+ * is MAP_W tiles round, so pole to pole is half that: GLOBE_H rows, POLE_ROWS of them on each side.
+ */
+export const GLOBE_H = Math.round(MAP_W / 2);
+export const POLE_ROWS = Math.floor((GLOBE_H - MAP_H) / 2);
+
 /** The tile the Command Module starts on: the middle of the map. */
 export const START_TILE = { tx: MAP_W / 2, ty: MAP_H / 2 };
 

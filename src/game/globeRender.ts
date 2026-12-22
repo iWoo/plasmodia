@@ -3,8 +3,9 @@
 // twinkling stars.
 //
 // The map (800 x 128 tiles) wraps all the way round, so it is a band around the middle of
-// the globe (about 29 degrees north and south). Beyond it, toward the poles: frozen ground
-// with tendrils of slime (it likes the cold), then ice at the very top and bottom.
+// the globe (about 29 degrees north and south). Beyond it are the polar regions: the same
+// kind of terrain (made with the map, see PlanetTerrain in terrain.ts), getting colder toward
+// the poles: frost, tendrils of slime (it likes the cold), then ice at the very top and bottom.
 //
 // How it's drawn (no 3D library): the globe's surface is one flat picture, 1 pixel per tile
 // ("texture", with the poles added above and below the map). For each pixel of the round
@@ -16,23 +17,22 @@
 import type { Assets } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
-import { MAP_H, MAP_W, wrapX } from './grid';
+import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
+import { coldAt, fbm } from './cold';
 import { lightFromHeight, noonX } from './sun';
-import { terrainPixels1 } from './terrainRender';
+import { planetPixels } from './terrainRender';
 import { SLIME_SHADES, slimeShade, type World } from './world';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
 const TW = MAP_W;
-const TH = Math.round(MAP_W / 2);
+const TH = GLOBE_H;
 /** The first texture row of the map. */
-const BAND_TOP = Math.floor((TH - MAP_H) / 2);
+const BAND_TOP = POLE_ROWS;
 
 const SLIME = [154, 184, 50];
 
 /** The texture (one 32-bit colour per pixel) and what it was made from. */
-let tex: { data: Uint32Array; polar: Uint32Array; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number } | null = null;
-/** Rows beyond the map's top and bottom where its ground fades into the frozen polar ground. */
-const FADE_ROWS = 18;
+let tex: { data: Uint32Array; cold: Float32Array; seed: number; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number } | null = null;
 /** For each globe pixel, worked out in advance: which pixel of the picture, and how the light falls there. */
 let disc: {
   size: number;
@@ -229,32 +229,40 @@ function prepareDisc(size: number, tilt: number) {
 
 // ---------- The planet's surface picture ----------
 
-/** Brings the globe's picture up to date with the map (terrain and slime). */
+/** Brings the globe's picture up to date: the planet's surface, the cold toward the poles, and the slime on the map. */
 function updateTexture(assets: Assets, w: World) {
-  if (!tex) {
-    const polar = polarTexture();
-    tex = { data: polar.slice(), polar, version: -1, terrain: null, slime: null, stamp: 0 };
+  if (!tex || tex.seed !== w.coldSeed) tex = { data: new Uint32Array(TW * TH), cold: coldLayer(w.coldSeed), seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0 };
+  const planet = planetPixels(assets, w);
+  if (tex.version === w.version && tex.terrain === (planet ? w.terrain : null) && tex.slime === w.slime) return;
+  const t = tex.data;
+  // A new planet surface: the polar rows (they never change after this).
+  if (planet && tex.terrain !== w.terrain) {
+    for (let row = 0; row < TH; row++) {
+      if (row >= BAND_TOP && row < BAND_TOP + MAP_H) continue;
+      for (let col = 0; col < TW; col++) {
+        const i = row * TW + col;
+        t[i] = cooled(planet.data, i, tex.cold, i);
+      }
+    }
   }
-  const ground = terrainPixels1(assets, w);
-  if (tex.version === w.version && tex.terrain === (ground ? w.terrain : null) && tex.slime === w.slime) return;
-  if (ground && tex.terrain !== w.terrain) fadeEdges(tex.data, tex.polar, ground);
   tex.version = w.version;
-  tex.terrain = ground ? w.terrain : null;
+  tex.terrain = planet ? w.terrain : null;
   tex.slime = w.slime;
   tex.stamp++;
-  const t = tex.data;
+  // The map's rows: its surface, with the slime as it is now.
   const darkness = CONFIG.slime.sunDarkness;
   for (let ty = 0; ty < MAP_H; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const i = ty * MAP_W + tx;
+      const ti = (ty + BAND_TOP) * TW + tx;
       let r = 40;
       let g = 36;
       let b = 44;
-      if (ground) {
-        const o = i * 4;
-        r = ground.data[o];
-        g = ground.data[o + 1];
-        b = ground.data[o + 2];
+      if (planet) {
+        const o = ti * 4;
+        r = planet.data[o];
+        g = planet.data[o + 1];
+        b = planet.data[o + 2];
       }
       if (w.slime[i]) {
         const k = 1 - (darkness * slimeShade(w.slimeSun[i])) / (SLIME_SHADES - 1);
@@ -262,71 +270,49 @@ function updateTexture(assets: Assets, w: World) {
         g = SLIME[1] * k;
         b = SLIME[2] * k;
       }
-      t[(ty + BAND_TOP) * TW + tx] = (255 << 24) | (b << 16) | (g << 8) | r;
+      t[ti] = (255 << 24) | (b << 16) | (g << 8) | r;
     }
 }
 
 /**
- * Blends the map's top and bottom rows into the polar ground, so there's no hard line where
- * the map ends: a few rows past each edge start as the map's own colours (softened) and fade.
+ * How cold each spot of the polar regions looks, worked out once (it doesn't depend on the
+ * map): frost (pales the ground, growing toward the poles), slime tendrils (the slime likes
+ * the cold), and the ice caps at the very top and bottom. Three numbers per spot, 0 to 1.
  */
-function fadeEdges(t: Uint32Array, polar: Uint32Array, ground: { data: Uint8ClampedArray }) {
-  const edgeColour = (ty: number, tx: number, ch: number) => {
-    // A little average along the row, so the fade isn't stripy.
-    let sum = 0;
-    for (let dx = -3; dx <= 3; dx++) sum += ground.data[(ty * MAP_W + wrapX(tx + dx)) * 4 + ch];
-    return sum / 7;
-  };
-  for (let k = 0; k < FADE_ROWS; k++) {
-    const keep = (1 - (k + 1) / (FADE_ROWS + 1)) ** 1.5;
-    for (const [row, edgeRow] of [[BAND_TOP - 1 - k, 0], [BAND_TOP + MAP_H + k, MAP_H - 1]]) {
-      for (let tx = 0; tx < TW; tx++) {
-        const p = polar[row * TW + tx];
-        const pr = p & 255;
-        const pg = (p >> 8) & 255;
-        const pb = (p >> 16) & 255;
-        const r = pr + (edgeColour(edgeRow, tx, 0) - pr) * keep;
-        const g = pg + (edgeColour(edgeRow, tx, 1) - pg) * keep;
-        const b = pb + (edgeColour(edgeRow, tx, 2) - pb) * keep;
-        t[row * TW + tx] = (255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r);
-      }
-    }
-  }
-}
-
-/** The texture with the poles filled in (made once): frozen ground, slime tendrils, then ice. The map's rows are filled in later. */
-function polarTexture(): Uint32Array {
-  const t = new Uint32Array(TW * TH);
-  const bandDeg = (MAP_H / TH) * 90;
+function coldLayer(seed: number): Float32Array {
+  const cold = new Float32Array(TW * TH * 3);
   for (let row = 0; row < TH; row++) {
     if (row >= BAND_TOP && row < BAND_TOP + MAP_H) continue;
-    const lat = Math.abs(90 - ((row + 0.5) / TH) * 180);
-    // 0 at the map's edge, 1 at the pole.
-    const toPole = (lat - bandDeg) / (90 - bandDeg);
     for (let col = 0; col < TW; col++) {
-      const ground = fbm(col / 14, row / 14, TW / 14, 3);
-      // Tendrils: thin lines where a smooth noise crosses its middle; more of them nearer the cold.
-      const vein = 1 - Math.abs(2 * fbm(col / 22 + 40, row / 22, TW / 22, 4) - 1);
-      const vein2 = 1 - Math.abs(2 * fbm(col / 9 + 90, row / 9, TW / 9, 3) - 1);
-      const more = smooth(0.04, 0.45, toPole);
-      const slime = more * Math.max(smooth(0.965 - more * 0.17, 0.99 - more * 0.12, vein), 0.6 * smooth(0.975 - more * 0.12, 0.995, vein2));
-      // Ice at the very top and bottom, with a ragged edge.
-      const ice = smooth(0.62, 0.8, toPole + (fbm(col / 18 + 7, row / 18, TW / 18, 3) - 0.5) * 0.25);
-      // Frozen ground: as dark as the map's ground, a little cooler.
-      let r = 36 + ground * 22;
-      let g = 30 + ground * 18;
-      let b = 40 + ground * 22;
-      r += (SLIME[0] * 0.75 - r) * slime;
-      g += (SLIME[1] * 0.75 - g) * slime;
-      b += (SLIME[2] * 0.75 - b) * slime;
-      const iceShade = 0.85 + ground * 0.15;
-      r += (190 * iceShade - r) * ice;
-      g += (208 * iceShade - g) * ice;
-      b += (228 * iceShade - b) * ice;
-      t[row * TW + col] = (255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r);
+      const c = coldAt(col, row, seed);
+      const i = (row * TW + col) * 3;
+      cold[i] = c.frost;
+      cold[i + 1] = c.slime;
+      cold[i + 2] = c.ice;
     }
   }
-  return t;
+  return cold;
+}
+
+/** One polar spot: the planet's own surface there, frosted, with slime tendrils and ice on top. */
+function cooled(surface: Uint8ClampedArray, i: number, cold: Float32Array, c: number): number {
+  let r = surface[i * 4];
+  let g = surface[i * 4 + 1];
+  let b = surface[i * 4 + 2];
+  const frost = cold[c * 3];
+  const slime = cold[c * 3 + 1];
+  const ice = cold[c * 3 + 2];
+  r += (122 - r) * frost;
+  g += (130 - g) * frost;
+  b += (146 - b) * frost;
+  r += (SLIME[0] * 0.75 - r) * slime;
+  g += (SLIME[1] * 0.75 - g) * slime;
+  b += (SLIME[2] * 0.75 - b) * slime;
+  const shade = 0.88 + ((i * 2654435761) >>> 28) / 128;
+  r += (190 * shade - r) * ice;
+  g += (208 * shade - g) * ice;
+  b += (228 * shade - b) * ice;
+  return (255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r);
 }
 
 // ---------- Space ----------
@@ -392,48 +378,6 @@ function makeSpace(fw: number, fh: number, key: string) {
     stars[i * 6 + 5] = rand() * 6.28;
   }
   return { w: fw, h: fh, nebula, stars, key };
-}
-
-// ---------- Noise ----------
-
-/** Smooth random values, 0 to 1, in layers of finer detail. `period`: repeats every this many across (0 = never), so it joins up round the globe. */
-function fbm(x: number, y: number, period: number, layers: number) {
-  let sum = 0;
-  let amp = 0.5;
-  let total = 0;
-  let f = 1;
-  for (let i = 0; i < layers; i++) {
-    sum += noise(x * f, y * f, period * f) * amp;
-    total += amp;
-    amp *= 0.5;
-    f *= 2;
-  }
-  return sum / total;
-}
-
-function noise(x: number, y: number, period: number) {
-  const x0 = Math.floor(x);
-  const y0 = Math.floor(y);
-  const fx = x - x0;
-  const fy = y - y0;
-  const sx = fx * fx * (3 - 2 * fx);
-  const sy = fy * fy * (3 - 2 * fy);
-  const p = Math.round(period);
-  const h = (ix: number, iy: number) => hash01(p > 0 ? ((ix % p) + p) % p : ix, iy);
-  const a = h(x0, y0) + (h(x0 + 1, y0) - h(x0, y0)) * sx;
-  const b = h(x0, y0 + 1) + (h(x0 + 1, y0 + 1) - h(x0, y0 + 1)) * sx;
-  return a + (b - a) * sy;
-}
-
-function hash01(x: number, y: number) {
-  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function smooth(a: number, b: number, v: number) {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 function rgbOf(hex: string): [number, number, number] {

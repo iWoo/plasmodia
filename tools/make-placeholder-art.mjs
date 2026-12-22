@@ -1,4 +1,5 @@
 // Generates simple placeholder PNGs in public/assets/. Never overwrites unless run with --force.
+// --only <start>: only files whose path starts with this (e.g. --only terrain/ --force remakes just the terrain).
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const OUT_DIR = fileURLToPath(new URL('../public/assets/', import.meta.url));
 const FORCE = process.argv.includes('--force');
+const ONLY = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
 
 // ---------- Tiny PNG writer ----------
 const CRC_TABLE = new Uint32Array(256).map((_, n) => {
@@ -82,6 +84,7 @@ const CLEAR = [0, 0, 0, 0];
 
 function save(file, img) {
   const path = join(OUT_DIR, file);
+  if (ONLY && !file.startsWith(ONLY)) return;
   if (existsSync(path) && !FORCE) return console.log(`kept    ${file}`);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, encodePng(img));
@@ -306,7 +309,53 @@ function wobbler(seed, amount) {
   return (a) => (f(a, 3) - 0.5) * 2 * amount * Math.sin((Math.PI * (((a % 16) + 16) % 16)) / 16);
 }
 
-function terrainSheet(file, { inset, wobble = 0, seed, color }) {
+/**
+ * Pixel-art look: the image's colours cut down to a few (`count`), with a small checkerboard
+ * pattern (ordered dithering) where it shades from one to the next, instead of smooth gradients.
+ */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function limitPalette(img, count, spread = 16) {
+  const px = [];
+  for (let i = 0; i < img.data.length; i += 4) if (img.data[i + 3]) px.push(i);
+  if (!px.length) return;
+  const col = (i) => [img.data[i], img.data[i + 1], img.data[i + 2]];
+  const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  // The main colours: start spread from dark to light, then settle on the middles of their groups (k-means).
+  const sorted = [...px].sort((a, b) => lum(col(a)) - lum(col(b)));
+  let pal = Array.from({ length: count }, (_, k) => col(sorted[Math.floor(((k + 0.5) / count) * (sorted.length - 1))]));
+  const nearest = (c) => {
+    let best = 0;
+    let bd = Infinity;
+    pal.forEach((p, k) => {
+      const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+      if (d < bd) [bd, best] = [d, k];
+    });
+    return best;
+  };
+  for (let round = 0; round < 12; round++) {
+    const sum = pal.map(() => [0, 0, 0, 0]);
+    for (const i of px) {
+      const c = col(i);
+      const k = nearest(c);
+      sum[k][0] += c[0];
+      sum[k][1] += c[1];
+      sum[k][2] += c[2];
+      sum[k][3]++;
+    }
+    pal = pal.map((p, k) => (sum[k][3] ? sum[k].slice(0, 3).map((v) => Math.round(v / sum[k][3])) : p));
+  }
+  for (const i of px) {
+    const x = (i / 4) % img.w;
+    const y = Math.floor(i / 4 / img.w);
+    const d = (BAYER[(y % 4) * 4 + (x % 4)] / 16 - 0.5) * spread;
+    const k = nearest(col(i).map((v) => v + d));
+    img.data[i] = pal[k][0];
+    img.data[i + 1] = pal[k][1];
+    img.data[i + 2] = pal[k][2];
+  }
+}
+
+function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6 }) {
   const img = new Img(T * 4, T * 3);
   const wob = wobbler(seed, wobble);
   for (const piece of PIECES) {
@@ -317,6 +366,7 @@ function terrainSheet(file, { inset, wobble = 0, seed, color }) {
         if (c) paint(img, piece.col * T + x, piece.row * T + y, c);
       }
   }
+  limitPalette(img, colors);
   save(file, img);
 }
 
@@ -406,6 +456,44 @@ function terrainSheet(file, { inset, wobble = 0, seed, color }) {
       if (p.d <= 0) return null;
       if (p.d < 2.5 && (p.x + p.y) % 2) return null;
       return fine(p.x, p.y) > 0.55 ? C('#45332f') : C('#3c2d2c');
+    },
+  });
+}
+
+// Ice: frozen patches (near the cold poles). Pale blue-grey, with fine cracks and a frosty rim.
+{
+  const sheen = fbm(101, [16, 8, 4]);
+  const cracks = fbm(111, [8, 4]);
+  terrainSheet('terrain/ice.png', {
+    colors: 5,
+    inset: 3,
+    wobble: 2,
+    seed: 13,
+    color: (p) => {
+      if (p.d <= 0) return null;
+      if (p.d < 2 && (p.x * 3 + p.y) % 3 === 0) return null; // frosty, broken rim
+      let c = mix(C('#5d6878'), C('#8494a6'), sheen(p.x, p.y));
+      if (Math.abs(cracks(p.x, p.y) - 0.5) < 0.03) c = mix(c, C('#3a4250'), 0.7);
+      if (p.dist(-1.5, -1.5) < 0.5) c = mix(c, C('#2e3440'), 0.5); // shade along the top-left rim
+      return c;
+    },
+  });
+}
+
+// Snow: caps on the highest mountain tops. Drawn on top of the mountain art, so its edges are soft and broken.
+{
+  const drift = fbm(121, [16, 8, 4]);
+  terrainSheet('terrain/snow.png', {
+    colors: 4,
+    inset: 6,
+    wobble: 3,
+    seed: 15,
+    color: (p) => {
+      if (p.d <= 0) return null;
+      if (p.d < 2.5 && drift(p.x * 2, p.y * 2) < 0.5) return null; // patchy edge, rock showing through
+      // Lit on the top-left faces, bluish in the shade.
+      const lit = drift(p.x - 1, p.y - 1) - drift(p.x + 1, p.y + 1);
+      return lit > 0 ? mix(C('#b8c0cc'), C('#d8dce4'), lit * 4) : mix(C('#b8c0cc'), C('#7a8496'), -lit * 4);
     },
   });
 }

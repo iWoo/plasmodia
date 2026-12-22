@@ -18,6 +18,12 @@
     "terrain.mountain": {
       "file": "terrain/mountain.png"
     },
+    "terrain.ice": {
+      "file": "terrain/ice.png"
+    },
+    "terrain.snow": {
+      "file": "terrain/snow.png"
+    },
     "building.command": {
       "file": "buildings/command-module.png"
     },

@@ -9,16 +9,23 @@
 // Every map tile is drawn as four quarters. Each quarter picks its piece from the
 // neighbours on its side, so any shape of mass gets proper edges and corners.
 
-import { MAP_H, MAP_W, wrapX } from './grid';
-import { TERRAIN } from './terrain';
+import { GLOBE_H, MAP_H, MAP_W, wrapX } from './grid';
+import { TERRAIN, planetRows } from './terrain';
 
-/** The joined-up kinds, in the order they're drawn (later ones on top), with the kinds each joins up with. */
-export const LAYERS: { kind: number; sprite: string; joins: number[] }[] = [
-  { kind: TERRAIN.dust, sprite: 'terrain.dust', joins: [TERRAIN.dust] },
+/**
+ * The joined-up kinds, in the order they're drawn (later ones on top): `on` = the tiles each
+ * is drawn on, `joins` = the kinds it joins up with.
+ */
+export const LAYERS: { on: number[]; sprite: string; joins: number[] }[] = [
+  { on: [TERRAIN.dust], sprite: 'terrain.dust', joins: [TERRAIN.dust] },
+  // Icy ground (where the polar cold reaches).
+  { on: [TERRAIN.ice], sprite: 'terrain.ice', joins: [TERRAIN.ice] },
   // Riverbeds run into lakes (the lake is drawn over the end).
-  { kind: TERRAIN.riverbed, sprite: 'terrain.riverbed', joins: [TERRAIN.riverbed, TERRAIN.lake] },
-  { kind: TERRAIN.lake, sprite: 'terrain.lake', joins: [TERRAIN.lake] },
-  { kind: TERRAIN.mountain, sprite: 'terrain.mountain', joins: [TERRAIN.mountain] },
+  { on: [TERRAIN.riverbed], sprite: 'terrain.riverbed', joins: [TERRAIN.riverbed, TERRAIN.lake] },
+  { on: [TERRAIN.lake], sprite: 'terrain.lake', joins: [TERRAIN.lake] },
+  // Snowy peaks are mountains too: the rock goes under them, and the snow on top.
+  { on: [TERRAIN.mountain, TERRAIN.snow], sprite: 'terrain.mountain', joins: [TERRAIN.mountain, TERRAIN.snow] },
+  { on: [TERRAIN.snow], sprite: 'terrain.snow', joins: [TERRAIN.snow] },
 ];
 
 /** Pixels (red, green, blue, alpha), w x h. */
@@ -92,23 +99,28 @@ export function halve(src: Pixels): Pixels {
   return { data: out, w, h };
 }
 
-/** The pictures of the whole map used when zoomed out: 4, 2 and 1 pixels per tile. */
-export function wholeMapPictures(art: ArtSizes, terrain: Uint8Array) {
+/**
+ * The pictures of the whole map used when zoomed out (4, 2 and 1 pixels per tile), and the
+ * whole planet's surface for the globe (1 pixel per tile, polar regions included, GLOBE_H rows).
+ */
+export function wholeMapPictures(art: ArtSizes, terrain: Uint8Array, poles: Uint8Array) {
   const four = compose(art, terrain, 4, 0, 0, MAP_W, MAP_H);
   const two = compose(art, terrain, 2, 0, 0, MAP_W, MAP_H);
   // 1 pixel per tile: quarters can't be half a pixel, so it's the 2-pixel picture halved.
-  return { four, two, one: halve(two) };
+  const planet = planetRows(terrain, poles);
+  const globe = halve(compose(art, planet, 2, 0, 0, MAP_W, GLOBE_H, GLOBE_H));
+  return { four, two, one: halve(two), globe };
 }
 
-/** A picture of `tw` x `th` tiles from (tx0, ty0), at `p` pixels per tile. */
-export function compose(art: ArtSizes, terrain: Uint8Array, p: number, tx0: number, ty0: number, tw: number, th: number): Pixels {
+/** A picture of `tw` x `th` tiles from (tx0, ty0), at `p` pixels per tile. `rows`: how many rows `terrain` has (the map's, or the whole planet's). */
+export function compose(art: ArtSizes, terrain: Uint8Array, p: number, tx0: number, ty0: number, tw: number, th: number, rows = MAP_H): Pixels {
   const half = p / 2;
   const tx1 = Math.min(MAP_W, tx0 + tw);
-  const ty1 = Math.min(MAP_H, ty0 + th);
+  const ty1 = Math.min(rows, ty0 + th);
   const out: Pixels = { data: new Uint8ClampedArray(tw * p * th * p * 4), w: tw * p, h: th * p };
   const kindAt = (x: number, y: number) =>
     // Left-right the map wraps. Above and below it counts as more of the same, so masses run off the edge instead of stopping short.
-    y < 0 || y >= MAP_H ? -1 : terrain[y * MAP_W + wrapX(x)];
+    y < 0 || y >= rows ? -1 : terrain[y * MAP_W + wrapX(x)];
 
   // Plain ground everywhere first: one of its variations per tile, picked at random (but always the same for a tile).
   const ground = art.ground.get(p)!;
@@ -124,7 +136,7 @@ export function compose(art: ArtSizes, terrain: Uint8Array, p: number, tx0: numb
     };
     for (let ty = ty0; ty < ty1; ty++)
       for (let tx = tx0; tx < tx1; tx++) {
-        if (terrain[ty * MAP_W + tx] !== layer.kind) continue;
+        if (!layer.on.includes(terrain[ty * MAP_W + tx])) continue;
         // A tile surrounded on all 8 sides uses one of the middle tiles whole, for variety.
         let full = true;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) full &&= joined(tx + dx, ty + dy);

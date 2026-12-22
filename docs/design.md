@@ -32,7 +32,9 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - Night: covered 80% in dark purple. Bio-Generators light up one by one as it gets dark, lighting the tiles around them (`lights.bio.glowTiles`, 1 for now; the tech tree will raise it). Solar Panels show a pulsing red light from dusk.
   - Solar Panels (`needsSun`) make output in proportion to daylight: nothing at night.
   - Slime spreads only into dark tiles. Sunlit slime slowly darkens (in a few shades) and recovers at night.
-- **Globe** (furthest zoom, `globeRender.ts`): the planet seen from space, lit by the same sun, in front of a dim nebula and twinkling stars. Drag turns it, a click zooms in there. The map is a band round the middle (about ±29°). Beyond it, toward the poles: frozen ground with slime tendrils (the slime likes the cold), then ice. The poles are only looks for now.
+- **Globe** (furthest zoom, `globeRender.ts`): the planet seen from space, lit by the same sun, in front of a dim nebula and twinkling stars. Drag turns it, a click zooms in there. The map is a band round the middle (about ±29°).
+  - **Polar regions** (only looks for now): made with the map from the same random fields (`PlanetTerrain` in terrain.ts, saved with the map), so the terrain carries on past its edges. Toward the poles it gets colder (`cold.ts`): frost, slime tendrils (the slime likes the cold), then ice caps. The cold line wobbles, differently north and south, and reaches a little into the map in places: **ice** terrain patches (can be built on) and starting slime tendrils near the map's top and bottom edges (they don't grow).
+  - **Snow** caps the highest mountain tops (rare; counts as mountain).
 - **Slime mould (hazard):**
   - Vents appear at random, never near the start, and more appear over time. Each vent's patch spreads slowly, one tile at a time (every 5 s), only in the dark.
   - Nothing can be built on slime.

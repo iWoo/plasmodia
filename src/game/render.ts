@@ -6,7 +6,7 @@ import { CONFIG, type BuildingType } from './config';
 import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex } from './grid';
 import { drawGlobe } from './globeRender';
 import { drawNight } from './nightRender';
-import { CHUNK, OVERHANG, drawTerrain, markChanged, terrainPixels1 } from './terrainRender';
+import { CHUNK, OVERHANG, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { SLIME_SHADES, defOf, slimeShade, type Building, type World } from './world';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
@@ -59,7 +59,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     markChanged(w);
     drawGlobe(r, assets, w, globe.camX);
     r.end();
-    return { unfinished: !terrainPixels1(assets, w) };
+    return { unfinished: !planetPixels(assets, w) };
   }
   // Close up, the terrain pictures already have the buildings and slime painted in
   // (terrainRender.ts); only things that move or count down are drawn here each frame.

@@ -19,6 +19,7 @@ import {
 import { loadRuns, recordRun, type RunRecord } from './runlog';
 import { fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
+import type { PlanetTerrain } from './terrain';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt } from './globeRender';
 import { nightSignature } from './nightRender';
 
@@ -196,7 +197,7 @@ export class Game {
     return new Game(canvas, assets, sounds, onHud, loaded, terrain);
   }
 
-  private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void, loaded: Loaded, terrain: Uint8Array | null) {
+  private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void, loaded: Loaded, terrain: PlanetTerrain | null) {
     this.canvas = canvas;
     this.assets = assets;
     this.sounds = sounds;
@@ -278,7 +279,7 @@ export class Game {
   // ---------- Saving ----------
 
   /** The saved game if there is one (or the newest working backup), otherwise a new one. */
-  private loadOnStart(loaded: Loaded, terrain: Uint8Array | null): World {
+  private loadOnStart(loaded: Loaded, terrain: PlanetTerrain | null): World {
     if (!loaded) return createWorld(terrain ?? undefined);
     if (loaded.view) this.setView(loaded.view);
     this.lastSavedAt = loaded.savedAt;

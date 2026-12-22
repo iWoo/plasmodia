@@ -9,8 +9,8 @@ import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, type BuildingType, type ChipKind } from './config';
 import { createWorld, defOf, rebuildCaches, type Building, type Chip, type World } from './world';
-import { TERRAIN, isObstacle, makeTerrain } from './terrain';
-import { MAP_H, MAP_W, START_TILE, tileIndex } from './grid';
+import { TERRAIN, isObstacle, makeTerrain, mirroredPoles } from './terrain';
+import { MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
 
 /** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
 const SAVE_VERSION = 1;
@@ -44,6 +44,10 @@ interface SaveData {
     slime: string;
     /** The surface (TERRAIN numbers), one byte per tile, as base64 text. Older saves don't have it. */
     terrain?: string;
+    /** The polar regions beyond the map (older saves: made from the map's edges). */
+    poles?: string;
+    /** This planet's cold pattern (older saves: 0). */
+    coldSeed?: number;
     /** The map's size in tiles when saved. Older saves didn't have it: their map was 255 x 255. */
     mapWidth?: number;
     mapHeight?: number;
@@ -105,6 +109,8 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       buildings: w.buildings.map((b) => ({ ...b })),
       slime: packBits(w.slime),
       terrain: packBytes(w.terrain),
+      poles: packBytes(w.poles),
+      coldSeed: w.coldSeed,
       mapWidth: MAP_W,
       mapHeight: MAP_H,
       vents: w.vents,
@@ -201,7 +207,7 @@ export function fromSaveText(text: string): Loaded | null {
     // Start from a fresh world for anything the save doesn't have (e.g. things added to the game since),
     // but without the fresh world's random vents and starting building.
     // (An empty surface for now: it's filled in below, from the save or made new.)
-    const w = createWorld(new Uint8Array(count));
+    const w = createWorld({ map: new Uint8Array(count), poles: new Uint8Array(MAP_W * POLE_ROWS * 2), coldSeed: 0 });
     w.buildings = [];
     w.tiles = new Array(count);
     w.vents = [];
@@ -249,9 +255,16 @@ export function fromSaveText(text: string): Loaded | null {
     // wherever the colony or the slime already is.
     // A save from a map of another size also gets the new surface (the old one doesn't fit, or join up across the seam).
     const terrain = sameMap && typeof s.terrain === 'string' ? unpackBytes(s.terrain, count) : null;
-    if (terrain) w.terrain = terrain;
-    else {
-      w.terrain = makeTerrain();
+    if (terrain) {
+      w.terrain = terrain;
+      const poles = typeof s.poles === 'string' ? unpackBytes(s.poles, MAP_W * POLE_ROWS * 2) : null;
+      w.poles = poles ?? mirroredPoles(terrain);
+      w.coldSeed = num(s.coldSeed, 0);
+    } else {
+      const planet = makeTerrain();
+      w.terrain = planet.map;
+      w.poles = planet.poles;
+      w.coldSeed = planet.coldSeed;
       for (let i = 0; i < count; i++)
         if (isObstacle(w.terrain[i]) && (w.tiles[i] || w.slime[i])) w.terrain[i] = TERRAIN.ground;
     }

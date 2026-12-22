@@ -99,7 +99,7 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
     const bottom = Math.min(fh, r.toFrame(0, MAP_PX_H).y);
     for (let k = first; k <= last; k++) {
       const at = r.toFrame(noon + k * MAP_PX_W, 0);
-      d.drawImage(night, 0, 0, MAP_W, 1, at.x, top, MAP_PX_W * ws, bottom - top);
+      d.drawImage(night, 1, 0, MAP_W, 1, at.x, top, MAP_PX_W * ws, bottom - top);
     }
 
     // Bio-Generator lamps light up the tiles around them: holes in the night.
@@ -158,21 +158,24 @@ export function lampTiles(): number {
   return CONFIG.lights.bio.glowTiles;
 }
 
-/** The night strip, one pixel per map column, starting at noon. */
+/** The night strip, one pixel per map column, starting at noon (pixel 1 = noon's column). */
 function nightStrip(): HTMLCanvasElement {
   const d = CONFIG.day;
   const key = `${d.duskTiles}|${d.nightStrength}|${d.nightColor}`;
   if (strip?.key === key) return strip.canvas;
   const canvas = strip?.canvas ?? document.createElement('canvas');
-  canvas.width = MAP_W;
+  // (One extra column at each end, copied from the other end: when it's stretched and
+  // smoothed, the copies side by side then meet without a seam.)
+  canvas.width = MAP_W + 2;
   canvas.height = 1;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = d.nightColor;
-  ctx.fillRect(0, 0, MAP_W, 1);
-  const img = ctx.getImageData(0, 0, MAP_W, 1);
-  for (let x = 0; x < MAP_W; x++) {
+  ctx.fillRect(0, 0, MAP_W + 2, 1);
+  const img = ctx.getImageData(0, 0, MAP_W + 2, 1);
+  for (let px = 0; px < MAP_W + 2; px++) {
+    const x = wrapX(px - 1);
     const light = lightFromHeight(Math.cos((2 * Math.PI * (x + 0.5)) / MAP_W));
-    img.data[x * 4 + 3] = Math.round(255 * d.nightStrength * (1 - light));
+    img.data[px * 4 + 3] = Math.round(255 * d.nightStrength * (1 - light));
   }
   ctx.putImageData(img, 0, 0);
   strip = { canvas, key };

@@ -269,10 +269,11 @@ export const CONFIG = {
      * a black globe for blackSeconds; chunky stand-in pixels (size: how many round the planet)
      * paint in over paintSeconds, row by row: the equator first (going round from the far side),
      * then the rows above and below it, out to the poles. Once the detailed picture is ready, they
-     * clear away in the same order over clearSeconds. glitch: how strong the glitch is while it paints and clears
+     * clear away in the same order over clearSeconds. As each row finishes painting in, it pulses
+     * brighter for a moment: pulse (how much brighter: 0.6 = 60%) over pulseSeconds. glitch: how strong the glitch is while it paints and clears
      * (0 to 1; the zoom's glitch is 1).
      */
-    reveal: { size: 256, blackSeconds: 0.3, paintSeconds: 3, clearSeconds: 3, glitch: 0.15 },
+    reveal: { size: 256, blackSeconds: 0.3, paintSeconds: 6, clearSeconds: 6, pulse: 0.6, pulseSeconds: 0.15, glitch: 0.15 },
   },
 
   /**

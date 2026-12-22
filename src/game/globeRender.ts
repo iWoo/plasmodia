@@ -431,7 +431,7 @@ interface Reveal {
   glitch: number;
 }
 /** The reveal playing: when it started, when the detailed picture was ready, the stand-in picture (SW x SH) and each stand-in pixel's place in the order (0 first ... 1 last). */
-let reveal: { start: number; readyAt: number | null; sw: number; sh: number; proxy: Uint32Array; order: Float32Array; colS: Int32Array; rowS: Int32Array } | null = null;
+let reveal: { start: number; readyAt: number | null; sw: number; sh: number; proxy: Uint32Array; order: Float32Array; rowDone: Float32Array; colS: Int32Array; rowS: Int32Array } | null = null;
 /** Whether it's been decided if the reveal plays (it plays at most once). */
 let revealDecided = false;
 /** When the game drew its first frame. */
@@ -455,7 +455,7 @@ function revealNow(w: World, view: number): Reveal | null {
   if (ready && reveal.readyAt === null) reveal.readyAt = now;
   const rc = CONFIG.globe.reveal;
   const t = (now - reveal.start) / 1000;
-  const step = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 200) / 200;
+  const step = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 2000) / 2000;
   const paint = step((t - rc.blackSeconds) / Math.max(0.01, rc.paintSeconds));
   const clearFrom = Math.max(rc.blackSeconds + rc.paintSeconds, reveal.readyAt === null ? Infinity : (reveal.readyAt - reveal.start) / 1000);
   const clear = step((t - clearFrom) / Math.max(0.01, rc.clearSeconds));
@@ -473,8 +473,17 @@ function revealColour(rv: Reveal, row: number, col: number, full: number): numbe
   const r = reveal!;
   const i = r.rowS[row] + r.colS[col];
   if (rv.clear > r.order[i]) return full;
-  if (rv.paint > r.order[i]) return r.proxy[i];
-  return 255 << 24;
+  if (rv.paint <= r.order[i]) return 255 << 24;
+  const colour = r.proxy[i];
+  // A brief brighter pulse as its row finishes painting in.
+  const rc = CONFIG.globe.reveal;
+  const since = (rv.paint - r.rowDone[i]) * rc.paintSeconds;
+  if (since < 0 || since >= rc.pulseSeconds || rv.clear > 0) return colour;
+  const k = 1 + rc.pulse * (1 - since / rc.pulseSeconds);
+  const red = Math.min(255, (colour & 255) * k);
+  const green = Math.min(255, ((colour >> 8) & 255) * k);
+  const blue = Math.min(255, ((colour >> 16) & 255) * k);
+  return (255 << 24) | (blue << 16) | (green << 8) | red;
 }
 
 /**
@@ -537,6 +546,8 @@ function standIn(w: World, view: number) {
   // The order: the equator's row first, then the rows above and below it together, out to
   // the poles. Each row goes round from the far side's middle (opposite the view).
   const order = new Float32Array(sw * sh);
+  // When each pixel's row (with its partner on the other side of the equator) is finished.
+  const rowDone = new Float32Array(sw * sh);
   const steps = Math.ceil(sh / 2);
   const back = Math.floor((((view + TW / 2) % TW) + TW) % TW * (sw / TW));
   for (let s = 0; s < sw * sh; s++) {
@@ -550,8 +561,9 @@ function standIn(w: World, view: number) {
     const ring = Math.floor(Math.abs(row + 0.5 - sh / 2));
     const along = (((col - back) % sw) + sw) % sw;
     order[s] = (ring + along / sw) / steps;
+    rowDone[s] = (ring + 1) / steps;
   }
-  return { sw, sh, proxy, order, colS, rowS };
+  return { sw, sh, proxy, order, rowDone, colS, rowS };
 }
 
 // ---------- The planet's surface picture ----------

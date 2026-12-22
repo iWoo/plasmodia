@@ -19,7 +19,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - Art must be easy to swap: image files and the manifest, no shapes hard-coded in game logic, collision sizes separate from image sizes.
 - `npm run dev` -> http://localhost:5173. Keep polling in `vite.config.ts` (Windows folder shared into Docker).
 - Never run the game to test it (screenshot tool, rule simulations) unless the user says yes. When a test would help, suggest it and ask.
-  The tool, when allowed: `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` for an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`).
+  The tool, when allowed: `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` for an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`). `--profile <dir>` keeps the save between runs (end with `reload`).
 - Before finishing: `npm run build`. Commit when it works. Push or publish only when asked.
 - Publishing (only when asked): first turn CHANGELOG.md's "Unreleased" into `## vN (date)`: succinct but complete, for players. N = `git rev-list --count HEAD` after committing it. The deploy workflow then makes the GitHub release and the Discord post (secret DISCORD_WEBHOOK_URL). Custom notices instead: `docs/announcements/*.md` (≤2000 chars), deploy with `-f discord=false`, then run `discord-post.yml` per file.
 - The dev container's firewall only allows npm, GitHub and Claude.

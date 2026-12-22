@@ -160,7 +160,7 @@ export function compose(art: ArtSizes, terrain: Uint8Array, p: number, tx0: numb
             else if (side && !upDown) [col, row] = [1, sy < 0 ? 0 : 2]; // top or bottom edge
             else if (!side && upDown) [col, row] = [sx < 0 ? 0 : 2, 1]; // left or right edge
             else if (!corner) [col, row] = [3, 0]; // inner corner
-            else if (full) [col, row] = [[1, 3, 3][hash(tx, ty) % 3], [1, 1, 2][hash(tx, ty) % 3]]; // a middle tile
+            else if (full) [col, row] = [[3, 3, 1, 1, 1, 1][hash(tx, ty) % 6], [1, 2, 1, 1, 1, 1][hash(tx, ty) % 6]]; // a middle tile (1 in 3 one of the extra ones)
             else [col, row] = [1, 1];
             const qx = sx < 0 ? 0 : half;
             const qy = sy < 0 ? 0 : half;

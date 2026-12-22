@@ -409,14 +409,17 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
 
 // Mountains: rock rising toward the middle, ridges lit on their top-left faces, a shadow to the bottom-right.
 {
-  const ridges = fbm(21, [16, 8, 4]);
+  // (No finer layer: at 4 pixels it repeats so often the lit bumps form a grid of dots.)
+  const ridges = fbm(21, [16, 8]);
   const extra = [null, fbm(31, [8, 4]), fbm(41, [8, 4])];
   const height = (p, x, y, variant) => {
     const rise = clamp01(p.dist(x - p.x, y - p.y) / 9);
     let r = ridges(x, y);
     // The extra middle tiles have a peak or a crag in the middle (away from the edges where quarters meet).
     if (variant) {
-      const k = clamp01(1 - Math.hypot(x - 16, y - 16) / 11);
+      // Off-centre (differently in each), so a field of them doesn't line up into a grid.
+      const [fx, fy] = variant === 1 ? [12, 19] : [20, 13];
+      const k = clamp01(1 - Math.hypot(x - fx, y - fy) / 9);
       r = r * (1 - k) + (variant === 1 ? 0.55 + 0.6 * k : extra[variant](x, y) * 1.3) * k;
     }
     return rise * (0.45 + 0.55 * r);
@@ -430,10 +433,11 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
       if (p.d <= 0) return p.dist(-2, -2) > 0 ? C('#0a0609', 130) : null; // cast shadow
       const h = (dx, dy) => height(p, p.x + dx, p.y + dy, p.variant);
       // Slopes rising toward the bottom-right face the light (top-left).
-      const slope = (h(1, 1) - h(-1, -1)) * 6;
+      const slope = (h(1, 1) - h(-1, -1)) * 2;
       const base = mix(C('#2c2128'), C('#4a3a42'), h(0, 0));
       let c = slope > 0 ? mix(base, C('#8a6a62'), slope) : mix(base, C('#170f15'), -slope);
-      if (h(0, 0) > 0.82) c = mix(c, C('#a98274'), (h(0, 0) - 0.82) * 4); // peaks catch the last light
+      // Peaks catch the last light (only the peak tiles: on the repeating rock it would make a grid of dots).
+      if (p.variant && h(0, 0) > 0.82) c = mix(c, C('#a98274'), (h(0, 0) - 0.82) * 4);
       if (p.d < 1.2) c = C('#160e13');
       return c;
     },
@@ -454,7 +458,7 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
     color: (p) => {
       if (p.d <= 0) return null;
       if (p.d < 1.5) return C('#4b3c39'); // shore
-      if (p.dist(-2, -2) < 1.5) return C('#16242e'); // the bank's shadow on the water
+      if (p.d < 3.5 && p.dist(-2, -2) < 1.5) return C('#16242e'); // the bank's shadow on the water (only by the shore)
       if (p.d < 3 + shelf(p.x, p.y) * 2) return C('#33505c'); // shallows
       return C('#243c4a');
     },
@@ -495,7 +499,8 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
     color: (p) => {
       if (p.d <= 0) return null;
       if (p.d < 3 && fray(p.x, p.y) > 0.25 + p.d * 0.15) return null;
-      return fine(p.x, p.y) > 0.55 ? C('#45332f') : C('#3c2d2c');
+      // (Two close shades: stronger blotches repeat visibly from tile to tile.)
+      return fine(p.x, p.y) > 0.6 ? C('#41302e') : C('#3c2d2c');
     },
   });
 }
@@ -586,7 +591,7 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
   const water = new Img(T * 8, T);
   for (let look = 0; look < 2; look++) {
     const rand = rng(401 + look);
-    const dashes = Array.from({ length: 5 }, () => ({ x: 4 + Math.floor(rand() * 20), y: 3 + Math.floor(rand() * 26), len: 2 + Math.floor(rand() * 4), phase: Math.floor(rand() * 4) }));
+    const dashes = Array.from({ length: 3 }, () => ({ x: 4 + Math.floor(rand() * 20), y: 3 + Math.floor(rand() * 26), len: 2 + Math.floor(rand() * 4), phase: Math.floor(rand() * 4) }));
     for (let f = 0; f < 4; f++) {
       const img = new Img(T, T);
       for (const d of dashes) {

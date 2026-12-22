@@ -22,6 +22,9 @@
 //           Add --size 844x390 for the phone held sideways.
 //   shot:name          save a screenshot as <out>/name.png
 // With no steps: wait 1.5 s, then take one screenshot called "game".
+//
+// --profile <folder>: keep the browser's storage (the saved game) in this folder between runs,
+//           to look at the same planet again. End a run with "reload" so the game saves first.
 
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
@@ -40,20 +43,22 @@ const url = opt('--url', 'http://localhost:5173');
 const mobile = args.includes('--mobile');
 if (mobile) args.splice(args.indexOf('--mobile'), 1);
 const [width, height] = opt('--size', mobile ? '390x844' : '1280x720').split('x').map(Number);
+const profile = opt('--profile', null);
 const steps = args.length ? args : ['wait:1500', 'shot:game'];
 
 mkdirSync(outDir, { recursive: true });
-const browser = await chromium.launch({
+const launch = {
   executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium',
   // The container has no sandbox support; fine since we only open our own local game.
   args: ['--no-sandbox'],
-});
+};
+const screen = mobile
+  ? { viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
+  : { viewport: { width, height }, deviceScaleFactor: 1 };
+const browser = profile ? null : await chromium.launch(launch);
+const context = profile ? await chromium.launchPersistentContext(profile, { ...launch, ...screen }) : await browser.newContext(screen);
 try {
-  const page = await browser.newPage(
-    mobile
-      ? { viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }
-      : { viewport: { width, height }, deviceScaleFactor: 1 },
-  );
+  const page = await context.newPage();
   // Several fingers at once need the browser's own touch commands.
   const cdp = mobile ? await page.context().newCDPSession(page) : null;
   const touch = (type, points) =>
@@ -138,5 +143,6 @@ try {
     } else throw new Error(`Unknown step "${step}"`);
   }
 } finally {
-  await browser.close();
+  await context.close();
+  await browser?.close();
 }

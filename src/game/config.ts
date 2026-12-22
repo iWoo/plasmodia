@@ -391,12 +391,18 @@ export const CONFIG = {
       glintLength: 380,
       glintSpeed: 1.1,
       /**
-       * While the sun is just out of view: the frost lit steadily on the far side of the screen
-       * (where the flare's ghosts would point), strongest at that edge, fading toward the middle.
-       * strength (0 to 1), how far past the screen's edge the sun can be for it to show (degrees),
-       * and how far in it reaches (share of the screen's longer side). It shimmers gently.
+       * While the sun is just out of view: a column of frost on the far side of the screen, lying
+       * across the line to the sun, that sweeps in from the opposite edge as the sun gets closer
+       * (where the flare's ghosts would point). It shimmers like the band.
+       * - strength: 1 = the crystals as painted; above 1 extra bright (up to 3).
+       * - reach: how far past the screen's edge the sun can be for it to show (degrees).
+       * - width: how wide the column is (pixels of a 1080-tall screen).
+       * - fade: how soft its sides are (share of the width on each side; 0.5 = no flat middle).
+       * - travel: how far in from the opposite edge it is when the sun reaches the screen's edge
+       *   (share of the screen across).
+       * - fadeOut: once the sun is on screen, it fades out over this many degrees.
        */
-      offScreen: { strength: 0.35, reach: 30, size: 0.75 },
+      offScreen: { strength: 2, reach: 30, width: 300, fade: 0.33, travel: 0.25, fadeOut: 4 },
       /**
        * Glints in the lit frost (the water's sparkle animation, terrain.sparkle): each plays once
        * at a random spot, as bright as the frost there. How many start each second (at full

@@ -42,8 +42,7 @@ export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, 
 /** The flare and frost; the frost lit this frame is added to `lit`. */
 function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null, lit: Lit[]) {
   const sun = sunOnScreen(turn, fw, fh);
-  const onScreen = !!sun && sun.x >= 0 && sun.y >= 0 && sun.x <= fw && sun.y <= fh;
-  if (!onScreen && frost) {
+  if (frost) {
     const l = offScreenFrost(ctx, fw, fh, turn, frost);
     if (l) lit.push(l);
   }
@@ -92,57 +91,77 @@ function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn
   }
 }
 
-/** The frost lit steadily on the far side of the screen while the sun is just out of view (lensFrost.offScreen). What it lit, if anything. */
+/**
+ * The frost lit in a column on the far side of the screen while the sun is just out of view
+ * (lensFrost.offScreen): it lies across the line to the sun and sweeps in from the opposite
+ * edge as the sun gets closer, like a mirror image of it. Once the sun is on screen it fades
+ * out (over offScreen.fadeOut degrees) while the band at the planet's edge takes over.
+ * What it lit, if anything.
+ */
 function offScreenFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, frost: Frame): Lit | null {
   const lf = CONFIG.sun.lensFrost;
   const o = lf.offScreen;
   const s = sunInCamera(turn);
   const side = Math.hypot(s.X, s.Y);
   if (o.strength <= 0 || side < 0.001) return null;
-  // Which way the sun is on screen, and how far past the screen's edge (as an angle).
+  // Which way the sun is on screen, and how far past the screen's edge (as an angle; below 0: on screen).
   const dx = s.X / side;
   const dy = -s.Y / side;
   const toEdge = Math.min(fw / 2 / Math.max(1e-6, Math.abs(dx)), fh / 2 / Math.max(1e-6, Math.abs(dy)));
   const edgeAngle = Math.atan(toEdge / focalLength(fw, fh));
   const past = ((Math.acos(Math.max(-1, Math.min(1, s.Z))) - edgeAngle) * 180) / Math.PI;
-  if (past >= o.reach) return null;
+  if (past >= o.reach || past <= -o.fadeOut) return null;
+  // Brightest as the sun reaches the screen's edge; fading out once it's on screen.
+  const near = past >= 0 ? 1 - past / o.reach : 1 + past / o.fadeOut;
   const now = performance.now() / 1000;
-  // A gentle version of the band's shimmer.
-  const wave = 0.5 + 0.25 * Math.sin(now * lf.shimmerSpeed * 0.5) + 0.25 * Math.sin(now * lf.shimmerSpeed * 1.13 + 2.1);
-  const k = o.strength * (1 - Math.max(0, past) / o.reach) * (1 - 0.4 * lf.shimmer * wave);
+  // The same shimmer and sparkle as the band at the planet's edge.
+  const wave = 0.5 + 0.25 * Math.sin(now * lf.shimmerSpeed) + 0.25 * Math.sin(now * lf.shimmerSpeed * 2.37 + 1.3);
+  const sparkle = (Math.random() - 0.5) * lf.sparkle;
+  const k = o.strength * near * Math.max(0, 1 - lf.shimmer * wave + sparkle);
   if (k <= 0.005) return null;
-  // From the screen's edge opposite the sun, fading in toward the middle.
-  const ex = fw / 2 - dx * toEdge;
-  const ey = fh / 2 - dy * toEdge;
+
+  // Where the column's middle is: just past the opposite edge while the sun is `reach` away,
+  // `travel` of the screen in from that edge when the sun reaches its own edge (and on inward after).
+  const width = o.width * (fh / 1080);
+  const from = toEdge + width / 2;
+  const to = toEdge * (1 - 2 * o.travel);
+  const dist = to + (from - to) * (past / o.reach);
+  const cx = fw / 2 - dx * dist;
+  const cy = fh / 2 - dy * dist;
+  const fade = Math.min(0.5, Math.max(0.001, o.fade));
+
   const c = frostPicture(fw, fh, frost);
   c.save();
   c.globalCompositeOperation = 'destination-in';
-  const glow = c.createRadialGradient(ex, ey, 0, ex, ey, o.size * Math.max(fw, fh));
-  glow.addColorStop(0, 'rgba(255,255,255,1)');
-  glow.addColorStop(0.5, 'rgba(255,255,255,0.35)');
-  glow.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = glow;
+  const across = c.createLinearGradient(cx - (dx * width) / 2, cy - (dy * width) / 2, cx + (dx * width) / 2, cy + (dy * width) / 2);
+  across.addColorStop(0, 'rgba(255,255,255,0)');
+  across.addColorStop(fade, 'rgba(255,255,255,1)');
+  across.addColorStop(1 - fade, 'rgba(255,255,255,1)');
+  across.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = across;
   c.fillRect(0, 0, fw, fh);
   c.restore();
   addFrost(ctx, k);
-  const R = o.size * Math.max(fw, fh);
+
+  const diag = Math.hypot(fw, fh);
   return {
     k,
     // The same fade as the gradient above.
     weight: (x, y) => {
-      const d = Math.hypot(x - ex, y - ey) / R;
-      return d < 0.5 ? 1 - 1.3 * d : Math.max(0, 0.35 * (1 - (d - 0.5) / 0.5));
+      const p = ((x - cx) * dx + (y - cy) * dy) / width + 0.5;
+      if (p <= 0 || p >= 1) return 0;
+      return Math.min(1, p / fade, (1 - p) / fade);
     },
-    // Somewhere in its brighter half, on screen.
+    // Somewhere in its bright middle, on screen.
     pick: () => {
       for (let i = 0; i < 8; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = R * 0.5 * Math.sqrt(Math.random());
-        const x = ex + Math.cos(a) * r;
-        const y = ey + Math.sin(a) * r;
+        const a = (Math.random() - 0.5) * diag;
+        const b = (Math.random() - 0.5) * width * (1 - 2 * fade);
+        const x = cx - dy * a + dx * b;
+        const y = cy + dx * a + dy * b;
         if (x >= 0 && y >= 0 && x <= fw && y <= fh) return { x, y };
       }
-      return { x: ex, y: ey };
+      return { x: cx, y: cy };
     },
   };
 }

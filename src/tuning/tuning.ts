@@ -33,7 +33,7 @@ const FRACTIONS = list(
   'sky.layers.*.brightness curvature bloom bloomThreshold bloomTint mask scanlines vignette blackLift softness noise flicker rollBand',
 );
 /** Exceptions to FRACTIONS that can go above 1. */
-const ABOVE_ONE = list('sun.lensFrost.strength');
+const ABOVE_ONE = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength');
 /** Take decimals even when they're whole numbers now (otherwise a whole number is taken to be a count, in whole steps). */
 const DECIMALS = list(
   'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.* aberration bloomRadius',

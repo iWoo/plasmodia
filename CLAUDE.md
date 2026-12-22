@@ -18,7 +18,8 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 ## Rules
 - Art must be easy to swap: image files and the manifest, no shapes hard-coded in game logic, collision sizes separate from image sizes.
 - `npm run dev` -> http://localhost:5173. Keep polling in `vite.config.ts` (Windows folder shared into Docker).
-- Check visual changes with `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` to check as an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`).
+- Never run the game to test it (screenshot tool, rule simulations) unless the user says yes. When a test would help, suggest it and ask.
+  The tool, when allowed: `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` for an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`).
 - Before finishing: `npm run build`. Commit when it works. Push or publish only when asked.
 - The dev container's firewall only allows npm, GitHub and Claude.
 

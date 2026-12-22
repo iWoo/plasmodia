@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v39 (2026-12-22)
 
 - **A new kind of planet:** the ground now rises and falls in steps, like a contour model: deep and shallow water, five steps of land, and mountains climbing to snowy tops. Each step casts a soft shadow on the one below.
 - **Rivers:** rivers run downhill from the mountains into lakes. Ones that never reach a lake have dried up, leaving a dry riverbed that ends in a pale dry lake. Rivers can't be built on or crossed by slime. (Dust patches are gone.)

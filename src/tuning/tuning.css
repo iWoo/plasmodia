@@ -56,10 +56,14 @@ button.primary {
   border-color: #3fae64;
 }
 
+.scroll {
+  overflow-x: auto;
+  padding: 0 16px 40px;
+}
 table {
   border-collapse: collapse;
-  margin: 0 16px 40px;
-  width: calc(100% - 32px);
+  width: 100%;
+  min-width: 760px;
 }
 thead th {
   text-align: left;
@@ -110,6 +114,9 @@ td.prev {
   text-align: right;
   white-space: nowrap;
 }
+tr.row td.slider {
+  padding-right: 20px;
+}
 td.slider input {
   width: 100%;
   min-width: 140px;
@@ -126,7 +133,8 @@ td.diff {
 }
 .change {
   display: inline-block;
-  min-width: 6ch;
+  min-width: 7ch;
+  margin-right: 6px;
   color: #ffd23f;
 }
 .reset {

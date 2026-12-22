@@ -247,6 +247,16 @@ function filterRows(text: string) {
       any ||= show;
     }
     tbody.hidden = !any;
+    // A building or chip heading is hidden when none of its rows are showing.
+    for (const group of tbody.querySelectorAll<HTMLTableRowElement>('tr.group')) {
+      let next = group.nextElementSibling as HTMLTableRowElement | null;
+      let visible = false;
+      while (next && next.classList.contains('row')) {
+        visible ||= !next.hidden;
+        next = next.nextElementSibling as HTMLTableRowElement | null;
+      }
+      group.hidden = !visible;
+    }
   }
 }
 
@@ -297,7 +307,8 @@ function build() {
     ),
     el('div', { className: 'bar' }, search, el('label', {}, changedOnly, ' Changed only'), countEl, resetAll, exportBtn),
   );
-  document.getElementById('tuning')!.append(header, table);
+  // On a narrow window the table scrolls sideways instead of being cut off.
+  document.getElementById('tuning')!.append(header, el('div', { className: 'scroll' }, table));
 
   // Edits for settings that no longer exist are dropped.
   for (const path of [...edits.keys()]) if (!rowViews.has(path)) edits.delete(path);

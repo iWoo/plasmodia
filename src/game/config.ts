@@ -342,6 +342,49 @@ export const CONFIG = {
     rim: { strength: 0.75, width: 2, color: '#ffc27a' },
     /** Light from the edge of the screen when the sun is just out of view: strength (0 to 1), how far past the edge it still shows (degrees), colour. */
     edgeGlow: { strength: 0.35, reach: 50, color: '#ffcf80' },
+    /**
+     * The camera's lens flare, while the sun is near the planet's edge (sizes in pixels of a
+     * 1080-pixel-tall screen; they scale with it). An eight-point star on the sun, and a line of
+     * faint green ghosts from the sun through the middle of the screen.
+     */
+    lensFlare: {
+      /** Shows while the sun is this close to the planet's edge; strongest right at it. */
+      range: 200,
+      /** Overall strength (0 to 1). */
+      strength: 0.8,
+      /** The star: its four long points and four short ones (diagonals), in sky pixels; colour. */
+      longRay: 70,
+      shortRay: 32,
+      rayColor: '#fff4d0',
+      /** The ghosts: where along the line (0 = the sun, 1 = the middle of the screen, past 1 = beyond it), radius in sky pixels, and strength (0 to 1). */
+      ghosts: [
+        { at: 0.35, size: 4, strength: 0.25 },
+        { at: 0.6, size: 9, strength: 0.12 },
+        { at: 0.82, size: 3, strength: 0.3 },
+        { at: 1.25, size: 14, strength: 0.08 },
+        { at: 1.5, size: 6, strength: 0.16 },
+        { at: 1.85, size: 20, strength: 0.06 },
+      ],
+      /** Their colours (in turn). */
+      ghostColors: ['#6cff9a', '#3fd48a', '#a8ffcc'],
+    },
+    /**
+     * Ice crystals on the camera's lens, lit for a moment as the sun passes the planet's edge:
+     * a narrow band of the picture fx.lensfrost (scattered pale octagons), along the planet's
+     * edge where the sun is, shimmering. Sizes in pixels of a 1080-pixel-tall screen.
+     */
+    lensFrost: {
+      /** Shows while the sun is this close to the planet's edge; strongest right at it. */
+      range: 20,
+      /** Overall strength (0 to 1). */
+      strength: 0.9,
+      /** The band: how wide (across) and how long (along the planet's edge). */
+      bandWidth: 90,
+      bandLength: 900,
+      /** How much it shimmers (0 = steady, 1 = flickers right down), and how fast. */
+      shimmer: 0.45,
+      shimmerSpeed: 7,
+    },
   },
 
   /** The glitch over the picture (not the buttons and panels) while zooming between the flat map and the globe. */

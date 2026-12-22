@@ -1059,6 +1059,44 @@ function cameraIcon(file, orbit) {
 cameraIcon('icons/camera-geostationary.png', false);
 cameraIcon('icons/camera-orbit.png', true);
 
+// ---------- Ice crystals on the camera's lens (fx.lensfrost) ----------
+// A whole screen (1920 x 1080), clear except for scattered white octagons, each fading out
+// toward a random side. The game only ever shows a narrow band of it, briefly, when the sun is
+// at the planet's edge (see lensFrost in config.ts).
+{
+  const W = 1920;
+  const H = 1080;
+  const frost = new Img(W, H);
+  const rand = rng(1234);
+  const crystals = 900;
+  for (let n = 0; n < crystals; n++) {
+    const cx = rand() * W;
+    const cy = rand() * H;
+    // Mostly small; a few bigger.
+    const size = 1.5 + rand() ** 3 * 9;
+    const dir = rand() * Math.PI * 2;
+    const dx = Math.cos(dir);
+    const dy = Math.sin(dir);
+    const strength = 0.35 + rand() * 0.65;
+    const reach = Math.ceil(size);
+    for (let y = -reach; y <= reach; y++)
+      for (let x = -reach; x <= reach; x++) {
+        const px = x + 0.5;
+        const py = y + 0.5;
+        // Inside a regular octagon (flat sides, its inner radius `size`).
+        if (Math.abs(px) > size || Math.abs(py) > size || Math.abs(px) + Math.abs(py) > size * Math.SQRT2) continue;
+        // Faded toward one side: solid on the other.
+        const t = ((px * dx + py * dy) / size + 1) / 2;
+        const a = Math.round(255 * strength * Math.max(0, 1 - t) ** 1.5);
+        const X = Math.floor(cx) + x;
+        const Y = Math.floor(cy) + y;
+        if (!frost.inside(X, Y) || a <= frost.data[(Y * W + X) * 4 + 3]) continue;
+        frost.set(X, Y, [255, 255, 255, a]);
+      }
+  }
+  save('fx/lensfrost.png', frost);
+}
+
 // ---------- Resource icons: 16x16, in each resource's screen colour ----------
 function icon(file, rows, colors) {
   const img = fromRows(rows, colors);

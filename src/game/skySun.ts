@@ -21,6 +21,14 @@ export function sunInCamera(turn: SkyTurn) {
   return { X: Math.sin(yaw), Y: c * Math.sin(pitch), Z: -c * Math.cos(pitch) };
 }
 
+/** Where the sun's middle is on screen (frame pixels; can be past the edges), or null when it's behind the camera. */
+export function sunOnScreen(turn: SkyTurn, fw: number, fh: number) {
+  const s = sunInCamera(turn);
+  if (s.Z <= 0.05) return null;
+  const f = focalLength(fw, fh);
+  return { x: fw / 2 + (f * s.X) / s.Z, y: fh / 2 - (f * s.Y) / s.Z };
+}
+
 /** Small flares: when each started (seconds), how long it lasts, where on the edge (angle), how fast it rises, how it curls. */
 interface Flare {
   born: number;

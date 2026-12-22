@@ -171,6 +171,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .build-button { display: flex; align-items: center; gap: 0.5rem; text-align: left; }
 .build-icon { width: 2rem; height: 2rem; image-rendering: pixelated; flex: none; }
 .price .short { color: #ff8080; }
+/* Globe camera buttons: the name above the picture, both as wide as the wider one (equal grid columns). */
+.build.cameras { display: grid; grid-template-columns: 1fr 1fr; }
+.camera-button { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
 
 /* ---------- Research lab window ---------- */
 .lab {

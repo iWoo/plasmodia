@@ -6,6 +6,9 @@
     "sky.sun": {
       "file": "sky/sun.png"
     },
+    "fx.lensfrost": {
+      "file": "fx/lensfrost.png"
+    },
     "terrain.soil": {
       "file": "terrain/soil.png"
     },

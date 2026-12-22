@@ -1,0 +1,158 @@
+// Effects on the "satellite" camera's own lens, over the finished globe picture, while the sun
+// is near the planet's edge (CONFIG.sun.lensFlare and lensFrost):
+// - a lens flare: an eight-point star on the sun, and a line of faint green ghosts running from
+//   the sun through the middle of the screen (where real lens flares line up);
+// - frost: ice crystals on the lens (the picture fx.lensfrost), lit for a moment in a narrow
+//   band along the planet's edge where the sun is, shimmering.
+// Sizes in config are pixels of a 1080-pixel-tall screen, and scale with it. The flare is pixel
+// art (in sky pixels, like the sun); the frost is the picture as painted.
+
+import type { Frame } from '../engine/assets';
+import { CONFIG } from './config';
+import { skyPixel, type SkyTurn } from './sky';
+import { sunOnScreen } from './skySun';
+
+/** The sun's art is this many sky pixels across, near enough (for how much of it peeks past the planet). */
+const SUN_SIZE = 23;
+
+let flareLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+let frostLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+
+/** Draws the lens effects, if the sun is near the planet's edge. `frost`: the frost picture's frame. */
+export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null) {
+  const sun = sunOnScreen(turn, fw, fh);
+  if (!sun) return;
+  const scale = fh / 1080;
+  const P = skyPixel();
+  // How far the sun's middle is outside the planet's edge (below 0: behind the planet), in 1080-screen pixels.
+  const dx = sun.x - globe.cx;
+  const dy = sun.y - globe.cy;
+  const away = Math.hypot(dx, dy);
+  const edge = (away - globe.r) / scale;
+  // How much of the sun shows past the edge: 0 hidden ... 1 all of it.
+  const sunR = (SUN_SIZE * P) / 2 / scale;
+  const showing = Math.min(1, Math.max(0, (edge + sunR) / (2 * sunR)));
+  if (showing <= 0) return;
+
+  const flare = CONFIG.sun.lensFlare;
+  if (edge < flare.range) {
+    const k = flare.strength * (1 - Math.max(0, edge) / flare.range) * showing;
+    if (k > 0.005) drawFlare(ctx, fw, fh, sun, k, P);
+  }
+
+  const lf = CONFIG.sun.lensFrost;
+  if (frost && Math.abs(edge) < lf.range && away > 0) {
+    const now = performance.now() / 1000;
+    // Shimmer: two slow waves and a little sparkle each frame.
+    const wave = 0.5 + 0.25 * Math.sin(now * lf.shimmerSpeed) + 0.25 * Math.sin(now * lf.shimmerSpeed * 2.37 + 1.3);
+    const sparkle = (Math.random() - 0.5) * 0.3;
+    const k = lf.strength * (1 - Math.abs(edge) / lf.range) * Math.max(0, 1 - lf.shimmer * (wave + sparkle));
+    if (k > 0.005) drawFrost(ctx, fw, fh, sun, { x: dx / away, y: dy / away }, k, scale, now, frost);
+  }
+}
+
+/** The eight-point star and the ghosts, drawn in sky pixels on a small layer, then enlarged as light. */
+function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, k: number, P: number) {
+  const flare = CONFIG.sun.lensFlare;
+  const bw = Math.ceil(fw / P);
+  const bh = Math.ceil(fh / P);
+  if (!flareLayer || flareLayer.canvas.width !== bw || flareLayer.canvas.height !== bh) {
+    const canvas = flareLayer?.canvas ?? document.createElement('canvas');
+    canvas.width = bw;
+    canvas.height = bh;
+    flareLayer = { canvas, ctx: canvas.getContext('2d')! };
+  }
+  const c = flareLayer.ctx;
+  c.clearRect(0, 0, bw, bh);
+  const sx = Math.floor(sun.x / P);
+  const sy = Math.floor(sun.y / P);
+
+  // The star: four long points straight out, four short ones on the diagonals, fading to their tips.
+  c.fillStyle = flare.rayColor;
+  const rays: [number, number, number][] = [
+    [1, 0, flare.longRay], [-1, 0, flare.longRay], [0, 1, flare.longRay], [0, -1, flare.longRay],
+    [1, 1, flare.shortRay], [1, -1, flare.shortRay], [-1, 1, flare.shortRay], [-1, -1, flare.shortRay],
+  ];
+  for (const [ux, uy, len] of rays)
+    for (let i = 1; i <= len; i++) {
+      c.globalAlpha = Math.min(1, k * (1 - i / len) ** 2);
+      c.fillRect(sx + ux * i, sy + uy * i, 1, 1);
+    }
+
+  // The ghosts: octagons (the shape of the lens's opening) along the line through the middle.
+  const mx = fw / 2 / P;
+  const my = fh / 2 / P;
+  flare.ghosts.forEach((g, i) => {
+    const gx = sx + (mx - sx) * g.at;
+    const gy = sy + (my - sy) * g.at;
+    c.globalAlpha = Math.min(1, k * g.strength);
+    c.fillStyle = flare.ghostColors[i % flare.ghostColors.length];
+    c.beginPath();
+    for (let j = 0; j < 8; j++) {
+      const a = Math.PI / 8 + (j * Math.PI) / 4;
+      const x = gx + Math.cos(a) * g.size;
+      const y = gy + Math.sin(a) * g.size;
+      if (j === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.closePath();
+    c.fill();
+  });
+  c.globalAlpha = 1;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(flareLayer.canvas, 0, 0, bw, bh, 0, 0, bw * P, bh * P);
+  ctx.restore();
+}
+
+/**
+ * The frost: the frost picture over the whole screen, cut down to a narrow band through the
+ * sun along the planet's edge (`out`: the way out from the planet's middle to the sun), fading
+ * toward its ends and sides, added as light.
+ */
+function drawFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, out: { x: number; y: number }, k: number, scale: number, now: number, frost: Frame) {
+  const lf = CONFIG.sun.lensFrost;
+  if (!frostLayer || frostLayer.canvas.width !== fw || frostLayer.canvas.height !== fh) {
+    const canvas = frostLayer?.canvas ?? document.createElement('canvas');
+    canvas.width = fw;
+    canvas.height = fh;
+    frostLayer = { canvas, ctx: canvas.getContext('2d')! };
+  }
+  const c = frostLayer.ctx;
+  c.save();
+  c.globalCompositeOperation = 'source-over';
+  c.clearRect(0, 0, fw, fh);
+  // The picture, covering the screen.
+  const cover = Math.max(fw / frost.w, fh / frost.h);
+  const pw = frost.w * cover;
+  const ph = frost.h * cover;
+  c.drawImage(frost.image, frost.sx, frost.sy, frost.w, frost.h, (fw - pw) / 2, (fh - ph) / 2, pw, ph);
+  // Keep only the band: along the edge (across `out`), drifting a little in and out.
+  const width = lf.bandWidth * scale;
+  const length = lf.bandLength * scale;
+  const drift = Math.sin(now * 1.7) * width * 0.15;
+  c.translate(sun.x + out.x * drift, sun.y + out.y * drift);
+  c.rotate(Math.atan2(out.y, out.x) + Math.PI / 2);
+  c.globalCompositeOperation = 'destination-in';
+  const along = c.createLinearGradient(-length / 2, 0, length / 2, 0);
+  along.addColorStop(0, 'rgba(255,255,255,0)');
+  along.addColorStop(0.5, 'rgba(255,255,255,1)');
+  along.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = along;
+  c.fillRect(-length / 2, -width / 2, length, width);
+  const across = c.createLinearGradient(0, -width / 2, 0, width / 2);
+  across.addColorStop(0, 'rgba(255,255,255,0)');
+  across.addColorStop(0.5, 'rgba(255,255,255,1)');
+  across.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = across;
+  c.fillRect(-length, -width / 2, length * 2, width);
+  c.restore();
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = Math.min(1, k);
+  ctx.drawImage(frostLayer.canvas, 0, 0);
+  ctx.restore();
+}

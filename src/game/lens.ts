@@ -4,11 +4,12 @@
 //   the sun through the middle of the screen (where real lens flares line up);
 // - frost: ice crystals on the lens (the picture fx.lensfrost), lit for a moment in a band
 //   along the planet's edge where the sun is, shimmering, with a glint sweeping along it; and
-//   while the sun is just out of view, lit steadily on the far side of the screen.
+//   while the sun is just out of view, lit steadily on the far side of the screen. Glints (the
+//   water's sparkle animation) play once each at random spots in whatever frost is lit.
 // Sizes in config are pixels of a 1080-pixel-tall screen, and scale with it. The flare is pixel
 // art (in sky pixels, like the sun); the frost is the picture as painted.
 
-import type { Frame } from '../engine/assets';
+import type { Frame, Sprite } from '../engine/assets';
 import { CONFIG } from './config';
 import { focalLength, skyPixel, type SkyTurn } from './sky';
 import { sunInCamera, sunOnScreen } from './skySun';
@@ -16,14 +17,36 @@ import { sunInCamera, sunOnScreen } from './skySun';
 /** The sun's art is this many sky pixels across, near enough (for how much of it peeks past the planet). */
 const SUN_SIZE = 23;
 
+/** A part of the frost that's lit this frame: how much (k), how much of that reaches a spot (0 to 1), and a random spot in it. */
+interface Lit {
+  k: number;
+  weight(x: number, y: number): number;
+  pick(): { x: number; y: number };
+}
+
+/** Glints playing: where (frame pixels) and when they started (seconds). */
+const glints: { x: number; y: number; born: number }[] = [];
+let glintDue = 0;
+let lastGlintTime = 0;
+
 let flareLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 let frostLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 
-/** Draws the lens effects, if the sun is near the planet's edge or just out of view. `frost`: the frost picture's frame. */
-export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null) {
+/** Draws the lens effects, if the sun is near the planet's edge or just out of view. `frost`: the frost picture's frame; `sparkle`: the glint animation. */
+export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null, sparkle: Sprite | null) {
+  const lit: Lit[] = [];
+  lensEffects(ctx, fw, fh, turn, globe, frost, lit);
+  if (sparkle) drawGlints(ctx, lit, sparkle);
+}
+
+/** The flare and frost; the frost lit this frame is added to `lit`. */
+function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null, lit: Lit[]) {
   const sun = sunOnScreen(turn, fw, fh);
   const onScreen = !!sun && sun.x >= 0 && sun.y >= 0 && sun.x <= fw && sun.y <= fh;
-  if (!onScreen && frost) offScreenFrost(ctx, fw, fh, turn, frost);
+  if (!onScreen && frost) {
+    const l = offScreenFrost(ctx, fw, fh, turn, frost);
+    if (l) lit.push(l);
+  }
   if (!sun) return;
   const scale = fh / 1080;
   const P = skyPixel();
@@ -57,7 +80,10 @@ export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, 
     const out = { x: dx / away, y: dy / away };
     const width = lf.bandWidth * scale;
     const length = lf.bandLength * scale;
-    if (k > 0.005) frostBand(ctx, fw, fh, sun, out, k, width, length, 0, now, frost);
+    if (k > 0.005) {
+      frostBand(ctx, fw, fh, sun, out, k, width, length, 0, now, frost);
+      lit.push(bandLit(sun, out, k, width, length, now));
+    }
     // The glint: a short, bright stretch sweeping along the band.
     const glint = near * lf.glint * (0.75 + Math.random() * 0.5);
     const at = Math.sin(now * lf.glintSpeed * Math.PI) * (length - lf.glintLength * scale) * 0.5;
@@ -65,25 +91,25 @@ export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, 
   }
 }
 
-/** The frost lit steadily on the far side of the screen while the sun is just out of view (lensFrost.offScreen). */
-function offScreenFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, frost: Frame) {
+/** The frost lit steadily on the far side of the screen while the sun is just out of view (lensFrost.offScreen). What it lit, if anything. */
+function offScreenFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, frost: Frame): Lit | null {
   const lf = CONFIG.sun.lensFrost;
   const o = lf.offScreen;
   const s = sunInCamera(turn);
   const side = Math.hypot(s.X, s.Y);
-  if (o.strength <= 0 || side < 0.001) return;
+  if (o.strength <= 0 || side < 0.001) return null;
   // Which way the sun is on screen, and how far past the screen's edge (as an angle).
   const dx = s.X / side;
   const dy = -s.Y / side;
   const toEdge = Math.min(fw / 2 / Math.max(1e-6, Math.abs(dx)), fh / 2 / Math.max(1e-6, Math.abs(dy)));
   const edgeAngle = Math.atan(toEdge / focalLength(fw, fh));
   const past = ((Math.acos(Math.max(-1, Math.min(1, s.Z))) - edgeAngle) * 180) / Math.PI;
-  if (past >= o.reach) return;
+  if (past >= o.reach) return null;
   const now = performance.now() / 1000;
   // A gentle version of the band's shimmer.
   const wave = 0.5 + 0.25 * Math.sin(now * lf.shimmerSpeed * 0.5) + 0.25 * Math.sin(now * lf.shimmerSpeed * 1.13 + 2.1);
   const k = o.strength * (1 - Math.max(0, past) / o.reach) * (1 - 0.4 * lf.shimmer * wave);
-  if (k <= 0.005) return;
+  if (k <= 0.005) return null;
   // From the screen's edge opposite the sun, fading in toward the middle.
   const ex = fw / 2 - dx * toEdge;
   const ey = fh / 2 - dy * toEdge;
@@ -98,6 +124,90 @@ function offScreenFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   c.fillRect(0, 0, fw, fh);
   c.restore();
   addFrost(ctx, k);
+  const R = o.size * Math.max(fw, fh);
+  return {
+    k,
+    // The same fade as the gradient above.
+    weight: (x, y) => {
+      const d = Math.hypot(x - ex, y - ey) / R;
+      return d < 0.5 ? 1 - 1.3 * d : Math.max(0, 0.35 * (1 - (d - 0.5) / 0.5));
+    },
+    // Somewhere in its brighter half, on screen.
+    pick: () => {
+      for (let i = 0; i < 8; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = R * 0.5 * Math.sqrt(Math.random());
+        const x = ex + Math.cos(a) * r;
+        const y = ey + Math.sin(a) * r;
+        if (x >= 0 && y >= 0 && x <= fw && y <= fh) return { x, y };
+      }
+      return { x: ex, y: ey };
+    },
+  };
+}
+
+/** The band of frost (see frostBand) as a lit part: the same fade along and across it. */
+function bandLit(sun: { x: number; y: number }, out: { x: number; y: number }, k: number, width: number, length: number, now: number): Lit {
+  const drift = Math.sin(now * 1.7) * width * 0.15;
+  const cx = sun.x + out.x * drift;
+  const cy = sun.y + out.y * drift;
+  // Along the band is across `out`.
+  const tx = -out.y;
+  const ty = out.x;
+  return {
+    k,
+    weight: (x, y) => {
+      const a = ((x - cx) * tx + (y - cy) * ty) / (length / 2);
+      const b = ((x - cx) * out.x + (y - cy) * out.y) / (width / 2);
+      return Math.max(0, 1 - Math.abs(a)) * Math.max(0, 1 - Math.abs(b));
+    },
+    pick: () => {
+      const a = (Math.random() * 2 - 1) * 0.8 * (length / 2);
+      const b = (Math.random() * 2 - 1) * 0.6 * (width / 2);
+      return { x: cx + tx * a + out.x * b, y: cy + ty * a + out.y * b };
+    },
+  };
+}
+
+/**
+ * Starts glints in the lit frost and plays them: each plays its animation once where it
+ * started, then goes. Each frame it's as bright as the frost at its spot (so it fades with it).
+ */
+function drawGlints(ctx: CanvasRenderingContext2D, lit: Lit[], sparkle: Sprite) {
+  const cfg = CONFIG.sun.lensFrost.glints;
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.25, Math.max(0, now - lastGlintTime));
+  lastGlintTime = now;
+  // New ones, more where the frost is brighter.
+  const total = lit.reduce((sum, l) => sum + Math.min(1, l.k), 0);
+  glintDue += dt * cfg.perSecond * Math.min(1, total);
+  if (total <= 0) glintDue = 0;
+  while (glintDue >= 1) {
+    glintDue -= 1;
+    if (glints.length >= cfg.most) continue;
+    let r = Math.random() * total;
+    const from = lit.find((l) => (r -= Math.min(1, l.k)) <= 0) ?? lit[0];
+    glints.push({ ...from.pick(), born: now });
+  }
+  const fps = sparkle.fps || 8;
+  const px = Math.max(1, Math.round(skyPixel() * cfg.size));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = false;
+  for (let i = glints.length - 1; i >= 0; i--) {
+    const g = glints[i];
+    const n = Math.floor((now - g.born) * fps);
+    if (n >= sparkle.frames.length) {
+      glints.splice(i, 1);
+      continue;
+    }
+    const alpha = Math.min(1, lit.reduce((best, l) => Math.max(best, l.k * l.weight(g.x, g.y)), 0));
+    if (alpha <= 0.005) continue;
+    const f = sparkle.frames[n];
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, Math.round(g.x - (f.w * px) / 2), Math.round(g.y - (f.h * px) / 2), f.w * px, f.h * px);
+  }
+  ctx.restore();
 }
 
 /** The eight-point star and the ghosts, drawn in sky pixels on a small layer, then enlarged as light. */

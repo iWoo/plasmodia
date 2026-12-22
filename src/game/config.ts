@@ -396,7 +396,13 @@ export const CONFIG = {
        * strength (0 to 1), how far past the screen's edge the sun can be for it to show (degrees),
        * and how far in it reaches (share of the screen's longer side). It shimmers gently.
        */
-      offScreen: { strength: 0.35, reach: 60, size: 0.75 },
+      offScreen: { strength: 0.35, reach: 30, size: 0.75 },
+      /**
+       * Glints in the lit frost (the water's sparkle animation, terrain.sparkle): each plays once
+       * at a random spot, as bright as the frost there. How many start each second (at full
+       * strength), most at once, and size (sky pixels per pixel of the art).
+       */
+      glints: { perSecond: 6, most: 30, size: 1 },
     },
   },
 

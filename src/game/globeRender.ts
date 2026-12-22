@@ -156,7 +156,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     ctx.drawImage(pic, 0, 0, size, size, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
     drawSunlight(ctx, fw, fh, turn, g, 1, 1);
     // On the camera's lens, over everything: flare and frost when the sun is at the planet's edge.
-    drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null);
+    drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null, assets.get('terrain.sparkle'));
   });
 }
 

@@ -2,15 +2,16 @@
 // is near the planet's edge (CONFIG.sun.lensFlare and lensFrost):
 // - a lens flare: an eight-point star on the sun, and a line of faint green ghosts running from
 //   the sun through the middle of the screen (where real lens flares line up);
-// - frost: ice crystals on the lens (the picture fx.lensfrost), lit for a moment in a narrow
-//   band along the planet's edge where the sun is, shimmering.
+// - frost: ice crystals on the lens (the picture fx.lensfrost), lit for a moment in a band
+//   along the planet's edge where the sun is, shimmering, with a glint sweeping along it; and
+//   while the sun is just out of view, lit steadily on the far side of the screen.
 // Sizes in config are pixels of a 1080-pixel-tall screen, and scale with it. The flare is pixel
 // art (in sky pixels, like the sun); the frost is the picture as painted.
 
 import type { Frame } from '../engine/assets';
 import { CONFIG } from './config';
-import { skyPixel, type SkyTurn } from './sky';
-import { sunOnScreen } from './skySun';
+import { focalLength, skyPixel, type SkyTurn } from './sky';
+import { sunInCamera, sunOnScreen } from './skySun';
 
 /** The sun's art is this many sky pixels across, near enough (for how much of it peeks past the planet). */
 const SUN_SIZE = 23;
@@ -18,9 +19,11 @@ const SUN_SIZE = 23;
 let flareLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 let frostLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 
-/** Draws the lens effects, if the sun is near the planet's edge. `frost`: the frost picture's frame. */
+/** Draws the lens effects, if the sun is near the planet's edge or just out of view. `frost`: the frost picture's frame. */
 export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null) {
   const sun = sunOnScreen(turn, fw, fh);
+  const onScreen = !!sun && sun.x >= 0 && sun.y >= 0 && sun.x <= fw && sun.y <= fh;
+  if (!onScreen && frost) offScreenFrost(ctx, fw, fh, turn, frost);
   if (!sun) return;
   const scale = fh / 1080;
   const P = skyPixel();
@@ -54,12 +57,47 @@ export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, 
     const out = { x: dx / away, y: dy / away };
     const width = lf.bandWidth * scale;
     const length = lf.bandLength * scale;
-    if (k > 0.005) drawFrost(ctx, fw, fh, sun, out, k, width, length, 0, now, frost);
+    if (k > 0.005) frostBand(ctx, fw, fh, sun, out, k, width, length, 0, now, frost);
     // The glint: a short, bright stretch sweeping along the band.
     const glint = near * lf.glint * (0.75 + Math.random() * 0.5);
     const at = Math.sin(now * lf.glintSpeed * Math.PI) * (length - lf.glintLength * scale) * 0.5;
-    if (glint > 0.005) drawFrost(ctx, fw, fh, sun, out, glint, width * 0.8, lf.glintLength * scale, at, now, frost);
+    if (glint > 0.005) frostBand(ctx, fw, fh, sun, out, glint, width * 0.8, lf.glintLength * scale, at, now, frost);
   }
+}
+
+/** The frost lit steadily on the far side of the screen while the sun is just out of view (lensFrost.offScreen). */
+function offScreenFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, frost: Frame) {
+  const lf = CONFIG.sun.lensFrost;
+  const o = lf.offScreen;
+  const s = sunInCamera(turn);
+  const side = Math.hypot(s.X, s.Y);
+  if (o.strength <= 0 || side < 0.001) return;
+  // Which way the sun is on screen, and how far past the screen's edge (as an angle).
+  const dx = s.X / side;
+  const dy = -s.Y / side;
+  const toEdge = Math.min(fw / 2 / Math.max(1e-6, Math.abs(dx)), fh / 2 / Math.max(1e-6, Math.abs(dy)));
+  const edgeAngle = Math.atan(toEdge / focalLength(fw, fh));
+  const past = ((Math.acos(Math.max(-1, Math.min(1, s.Z))) - edgeAngle) * 180) / Math.PI;
+  if (past >= o.reach) return;
+  const now = performance.now() / 1000;
+  // A gentle version of the band's shimmer.
+  const wave = 0.5 + 0.25 * Math.sin(now * lf.shimmerSpeed * 0.5) + 0.25 * Math.sin(now * lf.shimmerSpeed * 1.13 + 2.1);
+  const k = o.strength * (1 - Math.max(0, past) / o.reach) * (1 - 0.4 * lf.shimmer * wave);
+  if (k <= 0.005) return;
+  // From the screen's edge opposite the sun, fading in toward the middle.
+  const ex = fw / 2 - dx * toEdge;
+  const ey = fh / 2 - dy * toEdge;
+  const c = frostPicture(fw, fh, frost);
+  c.save();
+  c.globalCompositeOperation = 'destination-in';
+  const glow = c.createRadialGradient(ex, ey, 0, ex, ey, o.size * Math.max(fw, fh));
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = glow;
+  c.fillRect(0, 0, fw, fh);
+  c.restore();
+  addFrost(ctx, k);
 }
 
 /** The eight-point star and the ghosts, drawn in sky pixels on a small layer, then enlarged as light. */
@@ -118,13 +156,8 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
   ctx.restore();
 }
 
-/**
- * The frost: the frost picture over the whole screen, cut down to a narrow band along the
- * planet's edge (`out`: the way out from the planet's middle to the sun), `width` across and
- * `length` along, its middle `at` along the edge from the sun, fading toward its ends and
- * sides, added as light (`k`: how much).
- */
-function drawFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, out: { x: number; y: number }, k: number, width: number, length: number, at: number, now: number, frost: Frame) {
+/** Fills the frost layer with the whole frost picture, covering the screen, ready to be cut down (draw on it with destination-in). */
+function frostPicture(fw: number, fh: number, frost: Frame) {
   if (!frostLayer || frostLayer.canvas.width !== fw || frostLayer.canvas.height !== fh) {
     const canvas = frostLayer?.canvas ?? document.createElement('canvas');
     canvas.width = fw;
@@ -132,14 +165,32 @@ function drawFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
     frostLayer = { canvas, ctx: canvas.getContext('2d')! };
   }
   const c = frostLayer.ctx;
-  c.save();
   c.globalCompositeOperation = 'source-over';
   c.clearRect(0, 0, fw, fh);
-  // The picture, covering the screen.
   const cover = Math.max(fw / frost.w, fh / frost.h);
   const pw = frost.w * cover;
   const ph = frost.h * cover;
   c.drawImage(frost.image, frost.sx, frost.sy, frost.w, frost.h, (fw - pw) / 2, (fh - ph) / 2, pw, ph);
+  return c;
+}
+
+/** Adds what's left on the frost layer to the picture, as light (`k`: how much). */
+function addFrost(ctx: CanvasRenderingContext2D, k: number) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = Math.min(1, k);
+  ctx.drawImage(frostLayer!.canvas, 0, 0);
+  ctx.restore();
+}
+
+/**
+ * The frost cut down to a band along the planet's edge (`out`: the way out from the planet's
+ * middle to the sun), `width` across and `length` along, its middle `at` along the edge from
+ * the sun, fading toward its ends and sides, added as light (`k`: how much).
+ */
+function frostBand(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, out: { x: number; y: number }, k: number, width: number, length: number, at: number, now: number, frost: Frame) {
+  const c = frostPicture(fw, fh, frost);
+  c.save();
   // Keep only the band: along the edge (across `out`), drifting a little in and out.
   const drift = Math.sin(now * 1.7) * width * 0.15;
   c.translate(sun.x + out.x * drift, sun.y + out.y * drift);
@@ -159,10 +210,5 @@ function drawFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
   c.fillStyle = across;
   c.fillRect(-length, -width / 2, length * 2, width);
   c.restore();
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = Math.min(1, k);
-  ctx.drawImage(frostLayer.canvas, 0, 0);
-  ctx.restore();
+  addFrost(ctx, k);
 }

@@ -379,8 +379,8 @@ export const CONFIG = {
       /** Overall strength (0 to 1). */
       strength: 1,
       /** The band: how wide (across) and how long (along the planet's edge). */
-      bandWidth: 90,
-      bandLength: 900,
+      bandWidth: 170,
+      bandLength: 1500,
       /** How much it shimmers (0 = steady, 1 = flickers right down), and how fast (higher = quicker flicker). */
       shimmer: 0.75,
       shimmerSpeed: 7,
@@ -388,8 +388,15 @@ export const CONFIG = {
       sparkle: 0.5,
       /** A bright glint sweeping back and forth along the band, so different crystals catch the light: its strength (0 to 1, added on top), length, and sweeps per second. */
       glint: 0.9,
-      glintLength: 220,
+      glintLength: 380,
       glintSpeed: 1.1,
+      /**
+       * While the sun is just out of view: the frost lit steadily on the far side of the screen
+       * (where the flare's ghosts would point), strongest at that edge, fading toward the middle.
+       * strength (0 to 1), how far past the screen's edge the sun can be for it to show (degrees),
+       * and how far in it reaches (share of the screen's longer side). It shimmers gently.
+       */
+      offScreen: { strength: 0.35, reach: 60, size: 0.75 },
     },
   },
 

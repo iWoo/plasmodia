@@ -8,6 +8,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **The globe, straight on:** the planet from space now faces you straight on, like the flat map, so zooming out simply wraps the map into a ball, with the middle of the view staying put. Drag up or down (or W/S) to tip the globe and look at a pole.
 - **A deep sky:** the stars, nebula and faint galaxies behind the planet now turn with it as you drag. The nearer, brighter stars move a little faster than the far ones, for a sense of depth.
 - **A new nebula:** a pixel-art nebula of glowing violet gas, dark dust lanes and an orange glow, inspired by the Flame Nebula. Stars are bigger and drawn in the same chunky pixels.
+- **Balance and looks:** buildings get pricier faster as you build more of each. New planets have far more mountains and lakes, in bigger shapes with rounder corners. Slime spreads 5 times faster in the dark, and sunlight darkens it sooner and more. Solar Panel lights come on later in the evening, and Bio-Generator lights later at dusk. Fewer sparkles on the water. A wider view of the sky, with the near stars moving more. The CRT screen look is stronger: more curve, coarser colour stripes, darker corners, grain, flicker and a rolling band. The game saves every minute (and still when you leave).
 - **Glitchy zoom:** zooming between the map and the globe is quicker, with a digital glitch across the picture as it changes.
 
 ## v39 (2026-12-22)

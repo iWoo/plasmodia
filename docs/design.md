@@ -24,7 +24,7 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
 - **Command Module arrow:** when it's off screen, an arrow at the screen edge points to it, with its distance in tiles from the middle of the view. Clicking it goes there.
 - **Terrain** (new for each colony, `src/game/terrain.ts`):
   - **Height levels** (`World.height`, saved; `LEVEL` in terrain.ts): every tile has one, like a paper contour model seen from above. 5 depths of water (0-4, deeper toward the middle of a lake), 5 land steps (5-9), 5 mountain steps (10-14). What a tile is comes from its height. Snow is the top mountain step (a step lower near the poles).
-  - **Mountains** (~10% of the map), **lakes** (~7%) and **rivers** are obstacles: nothing can be built on them and slime can't spread onto them.
+  - **Mountains** (~30% of the map), **lakes** (~50%) and **rivers** are obstacles: nothing can be built on them and slime can't spread onto them.
   - **Rivers** run downhill from the foot of mountains, always the lowest way. One that reaches a lake is a river; one stuck in a hollow has dried up: a **dry riverbed** ending in a small **dry lake** (both just looks: can be built on, slime can cover them).
   - **Slime and height:** each move uphill takes much longer (`slime.uphillCost` per step), downhill quicker (`downhillCost`); it prefers the easiest way.
   - **Buildings and terrain** (`BuildingDef.terrain`, `terrainEffect` in world.ts): Mines make more for each mountain tile next to them (+15%, up to 4). Water Generators make less the higher they stand (−8% per land step) and more next to water (+40%). Shown in the selected building's panel, and while placing.
@@ -47,7 +47,7 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - **Polar regions** (only looks for now): made with the map from the same random fields (`PlanetTerrain` in terrain.ts, saved with the map), so the terrain carries on past its edges. Toward the poles it gets colder (`cold.ts`): frost, slime tendrils (the slime likes the cold), then ice caps. The cold line wobbles, differently north and south, and reaches a little into the map in places: **ice** terrain patches (can be built on) and starting slime tendrils near the map's top and bottom edges (they don't grow).
   - **Snow** caps the highest mountain tops (rare; counts as mountain).
 - **Slime mould (hazard):**
-  - Vents appear at random, never near the start, and more appear over time. Each vent's patch spreads slowly, one tile at a time (every 5 s), only in the dark.
+  - Vents appear at random, never near the start, and more appear over time. Each vent's patch spreads slowly, one tile at a time (every 1 s), only in the dark.
   - Nothing can be built on slime.
   - **Looks:** a web of branching strands like slime mould on a dish, not solid tiles. Each slime tile remembers which neighbour it grew from (`World.slimeFrom`, saved), so strands follow the real growth paths and each patch forms a tree out from its vent. The art (`slime.web`, 16 connection shapes × 3 variants) is see-through pieces whose main strands cross each side at the same place, so they join without seams; dead ends spread into fans of fine twigs. Vents and the cold tendrils don't know where they grew from, so they connect to every slime neighbour.
   - A building touching slime loses hit points.
@@ -67,7 +67,7 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - Chips have their own strength, so found chips can be stronger.
 
 - **Saving and loading:**
-  - Saves go in the browser's storage every 15 s, and whenever the tab is hidden or closed.
+  - Saves go in the browser's storage every 60 s, and whenever the tab is hidden or closed.
   - Opening the game loads the last save. If it's damaged, the newest working backup loads instead.
   - Every 30 minutes the previous save becomes a backup, and the 3 newest backups are kept.
   - The Options menu can restore a backup, which keeps the game being left as the newest backup.

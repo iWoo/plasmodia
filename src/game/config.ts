@@ -95,9 +95,9 @@ export const CONFIG = {
   /** The planet's surface, made new for each colony. */
   terrain: {
     /** Share of the map covered by mountains (0.1 = 10%). Nothing can be built on them; slime can't cross them. */
-    mountainShare: 0.1,
+    mountainShare: 0.3,
     /** Share of the map covered by lakes. Same rules as mountains. */
-    lakeShare: 0.07,
+    lakeShare: 0.5,
     /** How deep the bowls in the land are (where lakes collect). Higher = more, rounder lakes in the low ground. */
     basinDepth: 1.2,
     /** How many rivers try to start (at the foot of mountains). Those that reach a lake are rivers; those that end in a hollow dry up. */
@@ -113,7 +113,7 @@ export const CONFIG = {
     /** How close to the poles (see cold.ts: 0 = where the cold starts) snow comes down one height step lower. */
     coldSnowAt: 0.2,
     /** Roughly how many tiles across a mountain range or lake is. */
-    featureSize: 22,
+    featureSize: 36,
     /** Tiles around the Command Module kept free of mountains, lakes and riverbeds. */
     clearRadius: 7,
     /** Small craters (just looks), scattered anywhere off the grid: chance of one in each 4x4-tile area (tried twice per area). */
@@ -126,11 +126,11 @@ export const CONFIG = {
      */
     colors: { land: '#33262c', mountain: '#4e3c44', water: '#2a4452', snow: '#bfc5d1', shore: '#4b3c39' },
     /** How much each height step changes the colour: 0.07 = 7% lighter per step up (water: per step less deep). */
-    stepShift: { land: 0.07, mountain: 0.08, water: 0.14 },
+    stepShift: { land: 0.15, mountain: 0.15, water: 0.14 },
     /** How strongly the texture art shows (0 = flat colour, 1 = as drawn). */
     detail: 1,
     /** How rounded the corners of each terrace are (share of a tile, 0 = square). */
-    cornerRound: 0.2,
+    cornerRound: 0.4,
     /** Each terrace's shadow on the ground below it (bottom-right): how much darker (0-1). */
     edgeShadow: 0.3,
     /** Each terrace's lit top-left rim: how much lighter. */
@@ -144,7 +144,7 @@ export const CONFIG = {
     /** Frames per second of the ripples (low, for a calm, low-fi look). */
     rippleFps: 2.5,
     /** Sparkles on the water when the sun is high: how many tiles either side of noon. */
-    sparkleTiles: 70,
+    sparkleTiles: 30,
     /** Share of open-water tiles with a sparkle. */
     sparkleShare: 0.3,
   },
@@ -178,7 +178,7 @@ export const CONFIG = {
   },
 
   /** Each new building costs this much times the previous one of its kind (1.15 = 15% more). */
-  buildCostGrowth: 1.15,
+  buildCostGrowth: 1.66,
   /** Each upgrade costs this much times the previous upgrade of that building. */
   upgradeCostGrowth: 2.2,
   /** Each tier makes this much times the tier below. Lower than upgradeCostGrowth, so upgrades get pricier for what they give. */
@@ -234,7 +234,7 @@ export const CONFIG = {
       /** How many tiles around it are lit up (the tech tree will raise this). */
       glowTiles: 1,
       /** Each one switches on when the daylight drops below a level between these two (so they don't all come on at once; 1 = full day). */
-      onFrom: 0.15,
+      onFrom: 0.1,
       onTo: 0.6,
     },
     /** Solar Panels: one small red light that slowly pulses, from when the dusk band reaches them. */
@@ -248,7 +248,7 @@ export const CONFIG = {
       /** Seconds per pulse. */
       pulseSeconds: 2.5,
       /** Switches on when the daylight drops below this (1 = full day). */
-      onBelow: 0.98,
+      onBelow: 0.3,
     },
   },
 
@@ -270,9 +270,9 @@ export const CONFIG = {
    */
   sky: {
     /** Degrees of sky seen across the screen's wider side (more = more curved, like a wide lens). */
-    fieldOfView: 70,
+    fieldOfView: 90,
     /** How far the nearest ball turns when the planet turns (1 = as far as the planet). */
-    nearSpeed: 0.3,
+    nearSpeed: 0.7,
     /** Each ball further out turns this share of the one in front of it (lower = more depth). */
     layerSlowdown: 0.7,
     /** Size of one pixel of the sky, in screen pixels: the stars, galaxies and nebula are drawn in these chunky pixels. */
@@ -342,15 +342,15 @@ export const CONFIG = {
     /** Vents never appear closer than this many tiles to the Command Module. */
     minTilesFromStart: 20,
     /** Each vent's patch spreads by one tile this often, in seconds. Only into tiles in the dark: sunlight stops it spreading. */
-    secondsPerTile: 5,
+    secondsPerTile: 1,
     /** Spreading uphill: each height step up makes the move take this many times longer on top (1 step up = 1 + 4 = 5 times as long). */
     uphillCost: 4,
     /** Spreading downhill takes this share of the time on flat ground (it also prefers going downhill). */
     downhillCost: 0.3,
     /** Seconds of sunlight for slime to go fully dark (it recovers at the same speed at night). */
-    sunDarkenSeconds: 40,
+    sunDarkenSeconds: 10,
     /** How dark fully sunlit slime gets (0 = not at all, 1 = black). */
-    sunDarkness: 0.55,
+    sunDarkness: 0.8,
     /** Hit points a building loses per second for each slime tile touching one of its sides. */
     damagePerSecond: 0.25,
     /** Seconds a building at 0 hit points stays overgrown (switched off) before it starts being consumed. */
@@ -391,7 +391,7 @@ export const CONFIG = {
 
   save: {
     /** Seconds between automatic saves (it also saves when the tab is closed or hidden). */
-    autosaveEvery: 15,
+    autosaveEvery: 60,
     /** Minutes between backups: the previous save is copied into a backup. */
     backupEveryMinutes: 30,
     /** How many backups to keep (the oldest is dropped). */
@@ -416,7 +416,7 @@ export const CONFIG = {
     /** Stripes and dark corners over the menus too, from a page overlay (not set up: keep false). */
     hud: false,
     /** How much the glass bulges (0 = flat). */
-    curvature: 0.03,
+    curvature: 0.05,
     /** Colour fringes toward the edges, in pixels. */
     aberration: 0.8,
     /** Glow around bright things (0 = none). */
@@ -429,22 +429,22 @@ export const CONFIG = {
     bloomTint: 0.3,
     bloomColor: '#ffc890',
     /** How strong the colour stripes are (0-1). */
-    mask: 0.2,
+    mask: 0.4,
     /** Width of each stripe, in pixels. */
-    maskSize: 1,
+    maskSize: 2,
     /** How dark the scanlines are (0-1). */
     scanlines: 0.2,
     /** Darker corners (0-1). */
-    vignette: 0.35,
+    vignette: 0.45,
     /** Lifts the blacks toward liftColor, like a tube that's never quite black (0-1). */
     blackLift: 0.04,
     liftColor: '#20143a',
     /** Softens the pixels a little (0 = crisp, 1 = soft). */
     softness: 0.25,
     /** Grain, flicker and a faint band rolling down the screen. */
-    noise: 0,
-    flicker: 0,
-    rollBand: 0,
+    noise: 12,
+    flicker: 11,
+    rollBand: 7,
   },
 
   /** F switches time to this many times faster (and back). Only while developing (npm run dev), for testing. */

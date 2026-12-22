@@ -18,6 +18,7 @@
 
 import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
+import { coldAt } from './cold';
 import { LEVEL, TERRAIN, isObstacle, planetRows } from './terrain';
 
 /**
@@ -154,18 +155,84 @@ export function halve(src: Pixels): Pixels {
 }
 
 /**
- * The pictures of the whole map used when zoomed out (4, 2 and 1 pixels per tile), and the
- * whole planet's surface for the globe (1 pixel per tile, polar regions included, GLOBE_H rows).
- * `planetHeight`: every tile's height level, whole planet.
+ * The pictures of the whole map used when zoomed out (4, 2 and 1 pixels per tile), the polar
+ * regions beyond its top and bottom edges (4 pixels per tile, with the cold on them: `north`,
+ * `south`), and the whole planet's surface for the globe (1 pixel per tile, polar regions
+ * included, GLOBE_H rows). `planetHeight`: every tile's height level, whole planet.
  */
-export function wholeMapPictures(art: ArtSizes, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array) {
+export function wholeMapPictures(art: ArtSizes, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array, coldSeed: number) {
   const height = planetHeight.subarray(POLE_ROWS * MAP_W, (POLE_ROWS + MAP_H) * MAP_W);
   const four = compose(art, terrain, height, 4, 0, 0, MAP_W, MAP_H);
   const two = compose(art, terrain, height, 2, 0, 0, MAP_W, MAP_H);
   // 1 pixel per tile: quarters can't be half a pixel, so it's the 2-pixel picture halved.
   const planet = planetRows(terrain, poles);
   const globe = halve(compose(art, planet, planetHeight, 2, 0, 0, MAP_W, GLOBE_H, GLOBE_H));
-  return { four, two, one: halve(two), globe };
+  const north = coldPicture(compose(art, planet, planetHeight, 4, 0, 0, MAP_W, POLE_ROWS, GLOBE_H), 0, 4, coldSeed);
+  const southTop = POLE_ROWS + MAP_H;
+  const south = coldPicture(compose(art, planet, planetHeight, 4, 0, southTop, MAP_W, POLE_ROWS, GLOBE_H), southTop, 4, coldSeed);
+  return { four, two, one: halve(two), globe, north, south };
+}
+
+/** The slime's colour on the planet seen from far away (the globe, the polar regions). */
+export const FAR_SLIME = [154, 184, 50];
+
+/**
+ * One spot of the polar regions: its surface colour (r, g, b), frosted, with slime tendrils
+ * and ice on top (amounts 0-1, from coldAt). `n`: a fixed random number for the spot, 0-1 (the ice's unevenness).
+ */
+export function coolColour(r: number, g: number, b: number, frost: number, slime: number, ice: number, n: number): [number, number, number] {
+  r += (122 - r) * frost;
+  g += (130 - g) * frost;
+  b += (146 - b) * frost;
+  r += (FAR_SLIME[0] * 0.75 - r) * slime;
+  g += (FAR_SLIME[1] * 0.75 - g) * slime;
+  b += (FAR_SLIME[2] * 0.75 - b) * slime;
+  const shade = 0.88 + n / 8;
+  r += (190 * shade - r) * ice;
+  g += (208 * shade - g) * ice;
+  b += (228 * shade - b) * ice;
+  return [r, g, b];
+}
+
+/**
+ * The cold on a picture of polar rows (from planet row `row0`, `p` pixels per tile): the
+ * same frost, tendrils and ice as the globe, blended smoothly between tile middles.
+ */
+function coldPicture(px: Pixels, row0: number, p: number, seed: number): Pixels {
+  const rows = px.h / p;
+  // The cold at every tile (one extra all round, for blending).
+  const cw = MAP_W;
+  const ch = rows + 2;
+  const cold = new Float32Array(cw * ch * 3);
+  for (let y = 0; y < ch; y++)
+    for (let x = 0; x < cw; x++) {
+      const c = coldAt(x, Math.min(GLOBE_H - 1, Math.max(0, row0 + y - 1)), seed);
+      const i = (y * cw + x) * 3;
+      cold[i] = c.frost;
+      cold[i + 1] = c.slime;
+      cold[i + 2] = c.ice;
+    }
+  const at = (x: number, y: number, k: number) => cold[((y + 1) * cw + wrapX(x)) * 3 + k];
+  const d = px.data;
+  for (let y = 0; y < px.h; y++) {
+    const v = (y + 0.5) / p - 0.5;
+    const ty = Math.floor(v);
+    const fy = v - ty;
+    for (let x = 0; x < px.w; x++) {
+      const u = (x + 0.5) / p - 0.5;
+      const tx = Math.floor(u);
+      const fx = u - tx;
+      const mix = (k: number) =>
+        (at(tx, ty, k) * (1 - fx) + at(tx + 1, ty, k) * fx) * (1 - fy) + (at(tx, ty + 1, k) * (1 - fx) + at(tx + 1, ty + 1, k) * fx) * fy;
+      const o = (y * px.w + x) * 4;
+      const tile = Math.floor(x / p);
+      const c = coolColour(d[o], d[o + 1], d[o + 2], mix(0), mix(1), mix(2), (hash(tile, row0 + Math.floor(y / p)) >>> 28) / 16);
+      d[o] = c[0];
+      d[o + 1] = c[1];
+      d[o + 2] = c[2];
+    }
+  }
+  return px;
 }
 
 /** "#rrggbb" -> [r, g, b]. */

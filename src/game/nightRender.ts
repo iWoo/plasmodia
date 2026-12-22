@@ -3,6 +3,7 @@
 //   - Bio-Generators: a bright round light in the middle that lights up the tiles around
 //     it. Each comes on at its own moment as it gets dark, so they don't all switch on at once.
 //   - Solar Panels: one small red light that slowly pulses, once the dusk band reaches them.
+//   - The Command Module: lights up the ground around it (a circle, lights.command.glowTiles), all night.
 // Where day and night are comes from sun.ts (rules); this only draws.
 //
 // Speed: the night is one ready-made strip (one pixel per map column) stretched over the
@@ -11,7 +12,7 @@
 
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
-import { MAP_PX_H, MAP_PX_W, MAP_W, copiesInView, wrapX } from './grid';
+import { MAP_PX_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
 import { daylight, lightFromHeight, noonX } from './sun';
 import { defOf, working, type Building, type World } from './world';
 
@@ -50,19 +51,23 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
   const ws = r.worldScale;
   const v = r.view;
   const night = nightStrip();
-  const lamps: { x: number; y: number; on: number; b: Building }[] = [];
+  /** Lights that light up the ground around them (a hole in the night). `tiles`: how far past the building. */
+  const lamps: { x: number; y: number; on: number; b: Building; tiles: number }[] = [];
   const beacons: { x: number; y: number; on: number; b: Building }[] = [];
 
   // Which lights are on, and where (only those on screen).
   if (lights) {
     const cfg = CONFIG.lights;
     for (const b of w.buildings) {
-      if (b.type !== 'bio' && b.type !== 'solar') continue;
+      if (b.type !== 'bio' && b.type !== 'solar' && b.type !== 'command') continue;
       if (!working(b)) continue;
       const def = defOf(b.type);
       const light = daylight(w.dayPhase, b.tx + def.tilesWide / 2);
       let on: number;
-      if (b.type === 'bio') {
+      if (b.type === 'command') {
+        // On as soon as the dusk band reaches it.
+        on = clamp01((0.98 - light) / 0.1);
+      } else if (b.type === 'bio') {
         // Each one has its own switch-on level, between onFrom and onTo.
         const level = cfg.bio.onFrom + (cfg.bio.onTo - cfg.bio.onFrom) * random01(b);
         on = clamp01((level - light) / 0.08);
@@ -70,13 +75,14 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
         on = clamp01((cfg.solar.onBelow - light) / 0.02);
       }
       if (on <= 0) continue;
-      const reach = (Math.max(def.tilesWide, def.tilesHigh) / 2 + cfg.bio.glowTiles + 1) * ts;
+      const tiles = b.type === 'command' ? cfg.command.glowTiles : lampTiles();
+      const reach = (Math.max(def.tilesWide, def.tilesHigh) / 2 + tiles + 1) * ts;
       for (const off of copiesInView(v.x, v.w, reach)) {
         const cx = (b.tx + def.tilesWide / 2) * ts + off;
         const cy = (b.ty + def.tilesHigh / 2) * ts;
         if (cx + reach < v.x || cx - reach > v.x + v.w || cy + reach < v.y || cy - reach > v.y + v.h) continue;
-        if (b.type === 'bio') lamps.push({ x: cx, y: cy, on, b });
-        else beacons.push({ x: cx + cfg.solar.offsetX, y: cy + cfg.solar.offsetY, on, b });
+        if (b.type === 'solar') beacons.push({ x: cx + cfg.solar.offsetX, y: cy + cfg.solar.offsetY, on, b });
+        else lamps.push({ x: cx, y: cy, on, b, tiles });
       }
     }
   }
@@ -94,19 +100,19 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
     const noon = noonX(w.dayPhase) * ts;
     const first = Math.floor((v.x - noon) / MAP_PX_W);
     const last = Math.floor((v.x + v.w - noon) / MAP_PX_W);
-    // (Only over the map's own rows: above and below it is empty space.)
-    const top = Math.max(0, r.toFrame(0, 0).y);
-    const bottom = Math.min(fh, r.toFrame(0, MAP_PX_H).y);
+    // (Over the map and the polar regions beyond its edges: past them is empty space.)
+    const top = Math.max(0, r.toFrame(0, -POLE_ROWS * ts).y);
+    const bottom = Math.min(fh, r.toFrame(0, MAP_PX_H + POLE_ROWS * ts).y);
     for (let k = first; k <= last; k++) {
       const at = r.toFrame(noon + k * MAP_PX_W, 0);
       d.drawImage(night, 1, 0, MAP_W, 1, at.x, top, MAP_PX_W * ws, bottom - top);
     }
 
-    // Bio-Generator lamps light up the tiles around them: holes in the night.
+    // Lamps (Bio-Generators, the Command Module) light up the tiles around them: holes in the night.
     d.globalCompositeOperation = 'destination-out';
     for (const l of lamps) {
       const def = defOf(l.b.type);
-      const radius = (Math.max(def.tilesWide, def.tilesHigh) / 2 + lampTiles()) * ts * ws;
+      const radius = (Math.max(def.tilesWide, def.tilesHigh) / 2 + l.tiles) * ts * ws;
       const at = r.toFrame(l.x, l.y);
       const g = d.createRadialGradient(at.x, at.y, 0, at.x, at.y, radius);
       g.addColorStop(0, `rgba(0,0,0,${l.on})`);
@@ -122,6 +128,8 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
     ctx.globalCompositeOperation = 'lighter';
     const cfg = CONFIG.lights;
     for (const l of lamps) {
+      // (Only Bio-Generators have a bulb to show.)
+      if (l.b.type !== 'bio') continue;
       const at = r.toFrame(l.x, l.y);
       const radius = Math.max(1, (cfg.bio.size / 2) * ws);
       const g = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, radius * 1.6);

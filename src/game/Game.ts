@@ -20,7 +20,7 @@ import { loadRuns, recordRun, type RunRecord } from './runlog';
 import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
-import { globeFramePos, globeGeometry, globeSignature, globeTileAt } from './globeRender';
+import { globeFramePos, globeGeometry, globeSignature, globeTileAt, type MorphView } from './globeRender';
 import { nightSignature } from './nightRender';
 
 type Loaded = ReturnType<typeof loadLatest>;
@@ -128,6 +128,8 @@ export interface Hud {
     justEnded: RunRecord | null;
   };
   soundOn: boolean;
+  /** Time is fast-forwarded (F, only while developing). */
+  fastForward: boolean;
   /** Art or sound that failed to load. */
   problems: string[];
 }
@@ -169,6 +171,14 @@ export class Game {
   private saveFailed = false;
   private saveNotice = '';
   private backups = listBackups();
+
+  /** Zooming between the flat map and the globe (t: 0 -> 1 as it plays). `fromCamX`: where the view started round the planet. `then`: what to do once it's over. */
+  private morph: { toGlobe: boolean; t: number; fromCamX: number; then: (() => void) | null } | null = null;
+  /** A quick zoom homing in on a spot (x, y game pixels), from zoom `from` to step `to`. `offX`/`offY`: where the camera started, from the spot. */
+  private fly: { t: number; from: number; to: number; x: number; y: number; offX: number; offY: number } | null = null;
+
+  /** Time running devFastForward times faster (F, only while developing). */
+  private fastForward = false;
 
   /** The run log window. The colony waits (no time passes) while it's open. */
   private runLogOpen = false;
@@ -417,7 +427,7 @@ export class Game {
     while (i.wasPressed('WheelDown')) this.zoom(-1);
 
     // Scroll with the keyboard.
-    const speed = CONFIG.camera.panSpeed * dt * this.worldPerCssPixel();
+    const speed = this.animating ? 0 : CONFIG.camera.panSpeed * dt * this.worldPerCssPixel();
     this.camX += (Number(i.isDown('KeyD', 'ArrowRight')) - Number(i.isDown('KeyA', 'ArrowLeft'))) * speed;
     this.camY += (Number(i.isDown('KeyS', 'ArrowDown')) - Number(i.isDown('KeyW', 'ArrowUp'))) * speed;
 
@@ -426,9 +436,10 @@ export class Game {
     this.saveIn -= dt;
     if (this.saveIn <= 0) this.save();
 
-    // While developing, holding F fast-forwards time (to test slow things like slime).
+    // While developing, F switches fast-forward on and off (to test slow things like slime).
     // No time passes while the run log is open.
-    const steps = this.runLogOpen ? 0 : import.meta.env.DEV && i.isDown('KeyF') ? CONFIG.devFastForward : 1;
+    if (import.meta.env.DEV && i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
+    const steps = this.runLogOpen ? 0 : this.fastForward ? CONFIG.devFastForward : 1;
     for (let n = 0; n < steps; n++) updateWorld(this.world, dt);
     // A destroyed building can't stay selected.
     if (this.selected && !this.world.buildings.includes(this.selected)) this.selected = null;
@@ -515,6 +526,7 @@ export class Game {
 
   /** Moves the map by a drag of (dx, dy) CSS pixels. */
   private pan(dx: number, dy: number) {
+    if (this.animating) return;
     if (this.globe) {
       // Dragging turns the globe: across its radius turns it by about a radian.
       const { fw, fh } = this.frameSize();
@@ -530,12 +542,14 @@ export class Game {
   }
 
   private click(at: { x: number; y: number }) {
+    if (this.animating) return;
     if (this.globe) {
       // Clicking the planet zooms in on that spot (over the poles: the nearest edge of the map).
       const k = this.framePerCss();
       const { fw, fh } = this.frameSize();
       const spot = globeTileAt(at.x * k, at.y * k, fw, fh, this.camX);
-      if (spot) this.lookAt(spot.tx, spot.ty, 1);
+      const ts = CONFIG.map.tileSize;
+      if (spot) this.fromGlobe((spot.tx + 0.5) * ts, (spot.ty + 0.5) * ts);
       return;
     }
     const tile = this.tileAt(at.x, at.y);
@@ -556,16 +570,13 @@ export class Game {
 
   /** Zooms one step in (1) or out (-1), keeping the spot at `around` (CSS pixels; by default the mouse) in place. */
   private zoom(direction: number, around = { x: this.input.mouseX, y: this.input.mouseY }) {
+    if (this.animating) return;
     const steps = CONFIG.camera.zoomSteps;
     const next = clamp(this.zoomIndex + direction, 0, steps.length - 1);
     if (next === this.zoomIndex) return;
     // To or from the globe: keep the same part of the planet facing you.
-    if (this.zoomIndex === 0 || next === 0) {
-      this.zoomIndex = next;
-      this.renderer.setZoom(steps[next], true);
-      this.keepCameraOnMap();
-      return;
-    }
+    if (next === 0) return this.toGlobe();
+    if (this.zoomIndex === 0) return this.fromGlobe(this.camX, this.camY);
     const before = this.mouseWorld(around.x, around.y);
     this.zoomIndex = next;
     this.renderer.setZoom(steps[next], true);
@@ -573,6 +584,85 @@ export class Game {
     const after = this.mouseWorld(around.x, around.y);
     this.camX += before.x - after.x;
     this.camY += before.y - after.y;
+  }
+
+  // ---------- Zoom animations ----------
+
+  /** A zoom animation is playing (the map can't be moved or clicked meanwhile). */
+  private get animating() {
+    return !!this.morph || !!this.fly;
+  }
+
+  /** From the flat map (at zoom step 1) to the globe: the map curls up into a ball. */
+  private toGlobe() {
+    this.zoomIndex = 0;
+    this.morph = { toGlobe: true, t: 0, fromCamX: this.camX, then: null };
+    // (The flat map stays at step 1 underneath while it plays.)
+    this.renderer.setZoom(CONFIG.camera.zoomSteps[1], true);
+  }
+
+  /** From the globe to the flat map at zoom step 1, centred on (x, y) game pixels: the ball unrolls. `then`: what to do after. */
+  private fromGlobe(x: number, y: number, then: (() => void) | null = null) {
+    this.morph = { toGlobe: false, t: 0, fromCamX: this.camX, then };
+    this.camX = x;
+    this.camY = y;
+    this.keepCameraOnMap();
+    this.zoomIndex = 1;
+    this.renderer.setZoom(CONFIG.camera.zoomSteps[1], true);
+  }
+
+  /** Quickly zooms to a step, homing in on (x, y) game pixels (it ends in the middle of the view). */
+  private flyTo(x: number, y: number, zoomIndex: number) {
+    const steps = CONFIG.camera.zoomSteps;
+    this.fly = { t: 0, from: steps[this.zoomIndex], to: zoomIndex, x, y, offX: deltaX(x, this.camX, MAP_PX_W), offY: this.camY - y };
+    this.zoomIndex = zoomIndex;
+  }
+
+  /** Plays the zoom animations along (`dt`: real seconds since the last frame). */
+  private animate(dt: number) {
+    const cam = CONFIG.camera;
+    const m = this.morph;
+    if (m) {
+      m.t += dt / cam.globeSeconds;
+      if (m.t >= 1) {
+        this.morph = null;
+        if (m.toGlobe) this.renderer.setZoom(cam.zoomSteps[0], true);
+        m.then?.();
+      }
+    }
+    const f = this.fly;
+    if (f) {
+      f.t = Math.min(1, f.t + dt / cam.flySeconds);
+      const e = ease(f.t);
+      const to = cam.zoomSteps[f.to];
+      // Zoom at an even pace (each moment the same times closer), while the spot glides steadily to the middle of the view.
+      const zoom = f.from * (to / f.from) ** e;
+      const k = (1 - e) * (f.from / zoom);
+      this.camX = f.x + f.offX * k;
+      this.camY = f.y + f.offY * k;
+      this.keepCameraOnMap();
+      if (f.t >= 1) {
+        this.fly = null;
+        this.renderer.setZoom(to, true);
+      } else this.renderer.setZoom(zoom, true, true);
+    }
+  }
+
+  /** What drawMorph shows now (null when no morph is playing). */
+  private morphView(): MorphView | null {
+    const m = this.morph;
+    if (!m) return null;
+    const e = ease(Math.min(1, m.t));
+    const g = m.toGlobe ? e : 1 - e;
+    return {
+      g,
+      // Leaving the globe for another spot: it turns there as it unrolls.
+      camX: this.camX + deltaX(this.camX, m.fromCamX, MAP_PX_W) * (m.toGlobe ? 0 : 1 - e),
+      camY: this.camY,
+      tilePx: this.renderer.worldScaleForStep(CONFIG.camera.zoomSteps[1]) * CONFIG.map.tileSize,
+      // (Faded in over the flat map at that end, so the sharper map doesn't snap away.)
+      alpha: clamp(g / 0.15, 0, 1),
+    };
   }
 
   /** Left-right the camera goes round and round (the map wraps; zoomed far out, it shows side by side); up-down it stops at the edges. */
@@ -642,14 +732,21 @@ export class Game {
   /** Moves the camera to the Command Module (when it still stands). Zoomed far out, it also zooms back in. */
   centerOnCommand() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
-    if (!cc) return;
-    this.lookAt(cc.tx, cc.ty, this.overview ? CONFIG.camera.startZoom : undefined);
+    if (!cc || this.animating) return;
+    const ts = CONFIG.map.tileSize;
+    const x = (cc.tx + 0.5) * ts;
+    const y = (cc.ty + 0.5) * ts;
+    // Zoomed far out: a quick, smooth zoom in on it (from the globe: it unrolls onto it first).
+    const zoomIn = () => this.flyTo(x, y, CONFIG.camera.startZoom);
+    if (this.globe) this.fromGlobe(x, y, zoomIn);
+    else if (this.overview) zoomIn();
+    else this.lookAt(cc.tx, cc.ty);
   }
 
   /** Zoomed far out: where the Command Module is on screen (CSS pixels, its nearest copy), for its clickable icon. */
   private commandIcon(): Hud['commandIcon'] {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
-    if (!cc || !this.overview) return null;
+    if (!cc || !this.overview || this.animating) return null;
     if (this.globe) {
       // On the globe: where it is on the planet, unless it's round the far side.
       const { fw, fh } = this.frameSize();
@@ -673,7 +770,7 @@ export class Game {
    * Null while the Command Module is on screen, or gone.
    */
   private commandPointer(): Hud['commandPointer'] {
-    if (this.globe) return null;
+    if (this.globe || this.animating) return null;
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc) return null;
     const ts = CONFIG.map.tileSize;
@@ -715,7 +812,7 @@ export class Game {
 
   /** The tile under the mouse, or null when it's off the map or over a menu. */
   private hoveredTile() {
-    if (this.globe) return null;
+    if (this.globe || this.animating) return null;
     // Touch screens have no hover: a finger only touches the map to tap or drag.
     if (!this.mouseOnMap || this.pointerType !== 'mouse') return null;
     return this.tileAt(this.input.mouseX, this.input.mouseY);
@@ -734,7 +831,9 @@ export class Game {
 
   private render(frameDt: number) {
     const w = this.world;
-    this.renderer.camX = this.camX;
+    this.animate(frameDt);
+    const morph = this.morphView();
+    this.renderer.camX = morph ? morph.camX : this.camX;
     this.renderer.camY = this.camY;
     const hover = this.press?.dragging ? null : this.hoveredTile();
     const pointer: Pointer = {
@@ -746,7 +845,8 @@ export class Game {
     // Only draw when something on screen has changed (an idle colony is mostly still).
     const frame = this.frameSignature(pointer);
     if (this.drawAgain || frame !== this.lastFrame) {
-      this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, this.globe ? { camX: this.camX } : null).unfinished;
+      const globe = this.globe && !morph ? { camX: this.camX } : null;
+      this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, globe, morph ?? undefined).unfinished;
       this.lastFrame = frame;
     }
     this.updateHud(hover);
@@ -759,6 +859,7 @@ export class Game {
   private frameSignature(p: Pointer): string {
     const w = this.world;
     const r = this.renderer;
+    if (this.animating) return String(Math.random());
     if (this.globe) return ['globe', this.canvas.width, this.canvas.height, r.settled ? '' : Math.random(), globeSignature(w, this.camX)].join('|');
     let tick = 0;
     let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;
@@ -864,6 +965,7 @@ export class Game {
       },
       runLog: { open: this.runLogOpen, runs: this.runLogOpen ? this.runs : [], justEnded: this.justEnded },
       soundOn: this.sounds.enabled,
+      fastForward: this.fastForward,
       problems: [...this.assets.problems, ...this.sounds.problems],
     };
     // Only tell React when something it shows has changed.
@@ -915,3 +1017,8 @@ function chipEffect(kind: ChipKind, strength: number) {
 }
 
 const round = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places;
+
+/** Smooth start and end: 0 -> 1 as t goes 0 -> 1. */
+function ease(t: number) {
+  return t * t * (3 - 2 * t);
+}

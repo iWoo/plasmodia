@@ -9,6 +9,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Rivers:** rivers run downhill from the mountains into lakes. Ones that never reach a lake have dried up, leaving a dry riverbed that ends in a pale dry lake. Rivers can't be built on or crossed by slime. (Dust patches are gone.)
 - **Slime follows the slope:** it spreads much more slowly uphill and faster downhill, and prefers the easy way down.
 - **Where you build matters:** Mines make more next to mountains (+15% per mountain tile, up to +60%). Water Generators make more next to water (+40%) and less the higher they stand. The bonus shows while placing and in the building's panel.
+- **Smooth zooms:** zooming out to the globe now curls the map up into a ball, and zooming back in unrolls it. Clicking the Command Module icon when zoomed far out zooms smoothly back in on it.
+- **The poles on the flat map:** zoomed far out, the frozen polar regions show above and below the map instead of black stripes.
+- **Command Module light:** at night, the Command Module lights up the ground around it.
 - **Your old colony:** this version needs a new planet, so a colony from an earlier version ends as a run (it's in the run log, marked "New version", and kept as a backup) and a new colony starts.
 
 ## v31 (2026-12-22)

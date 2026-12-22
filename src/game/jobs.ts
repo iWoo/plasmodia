@@ -10,12 +10,12 @@ import { artSizes, wholeMapPictures, type Pixels, type TerrainArt } from './terr
 
 export type Job =
   | { kind: 'terrain' }
-  | { kind: 'wholeMap'; art: TerrainArt; terrain: Uint8Array; poles: Uint8Array; height: Uint8Array }
+  | { kind: 'wholeMap'; art: TerrainArt; terrain: Uint8Array; poles: Uint8Array; height: Uint8Array; coldSeed: number }
   | { kind: 'flowField'; cost: Uint8Array; targets: number[] };
 
 export type JobResult =
   | { kind: 'terrain'; terrain: PlanetTerrain }
-  | { kind: 'wholeMap'; four: Pixels; two: Pixels; one: Pixels; globe: Pixels }
+  | { kind: 'wholeMap'; four: Pixels; two: Pixels; one: Pixels; globe: Pixels; north: Pixels; south: Pixels }
   | { kind: 'flowField'; dist: Float32Array };
 
 let worker: Worker | null | undefined;
@@ -48,7 +48,7 @@ function getWorker(): Worker | null {
 
 function runHere(job: Job): JobResult {
   if (job.kind === 'terrain') return { kind: 'terrain', terrain: makeTerrain() };
-  if (job.kind === 'wholeMap') return { kind: 'wholeMap', ...wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height) };
+  if (job.kind === 'wholeMap') return { kind: 'wholeMap', ...wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed) };
   return { kind: 'flowField', dist: computeFlowField(job.cost, job.targets) };
 }
 
@@ -71,11 +71,12 @@ export async function newTerrain(): Promise<PlanetTerrain> {
 
 /**
  * The zoomed-out pictures of the whole map (4, 2 and 1 pixels per tile), and the whole
- * planet's surface for the globe (1 pixel per tile, poles included). The terrain is copied.
+ * planet's surface for the globe (1 pixel per tile, poles included), and the polar regions
+ * beyond the map's edges (see wholeMapPictures). The terrain is copied.
  * `planetHeight`: every tile's height level, whole planet.
  */
-export async function wholeMapJob(art: TerrainArt, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array) {
-  const r = await run({ kind: 'wholeMap', art, terrain, poles, height: planetHeight });
+export async function wholeMapJob(art: TerrainArt, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array, coldSeed: number) {
+  const r = await run({ kind: 'wholeMap', art, terrain, poles, height: planetHeight, coldSeed });
   return r as Extract<JobResult, { kind: 'wholeMap' }>;
 }
 

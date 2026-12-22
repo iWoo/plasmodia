@@ -21,6 +21,7 @@ import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
 import { coldAt, fbm } from './cold';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
+import { FAR_SLIME, coolColour } from './terrainPixels';
 import { SLIME_SHADES, slimeShade, type World } from './world';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
@@ -29,7 +30,7 @@ const TH = GLOBE_H;
 /** The first texture row of the map. */
 const BAND_TOP = POLE_ROWS;
 
-const SLIME = [154, 184, 50];
+const SLIME = FAR_SLIME;
 
 /** The texture (one 32-bit colour per pixel) and what it was made from. */
 let tex: { data: Uint32Array; cold: Float32Array; seed: number; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number } | null = null;
@@ -130,6 +131,129 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(pic, 0, 0, size, size, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
+  });
+}
+
+// ---------- Between the flat map and the globe ----------
+
+/** What drawMorph shows: see there. */
+export interface MorphView {
+  /** 0 = the flat map, 1 = the globe. */
+  g: number;
+  /** Where the flat map is centred (game pixels). */
+  camX: number;
+  camY: number;
+  /** Frame pixels per tile on the flat map, at the zoom it morphs from or to. */
+  tilePx: number;
+  /** How solid it is drawn over the flat map under it (1 = it covers it). */
+  alpha: number;
+}
+
+const morphCanvas = document.createElement('canvas');
+const morphCtx = morphCanvas.getContext('2d')!;
+let morphImg: ImageData | null = null;
+
+/**
+ * The planet partway between the flat map and the globe, for the zoom from one to the other.
+ * Each spot of the globe's surface picture is placed partway between where it is on the flat
+ * map and where it is on the globe, so the map curls up into a ball (or unrolls). The far side
+ * is drawn first, darkening as it rolls round behind. The ball shrinks from the flat map's
+ * scale to the globe's, its tilt and the day-night shading change over too.
+ */
+export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphView) {
+  r.drawRaw((ctx, fw, fh) => {
+    updateTexture(assets, w);
+    const ts = CONFIG.map.tileSize;
+    // Worked out at about 1 pixel per tile at the flat end (smoothed up).
+    const k = Math.max(1, Math.floor(m.tilePx));
+    const bw = Math.ceil(fw / k);
+    const bh = Math.ceil(fh / k);
+    if (morphCanvas.width !== bw || morphCanvas.height !== bh || !morphImg) {
+      morphCanvas.width = bw;
+      morphCanvas.height = bh;
+      morphImg = morphCtx.createImageData(bw, bh);
+    }
+    const out = new Uint32Array(morphImg.data.buffer);
+    out.fill(0);
+    const t = tex!.data;
+    const g = m.g;
+    const R0 = (m.tilePx * TW) / (2 * Math.PI) / k;
+    const R = R0 + (globeGeometry(fw, fh).r / k - R0) * g;
+    const cx = bw / 2;
+    const cy = bh / 2;
+    const latC = (0.5 - (m.camY / ts + BAND_TOP) / TH) * Math.PI;
+    const tau = latC + ((CONFIG.globe.tilt * Math.PI) / 180 - latC) * g;
+    const ct = Math.cos(tau);
+    const st = Math.sin(tau);
+    const view = m.camX / ts;
+    const noon = noonX(w.dayPhase);
+    const day = CONFIG.day;
+    const night = rgbOf(day.nightColor);
+    const STEPS = 256;
+    const lightTable = new Float32Array(STEPS + 1);
+    for (let i = 0; i <= STEPS; i++) lightTable[i] = lightFromHeight((i / STEPS) * 2 - 1);
+    // Per column: longitude from the middle of the view, and the sun.
+    const lon = new Float32Array(TW);
+    const sinLon = new Float32Array(TW);
+    const cosLon = new Float32Array(TW);
+    const sun = new Float32Array(TW);
+    for (let c = 0; c < TW; c++) {
+      let a = (2 * Math.PI * (c + 0.5 - view)) / TW;
+      a -= 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
+      lon[c] = a;
+      sinLon[c] = Math.sin(a);
+      cosLon[c] = Math.cos(a);
+      sun[c] = Math.cos((2 * Math.PI * (c + 0.5 - noon)) / TW);
+    }
+    // The far side first, then the near side over it.
+    for (const near of [false, true])
+      for (let j = 0; j < TH; j++) {
+        const lat = (0.5 - (j + 0.5) / TH) * Math.PI;
+        const sinLat = Math.sin(lat);
+        const cosLat = Math.cos(lat);
+        const flatY = cy - (lat - latC) * R0;
+        for (let c = 0; c < TW; c++) {
+          const pz = cosLat * cosLon[c];
+          const z = sinLat * st + pz * ct;
+          if ((z >= 0) !== near) continue;
+          const X = (cx + lon[c] * R0) * (1 - g) + (cx + cosLat * sinLon[c] * R) * g;
+          const Y = flatY * (1 - g) + (cy - (sinLat * ct - pz * st) * R) * g;
+          const ix = Math.floor(X);
+          const iy = Math.floor(Y);
+          if (ix < -1 || iy < -1 || ix >= bw || iy >= bh) continue;
+          const height = sun[c] * (1 - g + cosLat * g);
+          const n = day.nightStrength * (1 - lightTable[Math.round((height + 1) * 0.5 * STEPS)]);
+          // Toward the globe's rim it darkens (so it looks round); the far side darkens as it goes round.
+          const shade = near ? 1 + (0.62 + 0.38 * Math.sqrt(z) - 1) * g : (1 - g) ** 2;
+          const f = shade * (1 - n);
+          const colour = t[j * TW + c];
+          const rr = (colour & 255) * f + night[0] * n;
+          const gg = ((colour >> 8) & 255) * f + night[1] * n;
+          const bb = ((colour >> 16) & 255) * f + night[2] * n;
+          const px = (255 << 24) | (bb << 16) | (gg << 8) | rr;
+          // 2 x 2, so no gaps open between spots.
+          for (let dy = 0; dy < 2; dy++) {
+            const y = iy + dy;
+            if (y < 0 || y >= bh) continue;
+            if (ix >= 0) out[y * bw + ix] = px;
+            if (ix + 1 < bw) out[y * bw + ix + 1] = px;
+          }
+        }
+      }
+    morphCtx.putImageData(morphImg, 0, 0);
+
+    ctx.globalAlpha = m.alpha;
+    drawSpace(ctx, fw, fh);
+    ctx.globalAlpha = m.alpha;
+    const geo = globeGeometry(fw, fh);
+    const haze = ctx.createRadialGradient(geo.cx, geo.cy, geo.r * 0.96, geo.cx, geo.cy, geo.r * 1.08);
+    haze.addColorStop(0, `rgba(120,150,255,${0.18 * g})`);
+    haze.addColorStop(1, 'rgba(120,150,255,0)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(geo.cx - geo.r * 1.1, geo.cy - geo.r * 1.1, geo.r * 2.2, geo.r * 2.2);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(morphCanvas, 0, 0, bw * k, bh * k);
   });
 }
 
@@ -296,22 +420,7 @@ function coldLayer(seed: number): Float32Array {
 
 /** One polar spot: the planet's own surface there, frosted, with slime tendrils and ice on top. */
 function cooled(surface: Uint8ClampedArray, i: number, cold: Float32Array, c: number): number {
-  let r = surface[i * 4];
-  let g = surface[i * 4 + 1];
-  let b = surface[i * 4 + 2];
-  const frost = cold[c * 3];
-  const slime = cold[c * 3 + 1];
-  const ice = cold[c * 3 + 2];
-  r += (122 - r) * frost;
-  g += (130 - g) * frost;
-  b += (146 - b) * frost;
-  r += (SLIME[0] * 0.75 - r) * slime;
-  g += (SLIME[1] * 0.75 - g) * slime;
-  b += (SLIME[2] * 0.75 - b) * slime;
-  const shade = 0.88 + ((i * 2654435761) >>> 28) / 128;
-  r += (190 * shade - r) * ice;
-  g += (208 * shade - g) * ice;
-  b += (228 * shade - b) * ice;
+  const [r, g, b] = coolColour(surface[i * 4], surface[i * 4 + 1], surface[i * 4 + 2], cold[c * 3], cold[c * 3 + 1], cold[c * 3 + 2], ((i * 2654435761) >>> 28) / 16);
   return (255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r);
 }
 

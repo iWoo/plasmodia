@@ -147,6 +147,10 @@ export const CONFIG = {
     overviewTilePx: 4,
     /** Selecting a building while zoomed out that far zooms in to this many pixels per tile. */
     selectTilePx: 8,
+    /** Seconds the zoom between the flat map and the globe takes (the map curls up into a ball, or unrolls). */
+    globeSeconds: 1.2,
+    /** Seconds the quick zoom in on the Command Module takes (clicking its icon when zoomed far out). */
+    flySeconds: 0.6,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */
     panSpeed: 700,
     /** The mouse must move this many screen pixels while held to count as dragging the map instead of a click. */
@@ -182,6 +186,11 @@ export const CONFIG = {
 
   /** Building lights at night. */
   lights: {
+    /** The Command Module lights up the ground around it all night. */
+    command: {
+      /** How many tiles around it are lit up. */
+      glowTiles: 2,
+    },
     /** Bio-Generators: a bright round light in the middle that lights up the tiles around it. */
     bio: {
       /** Width of the light, in art pixels. */
@@ -292,7 +301,7 @@ export const CONFIG = {
   /** Frame rate limits offered in Options (frames drawn per second). The first is the default. */
   frameCaps: [60, 30, 120],
 
-  /** Holding F speeds time up this many times. Only while developing (npm run dev), for testing. */
+  /** F switches time to this many times faster (and back). Only while developing (npm run dev), for testing. */
   devFastForward: 20,
 
   /** The building the colony starts with, in the middle of the map. */

@@ -6,7 +6,7 @@ import { CONFIG, type BuildingType } from './config';
 import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { isWater } from './terrain';
-import { drawGlobe } from './globeRender';
+import { drawGlobe, drawMorph, type MorphView } from './globeRender';
 import { drawNight } from './nightRender';
 import { CHUNK, OVERHANG, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { SLIME_SHADES, defOf, slimeLinks, slimeShade, type Building, type World } from './world';
@@ -53,9 +53,17 @@ export const isAnimated = (s: Sprite) => s.frames.length > 1 && s.fps > 0;
  * Draws a frame. `globe`: the furthest zoom, the planet seen from space (globeRender.ts),
  * turned so the column at `camX` faces you.
  */
-export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number, globe: { camX: number } | null): WorldDrawn {
+/** `morph`: partway between the flat map and the globe (see drawMorph), drawn over the flat map. */
+export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number, globe: { camX: number } | null, morph?: MorphView): WorldDrawn {
   const ts = CONFIG.map.tileSize;
   r.begin(frameDt);
+  // (When it covers the flat map, the map isn't drawn under it.)
+  if (morph && morph.alpha >= 1) {
+    markChanged(w);
+    drawMorph(r, assets, w, morph);
+    r.end();
+    return { unfinished: true };
+  }
   if (globe) {
     // (The map pictures aren't drawn, but they still need to hear what changed.)
     markChanged(w);
@@ -136,6 +144,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
       }
     }
   }
+  if (morph) drawMorph(r, assets, w, morph);
   r.end();
   return { unfinished: drawn.unfinished };
 }

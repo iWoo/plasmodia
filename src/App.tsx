@@ -125,6 +125,8 @@ export default function App() {
         </div>
       )}
 
+      {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
+
       {hud?.hoverSlime && (
         <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>
       )}

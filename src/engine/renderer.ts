@@ -147,6 +147,12 @@ export class PixelRenderer {
   }
 
 
+  /** What worldScale will be at a zoom step (once the zoom and detail factor have settled). */
+  worldScaleForStep(step: number) {
+    const s = this.scaleForStep(step);
+    return (this.rotation === 'hires' ? s : Math.min(1, s)) * this.targetDetail;
+  }
+
   /** Set the detail factor (1 = normal, 1/1.5 per detail step). The change animates. */
   setDetail(factor: number, instant = false) {
     this.targetDetail = factor;

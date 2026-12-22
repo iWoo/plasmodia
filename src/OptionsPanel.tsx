@@ -111,8 +111,8 @@ export function OptionsPanel({
             ))}
             {import.meta.env.DEV && (
               <div>
-                <dt>Hold F</dt>
-                <dd>Speed up time (testing only)</dd>
+                <dt>F</dt>
+                <dd>Speed up time on/off (testing only)</dd>
               </div>
             )}
           </dl>

@@ -29,8 +29,8 @@ function run(job: Job): [JobResult, Transferable[]] {
     return [{ kind: 'terrain', terrain }, [terrain.map.buffer, terrain.poles.buffer, terrain.height.buffer]];
   }
   if (job.kind === 'wholeMap') {
-    const pics = wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height);
-    return [{ kind: 'wholeMap', ...pics }, [pics.four.data.buffer, pics.two.data.buffer, pics.one.data.buffer, pics.globe.data.buffer]];
+    const pics = wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed);
+    return [{ kind: 'wholeMap', ...pics }, [pics.four.data.buffer, pics.two.data.buffer, pics.one.data.buffer, pics.globe.data.buffer, pics.north.data.buffer, pics.south.data.buffer]];
   }
   const dist = computeFlowField(job.cost, job.targets);
   return [{ kind: 'flowField', dist }, [dist.buffer]];

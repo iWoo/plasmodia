@@ -442,8 +442,8 @@ export const CONFIG = {
     /** Softens the pixels a little (0 = crisp, 1 = soft). */
     softness: 0.25,
     /** Grain, flicker and a faint band rolling down the screen. */
-    noise: 12,
-    flicker: 11,
+    noise: 2,
+    flicker: 1,
     rollBand: 7,
   },
 

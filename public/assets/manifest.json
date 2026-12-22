@@ -53,6 +53,18 @@
     },
     "chip.durability": {
       "file": "chips/durability.png"
+    },
+    "icon.energy": {
+      "file": "icons/energy.png"
+    },
+    "icon.metal": {
+      "file": "icons/metal.png"
+    },
+    "icon.water": {
+      "file": "icons/water.png"
+    },
+    "icon.food": {
+      "file": "icons/food.png"
     }
   },
   "sounds": {

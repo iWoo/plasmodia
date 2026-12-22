@@ -577,3 +577,92 @@ function chip(file, core) {
 chip('chips/yield.png', '#ffd24a');
 chip('chips/cost.png', '#7dff8a');
 chip('chips/durability.png', '#4aa8ff');
+
+// ---------- Resource icons: 16x16, in each resource's screen colour ----------
+function icon(file, rows, colors) {
+  const img = fromRows(rows, colors);
+  save(file, img);
+}
+/** Draw from rows of text: each letter is a colour in `colors`, anything else is see-through. */
+function fromRows(rows, colors) {
+  rows.forEach((r, i) => { if (r.length !== rows[0].length) throw new Error(`row ${i} is ${r.length} wide, not ${rows[0].length}`); });
+  const img = new Img(rows[0].length, rows.length);
+  rows.forEach((row, y) => [...row].forEach((c, x) => img.set(x, y, colors[c] ? C(colors[c]) : CLEAR)));
+  return img;
+}
+// Energy: a lightning bolt.
+icon('icons/energy.png', [
+  '................',
+  '.........oooo...',
+  '........oyyyo...',
+  '.......oyyyo....',
+  '......oyyyo.....',
+  '.....oyyyo......',
+  '....oyyyyoooo...',
+  '...oyyyyyyyyo...',
+  '...ooooyyyyo....',
+  '......oyyyo.....',
+  '.....oyyyo......',
+  '.....oyyo.......',
+  '....oyyo........',
+  '....oyo.........',
+  '....oo..........',
+  '................',
+], { o: '#3a2a08', y: '#ffd24a' });
+// Metal: a stack of two ingots.
+icon('icons/metal.png', [
+  '................',
+  '................',
+  '................',
+  '....oooooooo....',
+  '...owwwwwwwwo...',
+  '..ommmmmmmmmmo..',
+  '..oddddddddddo..',
+  '..oooooooooooo..',
+  '.owwwwwooowwwwo.',
+  'ommmmmmmommmmmmo',
+  'oddddddmoddddddo',
+  'oddddddodddddddo',
+  'oooooooooooooooo',
+  '................',
+  '................',
+  '................',
+], { o: '#20242c', w: '#eef2f8', m: '#b8c4d0', d: '#7a8696' });
+// Water: a drop.
+icon('icons/water.png', [
+  '................',
+  '.......oo.......',
+  '......oddo......',
+  '......oddo......',
+  '.....oddddo.....',
+  '....oddddddo....',
+  '....odwddddo....',
+  '...odwdddddbo...',
+  '...odwdddddbo...',
+  '..oddwddddddbo..',
+  '..odddddddddbo..',
+  '..oddddddddbbo..',
+  '...odddddbbbo...',
+  '....obbbbbbo....',
+  '.....oooooo.....',
+  '................',
+], { o: '#0c2a30', d: '#4ad0e0', w: '#c8f8ff', b: '#2a8aa0' });
+// Food: a leaf.
+icon('icons/food.png', [
+  '................',
+  '...........ooo..',
+  '........oooggo..',
+  '......ooggggggo.',
+  '.....oggggglggo.',
+  '....ogggggglggo.',
+  '...ogggggglgggo.',
+  '...ogggggglggo..',
+  '..ogggggglgggo..',
+  '..ogggggglggo...',
+  '..ogggglgggo....',
+  '..oggglggoo.....',
+  '..oolgggoo......',
+  '.olooooo........',
+  'ol..............',
+  '................',
+], { o: '#0e2a10', g: '#5ac85a', l: '#a8f0a0' });

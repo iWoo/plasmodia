@@ -10,6 +10,14 @@ export const RESOURCE_NAMES: Record<Resource, string> = {
   food: 'Food',
 };
 
+/** Each resource's icon, by manifest name. */
+export const RESOURCE_ICONS: Record<Resource, string> = {
+  energy: 'icon.energy',
+  metal: 'icon.metal',
+  water: 'icon.water',
+  food: 'icon.food',
+};
+
 /** An amount of some resources, e.g. { metal: 10, energy: 5 }. */
 export type Amounts = Partial<Record<Resource, number>>;
 

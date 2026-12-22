@@ -7,7 +7,7 @@ import { clamp } from '../engine/math';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
 import {
-  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
+  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
 import { drawWorld, type Pointer } from './render';
 import {
@@ -23,6 +23,8 @@ export interface PriceLine {
   resource: Resource;
   amount: number;
   enough: boolean;
+  /** The resource's icon (a file address). */
+  icon: string;
 }
 
 /** A chip as the lab window shows it. */
@@ -50,10 +52,12 @@ export interface LabHud {
 
 /** What the React screen shows. */
 export interface Hud {
-  resources: { id: Resource; name: string; amount: number; rate: number }[];
+  resources: { id: Resource; name: string; icon: string; amount: number; rate: number }[];
   build: {
     type: BuildingType;
     name: string;
+    /** The building's picture (a file address). */
+    icon: string;
     key: number;
     price: PriceLine[];
     affordable: boolean;
@@ -522,18 +526,19 @@ export class Game {
 
     const rates = productionRates(w);
     const price = (cost: Amounts): PriceLine[] =>
-      RESOURCES.filter((r) => cost[r]).map((r) => ({ resource: r, amount: cost[r]!, enough: w.resources[r] >= cost[r]! }));
+      RESOURCES.filter((r) => cost[r]).map((r) => ({ resource: r, amount: cost[r]!, enough: w.resources[r] >= cost[r]!, icon: this.fileFor(RESOURCE_ICONS[r]) }));
     const list = (a: Amounts) => RESOURCES.filter((r) => a[r]).map((r) => ({ resource: r, amount: round(a[r]!, 2) }));
     const s = this.selected;
     const up = s && upgradeCost(w, s);
     const hud: Hud = {
       // Rounded, so React only redraws when a shown number changes.
-      resources: RESOURCES.map((r) => ({ id: r, name: RESOURCE_NAMES[r], amount: round(w.resources[r], 1), rate: round(rates[r], 2) })),
+      resources: RESOURCES.map((r) => ({ id: r, name: RESOURCE_NAMES[r], icon: this.fileFor(RESOURCE_ICONS[r]), amount: round(w.resources[r], 1), rate: round(rates[r], 2) })),
       build: BUILDABLE.map((type, n) => {
         const cost = buildCost(w, type);
         return {
           type,
           name: defOf(type).name,
+          icon: this.fileFor(defOf(type).sprite),
           key: n + 1,
           price: price(cost),
           affordable: canAfford(w, cost),
@@ -571,12 +576,15 @@ export class Game {
     this.lastHud = key;
   }
 
+  /** The web address of a sprite's picture (for the on-screen panels), by manifest name. */
+  private fileFor(sprite: string): string {
+    const file = this.assets.fileOf(sprite);
+    return file ? ASSET_ROOT + file : '';
+  }
+
   private labHud(price: (cost: Amounts) => PriceLine[]): LabHud {
     const w = this.world;
-    const icon = (kind: ChipKind) => {
-      const file = this.assets.fileOf(chipDef(kind).sprite);
-      return file ? ASSET_ROOT + file : '';
-    };
+    const icon = (kind: ChipKind) => this.fileFor(chipDef(kind).sprite);
     const view = (c: Chip): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: icon(c.kind), effect: chipEffect(c.kind, c.strength) });
     const r = w.research;
     return {

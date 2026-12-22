@@ -122,6 +122,13 @@ button {
 button:disabled { opacity: 0.5; cursor: default; }
 button.active { border-color: #7dff8a; background: #1e3226; }
 .price { display: flex; gap: 0.625rem; font-size: 0.8125rem; color: #c8d0d8; }
+.price > span { display: inline-flex; align-items: center; gap: 0.1875rem; }
+/* Resource icons: 16-pixel art, kept crisp. */
+.res-icon { width: 1rem; height: 1rem; image-rendering: pixelated; vertical-align: -0.1875rem; margin-right: 0.3125rem; }
+.price .res-icon { margin-right: 0; }
+/* Build buttons: the building's picture, then its name and price. */
+.build-button { display: flex; align-items: center; gap: 0.5rem; text-align: left; }
+.build-icon { width: 2rem; height: 2rem; image-rendering: pixelated; flex: none; }
 .price .short { color: #ff8080; }
 
 /* ---------- Research lab window ---------- */

@@ -49,7 +49,7 @@ export default function App() {
       <div className="panel resources">
         {hud?.resources.map((r) => (
           <div key={r.id} className={`res res-${r.id}`}>
-            <span className="res-name">{r.name}</span>
+            <span className="res-name"><img className="res-icon" src={r.icon} alt="" />{r.name}</span>
             <span className="res-amount">{whole(r.amount)}</span>
             <span className="rate">+{fmt(r.rate)}/s</span>
           </div>
@@ -123,12 +123,15 @@ export default function App() {
         {hud?.build.map((b) => (
           <button
             key={b.type}
-            className={b.active ? 'active' : ''}
+            className={`build-button${b.active ? ' active' : ''}`}
             disabled={b.limitReached}
             onClick={() => game.current?.choose(b.type)}
           >
-            <div className="title"><span className="key">{b.key}. </span>{b.name}</div>
-            {b.limitReached ? <span className="price">Only one allowed</span> : <Price price={b.price} />}
+            <img className="build-icon" src={b.icon} alt="" />
+            <div>
+              <div className="title"><span className="key">{b.key}. </span>{b.name}</div>
+              {b.limitReached ? <span className="price">Only one allowed</span> : <Price price={b.price} />}
+            </div>
           </button>
         ))}
       </div>

@@ -16,3 +16,12 @@ export function fmt(n: number): string {
   const text = Math.abs(n) >= 100 || (i === 0 && Number.isInteger(n)) ? Math.round(n).toString() : n.toFixed(Math.abs(n) >= 10 ? 1 : 2).replace(/\.?0+$/, '')
   return text + units[i]
 }
+
+/**
+ * A resource amount: whole numbers only (rounded down, so you never see more than you have),
+ * with thousands separators, e.g. 1,234,567. From 10 million up: 12.3M, 4.56B ...
+ */
+export function whole(n: number): string {
+  if (Math.abs(n) < 1e7) return Math.floor(n).toLocaleString('en-US')
+  return fmt(n)
+}

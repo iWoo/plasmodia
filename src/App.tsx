@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Game, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
-import { clock, fmt } from './format'
+import { clock, fmt, whole } from './format'
 import { LabWindow } from './LabWindow'
 import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
@@ -45,11 +45,12 @@ export default function App() {
     <>
       <canvas ref={canvas} />
 
-      {/* Resources along the top */}
+      {/* Resources, stacked in the top-left corner: names, amounts and rates in lined-up columns */}
       <div className="panel resources">
         {hud?.resources.map((r) => (
           <div key={r.id} className={`res res-${r.id}`}>
-            <span className="res-name">{r.name}</span> {fmt(r.amount)}{' '}
+            <span className="res-name">{r.name}</span>
+            <span className="res-amount">{whole(r.amount)}</span>
             <span className="rate">+{fmt(r.rate)}/s</span>
           </div>
         ))}

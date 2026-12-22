@@ -45,7 +45,8 @@ export function makeTerrain(): Uint8Array {
   const all = [...t.keys()];
   for (const i of topShare(all, mountains, cfg.mountainShare)) t[i] = TERRAIN.mountain;
   // Lakes sit in the low ground, away from the mountains.
-  const lowland = all.filter((i) => t[i] === TERRAIN.ground && mountains[i] < cutoff(mountains, 0.55));
+  const lowLevel = cutoff(mountains, 0.55);
+  const lowland = all.filter((i) => t[i] === TERRAIN.ground && mountains[i] < lowLevel);
   for (const i of topShare(lowland, lakes, cfg.lakeShare, all.length)) t[i] = TERRAIN.lake;
   // Dust patches on what's left.
   const open = all.filter((i) => t[i] === TERRAIN.ground);

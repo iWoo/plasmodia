@@ -8,9 +8,15 @@
 // Every map tile is drawn as four quarters. Each quarter picks its piece from the
 // neighbours on its side, so any shape of mass gets proper edges and corners.
 //
-// Drawing 65,000 tiles every frame would be slow, so the surface is drawn into
-// pictures of 16x16 tiles ("chunks"), made when first needed and kept. Zoomed out,
-// smaller copies are made instead, to save memory.
+// Speed: drawing 65,000 tiles every frame would be far too slow, so the surface is
+// put together ahead of time:
+//   - When the art loads, smaller copies of it are made (16, 8, 4 and 2 pixels per tile).
+//   - When a map appears (new colony or a save loaded), two pictures of the WHOLE map are
+//     made at once, at 8 and 4 pixels per tile. Zoomed out, one of them is all that's drawn.
+//   - Closer in, the map is drawn in pictures of 16x16 tiles ("chunks") at 16 or 32 pixels
+//     per tile, made when first needed and kept. Until a chunk is ready, the whole-map
+//     picture shows in its place.
+// Pictures are put together by copying pixels directly, which is much faster than drawing.
 
 import type { Assets, Frame, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
@@ -26,13 +32,20 @@ const LAYERS: { kind: number; sprite: string; joins: number[] }[] = [
   { kind: TERRAIN.lake, sprite: 'terrain.lake', joins: [TERRAIN.lake] },
   { kind: TERRAIN.mountain, sprite: 'terrain.mountain', joins: [TERRAIN.mountain] },
 ];
-/** Shown while a chunk is still being made. */
-const PLAIN_GROUND = '#2b2027';
 const CHUNK = 16;
 /** At most this many pixels of chunk pictures are kept (about 4 bytes each). */
-const PIXEL_BUDGET = 20_000_000;
+const PIXEL_BUDGET = 24_000_000;
 /** Milliseconds per frame that may be spent making chunks (at least one is made each frame). */
-const TIME_BUDGET = 6;
+const TIME_BUDGET = 5;
+
+/** Pixels of art (red, green, blue, alpha), at one size. */
+interface Pixels {
+  data: Uint8ClampedArray;
+  w: number;
+  h: number;
+}
+/** One piece of art at every size: pixels per tile -> pixels. */
+type Sizes = Map<number, Pixels>;
 
 interface Chunk {
   sprite: Sprite;
@@ -40,7 +53,10 @@ interface Chunk {
   usedFrame: number;
 }
 
-let source: { terrain: Uint8Array; ground: Sprite } | null = null;
+/** The art at every size (made again only if the art changes). */
+let art: { key: Frame[]; ground: Sizes; groundCount: number; layers: Sizes[] } | null = null;
+/** Pictures of the current map. */
+let map: { terrain: Uint8Array; whole8: Sprite; whole4: Sprite } | null = null;
 const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
 let frameNo = 0;
@@ -48,18 +64,19 @@ let frameNo = 0;
 export function drawTerrain(r: PixelRenderer, assets: Assets, w: World) {
   const ts = CONFIG.map.tileSize;
   const size = CONFIG.map.size;
-  const ground = assets.get('terrain.ground');
-  // A new map (new colony, or a save loaded) or new art: start again.
-  if (source?.terrain !== w.terrain || source.ground !== ground) {
-    chunks.clear();
-    pixelsKept = 0;
-    source = { terrain: w.terrain, ground };
-  }
+  prepareArt(assets);
+  if (map?.terrain !== w.terrain) prepareMap(w.terrain);
+  const m = map!;
   frameNo++;
 
   const ws = r.worldScale;
-  // Copies at 1, 1/2, 1/4... size: the smallest that still has a pixel for every screen pixel.
-  const res = ws >= 1 ? 1 : 2 ** Math.max(-5, Math.ceil(Math.log2(ws)));
+  // Screen (buffer) pixels each tile covers: the smallest picture that still has enough detail.
+  const need = ts * ws;
+  if (need <= 8) {
+    drawWhole(r, need <= 4 ? m.whole4 : m.whole8, ws);
+    return;
+  }
+  const p = need <= 16 ? 16 : ts;
   const span = CHUNK * ts;
   const v = r.view;
   const cx0 = Math.max(0, Math.floor(v.x / span));
@@ -68,40 +85,37 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World) {
   const cy1 = Math.min(Math.ceil(size / CHUNK) - 1, Math.floor((v.y + v.h) / span));
   const started = performance.now();
   let made = 0;
+  let missing = false;
 
+  const ready: [Chunk, number, number][] = [];
   for (let cy = cy0; cy <= cy1; cy++)
     for (let cx = cx0; cx <= cx1; cx++) {
-      const key = `${cx},${cy},${res}`;
+      const key = `${cx},${cy},${p}`;
       let chunk = chunks.get(key);
       if (!chunk && (made === 0 || performance.now() - started < TIME_BUDGET)) {
-        chunk = makeChunk(assets, w.terrain, cx, cy, res);
+        chunk = makeChunk(m.terrain, cx, cy, p);
         chunks.set(key, chunk);
         pixelsKept += chunk.pixels;
         made++;
       }
-      // Not made yet: a copy at another size will do for now, or plain ground.
-      chunk ??= anyCopy(cx, cy);
-      const x = cx * span;
-      const y = cy * span;
-      if (!chunk) {
-        r.fillRect(x, y, span, span, PLAIN_GROUND);
-        continue;
-      }
-      chunk.usedFrame = frameNo;
-      const f = chunk.sprite.frames[0];
-      // Zoomed out, positions round to whole pixels, so each chunk is drawn 1 pixel bigger: no gaps between them.
-      const drawn = ws * span + (ws < 1 ? 1 : 0);
-      r.drawSprite(chunk.sprite, x, y, 0, 0, 1, false, drawn / (ws * f.w));
+      if (chunk) ready.push([chunk, cx, cy]);
+      else missing = true;
     }
+  // Chunks not made yet: the whole-map picture shows through until they are.
+  if (missing) drawWhole(r, m.whole8, ws);
+  for (const [chunk, cx, cy] of ready) {
+    chunk.usedFrame = frameNo;
+    const f = chunk.sprite.frames[0];
+    // Below full size, positions round to whole pixels, so each chunk is drawn 1 pixel bigger: no gaps between them.
+    const drawn = ws * span + (ws < 1 ? 1 : 0);
+    r.drawSprite(chunk.sprite, cx * span, cy * span, 0, 0, 1, false, drawn / (ws * f.w));
+  }
   forgetOld();
 }
 
-function anyCopy(cx: number, cy: number): Chunk | undefined {
-  for (let k = 0; k <= 5; k++) {
-    const c = chunks.get(`${cx},${cy},${2 ** -k}`);
-    if (c) return c;
-  }
-  return undefined;
+function drawWhole(r: PixelRenderer, whole: Sprite, ws: number) {
+  const mapPx = CONFIG.map.size * CONFIG.map.tileSize;
+  r.drawSprite(whole, 0, 0, 0, 0, 1, false, (ws * mapPx) / (ws * whole.frames[0].w));
 }
 
 /** Drops the longest-unused chunks while over the memory budget (never ones on screen now). */
@@ -115,55 +129,132 @@ function forgetOld() {
   }
 }
 
-function makeChunk(assets: Assets, terrain: Uint8Array, cx: number, cy: number, res: number): Chunk {
+// ---------- Getting ready ----------
+
+/** Reads the terrain art and makes its smaller copies (only when the art is new). */
+function prepareArt(assets: Assets) {
   const ts = CONFIG.map.tileSize;
-  const span = CHUNK * ts;
-  let canvas = document.createElement('canvas');
-  canvas.width = canvas.height = span;
-  const ctx = canvas.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
-  drawTiles(ctx, assets, terrain, cx * CHUNK, cy * CHUNK);
-  // Smaller copies: halve again and again (smoothly), which looks better than shrinking in one go.
-  for (let s = 1; s > res; s /= 2) canvas = halve(canvas);
-  return {
-    sprite: { frames: [{ image: canvas, sx: 0, sy: 0, w: canvas.width, h: canvas.height }], fps: 0, loop: true, anchorX: 0, anchorY: 0 },
-    pixels: canvas.width * canvas.height,
-    usedFrame: frameNo,
+  const groundFrames = assets.get('terrain.ground').frames;
+  const sheets = LAYERS.map((l) => assets.get(l.sprite).frames[0]);
+  const key = [...groundFrames, ...sheets];
+  if (art && art.key.length === key.length && art.key.every((f, i) => f === key[i])) return;
+
+  // All the ground variations side by side.
+  const strip = document.createElement('canvas');
+  strip.width = ts * groundFrames.length;
+  strip.height = ts;
+  const sctx = strip.getContext('2d')!;
+  groundFrames.forEach((f, i) => sctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, i * ts, 0, ts, ts));
+  art = {
+    key,
+    ground: allSizes(sctx.getImageData(0, 0, strip.width, strip.height)),
+    groundCount: groundFrames.length,
+    layers: sheets.map((f) => {
+      const c = document.createElement('canvas');
+      c.width = ts * 4;
+      c.height = ts * 3;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(f.image, f.sx, f.sy, c.width, c.height, 0, 0, c.width, c.height);
+      return allSizes(ctx.getImageData(0, 0, c.width, c.height));
+    }),
   };
+  // The map pictures were made from the old art.
+  map = null;
+  chunks.clear();
+  pixelsKept = 0;
 }
 
-function halve(src: HTMLCanvasElement): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, src.width / 2);
-  c.height = Math.max(1, src.height / 2);
-  const ctx = c.getContext('2d')!;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(src, 0, 0, c.width, c.height);
-  return c;
+/** The art at full size, then halved again and again down to 2 pixels per tile. */
+function allSizes(full: ImageData): Sizes {
+  const sizes: Sizes = new Map();
+  let p = CONFIG.map.tileSize;
+  let px: Pixels = { data: full.data, w: full.width, h: full.height };
+  sizes.set(p, px);
+  while (p > 2) {
+    px = halve(px);
+    p /= 2;
+    sizes.set(p, px);
+  }
+  return sizes;
 }
 
-/** Draws the 16x16 tiles starting at (tx0, ty0) into a chunk picture. */
-function drawTiles(ctx: CanvasRenderingContext2D, assets: Assets, terrain: Uint8Array, tx0: number, ty0: number) {
-  const ts = CONFIG.map.tileSize;
-  const half = ts / 2;
+/** Half the size: each new pixel is the average of 4 (weighted by how solid each is, so edges don't go dark). */
+function halve(src: Pixels): Pixels {
+  const w = src.w >> 1;
+  const h = src.h >> 1;
+  const out = new Uint8ClampedArray(w * h * 4);
+  const s = src.data;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const i = ((y * 2 + dy) * src.w + x * 2 + dx) * 4;
+        const al = s[i + 3];
+        r += s[i] * al;
+        g += s[i + 1] * al;
+        b += s[i + 2] * al;
+        a += al;
+      }
+      const o = (y * w + x) * 4;
+      if (a > 0) {
+        out[o] = r / a;
+        out[o + 1] = g / a;
+        out[o + 2] = b / a;
+      }
+      out[o + 3] = a / 4;
+    }
+  return { data: out, w, h };
+}
+
+/** Makes the two whole-map pictures for a new map. */
+function prepareMap(terrain: Uint8Array) {
   const size = CONFIG.map.size;
+  const whole8 = toSprite(compose(terrain, 8, 0, 0, size, size));
+  const whole4 = toSprite(compose(terrain, 4, 0, 0, size, size));
+  map = { terrain, whole8, whole4 };
+  chunks.clear();
+  pixelsKept = 0;
+}
+
+function makeChunk(terrain: Uint8Array, cx: number, cy: number, p: number): Chunk {
+  const sprite = toSprite(compose(terrain, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK));
+  const f = sprite.frames[0];
+  return { sprite, pixels: f.w * f.h, usedFrame: frameNo };
+}
+
+function toSprite(img: ImageData): Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  canvas.getContext('2d')!.putImageData(img, 0, 0);
+  return { frames: [{ image: canvas, sx: 0, sy: 0, w: canvas.width, h: canvas.height }], fps: 0, loop: true, anchorX: 0, anchorY: 0 };
+}
+
+// ---------- Putting tiles together ----------
+
+/** A picture of `tw` x `th` tiles from (tx0, ty0), at `p` pixels per tile. */
+function compose(terrain: Uint8Array, p: number, tx0: number, ty0: number, tw: number, th: number): ImageData {
+  const size = CONFIG.map.size;
+  const a = art!;
+  const half = p / 2;
+  const tx1 = Math.min(size, tx0 + tw);
+  const ty1 = Math.min(size, ty0 + th);
+  const out = new ImageData(tw * p, th * p);
   const kindAt = (x: number, y: number) =>
     // Off the map counts as more of the same, so masses run off the edge instead of stopping short.
     x < 0 || y < 0 || x >= size || y >= size ? -1 : terrain[y * size + x];
-  const tx1 = Math.min(size, tx0 + CHUNK);
-  const ty1 = Math.min(size, ty0 + CHUNK);
 
   // Plain ground everywhere first: one of its variations per tile, picked at random (but always the same for a tile).
-  const ground = assets.get('terrain.ground');
+  const ground = a.ground.get(p)!;
   for (let ty = ty0; ty < ty1; ty++)
-    for (let tx = tx0; tx < tx1; tx++) {
-      const f = ground.frames[hash(tx, ty) % ground.frames.length];
-      ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, (tx - tx0) * ts, (ty - ty0) * ts, ts, ts);
-    }
+    for (let tx = tx0; tx < tx1; tx++)
+      copy(ground, (hash(tx, ty) % a.groundCount) * p, 0, out, (tx - tx0) * p, (ty - ty0) * p, p, false);
 
-  for (const layer of LAYERS) {
-    const sheet: Frame = assets.get(layer.sprite).frames[0];
+  LAYERS.forEach((layer, li) => {
+    const sheet = a.layers[li].get(p)!;
     const joined = (x: number, y: number) => {
       const k = kindAt(x, y);
       return k === -1 || layer.joins.includes(k);
@@ -189,19 +280,34 @@ function drawTiles(ctx: CanvasRenderingContext2D, assets: Assets, terrain: Uint8
             else [col, row] = [1, 1];
             const qx = sx < 0 ? 0 : half;
             const qy = sy < 0 ? 0 : half;
-            ctx.drawImage(
-              sheet.image,
-              sheet.sx + col * ts + qx,
-              sheet.sy + row * ts + qy,
-              half,
-              half,
-              (tx - tx0) * ts + qx,
-              (ty - ty0) * ts + qy,
-              half,
-              half,
-            );
+            copy(sheet, col * p + qx, row * p + qy, out, (tx - tx0) * p + qx, (ty - ty0) * p + qy, half, true);
           }
       }
+  });
+  return out;
+}
+
+/** Copies an n x n square of pixels; `blend`: see-through pixels mix with what's already there. */
+function copy(src: Pixels, sx: number, sy: number, dst: ImageData, dx: number, dy: number, n: number, blend: boolean) {
+  const s = src.data;
+  const d = dst.data;
+  for (let y = 0; y < n; y++) {
+    let si = ((sy + y) * src.w + sx) * 4;
+    let di = ((dy + y) * dst.width + dx) * 4;
+    for (let x = 0; x < n; x++, si += 4, di += 4) {
+      const al = s[si + 3];
+      if (!blend || al === 255) {
+        d[di] = s[si];
+        d[di + 1] = s[si + 1];
+        d[di + 2] = s[si + 2];
+        d[di + 3] = 255;
+      } else if (al > 0) {
+        const k = al / 255;
+        d[di] += (s[si] - d[di]) * k;
+        d[di + 1] += (s[si + 1] - d[di + 1]) * k;
+        d[di + 2] += (s[si + 2] - d[di + 2]) * k;
+      }
+    }
   }
 }
 

@@ -147,6 +147,11 @@ export class PixelRenderer {
   }
 
 
+  /** The unrounded zoom (as setZoom(..., unrounded) takes it) that matches where setZoom(step) really lands after rounding. */
+  exactStep(step: number) {
+    return this.scaleForStep(step) / this.zoomUnit;
+  }
+
   /** What worldScale will be at a zoom step (once the zoom and detail factor have settled). */
   worldScaleForStep(step: number) {
     const s = this.scaleForStep(step);

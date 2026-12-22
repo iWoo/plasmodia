@@ -205,6 +205,12 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
       cosLon[c] = Math.cos(a);
       sun[c] = Math.cos((2 * Math.PI * (c + 0.5 - noon)) / TW);
     }
+    // Spots far from the middle (near the poles, or far round to the sides) curl into place
+    // sooner, so the ball stays round instead of being cut off flat or pointed by the flat
+    // map's straight edges. How far each still has to go: (1 - g) to a power, split into a
+    // part per column and a part per row (multiplied together).
+    const leftCol = new Float32Array(TW);
+    for (let c = 0; c < TW; c++) leftCol[c] = (1 - g) ** (1.5 * Math.abs(lon[c]) / Math.PI);
     // The far side first, then the near side over it.
     for (const near of [false, true])
       for (let j = 0; j < TH; j++) {
@@ -212,12 +218,15 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
         const sinLat = Math.sin(lat);
         const cosLat = Math.cos(lat);
         const flatY = cy - (lat - latC) * R0;
+        const leftRow = (1 - g) ** (1 + 2 * Math.abs(sinLat));
         for (let c = 0; c < TW; c++) {
           const pz = cosLat * cosLon[c];
           const z = sinLat * st + pz * ct;
           if ((z >= 0) !== near) continue;
-          const X = (cx + lon[c] * R0) * (1 - g) + (cx + cosLat * sinLon[c] * R) * g;
-          const Y = flatY * (1 - g) + (cy - (sinLat * ct - pz * st) * R) * g;
+          const left = leftRow * leftCol[c];
+          const gr = 1 - left;
+          const X = (cx + lon[c] * R0) * left + (cx + cosLat * sinLon[c] * R) * gr;
+          const Y = flatY * left + (cy - (sinLat * ct - pz * st) * R) * gr;
           const ix = Math.floor(X);
           const iy = Math.floor(Y);
           if (ix < -1 || iy < -1 || ix >= bw || iy >= bh) continue;

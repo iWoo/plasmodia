@@ -615,7 +615,8 @@ export class Game {
   /** Quickly zooms to a step, homing in on (x, y) game pixels (it ends in the middle of the view). */
   private flyTo(x: number, y: number, zoomIndex: number) {
     const steps = CONFIG.camera.zoomSteps;
-    this.fly = { t: 0, from: steps[this.zoomIndex], to: zoomIndex, x, y, offX: deltaX(x, this.camX, MAP_PX_W), offY: this.camY - y };
+    // (Zooms as the renderer really shows them, after its rounding: no jump at the end.)
+    this.fly = { t: 0, from: this.renderer.exactStep(steps[this.zoomIndex]), to: zoomIndex, x, y, offX: deltaX(x, this.camX, MAP_PX_W), offY: this.camY - y };
     this.zoomIndex = zoomIndex;
   }
 
@@ -635,7 +636,7 @@ export class Game {
     if (f) {
       f.t = Math.min(1, f.t + dt / cam.flySeconds);
       const e = ease(f.t);
-      const to = cam.zoomSteps[f.to];
+      const to = this.renderer.exactStep(cam.zoomSteps[f.to]);
       // Zoom at an even pace (each moment the same times closer), while the spot glides steadily to the middle of the view.
       const zoom = f.from * (to / f.from) ** e;
       const k = (1 - e) * (f.from / zoom);
@@ -644,7 +645,7 @@ export class Game {
       this.keepCameraOnMap();
       if (f.t >= 1) {
         this.fly = null;
-        this.renderer.setZoom(to, true);
+        this.renderer.setZoom(cam.zoomSteps[f.to], true);
       } else this.renderer.setZoom(zoom, true, true);
     }
   }

@@ -62,12 +62,16 @@ export interface BuildingDef {
   light?: { height: number; pole?: boolean; highlights?: [number, number, number][]; glints?: [number, number][] };
   /** Can only be built on a steaming geothermal vent. */
   onVent?: boolean;
+  /** A storage building: how much more of each resource the colony can hold, at tier 1 (each tier holds outputGrowth times more). */
+  stores?: Amounts;
+  /** Each further one costs this much times the last (instead of buildCostGrowth). */
+  costGrowth?: number;
   /** Has to be researched in the lab before it can be built (a key of CONFIG.techs). */
   tech?: TechKind;
 }
 
 /** One-off research in the lab that unlocks something (CONFIG.techs). */
-export type TechKind = 'geothermal';
+export type TechKind = 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4';
 
 export interface TechDef {
   name: string;
@@ -78,6 +82,10 @@ export interface TechDef {
   researchCost: Amounts;
   /** Seconds the lab takes. */
   researchTime: number;
+  /** Only offered once this one is done. */
+  needs?: TechKind;
+  /** The colony holds this much more of every resource (0.5 = 50% more; added to other such research). */
+  storageBonus?: number;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -198,6 +206,12 @@ export const CONFIG = {
     /** Seconds per cycle, for every resource. (Chips and unlocks will be able to shorten it: see cycleSeconds in world.ts.) */
     cycleSeconds: 5,
   },
+
+  /**
+   * How much of each resource the colony can hold before any storage (income past that is
+   * lost). Storage buildings and storage research add to it.
+   */
+  baseCaps: { energy: 50, metal: 50, water: 40, food: 40 } as Record<Resource, number>,
 
   /** Each new building costs this much times the previous one of its kind (1.15 = 15% more). */
   buildCostGrowth: 1.66,
@@ -608,12 +622,47 @@ export const CONFIG = {
   } satisfies Record<ChipKind, ChipDef>,
   /** One-off research in the lab that unlocks things. */
   techs: {
+    storage1: {
+      name: 'Compressed Storage',
+      sprite: 'building.depot',
+      effect: '+50% storage for every resource',
+      researchCost: { metal: 35, energy: 30 },
+      researchTime: 60,
+      storageBonus: 0.5,
+    },
     geothermal: {
       name: 'Geothermal Power',
       sprite: 'building.geo',
       effect: 'Unlocks the Geothermal Generator',
       researchCost: { metal: 60, energy: 40 },
       researchTime: 90,
+    },
+    storage2: {
+      name: 'Dense Storage',
+      sprite: 'building.tank',
+      effect: '+50% more storage for every resource',
+      researchCost: { metal: 110, energy: 90, water: 40 },
+      researchTime: 120,
+      needs: 'storage1',
+      storageBonus: 0.5,
+    },
+    storage3: {
+      name: 'Lattice Storage',
+      sprite: 'building.silo',
+      effect: '+100% more storage for every resource',
+      researchCost: { metal: 280, energy: 240, water: 100, food: 100 },
+      researchTime: 240,
+      needs: 'storage2',
+      storageBonus: 1,
+    },
+    storage4: {
+      name: 'Phase Storage',
+      sprite: 'building.battery',
+      effect: '+150% more storage for every resource',
+      researchCost: { metal: 2500, energy: 2500, water: 1200, food: 1200 },
+      researchTime: 480,
+      needs: 'storage3',
+      storageBonus: 1.5,
     },
   } satisfies Record<TechKind, TechDef>,
 
@@ -788,14 +837,77 @@ export const CONFIG = {
       onVent: true,
       tech: 'geothermal',
     },
+    // Storage: each holds more of one resource; they get pricey fast (costGrowth).
+    battery: {
+      name: 'Battery Bank',
+      sprite: 'building.battery',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      stores: { energy: 60 },
+      cost: { metal: 20 },
+      costGrowth: 1.6,
+      upgradeCost: { metal: 30, energy: 15 },
+      maxTier: 5,
+      hitPoints: 80,
+      light: { height: 6, glints: [[16, 8]] },
+      buildTime: 15,
+    },
+    depot: {
+      name: 'Metal Depot',
+      sprite: 'building.depot',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      stores: { metal: 60 },
+      cost: { energy: 20 },
+      costGrowth: 1.6,
+      upgradeCost: { energy: 30, metal: 15 },
+      maxTier: 5,
+      hitPoints: 120,
+      light: { height: 5 },
+      buildTime: 15,
+    },
+    tank: {
+      name: 'Water Tank',
+      sprite: 'building.tank',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      stores: { water: 50 },
+      cost: { metal: 15, energy: 10 },
+      costGrowth: 1.6,
+      upgradeCost: { metal: 25, energy: 15 },
+      maxTier: 5,
+      hitPoints: 80,
+      light: { height: 10, highlights: [[16, 16, 9]], glints: [[12, 11]] },
+      buildTime: 15,
+    },
+    silo: {
+      name: 'Food Silo',
+      sprite: 'building.silo',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      stores: { food: 50 },
+      cost: { metal: 15, water: 10 },
+      costGrowth: 1.6,
+      upgradeCost: { metal: 25, water: 15 },
+      maxTier: 5,
+      hitPoints: 80,
+      light: { height: 12, highlights: [[16, 16, 10]] },
+      buildTime: 15,
+    },
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'lab' | 'geo';
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'lab' | 'geo' | 'battery' | 'depot' | 'tank' | 'silo';
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'lab', 'geo'];
 /** Technologies the lab can research, in the order it shows them. */
-export const TECH_KINDS: TechKind[] = ['geothermal'];
+export const TECH_KINDS: TechKind[] = ['storage1', 'geothermal', 'storage2', 'storage3', 'storage4'];
+/** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
+export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];
 /** Building types that have chip slots, in the order the lab window shows them. */
 export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio'];
 /** Chips the lab can research, in the order it shows them. */

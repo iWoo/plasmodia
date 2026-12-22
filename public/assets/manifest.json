@@ -82,6 +82,18 @@
     "building.geo": {
       "file": "buildings/geothermal-generator.png"
     },
+    "building.battery": {
+      "file": "buildings/battery-bank.png"
+    },
+    "building.depot": {
+      "file": "buildings/metal-depot.png"
+    },
+    "building.tank": {
+      "file": "buildings/water-tank.png"
+    },
+    "building.silo": {
+      "file": "buildings/food-silo.png"
+    },
     "geo.vent": {
       "file": "geothermal/vent.png"
     },

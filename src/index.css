@@ -171,6 +171,14 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .build-button { display: flex; align-items: center; gap: 0.5rem; text-align: left; }
 .build-icon { width: 2rem; height: 2rem; image-rendering: pixelated; flex: none; }
 .price .short { color: #ff8080; }
+.price .over-cap { text-decoration: underline dotted; }
+/* The build bar's tabs: a small stack at its left end. */
+.build-tabs { display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; flex: none; font-size: 0.8125rem; }
+.build-tabs button { padding: 0.125rem 0.5rem; }
+.build-tabs button.active { border-color: #ffd24a; color: #ffd24a; }
+.build-tabs .dim { font-size: 0.6875rem; text-align: center; }
+.res-amount .cap { color: #8a96a2; font-size: 0.75rem; }
+.res-amount.full { color: #ffb050; }
 /* Globe camera buttons: the name above the picture, both as wide as the wider one (equal grid columns). */
 .build.cameras { display: grid; grid-template-columns: 1fr 1fr; }
 .camera-button { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }

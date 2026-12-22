@@ -17,6 +17,11 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
   - **Construction:** each building takes time to build (`buildTime`), shown by a cyan pie timer over it that shrinks counterclockwise. It makes nothing and can't be upgraded until finished.
   - Each new one of a kind costs more than the last.
   - Each can be upgraded through tiers. Every tier makes more, but upgrade prices grow faster than output.
+- **Storage caps** (`baseCaps`, `capsOf` in world.ts): every resource has a limit, shown as amount/cap. Start: energy and metal 50, water and food 40. Income past the cap is lost. A price above the cap shows red with a hint to build storage.
+  - **Storage buildings:** Battery Bank (energy), Metal Depot (metal), Water Tank (water), Food Silo (food). Each adds room (`stores`, more per tier, up to tier 5). They cost the *other* resources and get pricier fast (`costGrowth` 1.6 each, instead of `buildCostGrowth`).
+  - **Build bar tabs:** Generators (default) and Storage. Click a tab, or hold Shift, to show storage; the number keys build whichever is shown.
+  - **Storage research** (lab technologies, one after another): Compressed (+50%), Dense (+50%), Lattice (+100%), Phase (+150%) more room for every resource.
+  - **Simulated new games (bot, 8 h each):** storage and generators were always buildable; an early deadlock (11th Battery Bank costing more metal than the cap while the Metal Depot cost more energy than its cap) was fixed with slower storage cost growth and Phase Storage. By about 3 h the bot has bought everything worth buying (content runs out there). Slime destroyed the Command Module in about half of the games, between 2.5 and 6 h.
 - **Camera:** the mouse wheel zooms around the pointer. Drag or WASD moves the map.
 - **Map and art:** 32x32-pixel tiles, all art seen from straight above, dusk colours (dark and muted, warm lights).
 - **Map shape:** 800 tiles across x 128 down. It **wraps left-right** (like going round a planet); the top and bottom are edges. Zoomed far out (down to 1 pixel per tile) it shows side by side, like an unrolled globe, with the polar regions (and their cold) above and below it instead of empty space. At 4 pixels per tile or less, the Command Module shows as a clickable icon (click: a quick smooth zoom back in on it, `camera.flySeconds`; from the globe it unrolls onto it first), and choosing a building zooms in to 8 pixels per tile.
@@ -115,4 +120,5 @@ A sci-fi idle/incremental colony builder: colonize and terraform an alien planet
 ## Open questions
 - **Slime removal:** what system removes slime and brings overgrown or consumed buildings back? Tech, a building, tower defense?
 - **Achievements:** which ones unlock extra chip slots?
+- **Economy:** are the starting caps right? Should storage cost its own resource too, be upgradeable, or overflow be stored somewhere? Should the Lab and Geothermal Generator sit in the Generators tab? What comes after ~3 h, when the bot runs out of things to buy?
 - **Found chips:** how random are their strengths?

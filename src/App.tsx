@@ -119,7 +119,9 @@ export default function App() {
           // The row fills from left to right in the resource's colour as its income cycle goes by.
           <div key={r.id} className={`res res-${r.id}`} style={{ '--p': `${r.progress}%` } as React.CSSProperties}>
             <span className="res-name"><img className="res-icon" src={r.icon} alt="" />{r.name}</span>
-            <span className="res-amount">{whole(r.amount)}</span>
+            <span className={`res-amount${r.amount >= r.cap ? ' full' : ''}`} title={r.amount >= r.cap ? 'Full: build storage to hold more' : `Holds up to ${whole(r.cap)}`}>
+              {whole(r.amount)}<span className="cap">/{whole(r.cap)}</span>
+            </span>
             <span className="rate" title={`Paid every ${r.cycle} seconds`}>+{fmt(r.perCycle)} /{r.cycle}s</span>
           </div>
         ))}
@@ -180,7 +182,10 @@ export default function App() {
           {sel.isLab && (
             <button onClick={() => game.current?.toggleLab(true)}>Open lab<span className="key"> (L)</span></button>
           )}
-          {!sel.isLab && <div>
+          {sel.stores.length > 0 && (
+            <div>Holds: {sel.stores.map((o) => `+${whole(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')}</div>
+          )}
+          {!sel.isLab && sel.stores.length === 0 && <div>
             Makes:{' '}
             {sel.status === 'ok'
               ? sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')
@@ -190,7 +195,10 @@ export default function App() {
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>
               <div className="dim">
-                Tier {sel.tier + 1}: {sel.upgrade.nextOutput.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')}
+                Tier {sel.tier + 1}:{' '}
+                {sel.stores.length > 0
+                  ? sel.upgrade.nextStores.map((o) => `holds +${whole(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')
+                  : sel.upgrade.nextOutput.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')}
               </div>
               <button disabled={!sel.upgrade.affordable} onClick={() => game.current?.upgradeSelected()}>
                 Upgrade<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
@@ -229,6 +237,11 @@ export default function App() {
         </div>
       ) : (
         <div className="panel build">
+          <div className="build-tabs">
+            <button className={hud?.buildTab === 'make' ? 'active' : ''} onClick={() => game.current?.setBuildTab('make')}>Generators</button>
+            <button className={hud?.buildTab === 'store' ? 'active' : ''} onClick={() => game.current?.setBuildTab('store')}>Storage</button>
+            <span className="dim">hold <span className="key">Shift</span> to switch</span>
+          </div>
           {hud?.build.map((b) => (
             <button
               key={b.type}

@@ -8,7 +8,7 @@ import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
 import {
-  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
+  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
@@ -17,7 +17,7 @@ import { slimeTipSignature } from './slimeRender';
 import { steamSignature } from './steamRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
-  productionRates, researchCost, researchTime, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
+  productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
   isTech,
   type Building, type Chip, type World,
 } from './world';
@@ -37,6 +37,8 @@ export interface PriceLine {
   resource: Resource;
   amount: number;
   enough: boolean;
+  /** More than the colony can hold now: it needs more storage first. */
+  overCap: boolean;
   /** The resource's icon (a file address). */
   icon: string;
 }
@@ -90,7 +92,11 @@ export interface Hud {
     cycle: number;
     /** How far through the current cycle, 0-100 (whole numbers, so the screen updates about 20 times per 5 s cycle). */
     progress: number;
+    /** The most the colony can hold. */
+    cap: number;
   }[];
+  /** Which set of buildings the build bar shows: producers, or storage (while Shift is held, the other one). */
+  buildTab: 'make' | 'store';
   build: {
     type: BuildingType;
     name: string;
@@ -118,10 +124,12 @@ export interface Hud {
     /** Whole seconds of building work left (0 = finished). */
     buildLeft: number;
     output: { resource: Resource; amount: number }[];
+    /** A storage building: how much more it lets the colony hold (empty: not storage). */
+    stores: { resource: Resource; amount: number }[];
     /** How the ground it stands on changes what it makes, in words (empty: it doesn't). */
     terrain: string[];
     /** Null at the top tier. */
-    upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[] } | null;
+    upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[]; nextStores: { resource: Resource; amount: number }[] } | null;
   } | null;
   /** The mouse is over a slime tile (with no building on it). */
   hoverSlime: boolean;
@@ -221,6 +229,9 @@ export class Game {
   private justEnded: RunRecord | null = null;
 
   private placing: BuildingType | null = null;
+  /** The build bar's chosen tab (holding Shift shows the other one). */
+  private buildTab: 'make' | 'store' = 'make';
+  private shiftHeld = false;
   private labOpen = false;
   private selected: Building | null = null;
   /** Mouse is over the map itself (not over a menu or outside the window). */
@@ -323,6 +334,20 @@ export class Game {
   toggleLab(open = !this.labOpen) {
     this.hudAt = 0;
     this.labOpen = open && !!labOf(this.world);
+  }
+
+  /** The build bar's tab shown now (Shift held: the other one). */
+  private shownTab(): 'make' | 'store' {
+    return this.shiftHeld ? (this.buildTab === 'make' ? 'store' : 'make') : this.buildTab;
+  }
+  private shownBuildList(): BuildingType[] {
+    return this.shownTab() === 'store' ? STORAGE : BUILDABLE;
+  }
+
+  /** Switch the build bar to a tab. */
+  setBuildTab(tab: 'make' | 'store') {
+    this.hudAt = 0;
+    this.buildTab = tab;
   }
 
   research(kind: ChipKind) {
@@ -450,7 +475,13 @@ export class Game {
     // Clicks first: they happened before any key handled in this same step.
     this.handleMouse();
     if (i.wasPressed('KeyM')) this.sounds.toggle();
-    BUILDABLE.forEach((type, n) => {
+    // Shift shows the other tab of the build bar while it's held; the number keys build from the tab shown.
+    const shift = i.isDown('ShiftLeft', 'ShiftRight');
+    if (shift !== this.shiftHeld) {
+      this.shiftHeld = shift;
+      this.hudAt = 0;
+    }
+    this.shownBuildList().forEach((type, n) => {
       if (i.wasPressed(`Digit${n + 1}`) && unlocked(this.world, type)) this.choose(type);
     });
     if (i.wasPressed('KeyL')) this.toggleLab();
@@ -1065,14 +1096,21 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.placing, this.selected && w.buildings.indexOf(this.selected), this.labOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.labOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
 
     const rates = productionRates(w);
+    const caps = capsOf(w);
     const price = (cost: Amounts): PriceLine[] =>
-      RESOURCES.filter((r) => cost[r]).map((r) => ({ resource: r, amount: cost[r]!, enough: w.resources[r] >= cost[r]!, icon: this.fileFor(RESOURCE_ICONS[r]) }));
+      RESOURCES.filter((r) => cost[r]).map((r) => ({
+        resource: r,
+        amount: cost[r]!,
+        enough: w.resources[r] >= cost[r]!,
+        overCap: cost[r]! > caps[r],
+        icon: this.fileFor(RESOURCE_ICONS[r]),
+      }));
     const list = (a: Amounts) => RESOURCES.filter((r) => a[r]).map((r) => ({ resource: r, amount: round(a[r]!, 2) }));
     const s = this.selected;
     const up = s && upgradeCost(w, s);
@@ -1088,10 +1126,12 @@ export class Game {
           perCycle: round(rates[r] * cycle, 2),
           cycle,
           progress: Math.floor((w.income[r].elapsed / cycle) * 100),
+          cap: caps[r],
         };
       }),
+      buildTab: this.shownTab(),
       // (Buildings that need research show once it's done.)
-      build: BUILDABLE.flatMap((type, n) => {
+      build: this.shownBuildList().flatMap((type, n) => {
         if (!unlocked(w, type)) return [];
         const cost = buildCost(w, type);
         return {
@@ -1117,8 +1157,11 @@ export class Game {
         statusLeft: Math.ceil(s.statusLeft),
         buildLeft: Math.ceil(s.buildLeft),
         output: list(outputOf(w, s)),
+        stores: list(storedBy({ ...s, buildLeft: 0, status: 'ok' })),
         terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
-        upgrade: up ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 })) } : null,
+        upgrade: up
+          ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 })), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok' })) }
+          : null,
       },
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       placeTerrain:
@@ -1170,7 +1213,8 @@ export class Game {
         total: researchTime(r.kind),
         tech: isTech(r.kind),
       },
-      techs: TECH_KINDS.filter((kind) => !w.techs.includes(kind)).map((kind) => {
+      // (Not done yet, and any it needs done first.)
+      techs: TECH_KINDS.filter((kind) => !w.techs.includes(kind) && (!techDef(kind).needs || w.techs.includes(techDef(kind).needs!))).map((kind) => {
         const def = techDef(kind);
         return { kind, name: def.name, icon: techIcon(kind), effect: def.effect, time: def.researchTime, price: price(def.researchCost), affordable: canAfford(w, def.researchCost) };
       }),

@@ -7,7 +7,11 @@ export function Price({ price }: { price: PriceLine[] }) {
   return (
     <span className="price">
       {price.map((p) => (
-        <span key={p.resource} className={p.enough ? '' : 'short'} title={RESOURCE_NAMES[p.resource]}>
+        <span
+          key={p.resource}
+          className={p.overCap ? 'short over-cap' : p.enough ? '' : 'short'}
+          title={p.overCap ? `${RESOURCE_NAMES[p.resource]}: more than you can hold. Build storage first.` : RESOURCE_NAMES[p.resource]}
+        >
           <img className="res-icon" src={p.icon} alt={RESOURCE_NAMES[p.resource]} />
           {whole(p.amount)}
         </span>

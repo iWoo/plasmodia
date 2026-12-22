@@ -2,7 +2,7 @@
 
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
-  type Resource, type TechKind,
+  type Resource, type TechDef, type TechKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
 import { MAP_H, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
@@ -255,6 +255,7 @@ export function updateWorld(w: World, dt: number) {
   // Income builds up during each cycle and is paid out at its end.
   const rates = productionRates(w);
   let total = 0;
+  let caps: Record<Resource, number> | null = null;
   for (const r of RESOURCES) {
     const c = w.income[r];
     c.pending += rates[r] * dt;
@@ -262,8 +263,12 @@ export function updateWorld(w: World, dt: number) {
     total += rates[r];
     const length = cycleSeconds();
     if (c.elapsed >= length) {
-      w.resources[r] += c.pending;
-      w.stats.gathered += c.pending;
+      // Only as much as the colony can hold (anything past that is lost).
+      caps ??= capsOf(w);
+      const room = Math.max(0, caps[r] - w.resources[r]);
+      const got = Math.min(room, c.pending);
+      w.resources[r] += got;
+      w.stats.gathered += got;
       c.pending = 0;
       c.elapsed = Math.min(c.elapsed - length, length);
     }
@@ -282,6 +287,26 @@ export function cycleSeconds(): number {
 /** Whether a building is finished and working (not being built, not overgrown). */
 export function working(b: Building) {
   return b.status === 'ok' && b.buildLeft <= 0;
+}
+
+/** How much more of each resource one storage building holds, at its tier (nothing while it's being built or overgrown). */
+export function storedBy(b: Building): Amounts {
+  const def = defOf(b.type);
+  if (!def.stores || !working(b)) return {};
+  return scale(def.stores, CONFIG.outputGrowth ** (b.tier - 1));
+}
+
+/** How much of each resource the colony can hold: the base, plus storage, times storage research. */
+export function capsOf(w: World): Record<Resource, number> {
+  const caps = { ...CONFIG.baseCaps };
+  for (const b of w.buildings) {
+    const s = storedBy(b);
+    for (const r of RESOURCES) caps[r] += s[r] ?? 0;
+  }
+  let bonus = 1;
+  for (const t of w.techs) bonus += techDef(t).storageBonus ?? 0;
+  for (const r of RESOURCES) caps[r] = Math.floor(caps[r] * bonus);
+  return caps;
 }
 
 /** What one building makes per second at its current tier, with its type's chips. */
@@ -375,7 +400,8 @@ export function rebuildCaches(w: World) {
 /** The price of the next building of this kind (more for each one already built). */
 export function buildCost(w: World, type: BuildingType): Amounts {
   const owned = countOf(w, type);
-  return scale(defOf(type).cost, CONFIG.buildCostGrowth ** owned * costFactor(w, type), true);
+  const def = defOf(type);
+  return scale(def.cost, (def.costGrowth ?? CONFIG.buildCostGrowth) ** owned * costFactor(w, type), true);
 }
 
 /** The price of this building's next upgrade, or null at the top tier. */
@@ -814,14 +840,15 @@ export function tryResearch(w: World, kind: ChipKind) {
 
 /** Whether a research kind is a technology (not a chip). */
 export const isTech = (kind: ChipKind | TechKind): kind is TechKind => (TECH_KINDS as string[]).includes(kind);
-export const techDef = (kind: TechKind) => CONFIG.techs[kind];
+export const techDef = (kind: TechKind): TechDef => CONFIG.techs[kind];
 /** Seconds a piece of research takes. */
 export const researchTime = (kind: ChipKind | TechKind) => (isTech(kind) ? techDef(kind).researchTime : chipDef(kind).researchTime);
 
 /** Pays for and starts researching a technology. Returns false if it can't (no working lab, busy, done already, or too expensive). */
 export function tryResearchTech(w: World, kind: TechKind) {
   const cost = techDef(kind).researchCost;
-  if (!labWorks(w) || w.research || w.techs.includes(kind) || !canAfford(w, cost)) return false;
+  const needs = techDef(kind).needs;
+  if (!labWorks(w) || w.research || w.techs.includes(kind) || (needs && !w.techs.includes(needs)) || !canAfford(w, cost)) return false;
   pay(w, cost);
   w.research = { kind, left: techDef(kind).researchTime };
   return true;

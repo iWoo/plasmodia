@@ -960,6 +960,64 @@ building('buildings/geothermal-generator.png', (img) => {
   disc(img, 16, 16, 2, (nx, ny) => mix(C('#5a5458'), C('#9a9498'), topLight(nx, ny)));
 });
 
+// ---------- Storage buildings ----------
+
+// Battery Bank: a low block of three cells with charge bars glowing yellow, and terminals.
+building('buildings/battery-bank.png', (img) => {
+  rect(img, 3, 6, 26, 21, C('#3e424e'));
+  rect(img, 3, 6, 26, 1, C('#6a6e7a'));
+  rect(img, 3, 6, 1, 21, C('#6a6e7a'));
+  rect(img, 3, 26, 26, 1, C('#262830'));
+  for (const x of [6, 14, 22]) {
+    rect(img, x, 9, 5, 15, C('#22242c'));
+    for (let y = 0; y < 5; y++) rect(img, x + 1, 21 - y * 3, 3, 2, y < 4 ? C('#ffd24a') : C('#5a4a1a'));
+    rect(img, x + 1, 4, 3, 2, C('#8a8e9a')); // terminal
+  }
+});
+
+// Metal Depot: a loading pad with stacks of metal ingots and a small crane arm.
+building('buildings/metal-depot.png', (img) => {
+  rect(img, 2, 2, 28, 28, C('#34363e'));
+  rect(img, 2, 2, 28, 1, C('#565a66'));
+  rect(img, 2, 2, 1, 28, C('#565a66'));
+  for (let i = 0; i < 26; i += 4) paint(img, 3 + i, 29, C('#c89a3a')); // hazard edge
+  for (const [x, y] of [[5, 5], [5, 17], [17, 17]]) {
+    for (let k = 0; k < 3; k++) {
+      rect(img, x, y + k * 3, 10, 2, C('#8a94a2'));
+      rect(img, x, y + k * 3, 10, 1, C('#c8d0dc'));
+    }
+  }
+  rect(img, 18, 5, 9, 2, C('#c89a3a')); // crane arm
+  rect(img, 25, 5, 2, 9, C('#a07a2a'));
+});
+
+// Water Tank: a round tank with a ribbed roof, a blue gauge window and a ladder.
+building('buildings/water-tank.png', (img) => {
+  disc(img, 16, 16, 13, (nx, ny, d) => {
+    if (d > 0.88) return mix(C('#4a5260'), C('#7a8494'), topLight(nx, ny));
+    const rib = Math.floor(Math.atan2(ny, nx) / (Math.PI / 6) + 12) % 2;
+    return mix(rib ? C('#3a4452') : C('#424c5a'), C('#5a6474'), topLight(nx, ny) * 0.5);
+  });
+  disc(img, 16, 16, 3, (nx, ny) => mix(C('#4a5260'), C('#8a94a2'), topLight(nx, ny)));
+  rect(img, 6, 13, 4, 6, C('#1a3a5a'));
+  rect(img, 7, 15, 2, 3, C('#4ad0e0')); // gauge
+  for (let y = 20; y < 29; y += 2) rect(img, 22, y, 4, 1, C('#8a8e9a')); // ladder
+});
+
+// Food Silo: a tall round silo seen from above, its roof in segments, a hatch, and warm bands.
+building('buildings/food-silo.png', (img) => {
+  disc(img, 16, 16, 12, (nx, ny, d) => {
+    if (d > 0.88) return C('#5a5048');
+    const seg = Math.floor(Math.atan2(ny, nx) / (Math.PI / 4) + 8) % 2;
+    const ring = Math.floor(d * 4) === 2;
+    const base = seg ? C('#7a6a4e') : C('#8a7a5a');
+    return ring ? mix(base, C('#9ab84a'), 0.5) : mix(base, C('#b8a47a'), topLight(nx, ny) * (1 - d));
+  });
+  disc(img, 16, 16, 2.5, (nx, ny) => mix(C('#4a4038'), C('#8a7a6a'), topLight(nx, ny)));
+  rect(img, 19, 7, 4, 4, C('#5a5048')); // hatch
+  rect(img, 20, 8, 2, 2, C('#e8ffb0'));
+});
+
 // ---------- Geothermal vents: 32x32, a cracked mound of mineral crust round a hole ----------
 // Awake: the crust is pale and wet, the hole glows. Dormant: dull, dry and dark.
 function geoVent(file, awake) {

@@ -441,10 +441,12 @@ export const CONFIG = {
     liftColor: '#20143a',
     /** Softens the pixels a little (0 = crisp, 1 = soft). */
     softness: 0.25,
-    /** Grain, flicker and a faint band rolling down the screen. */
-    noise: 2,
-    flicker: 1,
-    rollBand: 7,
+    /** Grain: each pixel brighter or darker at random by up to half this (0-1; 0.03 = subtle, 1 = static). */
+    noise: 0.03,
+    /** Flicker: the whole screen brighter or darker at random by up to this, 30 times a second (0-1; 0.02 = gentle). */
+    flicker: 0.02,
+    /** A band rolling slowly down the screen, this much brighter (0-1; 0.05 = faint). */
+    rollBand: 0.05,
   },
 
   /** F switches time to this many times faster (and back). Only while developing (npm run dev), for testing. */

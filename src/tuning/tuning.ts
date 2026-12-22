@@ -20,8 +20,26 @@ interface Row {
 
 /** Settings that are a list of resource amounts: every resource gets a row, even if it's not used yet. */
 const AMOUNT_KEYS = new Set(['produces', 'cost', 'upgradeCost', 'researchCost', 'startResources']);
-/** Settings that only make sense between 0 and 1 (for the slider's range). */
-const FRACTIONS = new Set(['masterVolume', 'minCostFraction', 'strength']);
+/**
+ * What kind of number a setting is, where its value alone can't tell (for its slider). Each
+ * entry is a setting's name (the last word of its path, list numbers skipped: "brightness"
+ * also covers "sky.layers.3.brightness.1"), or a whole path, where * stands for any one word.
+ */
+/** Shares, strengths and brightnesses: only between 0 and 1. */
+const FRACTIONS = list(
+  'masterVolume minCostFraction strength mountainShare lakeShare sparkleShare craterChance rockChance coldSnowAt',
+  'terrain.stepShift.* terrain.detail cornerRound edgeShadow edgeLight nightStrength shadowDarkness northSun highlight highlightSize',
+  'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle sunDarkness maxShift',
+  'sky.layers.*.brightness curvature bloom bloomThreshold bloomTint mask scanlines vignette blackLift softness noise flicker rollBand',
+);
+/** Take decimals even when they're whole numbers now (otherwise a whole number is taken to be a count, in whole steps). */
+const DECIMALS = list(
+  'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.* aberration bloomRadius',
+  'maskSize overviewTilePx selectTilePx minTilePx pulseSeconds rippleFps basinDepth buildCostGrowth upgradeCostGrowth outputGrowth researchCostGrowth',
+  'produces perMountain nextToWater perStepUp damagePerSecond downhillCost',
+);
+/** Can go below 0. */
+const SIGNED = list('offsetX offsetY perStepUp');
 const STORE_KEY = 'plasmodia.tuning.edits';
 
 const docs = readDocs(configSource);
@@ -103,23 +121,47 @@ function humanize(key: string): string {
 
 // ---------- Slider ranges ----------
 
+/** A set of names and paths (see FRACTIONS), from lines of them separated by spaces. */
+function list(...lines: string[]): string[] {
+  return lines.join(' ').split(/\s+/).filter(Boolean);
+}
+
+/** Whether a setting is in one of those lists. */
+function inList(entries: string[], path: string): boolean {
+  const parts = path.split('.');
+  // Its name: the last word that isn't a list number.
+  const name = [...parts].reverse().find((w) => !/^\d+$/.test(w)) ?? '';
+  return entries.some((e) => {
+    if (!e.includes('.')) return e === name;
+    const want = e.split('.');
+    // A path matches from its start, as far as the entry goes (so list numbers after it still match).
+    return want.length <= parts.length && want.every((w, i) => w === '*' || w === parts[i]);
+  });
+}
+
 /**
- * A slider's range and step, picked from the setting's current value so each step is a
- * sensible amount: 0.01 for shares and fractions (0.07 -> 0.08), as fine as the value's own
- * decimals for numbers like 1.15, whole numbers for counts, and bigger steps for big numbers.
+ * A slider's range and step, picked from what kind of number it is and its value now:
+ * - whole numbers (counts, tiles, art pixels): whole steps (bigger for big numbers);
+ * - decimals: steps of about 1-5% of the value now (0.05 -> 0.001, 0.4 -> 0.01, 2.5 -> 0.1),
+ *   finer if the value has more decimals than that;
+ * - shares and strengths (FRACTIONS) go from 0 to 1; anything else up to about 4 times its value;
+ * - SIGNED ones (and anything below 0 now) go as far below 0 as above.
  */
 function sliderRange(row: Row): { min: number; max: number; step: number } {
-  const last = row.path.split('.').pop()!;
   const p = Math.abs(row.prev);
-  // Between 0 and 1 (shares, strengths, volumes): steps of 0.01, finer only if the value needs it.
-  if (FRACTIONS.has(last) || (p > 0 && p < 1)) return { min: 0, max: 1, step: Math.max(0.001, Math.min(0.01, 10 ** -decimals(p))) };
-  if (p === 0) return { min: 0, max: 100, step: 1 };
-  if (Number.isInteger(row.prev)) {
-    const step = p >= 10000 ? 100 : p >= 1000 ? 10 : p >= 200 ? 5 : 1;
-    return { min: 0, max: niceCeil(Math.max(p * 4, p + 10)), step };
+  const fraction = inList(FRACTIONS, row.path);
+  const whole = !fraction && Number.isInteger(row.prev) && !inList(DECIMALS, row.path);
+  const signed = row.prev < 0 || inList(SIGNED, row.path);
+  let max: number;
+  let step: number;
+  if (whole) {
+    step = p >= 10000 ? 100 : p >= 1000 ? 10 : p >= 200 ? 5 : 1;
+    max = p === 0 ? 10 : niceCeil(Math.max(p * 4, p + 10));
+  } else {
+    step = p === 0 ? 0.01 : Math.max(0.0001, Math.min(10 ** (Math.floor(Math.log10(p / 2)) - 1), 10 ** -decimals(p)));
+    max = fraction ? 1 : p === 0 ? 1 : niceCeil(p * 4);
   }
-  // Numbers with decimals above 1 (growth rates like 1.15, speeds like 2.5): as fine as their own decimals.
-  return { min: 0, max: niceCeil(p * 4), step: 10 ** -Math.min(3, decimals(p)) };
+  return { min: signed ? -max : 0, max, step };
 }
 
 /** How many digits after the decimal point (0.07 -> 2, 1.6 -> 1, 3 -> 0). */

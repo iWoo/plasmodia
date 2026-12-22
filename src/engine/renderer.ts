@@ -146,10 +146,6 @@ export class PixelRenderer {
     return exact >= 1 && this.resolution >= 0.999 ? Math.round(exact) : exact;
   }
 
-  /** How wide the view would be, in game pixels, at a zoom step. */
-  viewWidthAtStep(step: number) {
-    return this.screen.width / (this.scaleForStep(step) * this.targetDetail);
-  }
 
   /** Set the detail factor (1 = normal, 1/1.5 per detail step). The change animates. */
   setDetail(factor: number, instant = false) {

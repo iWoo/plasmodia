@@ -11,8 +11,9 @@
 // Speed: drawing 65,000 tiles every frame would be far too slow, so the surface is
 // put together ahead of time:
 //   - When the art loads, smaller copies of it are made (16, 8, 4 and 2 pixels per tile).
-//   - When a map appears (new colony or a save loaded), two pictures of the WHOLE map are
-//     made at once, at 8 and 4 pixels per tile. Zoomed out, one of them is all that's drawn.
+//   - When a map appears (new colony or a save loaded), pictures of the WHOLE map are
+//     made at once, at 8, 4, 2 and 1 pixels per tile. Zoomed out, one of them is all that's
+//     drawn (side by side when the view is wider than the map: it wraps).
 //   - Closer in, the map is drawn in pictures of 16x16 tiles ("chunks") at 16 or 32 pixels
 //     per tile, made when first needed and kept. Until a chunk is ready, the whole-map
 //     picture shows in its place.
@@ -57,7 +58,7 @@ interface Chunk {
 /** The art at every size (made again only if the art changes). */
 let art: { key: Frame[]; ground: Sizes; groundCount: number; layers: Sizes[] } | null = null;
 /** Pictures of the current map. */
-let map: { terrain: Uint8Array; whole8: Sprite; whole4: Sprite } | null = null;
+let map: { terrain: Uint8Array; whole8: Sprite; whole4: Sprite; whole2: Sprite; whole1: Sprite } | null = null;
 const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
 let frameNo = 0;
@@ -73,7 +74,7 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World) {
   // Screen (buffer) pixels each tile covers: the smallest picture that still has enough detail.
   const need = ts * ws;
   if (need <= 8) {
-    drawWhole(r, need <= 4 ? m.whole4 : m.whole8);
+    drawWhole(r, need <= 1 ? m.whole1 : need <= 2 ? m.whole2 : need <= 4 ? m.whole4 : m.whole8);
     return;
   }
   const p = need <= 16 ? 16 : ts;
@@ -217,7 +218,12 @@ function halve(src: Pixels): Pixels {
 function prepareMap(terrain: Uint8Array) {
   const whole8 = toSprite(compose(terrain, 8, 0, 0, MAP_W, MAP_H));
   const whole4 = toSprite(compose(terrain, 4, 0, 0, MAP_W, MAP_H));
-  map = { terrain, whole8, whole4 };
+  const two = compose(terrain, 2, 0, 0, MAP_W, MAP_H);
+  const whole2 = toSprite(two);
+  // 1 pixel per tile: quarters can't be half a pixel, so it's the 2-pixel picture halved.
+  const one = halve({ data: two.data, w: two.width, h: two.height });
+  const whole1 = toSprite(new ImageData(one.data, one.w, one.h));
+  map = { terrain, whole8, whole4, whole2, whole1 };
   chunks.clear();
   pixelsKept = 0;
 }

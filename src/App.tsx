@@ -45,6 +45,18 @@ export default function App() {
     <>
       <canvas ref={canvas} />
 
+      {/* Zoomed far out: the Command Module as a clickable icon where it is. Click to zoom back in on it. */}
+      {hud?.commandIcon && (
+        <button
+          className="cc-icon"
+          style={{ left: hud.commandIcon.x, top: hud.commandIcon.y }}
+          onClick={() => game.current?.centerOnCommand()}
+          title="Command Module (click to zoom in)"
+        >
+          <img src={hud.commandIcon.icon} alt="Command Module" />
+        </button>
+      )}
+
       {/* When the Command Module is off screen: an arrow at the screen edge pointing to it, with how many tiles away it is. Click to go there. */}
       {hud?.commandPointer && (
         <button

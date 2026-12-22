@@ -1,9 +1,9 @@
 // Draws the world. Art is asked for by manifest name, never by file.
 
-import type { Assets } from '../engine/assets';
+import type { Assets, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG, type BuildingType } from './config';
-import { MAP_H, copiesInView, tileIndex } from './grid';
+import { MAP_H, MAP_W, copiesInView, tileIndex } from './grid';
 import { drawTerrain } from './terrainRender';
 import { defOf, type Building, type World } from './world';
 
@@ -94,13 +94,20 @@ function drawSlime(r: PixelRenderer, assets: Assets, w: World, copies: number[])
   const x1 = Math.floor((v.x + v.w) / ts);
   const y0 = Math.max(0, Math.floor(v.y / ts));
   const y1 = Math.min(MAP_H - 1, Math.floor((v.y + v.h) / ts));
-  const tile = assets.get('slime');
-  for (let ty = y0; ty <= y1; ty++)
+  // Zoomed far out, a tile is a few pixels and there can be a million on screen: draw one
+  // small picture of all the slime instead (1 pixel per tile), on each copy of the map.
+  if (ts * r.worldScale <= CONFIG.camera.overviewTilePx) {
+    const picture = slimePicture(w);
+    for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, ts);
+  } else {
+    const tile = assets.get('slime');
+    for (let ty = y0; ty <= y1; ty++)
     for (let tx = x0; tx <= x1; tx++) {
       const i = tileIndex(tx, ty);
       // Overgrown buildings draw their own slime on top of themselves.
-      if (w.slime[i] && !w.tiles[i]) r.drawSprite(tile, tx * ts + ts / 2, ty * ts + ts / 2);
-    }
+        if (w.slime[i] && !w.tiles[i]) r.drawSprite(tile, tx * ts + ts / 2, ty * ts + ts / 2);
+      }
+  }
   const vent = assets.get('slime.vent');
   for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
 }
@@ -116,4 +123,32 @@ function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: numbe
   r.fillRect(x, y + h - 1, w, 1, color);
   r.fillRect(x, y, 1, h, color);
   r.fillRect(x + w - 1, y, 1, h, color);
+}
+
+/** The slime picture for far zoom: 1 pixel per tile, made again at most twice a second (slime grows slowly). */
+const SLIME_COLOR = [154, 184, 50];
+let slimePic: { sprite: Sprite; ctx: CanvasRenderingContext2D; img: ImageData; madeAt: number; slime: Uint8Array } | null = null;
+function slimePicture(w: World): Sprite {
+  const now = performance.now();
+  if (slimePic && slimePic.slime === w.slime && now - slimePic.madeAt < 500) return slimePic.sprite;
+  if (!slimePic) {
+    const canvas = document.createElement('canvas');
+    canvas.width = MAP_W;
+    canvas.height = MAP_H;
+    const ctx = canvas.getContext('2d')!;
+    const sprite: Sprite = { frames: [{ image: canvas, sx: 0, sy: 0, w: MAP_W, h: MAP_H }], fps: 0, loop: true, anchorX: 0, anchorY: 0 };
+    slimePic = { sprite, ctx, img: ctx.createImageData(MAP_W, MAP_H), madeAt: 0, slime: w.slime };
+  }
+  const d = slimePic.img.data;
+  for (let i = 0; i < w.slime.length; i++) {
+    const o = i * 4;
+    d[o] = SLIME_COLOR[0];
+    d[o + 1] = SLIME_COLOR[1];
+    d[o + 2] = SLIME_COLOR[2];
+    d[o + 3] = w.slime[i] ? 255 : 0;
+  }
+  slimePic.ctx.putImageData(slimePic.img, 0, 0);
+  slimePic.madeAt = now;
+  slimePic.slime = w.slime;
+  return slimePic.sprite;
 }

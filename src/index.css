@@ -275,3 +275,14 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 }
 .cc-arrow { width: 1.5rem; height: 1.5rem; fill: #ffd24a; stroke: #3a2a08; stroke-width: 1; }
 .cc-tiles { color: #e8eef4; font-variant-numeric: tabular-nums; }
+/* Zoomed far out: the Command Module's icon on the map. */
+.cc-icon {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 0.1875rem;
+  background: #10141c80;
+  border: 1px solid #ffd24a;
+  border-radius: 0.375rem;
+  line-height: 0;
+}
+.cc-icon img { width: 1.5rem; height: 1.5rem; image-rendering: pixelated; }

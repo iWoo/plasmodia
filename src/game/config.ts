@@ -92,9 +92,13 @@ export const CONFIG = {
 
   camera: {
     /** Zoom levels the mouse wheel steps through (screen pixels per art pixel on a 1080-pixel-tall monitor). */
-    zoomSteps: [0.125, 0.25, 0.5, 1, 1.5, 2, 3],
+    zoomSteps: [0.03125, 0.125, 0.25, 0.5, 1, 1.5, 2, 3],
     /** Which of zoomSteps the game starts at (counting from 0). */
-    startZoom: 5,
+    startZoom: 6,
+    /** Zoomed out this far or more (screen pixels per tile, on a 1080-pixel-tall monitor), the Command Module shows as a clickable icon. */
+    overviewTilePx: 4,
+    /** Selecting a building while zoomed out that far zooms in to this many pixels per tile. */
+    selectTilePx: 8,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */
     panSpeed: 700,
     /** The mouse must move this many screen pixels while held to count as dragging the map instead of a click. */

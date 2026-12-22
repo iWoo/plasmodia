@@ -19,6 +19,8 @@ export interface View {
   camX: number;
   camY: number;
   zoomIndex: number;
+  /** The zoom step itself (zoomIndex can point somewhere else once steps are added). Older saves didn't have it. */
+  zoomStep?: number;
   /** Game pixels per tile when it was saved (camX/camY are in game pixels). Older saves didn't have it: they used 16. */
   tileSize?: number;
 }
@@ -274,7 +276,12 @@ export function fromSaveText(text: string): Loaded | null {
     const k = v ? ts / num(v.tileSize, 16) : 1;
     const shiftX = sameMap ? 0 : moveX * ts;
     const shiftY = sameMap ? 0 : moveY * ts;
-    const view = v && { camX: num(v.camX, 0) * k + shiftX, camY: num(v.camY, 0) * k + shiftY, zoomIndex: num(v.zoomIndex, CONFIG.camera.startZoom) };
+    // The saved zoom step, or for older saves their place in the old list (which had one fewer step at the far end).
+    const steps = CONFIG.camera.zoomSteps;
+    const zoomIndex = v && typeof v.zoomStep === 'number'
+      ? steps.reduce((best, s, i) => (Math.abs(s - v.zoomStep!) < Math.abs(steps[best] - v.zoomStep!) ? i : best), 0)
+      : num(v?.zoomIndex, CONFIG.camera.startZoom - 1) + 1;
+    const view = v && { camX: num(v.camX, 0) * k + shiftX, camY: num(v.camY, 0) * k + shiftY, zoomIndex };
     return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()) };
   } catch {
     return null;

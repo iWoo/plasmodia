@@ -55,6 +55,8 @@ export interface LabHud {
 export interface Hud {
   /** The arrow toward the Command Module when it's off screen (see Game.commandPointer). */
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
+  /** Zoomed far out: the Command Module's clickable icon, where it is on screen. */
+  commandIcon: { x: number; y: number; icon: string } | null;
   resources: { id: Resource; name: string; icon: string; amount: number; rate: number }[];
   build: {
     type: BuildingType;
@@ -245,13 +247,13 @@ export class Game {
   }
 
   private get view() {
-    return { camX: this.camX, camY: this.camY, zoomIndex: this.zoomIndex };
+    return { camX: this.camX, camY: this.camY, zoomIndex: this.zoomIndex, zoomStep: CONFIG.camera.zoomSteps[this.zoomIndex] };
   }
 
   private setView(v: { camX: number; camY: number; zoomIndex: number }) {
     this.camX = v.camX;
     this.camY = v.camY;
-    this.zoomIndex = clamp(Math.round(v.zoomIndex), this.renderer ? this.widestZoom() : 0, CONFIG.camera.zoomSteps.length - 1);
+    this.zoomIndex = clamp(Math.round(v.zoomIndex), 0, CONFIG.camera.zoomSteps.length - 1);
     this.renderer?.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
   }
 
@@ -458,6 +460,8 @@ export class Game {
     else {
       this.placing = null;
       this.selected = there ?? null;
+      // Zoomed far out, choosing a building zooms in on it.
+      if (there && this.overview) this.lookAt(tile.tx, tile.ty, this.zoomForTilePx(CONFIG.camera.selectTilePx));
       // Clicking the lab opens its window.
       if (this.selected?.type === 'lab') this.labOpen = true;
     }
@@ -466,7 +470,7 @@ export class Game {
   /** Zooms one step in (1) or out (-1), keeping the spot at `around` (CSS pixels; by default the mouse) in place. */
   private zoom(direction: number, around = { x: this.input.mouseX, y: this.input.mouseY }) {
     const steps = CONFIG.camera.zoomSteps;
-    const next = clamp(this.zoomIndex + direction, this.widestZoom(), steps.length - 1);
+    const next = clamp(this.zoomIndex + direction, 0, steps.length - 1);
     if (next === this.zoomIndex) return;
     const before = this.mouseWorld(around.x, around.y);
     this.zoomIndex = next;
@@ -477,35 +481,53 @@ export class Game {
     this.camY += before.y - after.y;
   }
 
-  /**
-   * The furthest-out zoom step allowed: the view must be narrower than the map, or the map
-   * would show twice side by side (it wraps left-right).
-   */
-  private widestZoom() {
-    const steps = CONFIG.camera.zoomSteps;
-    let i = 0;
-    while (i < steps.length - 1 && this.renderer.viewWidthAtStep(steps[i]) > MAP_PX_W) i++;
-    return i;
-  }
-
-  /** Left-right the camera goes round and round (the map wraps); up-down it stops at the edges. */
+  /** Left-right the camera goes round and round (the map wraps; zoomed far out, it shows side by side); up-down it stops at the edges. */
   private keepCameraOnMap() {
     this.camX = wrapX(this.camX, MAP_PX_W);
     this.camY = clamp(this.camY, 0, MAP_PX_H);
-    // (The window may have grown so the current zoom now shows the map twice.)
-    if (this.zoomIndex < this.widestZoom()) {
-      this.zoomIndex = this.widestZoom();
-      this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
+  }
+
+  /** Whether zoomed out so far that tiles are tiny (CONFIG.camera.overviewTilePx or fewer pixels each). */
+  private get overview() {
+    return CONFIG.camera.zoomSteps[this.zoomIndex] * CONFIG.map.tileSize <= CONFIG.camera.overviewTilePx;
+  }
+
+  /** Puts the camera over a tile, optionally zooming to a step. */
+  private lookAt(tx: number, ty: number, zoomIndex?: number) {
+    const ts = CONFIG.map.tileSize;
+    this.camX = (tx + 0.5) * ts;
+    this.camY = (ty + 0.5) * ts;
+    if (zoomIndex !== undefined && zoomIndex !== this.zoomIndex) {
+      this.zoomIndex = zoomIndex;
+      this.renderer.setZoom(CONFIG.camera.zoomSteps[zoomIndex], true);
     }
   }
 
-  /** Moves the camera to the Command Module (when it still stands). */
+  /** The zoom step closest to this many pixels per tile. */
+  private zoomForTilePx(px: number) {
+    const steps = CONFIG.camera.zoomSteps;
+    const want = px / CONFIG.map.tileSize;
+    return steps.reduce((best, s, i) => (Math.abs(s - want) < Math.abs(steps[best] - want) ? i : best), 0);
+  }
+
+  /** Moves the camera to the Command Module (when it still stands). Zoomed far out, it also zooms back in. */
   centerOnCommand() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc) return;
+    this.lookAt(cc.tx, cc.ty, this.overview ? CONFIG.camera.startZoom : undefined);
+  }
+
+  /** Zoomed far out: where the Command Module is on screen (CSS pixels, its nearest copy), for its clickable icon. */
+  private commandIcon(): Hud['commandIcon'] {
+    const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
+    if (!cc || !this.overview) return null;
     const ts = CONFIG.map.tileSize;
-    this.camX = (cc.tx + 0.5) * ts;
-    this.camY = (cc.ty + 0.5) * ts;
+    const k = this.worldPerCssPixel();
+    const rect = this.canvas.getBoundingClientRect();
+    const x = rect.width / 2 + deltaX(this.camX, (cc.tx + 0.5) * ts, MAP_PX_W) / k;
+    const y = rect.height / 2 + ((cc.ty + 0.5) * ts - this.camY) / k;
+    if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
+    return { x: Math.round(x), y: Math.round(y), icon: this.fileFor(defOf(cc.type).sprite) };
   }
 
   /**
@@ -620,6 +642,7 @@ export class Game {
       },
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       commandPointer: this.commandPointer(),
+      commandIcon: this.commandIcon(),
       lab: this.labHud(price),
       save: {
         savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),

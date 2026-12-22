@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v31 (2026-12-22)
+
 - **Day and night:** the sun goes round the planet every 5 minutes. The night side is dark purple, with a soft dusk band between.
   - Solar Panels make power only in daylight (less at dusk, nothing at night).
   - At night Bio-Generators light up one by one and light the tiles around them. Solar Panels show a small pulsing red light from dusk.

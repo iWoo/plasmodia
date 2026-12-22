@@ -159,7 +159,7 @@ export const CONFIG = {
     /** Selecting a building while zoomed out that far zooms in to this many pixels per tile. */
     selectTilePx: 8,
     /** Seconds the zoom between the flat map and the globe takes (the map curls up into a ball, or unrolls). */
-    globeSeconds: 1.2,
+    globeSeconds: 0.7,
     /** Seconds the quick zoom in on the Command Module takes (clicking its icon when zoomed far out). */
     flySeconds: 0.6,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */
@@ -256,14 +256,60 @@ export const CONFIG = {
   globe: {
     /** Size on screen: radius as a share of the screen's shorter side. */
     radius: 0.42,
-    /** Degrees the planet is tipped toward you (so the north pole shows). */
-    tilt: 18,
+    /** Most degrees the globe can be tipped by dragging up or down (90 = looking straight at a pole). */
+    maxTilt: 80,
     /** Most pixels across the globe picture is worked out at (it's smoothed up to full size): lower is faster. */
     detail: 440,
-    /** Stars per million screen pixels. */
-    starDensity: 180,
+  },
+
+  /**
+   * The sky behind the globe: four balls of sky round the planet, one inside the next. The
+   * furthest is black, with the nebula, faint galaxies and the faintest stars; the three
+   * nearer ones are see-through, with brighter stars. Nearer balls turn faster as the planet
+   * turns, so they seem closer.
+   */
+  sky: {
+    /** Degrees of sky seen across the screen's wider side (more = more curved, like a wide lens). */
+    fieldOfView: 70,
+    /** How far the nearest ball turns when the planet turns (1 = as far as the planet). */
+    nearSpeed: 0.3,
+    /** Each ball further out turns this share of the one in front of it (lower = more depth). */
+    layerSlowdown: 0.7,
     /** How bright the nebula is (0 = invisible, 1 = full colour). */
     nebulaBrightness: 0.35,
+    /** Faint galaxies on the furthest ball. */
+    galaxies: 14,
+    /** Their brightness (0 to 1). */
+    galaxyBrightness: 0.3,
+    /** Their length, in screen pixels: smallest and largest. */
+    galaxySize: [3, 9] as [number, number],
+    /**
+     * The four balls, furthest first. stars: how many on the whole ball (about a twelfth are
+     * on screen at once). brightness: faintest and brightest (0 to 1). maxSize: biggest star,
+     * in pixels (a few at most, so they look far away). twinkle: how much they twinkle (0 to 1).
+     */
+    layers: [
+      { stars: 6000, brightness: [0.12, 0.4], maxSize: 1, twinkle: 0.1 },
+      { stars: 2000, brightness: [0.3, 0.65], maxSize: 1, twinkle: 0.2 },
+      { stars: 800, brightness: [0.45, 0.85], maxSize: 2, twinkle: 0.3 },
+      { stars: 300, brightness: [0.6, 1], maxSize: 3, twinkle: 0.3 },
+    ] as { stars: number; brightness: [number, number]; maxSize: number; twinkle: number }[],
+  },
+
+  /** The glitch over the picture (not the buttons and panels) while zooming between the flat map and the globe. */
+  glitch: {
+    /** Overall strength (0 = off, 1 = full). It is strongest halfway through the zoom. */
+    strength: 1,
+    /** Most strips of the picture pushed sideways at once. */
+    bands: 10,
+    /** Furthest a strip is pushed, as a share of the screen's width. */
+    maxShift: 0.06,
+    /** Most strips tinted cyan or magenta at once. */
+    tints: 4,
+    /** Most small blocks copied from elsewhere at once. */
+    blocks: 8,
+    /** Times a second the pattern changes. */
+    rate: 24,
   },
 
   slime: {

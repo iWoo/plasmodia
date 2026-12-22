@@ -1,6 +1,6 @@
-// The furthest zoom: the planet seen from space, as a globe that turns as you drag, lit by
-// the sun (the same day and night as the flat map), in front of a dim nebula and softly
-// twinkling stars.
+// The furthest zoom: the planet seen from space, as a globe that turns as you drag (left-right
+// turns it round, up-down tips it toward a pole), lit by the sun (the same day and night as the
+// flat map), in front of the sky (sky.ts), which turns with it.
 //
 // The map (800 x 128 tiles) wraps all the way round, so it is a band around the middle of
 // the globe (about 29 degrees north and south). Beyond it are the polar regions: the same
@@ -16,12 +16,14 @@
 
 import type { Assets } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
+import { drawGlitch } from '../engine/glitch';
 import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
-import { coldAt, fbm } from './cold';
+import { coldAt } from './cold';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
 import { FAR_SLIME, coolColour } from './terrainPixels';
+import { drawSky } from './sky';
 import { SLIME_SHADES, slimeShade, type World } from './world';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
@@ -54,8 +56,6 @@ const pic = document.createElement('canvas');
 const picCtx = pic.getContext('2d')!;
 let picImg: ImageData | null = null;
 let picKey = '';
-/** The space backdrop for the current frame size. */
-let space: { w: number; h: number; nebula: HTMLCanvasElement; stars: Float32Array; key: string } | null = null;
 
 /** Where the globe is in the frame (frame pixels). */
 export function globeGeometry(fw: number, fh: number) {
@@ -64,23 +64,24 @@ export function globeGeometry(fw: number, fh: number) {
 
 /**
  * The map tile at a point in the frame, if the globe is there. `onMap`: false over the
- * poles (beyond the map); tx is still the column there.
+ * poles (beyond the map); tx is still the column there. `tilt`: how far the globe is tipped
+ * toward you (radians, north pole up); camX: the map column facing you (game pixels).
  */
-export function globeTileAt(fx: number, fy: number, fw: number, fh: number, camX: number) {
+export function globeTileAt(fx: number, fy: number, fw: number, fh: number, camX: number, tilt: number) {
   const g = globeGeometry(fw, fh);
   const x = (fx - g.cx) / g.r;
   const y = (fy - g.cy) / g.r;
   if (x * x + y * y >= 1) return null;
-  const { lat, lon } = latLon(x, y);
+  const { lat, lon } = latLon(x, y, tilt);
   const tx = wrapX(Math.floor(viewCol(camX) + (lon / (2 * Math.PI)) * TW));
   const ty = Math.floor((0.5 - lat / Math.PI) * TH) - BAND_TOP;
   return { tx, ty: Math.min(MAP_H - 1, Math.max(0, ty)), onMap: ty >= 0 && ty < MAP_H };
 }
 
 /** Where a map tile's middle is in the frame, or null when it's on the far side of the globe. */
-export function globeFramePos(tx: number, ty: number, fw: number, fh: number, camX: number) {
+export function globeFramePos(tx: number, ty: number, fw: number, fh: number, camX: number, tilt: number) {
   const g = globeGeometry(fw, fh);
-  const t = (CONFIG.globe.tilt * Math.PI) / 180;
+  const t = tilt;
   const lon = (2 * Math.PI * (tx + 0.5 - viewCol(camX))) / TW;
   const lat = (0.5 - (ty + 0.5 + BAND_TOP) / TH) * Math.PI;
   // A point on the globe, then turned toward us by the tilt.
@@ -98,9 +99,23 @@ function viewCol(camX: number) {
   return camX / CONFIG.map.tileSize;
 }
 
-/** Latitude and longitude (from the middle of the view) at a point on the round globe (-1 to 1 across). */
-function latLon(x: number, y: number) {
-  const t = (CONFIG.globe.tilt * Math.PI) / 180;
+/** The latitude (radians) of a row of the flat map, at y game pixels from its top. */
+export function latitudeAt(y: number) {
+  return (0.5 - (y / CONFIG.map.tileSize + BAND_TOP) / TH) * Math.PI;
+}
+
+/** The opposite of latitudeAt: the y (game pixels) of a latitude (radians). */
+export function yAtLatitude(lat: number) {
+  return ((0.5 - lat / Math.PI) * TH - BAND_TOP) * CONFIG.map.tileSize;
+}
+
+/** How far the sky is turned for a view of the globe (its turn round, and its tip). */
+function skyTurn(camX: number, tilt: number) {
+  return { yaw: (2 * Math.PI * viewCol(camX)) / TW, pitch: tilt };
+}
+
+/** Latitude and longitude (from the middle of the view) at a point on the round globe (-1 to 1 across), tipped by t (radians). */
+function latLon(x: number, y: number, t: number) {
   const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
   const Y = -y;
   const lat = Math.asin(Math.max(-1, Math.min(1, Y * Math.cos(t) + z * Math.sin(t))));
@@ -109,17 +124,17 @@ function latLon(x: number, y: number) {
 }
 
 /** What the globe view on screen depends on (for skipping frames that wouldn't change): it's redrawn about 12 times a second for the twinkling stars. */
-export function globeSignature(w: World, camX: number) {
-  return `${Math.floor(performance.now() / 83)}|${Math.round(viewCol(camX) * 4)}|${Math.round(noonX(w.dayPhase))}|${w.version}`;
+export function globeSignature(w: World, camX: number, tilt: number) {
+  return `${Math.floor(performance.now() / 83)}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}`;
 }
 
-export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number) {
+export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number) {
   r.drawRaw((ctx, fw, fh) => {
-    drawSpace(ctx, fw, fh);
+    drawSky(ctx, fw, fh, skyTurn(camX, tilt));
     const g = globeGeometry(fw, fh);
     const size = Math.max(16, Math.min(CONFIG.globe.detail, Math.round(g.r * 2)));
     updateTexture(assets, w);
-    renderGlobe(size, w, camX);
+    renderGlobe(size, w, camX, tilt);
 
     // A thin haze of atmosphere around the edge.
     const haze = ctx.createRadialGradient(g.cx, g.cy, g.r * 0.96, g.cx, g.cy, g.r * 1.08);
@@ -147,6 +162,10 @@ export interface MorphView {
   tilePx: number;
   /** How solid it is drawn over the flat map under it (1 = it covers it). */
   alpha: number;
+  /** The latitude in the middle of the view (radians). The flat map is centred on it, and at the globe end it's how far the globe is tipped. */
+  tilt: number;
+  /** How strong the glitch over the picture is now (0 to 1). */
+  glitch: number;
 }
 
 const morphCanvas = document.createElement('canvas');
@@ -159,7 +178,10 @@ let morphImg: ImageData | null = null;
  * plays, the ball shrinks to the globe's size while the patch grows to cover all of it: the
  * map wraps round the ball like a sheet, its edges always on the ball's round surface (or
  * unwraps, the other way). Anything round the back is drawn first, darkened (the back of the
- * sheet), then the front over it. The tilt and the day-night shading change over too.
+ * sheet), then the front over it. The spot in the middle of the view stays in the middle the
+ * whole time, and nothing tips: the patch's middle row slides to its true latitude on the
+ * ball while the ball turns by just as much, so the two always cancel out. The day-night
+ * shading changes over too, and a glitch plays over the picture.
  */
 export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphView) {
   r.drawRaw((ctx, fw, fh) => {
@@ -187,10 +209,12 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     const R = (R0 + (globeGeometry(fw, fh).r / k - R0) * g) / s;
     const cx = bw / 2;
     const cy = bh / 2;
-    // The flat view's middle row starts in the middle of the patch; by the end the globe's own tilt takes over.
-    const latC = (0.5 - (m.camY / ts + BAND_TOP) / TH) * Math.PI;
+    // The middle row (latitude latC) sits latC * g along the patch, and the ball turns by
+    // where that is on the ball now, so it always faces you. At the globe end the ball is
+    // tipped by latC.
+    const latC = m.tilt;
     const latShift = latC * (1 - g);
-    const tau = ((CONFIG.globe.tilt * Math.PI) / 180) * g;
+    const tau = latC * g * sLat;
     const ct = Math.cos(tau);
     const st = Math.sin(tau);
     const view = m.camX / ts;
@@ -250,8 +274,7 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
       }
     morphCtx.putImageData(morphImg, 0, 0);
 
-    ctx.globalAlpha = m.alpha;
-    drawSpace(ctx, fw, fh);
+    drawSky(ctx, fw, fh, skyTurn(m.camX, tau), m.alpha);
     ctx.globalAlpha = m.alpha;
     const geo = globeGeometry(fw, fh);
     const haze = ctx.createRadialGradient(geo.cx, geo.cy, geo.r * 0.96, geo.cx, geo.cy, geo.r * 1.08);
@@ -262,20 +285,23 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(morphCanvas, 0, 0, bw * k, bh * k);
+    ctx.globalAlpha = 1;
+    // The glitch, over everything on the canvas (the flat map under it too).
+    const gl = CONFIG.glitch;
+    drawGlitch(ctx, fw, fh, m.glitch * gl.strength, Math.floor((performance.now() / 1000) * gl.rate), gl);
   });
 }
 
 // ---------- The globe ----------
 
-function renderGlobe(size: number, w: World, camX: number) {
-  const tilt = CONFIG.globe.tilt;
+function renderGlobe(size: number, w: World, camX: number, tilt: number) {
   if (!disc || disc.size !== size || disc.tilt !== tilt) prepareDisc(size, tilt);
   const d = disc!;
   const view4 = Math.round(viewCol(camX) * 4);
   // (The sun in whole columns: it moves slowly, so the globe needs redrawing less often.)
   const noon4 = Math.round(noonX(w.dayPhase)) * 4;
   const day = CONFIG.day;
-  const key = `${size}|${view4}|${noon4}|${tex!.stamp}|${day.duskTiles}|${day.nightStrength}|${day.nightColor}`;
+  const key = `${size}|${tilt}|${view4}|${noon4}|${tex!.stamp}|${day.duskTiles}|${day.nightStrength}|${day.nightColor}`;
   if (key === picKey) return;
   picKey = key;
 
@@ -325,36 +351,40 @@ function cosTable() {
   return cosCache;
 }
 
-/** Works out, for each pixel of a globe `size` pixels across, which spot of the planet it shows. */
+/** Works out, for each pixel of a globe `size` pixels across, tipped by `tilt` (radians), which spot of the planet it shows. */
 function prepareDisc(size: number, tilt: number) {
-  const out: number[] = [];
-  const rowBase: number[] = [];
-  const col4: number[] = [];
-  const cosLat: number[] = [];
-  const edge: number[] = [];
+  // (Room for every pixel of the square; only those on the round globe are kept.)
+  const all = size * size;
+  const out = new Int32Array(all);
+  const rowBase = new Int32Array(all);
+  const col4 = new Int32Array(all);
+  const cosLat = new Float32Array(all);
+  const edge = new Float32Array(all);
+  let n = 0;
   const half = size / 2;
   for (let py = 0; py < size; py++)
     for (let px = 0; px < size; px++) {
       const x = (px + 0.5 - half) / half;
       const y = (py + 0.5 - half) / half;
       if (x * x + y * y >= 1) continue;
-      const ll = latLon(x, y);
+      const ll = latLon(x, y, tilt);
       const row = Math.min(TH - 1, Math.max(0, Math.floor((0.5 - ll.lat / Math.PI) * TH)));
-      out.push(py * size + px);
-      rowBase.push(row * TW);
-      col4.push(Math.round((ll.lon / (2 * Math.PI)) * TW * 4));
-      cosLat.push(Math.cos(ll.lat));
+      out[n] = py * size + px;
+      rowBase[n] = row * TW;
+      col4[n] = Math.round((ll.lon / (2 * Math.PI)) * TW * 4);
+      cosLat[n] = Math.cos(ll.lat);
       // Darker toward the rim, so it looks round.
-      edge.push(0.62 + 0.38 * Math.sqrt(ll.z));
+      edge[n] = 0.62 + 0.38 * Math.sqrt(ll.z);
+      n++;
     }
   disc = {
     size,
     tilt,
-    out: Int32Array.from(out),
-    rowBase: Int32Array.from(rowBase),
-    col4: Int32Array.from(col4),
-    cosLat: Float32Array.from(cosLat),
-    edge: Float32Array.from(edge),
+    out: out.subarray(0, n),
+    rowBase: rowBase.subarray(0, n),
+    col4: col4.subarray(0, n),
+    cosLat: cosLat.subarray(0, n),
+    edge: edge.subarray(0, n),
   };
   picKey = '';
 }
@@ -430,71 +460,6 @@ function coldLayer(seed: number): Float32Array {
 function cooled(surface: Uint8ClampedArray, i: number, cold: Float32Array, c: number): number {
   const [r, g, b] = coolColour(surface[i * 4], surface[i * 4 + 1], surface[i * 4 + 2], cold[c * 3], cold[c * 3 + 1], cold[c * 3 + 2], ((i * 2654435761) >>> 28) / 16);
   return (255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r);
-}
-
-// ---------- Space ----------
-
-/** The nebula (made once per frame size) and the stars (twinkling, drawn every redraw). */
-function drawSpace(ctx: CanvasRenderingContext2D, fw: number, fh: number) {
-  const key = `${fw}x${fh}|${CONFIG.globe.nebulaBrightness}|${CONFIG.globe.starDensity}`;
-  if (!space || space.key !== key) space = makeSpace(fw, fh, key);
-  ctx.fillStyle = '#04030a';
-  ctx.fillRect(0, 0, fw, fh);
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(space.nebula, 0, 0, fw, fh);
-  const now = performance.now() / 1000;
-  const s = space.stars;
-  for (let i = 0; i < s.length; i += 6) {
-    const twinkle = 0.7 + 0.3 * Math.sin(now * s[i + 4] + s[i + 5]);
-    ctx.globalAlpha = s[i + 2] * twinkle;
-    const tint = s[i + 5] % 3;
-    ctx.fillStyle = tint < 1 ? '#ffffff' : tint < 2 ? '#cfe0ff' : '#ffe9c8';
-    ctx.fillRect(s[i], s[i + 1], s[i + 3], s[i + 3]);
-  }
-  ctx.globalAlpha = 1;
-}
-
-function makeSpace(fw: number, fh: number, key: string) {
-  // The nebula at a quarter of the size (it's soft anyway), smoothed up when drawn.
-  const nw = Math.max(1, Math.ceil(fw / 4));
-  const nh = Math.max(1, Math.ceil(fh / 4));
-  const nebula = document.createElement('canvas');
-  nebula.width = nw;
-  nebula.height = nh;
-  const nctx = nebula.getContext('2d')!;
-  const img = nctx.createImageData(nw, nh);
-  const bright = CONFIG.globe.nebulaBrightness;
-  const scale = 1 / Math.max(nw, nh);
-  for (let y = 0; y < nh; y++)
-    for (let x = 0; x < nw; x++) {
-      const u = x * scale * 6;
-      const v = y * scale * 6;
-      // Three clouds of colour, each with its own pattern: violet, teal and rose.
-      const a = Math.max(0, fbm(u, v, 0, 5) - 0.42) * 2.2;
-      const b = Math.max(0, fbm(u + 31, v + 17, 0, 5) - 0.5) * 2.4;
-      const c = Math.max(0, fbm(u + 63, v + 47, 0, 4) - 0.52) * 2.6;
-      const o = (y * nw + x) * 4;
-      img.data[o] = Math.min(255, (110 * a + 30 * b + 170 * c) * bright);
-      img.data[o + 1] = Math.min(255, (40 * a + 120 * b + 50 * c) * bright);
-      img.data[o + 2] = Math.min(255, (170 * a + 140 * b + 120 * c) * bright);
-      img.data[o + 3] = 255;
-    }
-  nctx.putImageData(img, 0, 0);
-
-  // Stars: x, y, brightness, size, twinkle speed, twinkle offset.
-  const count = Math.round((fw * fh * CONFIG.globe.starDensity) / 1_000_000);
-  const stars = new Float32Array(count * 6);
-  let seed = 12345;
-  const rand = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);
-  for (let i = 0; i < count; i++) {
-    stars[i * 6] = Math.floor(rand() * fw);
-    stars[i * 6 + 1] = Math.floor(rand() * fh);
-    stars[i * 6 + 2] = 0.25 + rand() ** 3 * 0.75;
-    stars[i * 6 + 3] = rand() < 0.06 ? 2 : 1;
-    stars[i * 6 + 4] = 0.8 + rand() * 2.5;
-    stars[i * 6 + 5] = rand() * 6.28;
-  }
-  return { w: fw, h: fh, nebula, stars, key };
 }
 
 function rgbOf(hex: string): [number, number, number] {

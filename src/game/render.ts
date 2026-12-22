@@ -52,10 +52,10 @@ export const isAnimated = (s: Sprite) => s.frames.length > 1 && s.fps > 0;
 
 /**
  * Draws a frame. `globe`: the furthest zoom, the planet seen from space (globeRender.ts),
- * turned so the column at `camX` faces you.
+ * turned so the column at `camX` faces you and tipped toward you by `tilt` (radians).
  */
 /** `morph`: partway between the flat map and the globe (see drawMorph), drawn over the flat map. */
-export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number, globe: { camX: number } | null, morph?: MorphView): WorldDrawn {
+export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer, frameDt: number, globe: { camX: number; tilt: number } | null, morph?: MorphView): WorldDrawn {
   const ts = CONFIG.map.tileSize;
   r.begin(frameDt);
   // (When it covers the flat map, the map isn't drawn under it.)
@@ -68,7 +68,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   if (globe) {
     // (The map pictures aren't drawn, but they still need to hear what changed.)
     markChanged(w);
-    drawGlobe(r, assets, w, globe.camX);
+    drawGlobe(r, assets, w, globe.camX, globe.tilt);
     r.end();
     return { unfinished: !planetPixels(assets, w) };
   }

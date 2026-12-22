@@ -3,6 +3,12 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **The globe, straight on:** the planet from space now faces you straight on, like the flat map, so zooming out simply wraps the map into a ball, with the middle of the view staying put. Drag up or down (or W/S) to tip the globe and look at a pole.
+- **A deep sky:** the stars, nebula and faint galaxies behind the planet now turn with it as you drag. The nearer, brighter stars move a little faster than the far ones, for a sense of depth.
+- **Glitchy zoom:** zooming between the map and the globe is quicker, with a digital glitch across the picture as it changes.
+
 ## v39 (2026-12-22)
 
 - **A new kind of planet:** the ground now rises and falls in steps, like a contour model: deep and shallow water, five steps of land, and mountains climbing to snowy tops. Each step casts a soft shadow on the one below.

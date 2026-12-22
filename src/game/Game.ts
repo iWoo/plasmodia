@@ -22,7 +22,7 @@ import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushB
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
-import { globeFramePos, globeGeometry, globeSignature, globeTileAt, type MorphView } from './globeRender';
+import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, yAtLatitude, type MorphView } from './globeRender';
 import { nightSignature } from './nightRender';
 
 type Loaded = ReturnType<typeof loadLatest>;
@@ -174,8 +174,10 @@ export class Game {
   private saveNotice = '';
   private backups = listBackups();
 
-  /** Zooming between the flat map and the globe (t: 0 -> 1 as it plays). `fromCamX`: where the view started round the planet. `then`: what to do once it's over. */
-  private morph: { toGlobe: boolean; t: number; fromCamX: number; then: (() => void) | null } | null = null;
+  /** How far the globe is tipped toward you (radians: 0 = straight on at the equator, more = the north pole shows). Dragging up and down changes it. */
+  private globeTilt = 0;
+  /** Zooming between the flat map and the globe (t: 0 -> 1 as it plays). `fromCamX`/`fromTilt`: where the view started round the planet and how far it was tipped. `then`: what to do once it's over. */
+  private morph: { toGlobe: boolean; t: number; fromCamX: number; fromTilt: number; then: (() => void) | null } | null = null;
   /** A quick zoom homing in on a spot (x, y game pixels), from zoom `from` to step `to`. `offX`/`offY`: where the camera started, from the spot. */
   private fly: { t: number; from: number; to: number; x: number; y: number; offX: number; offY: number } | null = null;
 
@@ -429,10 +431,12 @@ export class Game {
     while (i.wasPressed('WheelUp')) this.zoom(1);
     while (i.wasPressed('WheelDown')) this.zoom(-1);
 
-    // Scroll with the keyboard.
+    // Scroll with the keyboard (on the globe: turn it round, and tip it up or down).
     const speed = this.animating ? 0 : CONFIG.camera.panSpeed * dt * this.worldPerCssPixel();
     this.camX += (Number(i.isDown('KeyD', 'ArrowRight')) - Number(i.isDown('KeyA', 'ArrowLeft'))) * speed;
-    this.camY += (Number(i.isDown('KeyS', 'ArrowDown')) - Number(i.isDown('KeyW', 'ArrowUp'))) * speed;
+    const upDown = Number(i.isDown('KeyS', 'ArrowDown')) - Number(i.isDown('KeyW', 'ArrowUp'));
+    if (this.globe) this.tiltGlobe(this.animating ? 0 : -upDown * dt * 1.2);
+    else this.camY += upDown * speed;
 
     this.keepCameraOnMap();
 
@@ -535,6 +539,8 @@ export class Game {
       const { fw, fh } = this.frameSize();
       const radius = globeGeometry(fw, fh).r;
       this.camX -= ((dx * this.framePerCss()) / radius) * (MAP_PX_W / (2 * Math.PI));
+      // Up and down tips it (dragging down brings the north pole toward you).
+      this.tiltGlobe((dy * this.framePerCss()) / radius);
       this.keepCameraOnMap();
       return;
     }
@@ -544,13 +550,19 @@ export class Game {
     this.keepCameraOnMap();
   }
 
+  /** Tips the globe by `by` radians, no further than CONFIG.globe.maxTilt either way. */
+  private tiltGlobe(by: number) {
+    const max = (CONFIG.globe.maxTilt * Math.PI) / 180;
+    this.globeTilt = clamp(this.globeTilt + by, -max, max);
+  }
+
   private click(at: { x: number; y: number }) {
     if (this.animating) return;
     if (this.globe) {
       // Clicking the planet zooms in on that spot (over the poles: the nearest edge of the map).
       const k = this.framePerCss();
       const { fw, fh } = this.frameSize();
-      const spot = globeTileAt(at.x * k, at.y * k, fw, fh, this.camX);
+      const spot = globeTileAt(at.x * k, at.y * k, fw, fh, this.camX, this.globeTilt);
       const ts = CONFIG.map.tileSize;
       if (spot) this.fromGlobe((spot.tx + 0.5) * ts, (spot.ty + 0.5) * ts);
       return;
@@ -579,7 +591,7 @@ export class Game {
     if (next === this.zoomIndex) return;
     // To or from the globe: keep the same part of the planet facing you.
     if (next === 0) return this.toGlobe();
-    if (this.zoomIndex === 0) return this.fromGlobe(this.camX, this.camY);
+    if (this.zoomIndex === 0) return this.fromGlobe(this.camX, yAtLatitude(this.globeTilt));
     const before = this.mouseWorld(around.x, around.y);
     this.zoomIndex = next;
     this.renderer.setZoom(steps[next], true);
@@ -599,14 +611,17 @@ export class Game {
   /** From the flat map (at zoom step 1) to the globe: the map curls up into a ball. */
   private toGlobe() {
     this.zoomIndex = 0;
-    this.morph = { toGlobe: true, t: 0, fromCamX: this.camX, then: null };
+    // The globe ends up tipped so the latitude in the middle of the view still faces you.
+    this.globeTilt = 0;
+    this.tiltGlobe(latitudeAt(this.camY));
+    this.morph = { toGlobe: true, t: 0, fromCamX: this.camX, fromTilt: this.globeTilt, then: null };
     // (The flat map stays at step 1 underneath while it plays.)
     this.renderer.setZoom(CONFIG.camera.zoomSteps[1], true);
   }
 
   /** From the globe to the flat map at zoom step 1, centred on (x, y) game pixels: the ball unrolls. `then`: what to do after. */
   private fromGlobe(x: number, y: number, then: (() => void) | null = null) {
-    this.morph = { toGlobe: false, t: 0, fromCamX: this.camX, then };
+    this.morph = { toGlobe: false, t: 0, fromCamX: this.camX, fromTilt: this.globeTilt, then };
     this.camX = x;
     this.camY = y;
     this.keepCameraOnMap();
@@ -666,6 +681,10 @@ export class Game {
       tilePx: this.renderer.worldScaleForStep(CONFIG.camera.zoomSteps[1]) * CONFIG.map.tileSize,
       // (Faded in over the flat map at that end, so the sharper map doesn't snap away.)
       alpha: clamp(g / 0.15, 0, 1),
+      // Leaving the globe: it untips to the latitude it unrolls onto, as it unrolls.
+      tilt: m.toGlobe ? m.fromTilt : latitudeAt(this.camY) + (m.fromTilt - latitudeAt(this.camY)) * (1 - e),
+      // Strongest halfway through.
+      glitch: Math.sin(Math.PI * Math.min(1, m.t)),
     };
   }
 
@@ -787,7 +806,7 @@ export class Game {
     if (this.globe) {
       // On the globe: where it is on the planet, unless it's round the far side.
       const { fw, fh } = this.frameSize();
-      const at = globeFramePos(cc.tx, cc.ty, fw, fh, this.camX);
+      const at = globeFramePos(cc.tx, cc.ty, fw, fh, this.camX, this.globeTilt);
       if (!at) return null;
       const k = this.framePerCss();
       return { x: Math.round(at.x / k), y: Math.round(at.y / k), icon: this.fileFor(defOf(cc.type).sprite) };
@@ -882,7 +901,7 @@ export class Game {
     // Only draw when something on screen has changed (an idle colony is mostly still).
     const frame = this.frameSignature(pointer);
     if (this.drawAgain || frame !== this.lastFrame) {
-      const globe = this.globe && !morph ? { camX: this.camX } : null;
+      const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt } : null;
       this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, globe, morph ?? undefined).unfinished;
       this.lastFrame = frame;
     }
@@ -897,7 +916,7 @@ export class Game {
     const w = this.world;
     const r = this.renderer;
     if (this.animating) return String(Math.random());
-    if (this.globe) return ['globe', this.canvas.width, this.canvas.height, r.settled ? '' : Math.random(), globeSignature(w, this.camX)].join('|');
+    if (this.globe) return ['globe', this.canvas.width, this.canvas.height, r.settled ? '' : Math.random(), globeSignature(w, this.camX, this.globeTilt)].join('|');
     let tick = 0;
     let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;
     let moving = 0;

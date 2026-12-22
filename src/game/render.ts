@@ -11,7 +11,7 @@ import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { defOf, type Building, type World } from './world';
-import { drawSlimeTips, paintSlime, slimeStandIn } from './slimeRender';
+import { drawSlimeTips, paintSlime, slimeFront, slimeStandIn } from './slimeRender';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
@@ -74,6 +74,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     r.end();
     return { unfinished: !planetPixels(assets, w) };
   }
+  // Slime tiles that have finished filling in go into the pictures (slimeRender.ts).
+  slimeFront(w);
   // Close up, the terrain pictures already have the buildings and slime painted in
   // (terrainRender.ts); only things that move or count down are drawn here each frame.
   const drawn = drawTerrain(r, assets, w, (ctx, tx0, ty0, px) => paintObjects(ctx, w, tx0, ty0, px));

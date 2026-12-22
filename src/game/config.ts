@@ -452,39 +452,52 @@ export const CONFIG = {
     /** Spreading downhill takes this share of the time on flat ground (it also prefers going downhill). */
     downhillCost: 0.3,
     /**
-     * How the slime looks on the map (slimeRender.ts): veins fanning out from each vent over a
-     * fine lace. Sizes are in tiles.
-     * - vein, core: the veins' colour, and the bright middle of thick ones; mesh: the lace
-     *   (meshAlpha: how solid); fill: a faint tint under it all (fillAlpha), and how solid it
-     *   is in the simpler stand-in at 8 and 16 pixels per tile (standInFill).
-     * - primaries: veins leaving each vent. spacing: how far apart veins get before forking.
-     * - width: the first veins' thickness; each fork keeps widthKeep of it, down to minWidth.
-     * - wobble: how much a vein turns at random each step; pull: how strongly it turns back
-     *   outward (gradual bends); fork: the angle between the two veins of a fork (radians).
-     * - twigEvery, twigLength: short side twigs, how often and how long.
-     * - roughness: how ragged the slime's edge is. coldSpacing: between the veins coming in
-     *   from the cold poles.
+     * How the slime looks on the map (slimeRender.ts): tubes along each patch's growth tree,
+     * a solid band along its growing edge, and a fine lace between. Sizes are in tiles.
+     * - vein, core: the tubes' colour, and the bright middle of thick ones; band: the growing
+     *   edge (how deep it reaches in: bandDepth, 0 to 0.5); mesh: the lace (meshAlpha: how
+     *   solid); fill: a faint tint under it all (fillAlpha), and how solid it is in the
+     *   simpler stand-in at 8 and 16 pixels per tile (standInFill).
+     * - tubeWidth: the thickest trunk; minWidth: the finest tube. A tube is as thick as the
+     *   tiles beyond it, full thickness from flowFull tiles.
+     * - starve: tubes carrying fewer tiles than this vanish once starveAge tiles have grown
+     *   since. laceAge: the lace fades away in slime older than this (tiles grown since), down
+     *   to laceMin.
+     * - jitter: how far each tile's point is shifted off its middle; smooth: how many times
+     *   the points are smoothed (more = gentler bends).
+     * - creepSeconds: how long a newly grown tile takes to fill in. reshapeEvery: the tubes are
+     *   worked out again each time a patch has grown this many tiles.
+     * - roughness: how ragged the slime's edge is. coldWidth, coldSpacing, twigEvery,
+     *   twigLength: the tubes coming in from the cold poles.
      */
     look: {
       vein: '#c8d84a',
       core: '#eef39a',
+      band: '#b6c944',
+      bandDepth: 0.22,
       mesh: '#93a83a',
       meshAlpha: 0.6,
       fill: '#6f8a26',
       fillAlpha: 0.18,
       standInFill: 0.45,
-      primaries: 7,
-      spacing: 2.2,
-      width: 0.22,
-      widthKeep: 0.78,
+      tubeWidth: 0.42,
       minWidth: 0.05,
+      flowFull: 300,
+      starve: 3,
+      starveAge: 150,
+      laceAge: 80,
+      laceMin: 0.2,
+      jitter: 0.3,
+      smooth: 3,
+      creepSeconds: 4,
+      reshapeEvery: 20,
+      roughness: 0.5,
+      coldWidth: 0.12,
+      coldSpacing: 3,
       wobble: 0.14,
       pull: 0.06,
-      fork: 0.4,
       twigEvery: 1.3,
       twigLength: [0.3, 0.9],
-      roughness: 0.5,
-      coldSpacing: 3,
     },
     /**
      * The twigs at the slime's growing edge pulse: growHz times a second where it can grow,

@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Living slime mould:** close up, slime is now a network of veins that fan out from each vent, bending gently and forking as they spread over a fine lace, like real slime mould. Twigs at its growing edge pulse quickly where it can grow and slowly where sunlight has stopped it. Slime no longer darkens in the sun.
+- **Living slime mould:** close up, slime is now a network of tubes that follows how each patch really grew: a thick trunk from the vent forks into ever finer tubes, and tubes that lead nowhere wither away in older slime. A solid band runs along its growing edge, creeping forward onto each new tile. Twigs at the edge pulse quickly where it can grow and slowly where sunlight has stopped it. Slime no longer darkens in the sun.
 - **Faster zoomed-out views:** the slime at the middle zoom levels is drawn far more simply, so panning and sunlight no longer slow the game down there.
 - **The globe, straight on:** the planet from space now faces you straight on, like the flat map, so zooming out simply wraps the map into a ball, with the middle of the view staying put. Drag up or down (or W/S) to tip the globe and look at a pole.
 - **A deep sky:** the stars, nebula and faint galaxies behind the planet now turn with it as you drag. The nearer, brighter stars move a little faster than the far ones, for a sense of depth.

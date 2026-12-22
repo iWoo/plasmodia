@@ -158,6 +158,30 @@ export function markChanged(w: World) {
     }
 }
 
+/**
+ * The close-up pictures (32 pixels per tile) round these tiles need making again: for the
+ * slime's tubes, which change shape all along a patch as it grows (slimeRender.ts). The
+ * farther-out pictures don't have the slime in them.
+ */
+export function markSlimeChunks(tiles: Iterable<number>) {
+  const across = MAP_W / CHUNK;
+  const seen = new Set<string>();
+  for (const i of tiles) {
+    const tx = i % MAP_W;
+    const ty = Math.floor(i / MAP_W);
+    for (const dy of [-OVERHANG, 0, OVERHANG])
+      for (const dx of [-OVERHANG, 0, OVERHANG]) {
+        const y = ty + dy;
+        if (y < 0 || y >= MAP_H) continue;
+        const key = `${Math.floor(wrapX(tx + dx) / CHUNK) % across},${Math.floor(y / CHUNK)},32`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const chunk = chunks.get(key);
+        if (chunk) chunk.dirty = true;
+      }
+  }
+}
+
 /** A whole-map-wide picture (at `y` game pixels down), once for each copy of the map on screen (it wraps left-right). */
 function drawWhole(r: PixelRenderer, whole: Sprite, y = 0) {
   const v = r.view;

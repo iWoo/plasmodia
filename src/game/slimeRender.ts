@@ -1,19 +1,22 @@
-// How the slime mould looks on the flat map: a network of veins like real slime mould on a
-// dish, worked out from where it grew rather than drawn from art pieces.
+// How the slime mould looks on the flat map: a network of tubes like real slime mould on a
+// dish, drawn from how each patch really grew.
 //
-// - Veins: from each vent, a few thick veins head outward in all directions. Each bends only
-//   gradually (a little random turn each step, eased back toward its own outward direction),
-//   and forks in two whenever the veins have spread too far apart, so they fan out evenly,
-//   getting thinner each time. Short side twigs come off them. Worked out once per vent (the
-//   same every time, from the vent's position), further out as its patch grows. The slime
-//   reaching in from the cold poles gets parallel veins coming in from the map's edge.
-// - The veins only show where there is slime (so the slime's real edge, where it has grown,
-//   is what you see), with a slightly ragged edge, over a fine lace of mesh.
-// - The growing edge: small twigs at the outermost slime pulse, quickly where it can grow,
-//   slowly where sunlight stops it (CONFIG.slime.tips). Drawn each frame, not kept.
+// - The tubes follow each patch's growth tree: every slime tile remembers the tile it grew
+//   from (World.slimeFrom), so the tubes run from the vent out to every tile. Each tube is as
+//   thick as the amount it carries (how many tiles grew out beyond it), so the trunk is
+//   thick and the forks get finer toward the edge; tubes that led to little are starved and
+//   vanish from the older parts. The tiles' points are shifted off-centre a little and
+//   smoothed, so the tubes bend gradually rather than in right angles. Worked out again
+//   every few tiles a patch grows. The slime reaching in from the cold poles gets roughly
+//   parallel tubes coming in from the map's edge instead.
+// - A solid band runs along the growing edge, joining it all up. A tile the slime has just
+//   grown onto fills in slowly from the side it came from (drawn each frame until it's done).
+// - Behind the edge: a fine lace between the tubes, fading away in the older parts.
+// - The growing edge has small twigs that pulse, quickly where it can grow, slowly where
+//   sunlight stops it (CONFIG.slime.tips).
 // - Close up, the slime is painted into the terrain pictures (terrainRender.ts chunks). At 8
 //   and 16 pixels per tile it's one simpler picture of the whole map instead (4 pixels per
-//   tile, no mesh), changed only where the slime changed, so the terrain pictures never need
+//   tile, no lace), changed only where the slime changed, so the terrain pictures never need
 //   making again for it.
 
 import type { Sprite } from '../engine/assets';
@@ -21,7 +24,8 @@ import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, deltaX, wrapX } from './grid';
 import { isObstacle } from './terrain';
-import type { World } from './world';
+import { markSlimeChunks } from './terrainRender';
+import { SLIME_FROM, type World } from './world';
 
 /** Tiles per block (the same as terrainRender's chunks). */
 const BLOCK = 16;
@@ -38,48 +42,89 @@ interface Seg {
   owner: number;
 }
 
-// ---------- Which vent each slime tile belongs to ----------
+// ---------- Which vent each slime tile belongs to, and when it grew ----------
 
-/** For each tile: the vent whose patch it's in (-1: none, or the cold's slime). */
-let owners: { terrain: Uint8Array; owner: Int16Array; seen: number[]; reach: number[] } | null = null;
+/**
+ * For each tile: the vent whose patch it's in (-1: none, or the cold's slime) and its place in
+ * that patch (the order it grew in); when tiles were seen growing (World.time), and those still
+ * filling in.
+ */
+let owners: { terrain: Uint8Array; owner: Int16Array; rank: Int32Array; seen: number[]; grown: Float32Array; young: number[]; lastSeen: number } | null = null;
 
 function ownersOf(w: World) {
   if (!owners || owners.terrain !== w.terrain) {
-    owners = { terrain: w.terrain, owner: new Int16Array(MAP_W * MAP_H).fill(-1), seen: [], reach: [] };
+    const size = MAP_W * MAP_H;
+    owners = { terrain: w.terrain, owner: new Int16Array(size).fill(-1), rank: new Int32Array(size), seen: [], grown: new Float32Array(size).fill(-1e9), young: [], lastSeen: -1e9 };
     veins = null;
   }
   const o = owners;
+  // Tiles seen growing just now fill in slowly; not those already there on loading (or grown while the map wasn't shown).
+  const live = w.time - o.lastSeen < 5;
+  o.lastSeen = w.time;
   w.vents.forEach((v, n) => {
     let from = o.seen[n] ?? 0;
-    o.reach[n] ??= 0;
     for (; from < v.patch.length; from++) {
       const i = v.patch[from];
-      if (o.owner[i] < 0) o.owner[i] = n;
-      const d = Math.hypot(deltaX(v.tx, i % MAP_W), Math.floor(i / MAP_W) - v.ty);
-      if (d > o.reach[n]) o.reach[n] = d;
+      if (o.owner[i] >= 0) continue;
+      o.owner[i] = n;
+      o.rank[i] = from;
+      if (live && from > 0) {
+        o.grown[i] = w.time;
+        o.young.push(i);
+      }
     }
     o.seen[n] = from;
   });
   return o;
 }
 
-// ---------- The veins ----------
+/** Whether a slime tile is still filling in (not painted into the pictures yet). */
+function young(o: NonNullable<typeof owners>, w: World, i: number) {
+  return w.time - o.grown[i] < CONFIG.slime.look.creepSeconds;
+}
 
-/** Each vent's veins (and how far out they go), the cold's, and all of them by block. */
-let veins: { vents: { radius: number; segs: Seg[] }[]; cold: Seg[] | null; byBlock: Map<number, Seg[]> } | null = null;
+/**
+ * Each frame (flat map): tiles that have finished filling in are painted into the pictures.
+ * Call before drawing.
+ */
+export function slimeFront(w: World) {
+  const o = ownersOf(w);
+  if (!o.young.length) return;
+  const still: number[] = [];
+  for (const i of o.young) {
+    if (young(o, w, i)) still.push(i);
+    else {
+      w.changed.push(i);
+      w.version++;
+    }
+  }
+  o.young = still;
+}
 
-/** The veins, worked out further out for any vent whose patch has grown past them. */
+// ---------- The tubes ----------
+
+/** Each vent's tubes (and how many tiles its patch had then), the cold's, and all of them by block. */
+let veins: { vents: { tiles: number; segs: Seg[] }[]; cold: Seg[] | null; byBlock: Map<number, Seg[]> } | null = null;
+
+/** The tubes, worked out again for any vent whose patch has grown enough since. */
 function veinsOf(w: World) {
   const o = ownersOf(w);
   veins ??= { vents: [], cold: null, byBlock: new Map() };
   const vs = veins;
+  const every = Math.max(1, Math.round(CONFIG.slime.look.reshapeEvery));
   let changed = false;
   w.vents.forEach((v, n) => {
     const have = vs.vents[n];
-    if (have && have.radius >= o.reach[n] + 2) return;
-    const radius = o.reach[n] + 8;
-    vs.vents[n] = { radius, segs: ventVeins(w, v.tx, v.ty, n, radius) };
+    const tiles = o.seen[n];
+    if (have && (have.tiles === tiles || (tiles - have.tiles < every && have.tiles >= every))) return;
+    vs.vents[n] = { tiles, segs: treeVeins(w, n, o) };
     changed = true;
+    // The tubes all along the patch may have thickened: its close-up pictures need painting
+    // again (not the stand-in's: too fine to see there; it catches up as the slime grows).
+    if (have) {
+      markSlimeChunks(v.patch.slice(0, tiles));
+      w.version++;
+    }
   });
   if (!vs.cold) {
     vs.cold = coldVeins(w, o.owner);
@@ -104,6 +149,115 @@ function veinsOf(w: World) {
   return vs;
 }
 
+/** The tile next to tile i in a World.slimeFrom direction (-1: off the map). */
+function stepFrom(i: number, dir: number) {
+  const tx = i % MAP_W;
+  const ty = Math.floor(i / MAP_W);
+  if (dir === SLIME_FROM.north) return ty > 0 ? i - MAP_W : -1;
+  if (dir === SLIME_FROM.south) return ty < MAP_H - 1 ? i + MAP_W : -1;
+  if (dir === SLIME_FROM.east) return ty * MAP_W + wrapX(tx + 1);
+  if (dir === SLIME_FROM.west) return ty * MAP_W + wrapX(tx - 1);
+  return -1;
+}
+
+/**
+ * A vent's tubes, along its patch's growth tree: each tile to the one it grew from. A tube is
+ * as thick as what it carries (the tiles beyond it); thin ones in the older parts are starved
+ * away. Drawn as smooth curves through the tiles' (shifted, smoothed) points.
+ */
+function treeVeins(w: World, n: number, o: NonNullable<typeof owners>): Seg[] {
+  const look = CONFIG.slime.look;
+  const v = w.vents[n];
+  const L = o.seen[n];
+  const patch = v.patch;
+  const parent = new Int32Array(L).fill(-1);
+  const kids = new Int32Array(L);
+  for (let k = 1; k < L; k++) {
+    const j = stepFrom(patch[k], w.slimeFrom[patch[k]]);
+    if (j >= 0 && o.owner[j] === n && o.rank[j] < k) {
+      parent[k] = o.rank[j];
+      kids[parent[k]]++;
+    }
+  }
+  // What each carries: itself and everything that grew out beyond it.
+  const carries = new Float32Array(L).fill(1);
+  for (let k = L - 1; k > 0; k--) if (parent[k] >= 0) carries[parent[k]] += carries[k];
+  // Each tile's point: its middle, shifted a steady random amount, then smoothed toward its neighbours in the tree.
+  let x = new Float32Array(L);
+  let y = new Float32Array(L);
+  for (let k = 0; k < L; k++) {
+    const i = patch[k];
+    const h = hash2(i, 77);
+    const jx = k ? ((h & 1023) / 1023 - 0.5) * 2 * look.jitter : 0;
+    const jy = k ? (((h >>> 10) & 1023) / 1023 - 0.5) * 2 * look.jitter : 0;
+    x[k] = v.tx + deltaX(v.tx, i % MAP_W) + 0.5 + jx;
+    y[k] = Math.floor(i / MAP_W) + 0.5 + jy;
+  }
+  for (let pass = 0; pass < look.smooth; pass++) {
+    const sx = new Float32Array(L);
+    const sy = new Float32Array(L);
+    const sn = new Float32Array(L);
+    for (let k = 1; k < L; k++) {
+      const p = parent[k];
+      if (p < 0) continue;
+      sx[k] += x[p];
+      sy[k] += y[p];
+      sn[k]++;
+      sx[p] += x[k];
+      sy[p] += y[k];
+      sn[p]++;
+    }
+    const nx = new Float32Array(L);
+    const ny = new Float32Array(L);
+    for (let k = 0; k < L; k++) {
+      nx[k] = k && sn[k] ? (x[k] + sx[k] / sn[k]) / 2 : x[k];
+      ny[k] = k && sn[k] ? (y[k] + sy[k] / sn[k]) / 2 : y[k];
+    }
+    x = nx;
+    y = ny;
+  }
+  const rMin = look.minWidth / 2;
+  const rMax = look.tubeWidth / 2;
+  const full = Math.cbrt(Math.max(2, look.flowFull)) - 1;
+  const width = (k: number) => rMin + (rMax - rMin) * Math.min(1, (Math.cbrt(carries[k]) - 1) / full);
+  const out: Seg[] = [];
+  const line = (ax: number, ay: number, bx: number, by: number, r: number) => out.push({ x0: ax, y0: ay, x1: bx, y1: by, r, owner: n });
+  for (let k = 1; k < L; k++) {
+    const p = parent[k];
+    if (p < 0) continue;
+    // Starved: carries little, and the slime there is old.
+    if (carries[k] < look.starve && L - k > look.starveAge) continue;
+    const rk = width(k);
+    const mx = (x[k] + x[p]) / 2;
+    const my = (y[k] + y[p]) / 2;
+    if (!kids[k]) line(x[k], y[k], mx, my, rk);
+    const q = parent[p];
+    if (q < 0) {
+      line(mx, my, x[p], y[p], rk);
+      continue;
+    }
+    // A curve from this tube's middle, round the parent's point, to the middle of the parent's own tube.
+    const ex = (x[p] + x[q]) / 2;
+    const ey = (y[p] + y[q]) / 2;
+    const rp = width(p);
+    let px = mx;
+    let py = my;
+    const PIECES = 4;
+    for (let s = 1; s <= PIECES; s++) {
+      const t = s / PIECES;
+      const a = (1 - t) * (1 - t);
+      const b = 2 * (1 - t) * t;
+      const c = t * t;
+      const cx = a * mx + b * x[p] + c * ex;
+      const cy = a * my + b * y[p] + c * ey;
+      line(px, py, cx, cy, rk + (rp - rk) * (t - 0.5 / PIECES));
+      px = cx;
+      py = cy;
+    }
+  }
+  return out;
+}
+
 /** A steady random number generator from a seed. */
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -125,61 +279,6 @@ function hash2(a: number, b: number) {
 function blocked(w: World, x: number, y: number) {
   if (y < 0 || y >= MAP_H) return true;
   return isObstacle(w.terrain[Math.floor(y) * MAP_W + wrapX(Math.floor(x))]);
-}
-
-/**
- * A vent's veins out to `radius` tiles. Each vein has a share of the directions round the
- * vent; it eases toward the middle of its share, and forks into two halves when its share
- * has spread wider than two vein spacings. (Each branch's random numbers come from its own
- * seed, so working them out further later gives the same veins nearer in.)
- */
-function ventVeins(w: World, vx: number, vy: number, owner: number, radius: number): Seg[] {
-  const look = CONFIG.slime.look;
-  const out: Seg[] = [];
-  const step = 0.5;
-  const base = hash2(vx, vy);
-  const first = rng(base)() * Math.PI * 2;
-  const n = Math.max(1, Math.round(look.primaries));
-  const share0 = (Math.PI * 2) / n;
-  // x, y, heading, the middle of its share, share, half-width, distance from the vent, seed.
-  const todo: [number, number, number, number, number, number, number, number][] = [];
-  for (let k = 0; k < n; k++) {
-    const target = first + k * share0;
-    todo.push([vx + 0.5, vy + 0.5, target, target, share0, look.width / 2, 0, hash2(base, k)]);
-  }
-  let budget = 60000;
-  while (todo.length && budget > 0) {
-    const [x0, y0, heading0, target, share, r, dist0, seed] = todo.pop()!;
-    let x = x0;
-    let y = y0;
-    let heading = heading0;
-    let dist = dist0;
-    const rand = rng(seed);
-    let nextTwig = look.twigEvery * (0.5 + rand());
-    while (dist < radius && budget-- > 0) {
-      heading += (target - heading) * look.pull + (rand() - 0.5) * look.wobble;
-      const nx = x + Math.cos(heading) * step;
-      const ny = y + Math.sin(heading) * step;
-      if (blocked(w, nx, ny)) break;
-      out.push({ x0: x, y0: y, x1: nx, y1: ny, r, owner });
-      x = nx;
-      y = ny;
-      dist += step;
-      nextTwig -= step;
-      if (nextTwig <= 0) {
-        nextTwig = look.twigEvery * (0.5 + rand());
-        twig(w, out, x, y, heading + (rand() < 0.5 ? -1 : 1) * (0.6 + rand() * 0.5), look.twigLength[0] + rand() * (look.twigLength[1] - look.twigLength[0]), owner, rand);
-      }
-      // Spread too wide: fork into two, each with half the share.
-      if (share * dist > look.spacing * 2 && r > look.minWidth / 2) {
-        const keep = Math.max(look.minWidth / 2, r * look.widthKeep);
-        todo.push([x, y, heading - look.fork / 2, target - share / 4, share / 2, keep, dist, hash2(seed, 1)]);
-        todo.push([x, y, heading + look.fork / 2, target + share / 4, share / 2, keep, dist, hash2(seed, 2)]);
-        break;
-      }
-    }
-  }
-  return out;
 }
 
 /** A short, thin side twig, curling a little as it goes. */
@@ -223,7 +322,7 @@ function coldVeins(w: World, owner: Int16Array): Seg[] {
       const target = (dir * Math.PI) / 2;
       let heading = target;
       let nextTwig = look.twigEvery * rand();
-      const r = (look.width / 2) * look.widthKeep * look.widthKeep;
+      const r = look.coldWidth / 2;
       for (let d = 0; d < depth + 2; d += step) {
         heading += (target - heading) * look.pull + (rand() - 0.5) * look.wobble;
         const nx = x + Math.cos(heading) * step;
@@ -313,10 +412,14 @@ const scratchCtx = scratch.getContext('2d')!;
 export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ox = 0, oy = 0) {
   const look = CONFIG.slime.look;
   const N = BLOCK * p;
-  // The slime around the block (one tile more each side): 1 where there is slime (not under a building), and whose it is.
+  // The slime around the block (one tile more each side): 1 where there is slime (not under
+  // a building, and done filling in); 1 in `open` where it could still grow (for the band
+  // along its growing edge); whose it is, and how old (tiles its patch has grown since).
   const G = BLOCK + 2;
   const has = new Uint8Array(G * G);
+  const open = new Uint8Array(G * G);
   const own = new Int16Array(G * G).fill(-1);
+  const age = new Float32Array(G * G).fill(1e9);
   const o = ownersOf(w);
   let any = false;
   for (let j = 0; j < G; j++)
@@ -324,11 +427,13 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
       const ty = ty0 + j - 1;
       if (ty < 0 || ty >= MAP_H) continue;
       const t = ty * MAP_W + wrapX(tx0 + i - 1);
-      if (w.slime[t] && !w.tiles[t]) {
-        has[j * G + i] = 1;
+      const k = j * G + i;
+      if (w.slime[t] && !w.tiles[t] && !young(o, w, t)) {
+        has[k] = 1;
         any = true;
-      }
-      own[j * G + i] = o.owner[t];
+      } else if (!w.tiles[t] && !isObstacle(w.terrain[t])) open[k] = 1;
+      own[k] = o.owner[t];
+      if (own[k] >= 0) age[k] = o.seen[own[k]] - o.rank[t];
     }
   if (!any) return;
   const vs = veinsOf(w);
@@ -384,6 +489,8 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
   const out = new Uint32Array(img.data.buffer);
   const pack = (c: [number, number, number], a: number) => ((Math.round(a * 255) << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
   const veinC = pack(rgbOf(look.vein), 1);
+  const bandC = pack(rgbOf(look.band), 1);
+  const meshRgb = rgbOf(look.mesh);
   const coreC = pack(rgbOf(look.core), 1);
   const standIn = p < 8;
   const meshC = pack(rgbOf(look.mesh), look.meshAlpha);
@@ -409,10 +516,21 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
       if (c < 1) c += (noise(tx0 + u, ty0 + v, 0.5, 11) - 0.5) * look.roughness + (noise(tx0 + u, ty0 + v, 0.125, 23) - 0.5) * look.roughness * 0.5;
       if (c < 0.5) continue;
       const k = y * N + x;
+      // The band along the growing edge: near tiles it could still grow onto.
+      const ot = open[a] + (open[a + 1] - open[a]) * wx;
+      const ob = open[a + G] + (open[a + G + 1] - open[a + G]) * wx;
+      if (ot + (ob - ot) * wy > 0.5 - look.bandDepth) {
+        out[k] = bandC;
+        continue;
+      }
       if (vein[k] === 2) out[k] = coreC;
       else if (vein[k] === 1) out[k] = veinC;
-      else if (lace && lace[(Math.floor((ty0 * 32 + y * meshScale) % MESH) * MESH) + Math.floor(((tx0 * 32 + x * meshScale) % MESH))]) out[k] = meshC;
-      else out[k] = fillC;
+      else if (lace && lace[(Math.floor((ty0 * 32 + y * meshScale) % MESH) * MESH) + Math.floor(((tx0 * 32 + x * meshScale) % MESH))]) {
+        // Fading away in the older slime.
+        const old = age[(Math.floor(v) + 1) * G + Math.floor(u) + 1];
+        const fade = old <= look.laceAge ? 1 : Math.max(look.laceMin, 1 - (old - look.laceAge) / look.laceAge);
+        out[k] = fade >= 1 ? meshC : pack(meshRgb, look.meshAlpha * fade);
+      } else out[k] = fillC;
     }
   }
   scratchCtx.clearRect(0, 0, N, N);
@@ -507,7 +625,35 @@ function tipSprites(): Sprite[] {
 /** Whether tips were on screen last frame (so the frame must be drawn again for the pulse). */
 let tipsShown = false;
 export function slimeTipSignature(w: World): number {
-  return tipsShown ? Math.floor(w.time * 24) : 0;
+  if (tipsShown) return Math.floor(w.time * 24);
+  // (Tiles filling in are painted into the pictures once done: check a few times a second.)
+  return owners?.young.length ? Math.floor(w.time * 4) : 0;
+}
+
+/** Tiles still filling in: a solid patch of the band's colour growing across from the side the slime came from. */
+function drawCreeping(r: PixelRenderer, w: World, o: NonNullable<typeof owners>, copies: number[]) {
+  const ts = CONFIG.map.tileSize;
+  const v = r.view;
+  const colour = CONFIG.slime.look.band;
+  for (const i of o.young) {
+    const f = Math.min(1, (w.time - o.grown[i]) / CONFIG.slime.look.creepSeconds);
+    if (f <= 0) continue;
+    const tx = i % MAP_W;
+    const ty = Math.floor(i / MAP_W);
+    const d = w.slimeFrom[i];
+    const along = Math.max(1, Math.round(ts * f));
+    for (const off of copies) {
+      const x = tx * ts + off;
+      const y = ty * ts;
+      if (x + ts < v.x || y + ts < v.y || x > v.x + v.w || y > v.y + v.h) continue;
+      if (d === SLIME_FROM.north) r.fillRect(x, y, ts, along, colour);
+      else if (d === SLIME_FROM.south) r.fillRect(x, y + ts - along, ts, along, colour);
+      else if (d === SLIME_FROM.west) r.fillRect(x, y, along, ts, colour);
+      else if (d === SLIME_FROM.east) r.fillRect(x + ts - along, y, along, ts, colour);
+      else r.fillRect(x + (ts - along) / 2, y + (ts - along) / 2, along, along, colour);
+      tipsShown = true;
+    }
+  }
 }
 
 /** The pulsing twigs at the slime's growing edge (on screen, each copy of the map). */
@@ -519,6 +665,7 @@ export function drawSlimeTips(r: PixelRenderer, w: World, copies: number[]) {
   const pics = tipSprites();
   const v = r.view;
   const light = w.cache.light;
+  drawCreeping(r, w, o, copies);
   for (const off of copies) {
     const tx0 = Math.floor((v.x - off) / ts) - 1;
     const tx1 = Math.floor((v.x + v.w - off) / ts) + 1;
@@ -528,7 +675,7 @@ export function drawSlimeTips(r: PixelRenderer, w: World, copies: number[]) {
       for (let tx = tx0; tx <= tx1; tx++) {
         if (tx < 0 || tx >= MAP_W) continue;
         const i = ty * MAP_W + tx;
-        if (!w.slime[i] || w.tiles[i]) continue;
+        if (!w.slime[i] || w.tiles[i] || young(o, w, i)) continue;
         // At the edge: next to a tile it could still grow onto.
         let edge = false;
         for (const [dx, dy] of [

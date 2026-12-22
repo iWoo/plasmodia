@@ -29,7 +29,7 @@ const AMOUNT_KEYS = new Set(['produces', 'cost', 'upgradeCost', 'researchCost', 
 const FRACTIONS = list(
   'masterVolume minCostFraction strength mountainShare lakeShare sparkleShare craterChance rockChance coldSnowAt',
   'terrain.stepShift.* terrain.detail cornerRound edgeShadow edgeLight nightStrength shadowDarkness northSun highlight highlightSize',
-  'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle maxShift dim meshAlpha fillAlpha standInFill',
+  'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle maxShift dim meshAlpha fillAlpha standInFill laceMin',
   'sky.layers.*.brightness curvature bloom bloomThreshold bloomTint mask scanlines vignette blackLift softness noise flicker rollBand',
 );
 /** Exceptions to FRACTIONS that can go above 1. */
@@ -38,7 +38,7 @@ const ABOVE_ONE = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength'
 const DECIMALS = list(
   'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.* aberration bloomRadius',
   'maskSize overviewTilePx selectTilePx minTilePx pulseSeconds rippleFps basinDepth buildCostGrowth upgradeCostGrowth outputGrowth researchCostGrowth',
-  'produces perMountain nextToWater perStepUp damagePerSecond downhillCost paintSeconds clearSeconds blackSeconds pulseSeconds',
+  'produces perMountain nextToWater perStepUp damagePerSecond downhillCost creepSeconds paintSeconds clearSeconds blackSeconds pulseSeconds',
 );
 /** Can go below 0. */
 const SIGNED = list('offsetX offsetY perStepUp');

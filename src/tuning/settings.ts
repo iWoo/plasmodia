@@ -29,6 +29,8 @@ export const SIGNED = list('offsetX offsetY perStepUp');
 export const RANGES: Record<string, { min: number; max: number; step: number }> = {
   'sky.nebula.brightness': { min: 0, max: 2, step: 0.1 },
   'sun.lensFlare.grow': { min: 1, max: 4, step: 0.1 },
+  'sun.size': { min: 0.5, max: 6, step: 0.25 },
+  'sun.hue': { min: -180, max: 180, step: 5 },
   'sky.nebula.*.shades': { min: 1, max: 12, step: 1 },
   'sky.nebula.*.darkest': { min: 0, max: 1, step: 0.01 },
 };

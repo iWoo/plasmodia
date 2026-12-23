@@ -55,6 +55,7 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   // Where it is, in whole sky pixels.
   const gx = Math.floor((fw / 2 + (f * s.X) / s.Z) / P);
   const gy = Math.floor((fh / 2 - (f * s.Y) / s.Z) / P);
+  const size = Math.max(0.1, CONFIG.sun.size);
   const glow = glowPicture();
   const reach = glow.width / 2;
   const bw = fw / P;
@@ -68,17 +69,20 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   ctx.globalAlpha = alpha;
   const half = Math.floor(glow.width / 2);
   ctx.drawImage(glow, (gx - half) * P, (gy - half) * P, glow.width * P, glow.height * P);
-  // The disc.
+  // The disc (its pixels enlarged, `size` sky pixels each), colour-shifted.
   ctx.globalCompositeOperation = 'source-over';
-  const radius = frame ? frame.w / 2 : 8;
+  const radius = (frame ? frame.w / 2 : 8) * size;
   if (frame) {
-    const fx = gx - Math.floor(frame.w / 2);
-    const fy = gy - Math.floor(frame.h / 2);
-    ctx.drawImage(frame.image, frame.sx, frame.sy, frame.w, frame.h, fx * P, fy * P, frame.w * P, frame.h * P);
+    const w = Math.round(frame.w * size);
+    const h = Math.round(frame.h * size);
+    const fx = gx - Math.floor(w / 2);
+    const fy = gy - Math.floor(h / 2);
+    const disc = tintedSun(frame);
+    ctx.drawImage(disc, 0, 0, frame.w, frame.h, fx * P, fy * P, w * P, h * P);
   }
   // The flares: rising off the edge, curling, cooling from pale yellow to red as they fade.
   const cfg = CONFIG.sun.flares;
-  const colours = cfg.colors;
+  const colours = cfg.colors.map((c) => shiftHex(c, CONFIG.sun.hue));
   for (const fl of flares) {
     const age = now - fl.born;
     const k = age / fl.life;
@@ -119,16 +123,17 @@ function updateFlares(now: number) {
 /** The glow picture: one pixel per sky pixel, its strength in `bands` steps (pixel art, no smooth fade). */
 function glowPicture() {
   const g = CONFIG.sun.glow;
-  const key = `${g.radius}|${g.strength}|${g.falloff}|${g.bands}|${g.color}`;
+  const key = `${g.radius}|${g.strength}|${g.falloff}|${g.bands}|${g.color}|${CONFIG.sun.size}|${CONFIG.sun.hue}`;
   if (glowPic && glowPic.key === key) return glowPic.canvas;
-  const R = Math.max(1, Math.round(g.radius));
+  // (Bigger with the sun.)
+  const R = Math.max(1, Math.round(g.radius * Math.max(0.1, CONFIG.sun.size)));
   const size = R * 2 + 1;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const c = canvas.getContext('2d')!;
   const img = c.createImageData(size, size);
-  const n = parseInt(g.color.replace('#', ''), 16);
+  const n = parseInt(shiftHex(g.color, CONFIG.sun.hue).replace('#', ''), 16);
   const bands = Math.max(1, Math.round(g.bands));
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
@@ -220,6 +225,59 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: numb
     }
   }
   ctx.restore();
+}
+
+/** The sun's picture with its colours shifted by CONFIG.sun.hue (made again when either changes). */
+let tinted: { frame: Frame; hue: number; canvas: HTMLCanvasElement } | null = null;
+function tintedSun(frame: Frame): HTMLCanvasElement {
+  const hue = CONFIG.sun.hue;
+  if (tinted && tinted.frame === frame && tinted.hue === hue) return tinted.canvas;
+  const canvas = tinted?.canvas ?? document.createElement('canvas');
+  canvas.width = frame.w;
+  canvas.height = frame.h;
+  const c = canvas.getContext('2d')!;
+  c.clearRect(0, 0, frame.w, frame.h);
+  c.drawImage(frame.image, frame.sx, frame.sy, frame.w, frame.h, 0, 0, frame.w, frame.h);
+  if (hue % 360 !== 0) {
+    const img = c.getImageData(0, 0, frame.w, frame.h);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) [d[i], d[i + 1], d[i + 2]] = shiftRgb(d[i], d[i + 1], d[i + 2], hue);
+    c.putImageData(img, 0, 0);
+  }
+  tinted = { frame, hue, canvas };
+  return canvas;
+}
+
+/** A colour turned `deg` degrees round the colour wheel (its hue), as light or dark and as strong as before. */
+function shiftRgb(r: number, g: number, b: number, deg: number): [number, number, number] {
+  if (deg % 360 === 0) return [r, g, b];
+  // To hue, saturation and lightness, turn the hue, and back.
+  const R = r / 255;
+  const G = g / 255;
+  const B = b / 255;
+  const max = Math.max(R, G, B);
+  const min = Math.min(R, G, B);
+  const l = (max + min) / 2;
+  if (max === min) return [r, g, b];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = max === R ? (G - B) / d + (G < B ? 6 : 0) : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  h = (((h * 60 + deg) % 360) + 360) % 360 / 360;
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const part = (t: number) => {
+    t = ((t % 1) + 1) % 1;
+    const v = t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    return Math.round(v * 255);
+  };
+  return [part(h + 1 / 3), part(h), part(h - 1 / 3)];
+}
+
+/** A #rrggbb colour turned `deg` degrees round the colour wheel. */
+function shiftHex(hex: string, deg: number): string {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const [r, g, b] = shiftRgb((n >> 16) & 255, (n >> 8) & 255, n & 255, deg);
+  return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
 function rgbOf(hex: string) {

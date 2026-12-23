@@ -417,6 +417,14 @@ export const CONFIG = {
    * and night. Its disc is the art sky.sun (in the manifest), drawn in sky pixels.
    */
   sun: {
+    /**
+     * size: how many times bigger the sun's picture (sky.sun) is drawn; its glow and flares
+     * grow with it. Whole numbers keep its pixels even. hue: a colour shift for the sun, its glow
+     * and flares, in degrees round the colour wheel (0 = as painted; 180 = the opposite colour),
+     * for stranger suns on other planets.
+     */
+    size: 1,
+    hue: 0,
     /** The glow round it: radius in sky pixels, strength at the middle (0 to 1), how quickly it fades (higher = tighter), how many bands it's drawn in (pixel art), and its colour. */
     glow: { radius: 90, strength: 0.9, falloff: 2.2, bands: 7, color: '#ffcf78' },
     /** Small flares rising off its surface: how many start each second, most at once, how long each lasts (seconds), how fast it rises (sky pixels a second), how much it curls (radians a second), and their colours (hottest first). */

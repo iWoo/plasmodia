@@ -64,7 +64,7 @@ function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn
   const away = Math.hypot(dx, dy);
   const edge = (away - globe.r) / scale;
   // How much of the sun shows past the edge: 0 hidden ... 1 all of it.
-  const sunR = (SUN_SIZE * P) / 2 / scale;
+  const sunR = (SUN_SIZE * Math.max(0.1, CONFIG.sun.size) * P) / 2 / scale;
   const showing = Math.min(1, Math.max(0, (edge + sunR) / (2 * sunR)));
   if (showing <= 0) return;
 

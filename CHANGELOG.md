@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Fast time for testers:** press F to make time run 20 times faster, and F again to go back to normal. Handy for watching slow things like slime growth.
+
 ## v67 (2026-12-22)
 
 - **Storage limits:** every resource now has a cap, shown next to it (amount/cap). Anything made past the cap is lost, and prices you can't hold show in red.

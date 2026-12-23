@@ -519,7 +519,7 @@ export class Game {
 
     // While developing, F switches fast-forward on and off (to test slow things like slime).
     // No time passes while the run log is open.
-    if (import.meta.env.DEV && i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
+    if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
     const steps = this.runLogOpen ? 0 : this.fastForward ? CONFIG.devFastForward : 1;
     for (let n = 0; n < steps; n++) updateWorld(this.world, dt);
     // A destroyed building can't stay selected.

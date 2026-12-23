@@ -118,12 +118,10 @@ export function OptionsPanel({
                 <dd>{what}{key === 'M' ? (soundOn ? ' (now on)' : ' (now off)') : ''}</dd>
               </div>
             ))}
-            {import.meta.env.DEV && (
-              <div>
-                <dt>F</dt>
-                <dd>Speed up time on/off (testing only)</dd>
-              </div>
-            )}
+            <div>
+              <dt>F</dt>
+              <dd>Speed up time on/off (testing only)</dd>
+            </div>
           </dl>
           <dl className="keys help-touch-block">
             {TOUCH.map(([key, what]) => (

@@ -733,7 +733,7 @@ export const CONFIG = {
     rollBand: 0.05,
   },
 
-  /** F switches time to this many times faster (and back). Only while developing (npm run dev), for testing. */
+  /** F switches time to this many times faster (and back), for testing. Works in published builds too, so testers can use it. */
   devFastForward: 20,
 
   /** The building the colony starts with, in the middle of the map. */

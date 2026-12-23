@@ -111,3 +111,122 @@ function hash3(x: number, y: number, z: number) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+
+// ---------- Painting the sky's view of it ----------
+// (Done in the background too, by its own worker: jobs.ts. A sky pixel per screen pixel or two
+// is a lot of them, and the sky turns slowly all the time.)
+
+/** The nebula's look settings the painting needs (sent along: the worker has its own copy of CONFIG). */
+export interface NebulaLook {
+  gasRange: [number, number];
+  gasShades: number;
+  dustShades: number;
+  hotFrom: [number, number];
+}
+
+/** What to paint: the sky-pixel view (bw x bh) of a frame fw x fh, lens f, sky pixel P, tipped by `pitch`, turned by `shift`. */
+export interface NebulaView {
+  bw: number;
+  bh: number;
+  fw: number;
+  fh: number;
+  f: number;
+  P: number;
+  pitch: number;
+  shift: number;
+  colours: Uint32Array;
+  look: NebulaLook;
+}
+
+/** Where each sky pixel looks on the picture, kept for the last view's size and tip (it only changes when they do). */
+export interface NebulaLookCache {
+  key: string;
+  us: Float32Array;
+  vs: Float32Array;
+}
+
+/** Paints the view (see NebulaView) from the nebula's shapes, as packed colours, one per sky pixel. */
+export function paintNebulaView(view: NebulaView, fields: Uint8Array, cache: NebulaLookCache): Uint32Array {
+  const { bw, bh, fw, fh, f, P, pitch } = view;
+  const key = [bw, bh, fw, fh, f, P, pitch].join();
+  if (cache.key !== key || cache.us.length !== bw * bh) {
+    if (cache.us.length !== bw * bh) {
+      cache.us = new Float32Array(bw * bh);
+      cache.vs = new Float32Array(bw * bh);
+    }
+    lookAt(cache.us, cache.vs, bw, bh, fw, fh, f, P, pitch);
+    cache.key = key;
+  }
+  const out = new Uint32Array(bw * bh);
+  paintNebula(out, cache.us, cache.vs, view.shift, view.colours, fields, view.look);
+  return out;
+}
+
+/** For each sky pixel, tipped by `pitch`: the spot of the nebula picture it shows, before the turn round. */
+function lookAt(us: Float32Array, vs: Float32Array, bw: number, bh: number, fw: number, fh: number, f: number, P: number, pitch: number) {
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  for (let py = 0, i = 0; py < bh; py++)
+    for (let px = 0; px < bw; px++, i++) {
+      // Its direction through the lens, then the tip undone.
+      const X = ((px + 0.5) * P - fw / 2) / f;
+      const Y = -((py + 0.5) * P - fh / 2) / f;
+      const len = Math.hypot(X, Y, 1);
+      const y = (Y * cp + sp) / len;
+      const z = (-Y * sp + cp) / len;
+      us[i] = (Math.atan2(X / len, z) / (2 * Math.PI) + 0.5) * NEB_W - 0.5;
+      vs[i] = (0.5 - Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI) * NEB_H - 0.5;
+    }
+}
+
+/**
+ * Colours each sky pixel: its amounts of gas, dust and glow (blended from the 4 nearest spots
+ * of the picture, so edges are smooth curves of whole pixels) pick one flat palette colour.
+ */
+function paintNebula(out: Uint32Array, us: Float32Array, vs: Float32Array, shift: number, colours: Uint32Array, t: Uint8Array, look: NebulaLook) {
+  const [g0, g1] = look.gasRange;
+  const gasN = Math.max(1, Math.round(look.gasShades));
+  const dustN = Math.max(1, Math.round(look.dustShades));
+  /** The dust shade for a thickness level, 0 (thickest) to 3 (thinnest), however many shades there are. */
+  const dustShade = (level: number) => DUST + Math.round((level * (dustN - 1)) / 3);
+  const GAS = 1;
+  const DUST = 1 + gasN;
+  const HOT = DUST + dustN;
+  const hotA = look.hotFrom[0] * 255;
+  const hotB = look.hotFrom[1] * 255;
+  for (let i = 0; i < out.length; i++) {
+    const u = us[i] + shift;
+    const w = vs[i];
+    const u0 = Math.floor(u);
+    const w0 = Math.floor(w);
+    const fu = u - u0;
+    const fw = w - w0;
+    const ua = ((u0 % NEB_W) + NEB_W) % NEB_W;
+    const ub = ua + 1 === NEB_W ? 0 : ua + 1;
+    const wa = w0 < 0 ? 0 : w0 >= NEB_H ? NEB_H - 1 : w0;
+    const wb = w0 + 1 < 0 ? 0 : w0 + 1 >= NEB_H ? NEB_H - 1 : w0 + 1;
+    const a = (wa * NEB_W + ua) * 3;
+    const b = (wa * NEB_W + ub) * 3;
+    const c = (wb * NEB_W + ua) * 3;
+    const d = (wb * NEB_W + ub) * 3;
+    const k0 = (1 - fu) * (1 - fw);
+    const k1 = fu * (1 - fw);
+    const k2 = (1 - fu) * fw;
+    const k3 = fu * fw;
+    const gas = (t[a] * k0 + t[b] * k1 + t[c] * k2 + t[d] * k3) / 255;
+    const dust = (t[a + 1] * k0 + t[b + 1] * k1 + t[c + 1] * k2 + t[d + 1] * k3) / 255;
+    const hot = t[a + 2] * k0 + t[b + 2] * k1 + t[c + 2] * k2 + t[d + 2] * k3;
+    const g = (gas - g0) / (g1 - g0);
+    const lit = g >= 0;
+    let idx: number;
+    if (dust > 0.85) idx = dustShade(0);
+    else if (lit && dust > 0.25 && hot >= hotA) idx = HOT + (hot >= hotB ? 1 : 0);
+    else if (dust > 0.6) idx = dustShade(1);
+    else if (dust > 0.4) idx = dustShade(lit ? 2 : 1);
+    else if (dust > 0.25 && lit) idx = dustShade(3);
+    else if (!lit) idx = 0;
+    else idx = GAS + Math.min(gasN - 1, Math.floor(g * gasN));
+    out[i] = colours[idx];
+  }
+}
+

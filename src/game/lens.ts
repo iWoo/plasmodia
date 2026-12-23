@@ -42,7 +42,12 @@ let glintDue = 0;
 let lastGlintTime = 0;
 
 let flareLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+/** The working layer: the frost picture is copied in, cut down to a band, then added as light. */
 let frostLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+/** The whole frost picture (the tile repeated over the frame), made once and kept until its size or look changes. */
+let frostWhole: { canvas: HTMLCanvasElement; key: string } | null = null;
+/** Whether the lens showed anything that moves quickly last frame (see lensBusy). */
+let busy = false;
 const usedFlare = freeWhenIdle(() => {
   if (flareLayer) flareLayer.canvas.width = 0;
   flareLayer = null;
@@ -50,13 +55,25 @@ const usedFlare = freeWhenIdle(() => {
 const usedFrost = freeWhenIdle(() => {
   if (frostLayer) frostLayer.canvas.width = 0;
   frostLayer = null;
+  if (frostWhole) frostWhole.canvas.width = 0;
+  frostWhole = null;
 });
+
+/**
+ * Whether the lens showed a flare, frost or glints in the last frame: they shimmer and move
+ * quickly, so the globe is redrawn at full rate meanwhile (globeRender.ts).
+ */
+export function lensBusy() {
+  return busy;
+}
 
 /** Draws the lens effects, if the sun is near the planet's edge or just out of view. `frost`: the frost picture's frame. */
 export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null) {
   const lit: Lit[] = [];
+  busy = false;
   lensEffects(ctx, fw, fh, turn, globe, frost, lit);
   drawGlints(ctx, lit);
+  if (lit.length || glints.length) busy = true;
 }
 
 /** The flare and frost; the frost lit this frame is added to `lit`. */
@@ -88,6 +105,7 @@ function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn
   // How much of the burst is left: 1 as it begins, easing to 0 over burstSeconds.
   const u = (now - burstStart) / Math.max(0.05, flare.burstSeconds);
   const burst = u < 1 ? (1 - u) * (1 - u) : 0;
+  if (burst > 0) busy = true;
   if (burst > 0 && flare.contrast > 0) boostContrast(ctx, flare.contrast * burst);
   // How much of the sun shows past the edge: 0 hidden ... 1 all of it.
   const sunR = (SUN_SIZE * Math.max(0.1, CONFIG.sun.size) * P) / 2 / scale;
@@ -101,7 +119,10 @@ function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn
     const k = flare.strength * (1 - edge / flare.range) * clear * clear * (3 - 2 * clear);
     // The burst: `grow` times its size as the sun comes out, shrinking back to its usual size.
     const size = 1 + (flare.grow - 1) * burst;
-    if (k > 0.005) drawFlare(ctx, fw, fh, sun, k, P, size);
+    if (k > 0.005) {
+      drawFlare(ctx, fw, fh, sun, k, P, size);
+      busy = true;
+    }
   }
 
   const lf = CONFIG.sun.lensFrost;
@@ -165,8 +186,15 @@ function offScreenFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   const cy = fh / 2 - dy * dist;
   const fade = Math.min(0.5, Math.max(0.001, o.fade));
 
-  const c = frostPicture(fw, fh, frost);
-  c.save();
+  // (Only the part of the screen the column crosses is worked on.)
+  const diag = Math.hypot(fw, fh);
+  const box = boxAround(
+    [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: cx - dy * a * diag + (dx * b * width) / 2, y: cy + dx * a * diag + (dy * b * width) / 2 }))),
+    fw,
+    fh,
+  );
+  if (!box) return null;
+  const { c, area } = frostPicture(ctx, fw, fh, frost, box);
   c.globalCompositeOperation = 'destination-in';
   const across = c.createLinearGradient(cx - (dx * width) / 2, cy - (dy * width) / 2, cx + (dx * width) / 2, cy + (dy * width) / 2);
   across.addColorStop(0, 'rgba(255,255,255,0)');
@@ -174,11 +202,10 @@ function offScreenFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   across.addColorStop(1 - fade, 'rgba(255,255,255,1)');
   across.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = across;
-  c.fillRect(0, 0, fw, fh);
+  c.fillRect(box.x, box.y, box.w, box.h);
   c.restore();
-  addFrost(ctx, k);
+  addFrost(ctx, k, area);
 
-  const diag = Math.hypot(fw, fh);
   return {
     k,
     // The same fade as the gradient above.
@@ -334,30 +361,74 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
 }
 
 /** Fills the frost layer with the whole frost picture, covering the screen, ready to be cut down (draw on it with destination-in). */
-function frostPicture(fw: number, fh: number, frost: Frame) {
+function frostPicture(ctx: CanvasRenderingContext2D, fw: number, fh: number, frost: Frame, box: Box) {
   usedFrost();
-  if (!frostLayer || frostLayer.canvas.width !== fw || frostLayer.canvas.height !== fh) {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  // The frame's own pixels per screen pixel (the globe's frame can be smaller than the screen).
+  const m = ctx.getTransform();
+  const lf = CONFIG.sun.lensFrost;
+  const key = [W, H, fw, fh, lf.tileScale, lf.secondScale, frost.sx, frost.sy, frost.w, frost.h].join();
+  if (!frostWhole || frostWhole.key !== key) {
+    const canvas = frostWhole?.canvas ?? document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const w = canvas.getContext('2d')!;
+    w.setTransform(m);
+    // The tile repeated over the screen, twice: the second layer bigger and turned a quarter, so
+    // between them the pattern only repeats over a far larger distance than either one.
+    const pattern = w.createPattern(frostTile(frost), 'repeat');
+    if (pattern) {
+      const s = (fh / 1080) * lf.tileScale;
+      w.fillStyle = pattern;
+      pattern.setTransform(new DOMMatrix().translate(fw / 2, fh / 2).scale(s));
+      w.fillRect(0, 0, fw, fh);
+      pattern.setTransform(new DOMMatrix().translate(fw / 2 + 97 * s, fh / 2 + 41 * s).rotate(90).scale(s * lf.secondScale));
+      w.fillRect(0, 0, fw, fh);
+    }
+    frostWhole = { canvas, key };
+  }
+  if (!frostLayer || frostLayer.canvas.width !== W || frostLayer.canvas.height !== H) {
     const canvas = frostLayer?.canvas ?? document.createElement('canvas');
-    canvas.width = fw;
-    canvas.height = fh;
+    canvas.width = W;
+    canvas.height = H;
     frostLayer = { canvas, ctx: canvas.getContext('2d')! };
   }
+  // The box in the frame's own pixels.
+  const x0 = Math.max(0, Math.floor(box.x * m.a + m.e));
+  const y0 = Math.max(0, Math.floor(box.y * m.d + m.f));
+  const x1 = Math.min(W, Math.ceil((box.x + box.w) * m.a + m.e));
+  const y1 = Math.min(H, Math.ceil((box.y + box.h) * m.d + m.f));
+  const area = { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
   const c = frostLayer.ctx;
+  c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalCompositeOperation = 'source-over';
-  c.clearRect(0, 0, fw, fh);
-  // The tile repeated over the screen, twice: the second layer bigger and turned a quarter, so
-  // between them the pattern only repeats over a far larger distance than either one.
-  const lf = CONFIG.sun.lensFrost;
-  const pattern = c.createPattern(frostTile(frost), 'repeat');
-  if (pattern) {
-    const s = (fh / 1080) * lf.tileScale;
-    c.fillStyle = pattern;
-    pattern.setTransform(new DOMMatrix().translate(fw / 2, fh / 2).scale(s));
-    c.fillRect(0, 0, fw, fh);
-    pattern.setTransform(new DOMMatrix().translate(fw / 2 + 97 * s, fh / 2 + 41 * s).rotate(90).scale(s * lf.secondScale));
-    c.fillRect(0, 0, fw, fh);
-  }
-  return c;
+  c.clearRect(area.x, area.y, area.w, area.h);
+  c.drawImage(frostWhole.canvas, area.x, area.y, area.w, area.h, area.x, area.y, area.w, area.h);
+  // Ready to be cut down, in screen pixels like the frame, only within the box.
+  c.save();
+  c.setTransform(m);
+  c.beginPath();
+  c.rect(box.x, box.y, box.w, box.h);
+  c.clip();
+  return { c, area };
+}
+
+/** A box on screen (screen pixels). */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The box around some points, cut to the screen (with a pixel to spare); null if it's off screen. */
+function boxAround(points: { x: number; y: number }[], fw: number, fh: number): Box | null {
+  const x0 = Math.max(0, Math.floor(Math.min(...points.map((p) => p.x))) - 1);
+  const y0 = Math.max(0, Math.floor(Math.min(...points.map((p) => p.y))) - 1);
+  const x1 = Math.min(fw, Math.ceil(Math.max(...points.map((p) => p.x))) + 1);
+  const y1 = Math.min(fh, Math.ceil(Math.max(...points.map((p) => p.y))) + 1);
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
 
 /** The frost tile on a canvas of its own (it's on the shared art sheet, and a repeating fill needs it alone). */
@@ -372,14 +443,15 @@ function frostTile(frost: Frame) {
   return canvas;
 }
 
-/** Adds what's left on the frost layer to the picture, as light (`k`: how much). */
-function addFrost(ctx: CanvasRenderingContext2D, k: number) {
+/** Adds what's left on the frost layer (within `area`, in the frame's own pixels) to the picture, as light (`k`: how much). */
+function addFrost(ctx: CanvasRenderingContext2D, k: number, area: Box) {
   ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
   // Above 1, add it again on top so it shines extra bright (at most 3 times).
   for (let left = Math.min(k, 3); left > 0.005; left -= 1) {
     ctx.globalAlpha = Math.min(1, left);
-    ctx.drawImage(frostLayer!.canvas, 0, 0);
+    ctx.drawImage(frostLayer!.canvas, area.x, area.y, area.w, area.h, area.x, area.y, area.w, area.h);
   }
   ctx.restore();
 }
@@ -390,10 +462,21 @@ function addFrost(ctx: CanvasRenderingContext2D, k: number) {
  * the sun, fading toward its ends and sides, added as light (`k`: how much).
  */
 function frostBand(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, out: { x: number; y: number }, k: number, width: number, length: number, at: number, now: number, frost: Frame) {
-  const c = frostPicture(fw, fh, frost);
-  c.save();
   // Keep only the band: along the edge (across `out`), drifting a little in and out.
   const drift = Math.sin(now * 1.7) * width * 0.15;
+  // (Only the band's own corner-to-corner box is worked on.)
+  const angle = Math.atan2(out.y, out.x) + Math.PI / 2;
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  const mx = sun.x + out.x * drift + ux * at;
+  const my = sun.y + out.y * drift + uy * at;
+  const box = boxAround(
+    [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: mx + (ux * a * length) / 2 - (uy * b * width) / 2, y: my + (uy * a * length) / 2 + (ux * b * width) / 2 }))),
+    fw,
+    fh,
+  );
+  if (!box) return;
+  const { c, area } = frostPicture(ctx, fw, fh, frost, box);
   c.translate(sun.x + out.x * drift, sun.y + out.y * drift);
   c.rotate(Math.atan2(out.y, out.x) + Math.PI / 2);
   c.translate(at, 0);
@@ -411,7 +494,7 @@ function frostBand(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
   c.fillStyle = across;
   c.fillRect(-length, -width / 2, length * 2, width);
   c.restore();
-  addFrost(ctx, k);
+  addFrost(ctx, k, area);
 }
 
 /**

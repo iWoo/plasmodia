@@ -354,6 +354,21 @@ export const CONFIG = {
     maxTilt: 80,
     /** Most pixels across the globe picture is worked out at (it's smoothed up to full size): lower is faster. */
     detail: 440,
+    /** The same with Options → Sharpness "Lighter" (for older phones). */
+    lighterDetail: 300,
+    /**
+     * The globe view is drawn this many times smaller than the screen, then enlarged (1 = full
+     * size). Its sky pixels are sky.pixel screen pixels already, and the planet picture is at most
+     * `detail` across, so 2 loses next to nothing while every full-screen cost drops to a quarter.
+     */
+    frameScale: 2,
+    /**
+     * How often a still globe is redrawn (times a second) for its twinkling stars and the sun's
+     * flicker; busyFps while the reveal plays or the lens shows a flare, frost or glints.
+     * Turning or tipping it redraws it at once anyway.
+     */
+    idleFps: 10,
+    busyFps: 30,
     /**
      * The reveal when the game loads at the globe zoom (it hides the detailed picture loading):
      * a black globe for blackSeconds; chunky stand-in pixels (size: how many round the planet)

@@ -98,6 +98,17 @@ export class PixelRenderer {
    * much cheaper, a little softer when zoomed out. Call resize() after changing it.
    */
   maxCanvasDpr = Infinity;
+
+  /**
+   * Zoomed out below 1× only: the frame is drawn this many times smaller than the screen, then
+   * enlarged (1 = full size). For a view made of chunky pixels anyway (a space backdrop): every
+   * full-screen cost drops to 1 / farFrame² of it. Set it while such a view shows, 1 otherwise.
+   */
+  farFrame = 1;
+  /** farFrame, when it applies (zoomed out below 1×, not in 'hires' mode). */
+  private get farShrink() {
+    return this.rotation !== 'hires' && this.scale < 1 ? Math.max(1, this.farFrame) : 1;
+  }
   /** Canvas pixels per CSS pixel. */
   private get canvasDpr() {
     return Math.min(this.dpr, this.maxCanvasDpr);
@@ -166,12 +177,12 @@ export class PixelRenderer {
 
   /** Screen pixels per buffer pixel (1 when zoomed out below 1×, or in 'hires' mode). */
   private get bufferScale() {
-    return this.rotation === 'hires' ? 1 : Math.max(1, this.scale);
+    return this.rotation === 'hires' ? 1 : Math.max(1, this.scale) * this.farShrink;
   }
 
   /** Buffer pixels per game pixel: 1, less than 1 when zoomed out below 1×, or the zoom in 'hires' mode. */
   get worldScale() {
-    return (this.rotation === 'hires' ? this.scale : Math.min(1, this.scale)) * this.detail;
+    return ((this.rotation === 'hires' ? this.scale : Math.min(1, this.scale)) * this.detail) / this.farShrink;
   }
 
   /** Screen pixels per game pixel (zoom and detail factor together). */
@@ -203,13 +214,16 @@ export class PixelRenderer {
    * Draws straight onto the frame, in frame pixels with no camera: for layers that cover the
    * whole view (night, a space backdrop). `w`/`h`: the frame size.
    */
-  drawRaw(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
+  drawRaw(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, atScreenSize = false) {
     const ctx = this.ctx;
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // atScreenSize: drawn as if the frame were full size (while it's shrunk by farFrame), so the
+    // drawing's sizes in pixels stay the same; it's only made with fewer of them.
+    const k = atScreenSize ? this.farShrink : 1;
+    ctx.setTransform(1 / k, 0, 0, 1 / k, 0, 0);
     ctx.globalAlpha = 1;
     try {
-      draw(ctx, this.buffer.width, this.buffer.height);
+      draw(ctx, this.buffer.width * k, this.buffer.height * k);
     } finally {
       ctx.restore();
     }
@@ -621,9 +635,18 @@ export class PixelRenderer {
     if (crt) this.glow.render(this.bufferScale, this.screenScale);
     this.crt?.filter.hide();
     this.sctx.imageSmoothingEnabled = false;
-    this.sctx.fillStyle = '#000';
-    this.sctx.fillRect(0, 0, this.screen.width, this.screen.height);
-    this.sctx.drawImage(this.buffer, 0, 0, this.buffer.width * this.bufferScale, this.buffer.height * this.bufferScale);
+    const w = this.buffer.width * this.bufferScale;
+    const h = this.buffer.height * this.bufferScale;
+    // It replaces the last frame outright ('copy': where the frame is see-through, the page's
+    // black shows), so there's no full-screen fill first, unless it doesn't cover the screen.
+    const covers = w >= this.screen.width && h >= this.screen.height;
+    if (!covers) {
+      this.sctx.fillStyle = '#000';
+      this.sctx.fillRect(0, 0, this.screen.width, this.screen.height);
+    }
+    this.sctx.globalCompositeOperation = covers ? 'copy' : 'source-over';
+    this.sctx.drawImage(this.buffer, 0, 0, w, h);
+    this.sctx.globalCompositeOperation = 'source-over';
   }
 
   /** For the test bar: the monitor's real size, Windows display scaling, and screen pixels per art pixel. */

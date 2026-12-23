@@ -24,8 +24,8 @@
 // the balls turn slower than the camera when dragging, so they'd jump at the wrap.
 
 import { CONFIG } from './config';
-import { nebulaJob } from './jobs';
-import { NEB_H, NEB_W } from './nebula';
+import { nebulaJob, nebulaPaintJob } from './jobs';
+import { NEB_W } from './nebula';
 import { freeWhenIdle } from './idle';
 
 /**
@@ -64,18 +64,27 @@ let galaxies: { key: string; data: Float32Array } | null = null;
 /** The nebula's shapes: gas, dust, hot for each spot of the ball, once they've arrived from the background. */
 let fields: Uint8Array | null = null;
 let fieldsAsked = false;
-/** The sky-pixel copy of the screen the nebula is drawn on. */
+/**
+ * The sky-pixel copy of the screen the nebula is drawn on. It's painted in the background (its
+ * own worker: jobs.ts); the last one painted shows until the next arrives.
+ */
 let nebulaView: {
   key: string;
-  pitchKey: string;
+  /** What the picture now shows ('' = nothing yet), and what's being painted (null = nothing). */
   drawnKey: string;
+  painting: string | null;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   img: ImageData;
-  /** For each sky pixel, at the current tip: where on the nebula picture it looks (before the turn round). */
-  u: Float32Array;
-  v: Float32Array;
 } | null = null;
+/**
+ * For the globe's redraws: changes when the first nebula picture arrives (shown at once). Later
+ * ones are shown at the next redraw anyway (a tenth of a second at most when still): redrawing
+ * for each would double the redraws.
+ */
+export function skySignature() {
+  return nebulaView?.drawnKey ? 1 : 0;
+}
 const usedNebula = freeWhenIdle(() => {
   if (nebulaView) nebulaView.canvas.width = 0;
   nebulaView = null;
@@ -303,101 +312,38 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
     canvas.width = bw;
     canvas.height = bh;
     const c = canvas.getContext('2d')!;
-    nebulaView = { key, pitchKey: '', drawnKey: '', canvas, ctx: c, img: c.createImageData(bw, bh), u: new Float32Array(bw * bh), v: new Float32Array(bw * bh) };
+    nebulaView = { key, drawnKey: '', painting: null, canvas, ctx: c, img: c.createImageData(bw, bh) };
   }
   const v = nebulaView;
   // Tipped in whole steps of about a sky pixel (so it isn't worked out again for tiny changes).
   const step = P / f;
   const pitchQ = Math.round(pitch / step) * step;
-  const pitchKey = pitchQ.toFixed(5);
-  if (v.pitchKey !== pitchKey) {
-    v.pitchKey = pitchKey;
-    v.drawnKey = '';
-    lookAt(v.u, v.v, bw, bh, fw, fh, f, P, pitchQ);
-  }
   // Turned in whole steps of a sky pixel, so it moves like pixel art (and is worked out again less often).
   const texelsPerPixel = (step / (2 * Math.PI)) * NEB_W;
   const shift = Math.round((yaw / (2 * Math.PI)) * NEB_W / texelsPerPixel) * texelsPerPixel;
   const palette = nebulaPalette();
-  const drawnKey = `${shift.toFixed(2)}|${palette.key}|${fieldsVersion}`;
-  if (v.drawnKey !== drawnKey) {
-    v.drawnKey = drawnKey;
-    paintNebula(v.img, v.u, v.v, shift, palette.colours);
-    v.ctx.putImageData(v.img, 0, 0);
+  const want = `${key}|${pitchQ.toFixed(5)}|${shift.toFixed(2)}|${palette.key}|${fieldsVersion}`;
+  // Painted in the background, one at a time; the newest view is asked for when the last arrives.
+  if (v.drawnKey !== want && v.painting === null) {
+    v.painting = want;
+    const look = { gasRange: [neb.gasRange[0], neb.gasRange[1]] as [number, number], gasShades: neb.gas.shades, dustShades: neb.dust.shades, hotFrom: [neb.hotFrom[0], neb.hotFrom[1]] as [number, number] };
+    void nebulaPaintJob({ bw, bh, fw, fh, f, P, pitch: pitchQ, shift, colours: palette.colours, look }, fields, fieldsVersion).then((px) => {
+      v.painting = null;
+      // (Thrown away if the screen changed size meanwhile.)
+      if (nebulaView !== v || px.length !== bw * bh) return;
+      new Uint32Array(v.img.data.buffer).set(px);
+      v.ctx.putImageData(v.img, 0, 0);
+      v.drawnKey = want;
+    });
+  }
+  if (!v.drawnKey) {
+    // (The first one isn't ready yet: plain space for a moment.)
+    ctx.fillStyle = neb.space;
+    ctx.fillRect(0, 0, fw, fh);
+    return;
   }
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(v.canvas, 0, 0, bw, bh, 0, 0, bw * P, bh * P);
-}
-
-/** For each sky pixel, tipped by `pitch`: the spot of the nebula picture it shows, before the turn round. */
-function lookAt(us: Float32Array, vs: Float32Array, bw: number, bh: number, fw: number, fh: number, f: number, P: number, pitch: number) {
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  for (let py = 0, i = 0; py < bh; py++)
-    for (let px = 0; px < bw; px++, i++) {
-      // Its direction through the lens, then the tip undone.
-      const X = ((px + 0.5) * P - fw / 2) / f;
-      const Y = -((py + 0.5) * P - fh / 2) / f;
-      const len = Math.hypot(X, Y, 1);
-      const y = (Y * cp + sp) / len;
-      const z = (-Y * sp + cp) / len;
-      us[i] = (Math.atan2(X / len, z) / (2 * Math.PI) + 0.5) * NEB_W - 0.5;
-      vs[i] = (0.5 - Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI) * NEB_H - 0.5;
-    }
-}
-
-/**
- * Colours each sky pixel: its amounts of gas, dust and glow (blended from the 4 nearest spots
- * of the picture, so edges are smooth curves of whole pixels) pick one flat palette colour.
- */
-function paintNebula(img: ImageData, us: Float32Array, vs: Float32Array, shift: number, colours: Uint32Array) {
-  const t = fields!;
-  const out = new Uint32Array(img.data.buffer);
-  const neb = CONFIG.sky.nebula;
-  const [g0, g1] = neb.gasRange;
-  const gasN = Math.max(1, Math.round(neb.gas.shades));
-  const dustN = Math.max(1, Math.round(neb.dust.shades));
-  /** The dust shade for a thickness level, 0 (thickest) to 3 (thinnest), however many shades there are. */
-  const dustShade = (level: number) => DUST + Math.round((level * (dustN - 1)) / 3);
-  const GAS = 1;
-  const DUST = 1 + gasN;
-  const HOT = DUST + dustN;
-  const hotA = neb.hotFrom[0] * 255;
-  const hotB = neb.hotFrom[1] * 255;
-  for (let i = 0; i < out.length; i++) {
-    const u = us[i] + shift;
-    const w = vs[i];
-    const u0 = Math.floor(u);
-    const w0 = Math.floor(w);
-    const fu = u - u0;
-    const fw = w - w0;
-    const ua = ((u0 % NEB_W) + NEB_W) % NEB_W;
-    const ub = ua + 1 === NEB_W ? 0 : ua + 1;
-    const wa = w0 < 0 ? 0 : w0 >= NEB_H ? NEB_H - 1 : w0;
-    const wb = w0 + 1 < 0 ? 0 : w0 + 1 >= NEB_H ? NEB_H - 1 : w0 + 1;
-    const a = (wa * NEB_W + ua) * 3;
-    const b = (wa * NEB_W + ub) * 3;
-    const c = (wb * NEB_W + ua) * 3;
-    const d = (wb * NEB_W + ub) * 3;
-    const k0 = (1 - fu) * (1 - fw);
-    const k1 = fu * (1 - fw);
-    const k2 = (1 - fu) * fw;
-    const k3 = fu * fw;
-    const gas = (t[a] * k0 + t[b] * k1 + t[c] * k2 + t[d] * k3) / 255;
-    const dust = (t[a + 1] * k0 + t[b + 1] * k1 + t[c + 1] * k2 + t[d + 1] * k3) / 255;
-    const hot = t[a + 2] * k0 + t[b + 2] * k1 + t[c + 2] * k2 + t[d + 2] * k3;
-    const g = (gas - g0) / (g1 - g0);
-    const lit = g >= 0;
-    let idx: number;
-    if (dust > 0.85) idx = dustShade(0);
-    else if (lit && dust > 0.25 && hot >= hotA) idx = HOT + (hot >= hotB ? 1 : 0);
-    else if (dust > 0.6) idx = dustShade(1);
-    else if (dust > 0.4) idx = dustShade(lit ? 2 : 1);
-    else if (dust > 0.25 && lit) idx = dustShade(3);
-    else if (!lit) idx = 0;
-    else idx = GAS + Math.min(gasN - 1, Math.floor(g * gasN));
-    out[i] = colours[idx];
-  }
 }
 
 /**

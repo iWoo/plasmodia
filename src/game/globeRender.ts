@@ -34,9 +34,9 @@ import { planetPixels } from './terrainRender';
 import { FAR_SLIME, coolColour } from './terrainPixels';
 import { iceColour } from './iceRender';
 import { thermalPacked, thermalStamp } from './thermal';
-import { drawSky, type SkyTurn } from './sky';
+import { drawSky, skySignature, type SkyTurn } from './sky';
 import { drawSun, drawSunlight } from './skySun';
-import { drawLens } from './lens';
+import { drawLens, lensBusy } from './lens';
 import type { World } from './world';
 import { freeWhenIdle } from './idle';
 
@@ -148,19 +148,34 @@ function latLon(x: number, y: number, t: number) {
   return { lat, lon, z };
 }
 
-/** What the globe view on screen depends on (for skipping frames that wouldn't change): it's redrawn about 12 times a second for the twinkling stars. */
+/**
+ * What the globe view on screen depends on (for skipping frames that wouldn't change). Turning
+ * or tipping it changes this at once; on its own (twinkling stars, the sun's flickers) it's
+ * redrawn globe.idleFps times a second, or globe.busyFps while the reveal plays or the lens
+ * shows a flare, frost or glints (they move quickly).
+ */
 export function globeSignature(w: World, camX: number, tilt: number) {
-  // (About 30 times a second, for the sun's flares and the turning.)
-  return `${Math.floor(performance.now() / 33)}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}|${thermalStamp()}`;
+  const fps = revealPlaying() || lensBusy() ? CONFIG.globe.busyFps : CONFIG.globe.idleFps;
+  return `${Math.floor((performance.now() / 1000) * Math.max(1, fps))}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}|${thermalStamp()}|${skySignature()}`;
 }
 
+/** Options → Sharpness "Lighter" (for older phones): the globe picture is worked out at globe.lighterDetail instead. */
+let lighter = false;
+export function setGlobeLighter(value: boolean) {
+  lighter = value;
+}
+
+/**
+ * The globe view: sky, sun, the planet, and the lens. Drawn at screen size (in screen pixels),
+ * on a frame globe.frameScale times smaller than the screen (Game.ts sets the renderer's farFrame).
+ */
 export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number, sky: SkyAngles) {
   r.drawRaw((ctx, fw, fh) => {
     const turn = { ...sky, pitch: tilt };
     drawSky(ctx, fw, fh, turn);
     drawSun(ctx, fw, fh, turn, 1, sunFrame(assets));
     const g = globeGeometry(fw, fh);
-    const size = Math.max(16, Math.min(CONFIG.globe.detail, Math.round(g.r * 2)));
+    const size = Math.max(16, Math.min(lighter ? CONFIG.globe.lighterDetail : CONFIG.globe.detail, Math.round(g.r * 2)));
     updateTexture(assets, w);
     const rv = revealNow(w, viewCol(camX));
     renderGlobe(size, w, camX, tilt, rv);
@@ -182,7 +197,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     }
     // On the camera's lens, over everything: flare and frost when the sun is at the planet's edge.
     drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null);
-  });
+  }, true);
 }
 
 // ---------- Between the flat map and the globe ----------

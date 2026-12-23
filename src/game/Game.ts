@@ -30,7 +30,7 @@ import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
 import { prepareSky, remakeNebula } from './sky';
-import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, revealPlaying, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
+import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, latitudeAt, revealPlaying, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from './idle';
 import { averageTemperature, temperatureAround } from './ice';
@@ -1048,6 +1048,7 @@ export class Game {
   /** Options → Sharpness: full (the screen's own) or lighter (CONFIG.lighterSharpness), for older phones. */
   setSharpness(full: boolean) {
     this.renderer.maxCanvasDpr = full ? Infinity : CONFIG.lighterSharpness;
+    setGlobeLighter(!full);
     this.renderer.resize();
     this.drawAgain = true;
   }
@@ -1324,6 +1325,8 @@ export class Game {
     const frame = this.frameSignature(pointer);
     if (this.drawAgain || frame !== this.lastFrame) {
       const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt, sky: this.skyAngles() } : null;
+      // The globe view is drawn on a smaller frame, then enlarged (globe.frameScale).
+      this.renderer.farFrame = globe ? CONFIG.globe.frameScale : 1;
       this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, globe, morph ?? undefined).unfinished;
       this.lastFrame = frame;
     }

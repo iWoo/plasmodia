@@ -4,7 +4,7 @@
 
 import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
-import { makeNebula } from './nebula';
+import { makeNebula, paintNebulaView, type NebulaLookCache } from './nebula';
 import { makeTerrain } from './terrain';
 import { artSizes, cachedArtSizes, mapStrip, wholeMapPictures } from './terrainPixels';
 import type { Job, JobResult } from './jobs';
@@ -24,7 +24,18 @@ me.onmessage = (e) => {
   }
 };
 
+/** The nebula's shapes (kept: nebulaPaint jobs only send them when they change), and where each sky pixel looks. */
+let nebulaFields: { version: number; data: Uint8Array } | null = null;
+const nebulaLook: NebulaLookCache = { key: '', us: new Float32Array(0), vs: new Float32Array(0) };
+
 function run(job: Job): [JobResult, Transferable[]] {
+  if (job.kind === 'nebulaPaint') {
+    if (job.fields) nebulaFields = { version: job.version, data: job.fields };
+    // (Missing, e.g. this worker was restarted: an empty answer asks for them to be sent again.)
+    if (!nebulaFields || nebulaFields.version !== job.version) return [{ kind: 'nebulaPaint', px: new Uint32Array(0) }, []];
+    const px = paintNebulaView(job.view, nebulaFields.data, nebulaLook);
+    return [{ kind: 'nebulaPaint', px }, [px.buffer]];
+  }
   if (job.kind === 'terrain') {
     const terrain = makeTerrain();
     return [{ kind: 'terrain', terrain }, [terrain.map.buffer, terrain.poles.buffer, terrain.height.buffer]];

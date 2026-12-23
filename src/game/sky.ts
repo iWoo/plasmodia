@@ -26,6 +26,7 @@
 import { CONFIG } from './config';
 import { nebulaJob } from './jobs';
 import { NEB_H, NEB_W } from './nebula';
+import { freeWhenIdle } from './idle';
 
 /**
  * Where the camera is, round the planet, in space. yaw: its angle round from the sun
@@ -75,6 +76,10 @@ let nebulaView: {
   u: Float32Array;
   v: Float32Array;
 } | null = null;
+const usedNebula = freeWhenIdle(() => {
+  if (nebulaView) nebulaView.canvas.width = 0;
+  nebulaView = null;
+});
 
 /** Starts making the nebula in the background (call early, so it's ready by the first zoom out). */
 export function prepareSky() {
@@ -260,6 +265,7 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
   const bw = Math.max(1, Math.ceil(fw / P));
   const bh = Math.max(1, Math.ceil(fh / P));
   const key = `${bw}x${bh}|${f}|${P}`;
+  usedNebula();
   if (!nebulaView || nebulaView.key !== key) {
     const canvas = nebulaView?.canvas ?? document.createElement('canvas');
     canvas.width = bw;

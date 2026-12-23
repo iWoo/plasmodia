@@ -15,12 +15,17 @@ import { CONFIG } from './config';
 import { MAP_PX_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
 import { daylight, lightFromHeight, noonX } from './sun';
 import { defOf, working, type Building, type World } from './world';
+import { freeWhenIdle } from './idle';
 
 /** The night strip: column x = how dark it is x columns east of noon. Made again when the day settings change. */
 let strip: { canvas: HTMLCanvasElement; key: string } | null = null;
 /** The night layer for this frame, the size of the frame. */
 const dark = document.createElement('canvas');
 const darkCtx = dark.getContext('2d')!;
+const usedDark = freeWhenIdle(() => {
+  dark.width = 0;
+  dark.height = 0;
+});
 
 /** Whether the view is all in full daylight (then nothing needs drawing). */
 function allDay(r: PixelRenderer, w: World): boolean {
@@ -88,6 +93,7 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
   }
 
   r.drawRaw((ctx, fw, fh) => {
+    usedDark();
     if (dark.width !== fw || dark.height !== fh) {
       dark.width = fw;
       dark.height = fh;

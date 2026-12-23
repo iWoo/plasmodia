@@ -5,10 +5,12 @@
 // Speed: drawing tens of thousands of tiles every frame would be far too slow, so
 // pictures are put together ahead of time and kept:
 //   - When the art loads, smaller copies of it are made (16, 8, 4 and 2 pixels per tile).
-//   - Zoomed far out (4 pixels per tile or less): one picture of the WHOLE map, at 4, 2 or
-//     1 pixels per tile, made in the background (jobs.ts) when a map appears. Drawn side by
-//     side when the view is wider than the map (it wraps). Buildings and slime are drawn
-//     on top by render.ts.
+//   - Zoomed far out (4 pixels per tile or less): one picture of the WHOLE map, at 2 or 1
+//     pixels per tile, made in the background (jobs.ts) when a map appears. At 4 pixels per
+//     tile it's in bands (CONFIG.memory.stripRows tall), each made in the background the first
+//     time it's on screen and let go when unseen for a while, to save memory; until a band is
+//     ready, the 2-pixel picture shows there. Drawn side by side when the view is wider than
+//     the map (it wraps). Buildings and slime are drawn on top by render.ts.
 //   - Closer in: pictures of 16x16 tiles ("chunks") at 8, 16 or 32 pixels per tile, made
 //     when first needed and kept, with the buildings and slime already painted in. When
 //     something on a chunk's tiles changes (World.changed), just that chunk is made again.
@@ -19,7 +21,7 @@ import type { Assets, Frame, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
-import { wholeMapJob } from './jobs';
+import { mapStripJob, wholeMapJob } from './jobs';
 import { slimeBlocksChanged } from './slimeRender';
 import { LAYERS, artSizes, coldPass, compose, type ArtSizes, type Pixels, type TerrainArt } from './terrainPixels';
 import type { World } from './world';
@@ -48,9 +50,21 @@ interface Chunk {
 }
 
 /** The art at every size (made again only if the art changes). */
-let art: { key: Frame[]; full: TerrainArt; sizes: ArtSizes } | null = null;
+let art: { key: Frame[]; full: TerrainArt; sizes: ArtSizes; id: number } | null = null;
+let artCount = 0;
 /** Pictures of the current map (null until the background job sends them). */
-let map: { terrain: Uint8Array; height: Uint8Array; coldSeed: number; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null; planet: Pixels | null } | null = null;
+let map: {
+  terrain: Uint8Array;
+  height: Uint8Array;
+  coldSeed: number;
+  /** The 4-pixel bands made so far (by band number), and when each was last drawn (performance.now()). */
+  strips: Map<number, { sprite: Sprite; used: number }>;
+  /** Bands being made in the background. */
+  asked: Set<number>;
+  whole2: Sprite | null;
+  whole1: Sprite | null;
+  planet: Pixels | null;
+} | null = null;
 const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
 let frameNo = 0;
@@ -75,8 +89,10 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
   // Screen (buffer) pixels each tile covers: the smallest picture that still has enough detail.
   const need = ts * ws;
   if (need <= 4) {
-    const whole = need <= 1 ? m.whole1 : need <= 2 ? m.whole2 : m.whole4;
+    if (need > 2) return { objects: false, unfinished: !drawStrips(r, m) };
+    const whole = need <= 1 ? m.whole1 : m.whole2;
     if (whole) drawWhole(r, whole);
+    forgetStrips(m);
     return { objects: false, unfinished: !whole };
   }
   const p = need <= 8 ? 8 : need <= 16 ? 16 : ts;
@@ -107,7 +123,8 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
       if (!chunk || chunk.dirty) unfinished = true;
     }
   // Chunks not made yet: the whole-map picture shows through until they are.
-  if (ready.length < (cx1 - cx0 + 1) * (cy1 - cy0 + 1) && m.whole4) drawWhole(r, m.whole4);
+  if (ready.length < (cx1 - cx0 + 1) * (cy1 - cy0 + 1)) drawStrips(r, m);
+  else forgetStrips(m);
   // (Drawn where they are on screen: cx can be past the edge, on a copy of the map.)
   for (const [chunk, cx, cy] of ready) {
     chunk.usedFrame = frameNo;
@@ -179,6 +196,51 @@ export function markSlimeChunks(tiles: Iterable<number>) {
   }
 }
 
+/**
+ * The zoomed-out map at 4 pixels per tile: the bands on screen, asking for any not made yet
+ * (the 2-pixel picture shows under them until they're ready). Returns whether all were there.
+ */
+function drawStrips(r: PixelRenderer, m: NonNullable<typeof map>): boolean {
+  const rows = CONFIG.memory.stripRows;
+  const span = rows * CONFIG.map.tileSize;
+  const v = r.view;
+  const s0 = Math.max(0, Math.floor(v.y / span));
+  const s1 = Math.min(Math.ceil(MAP_H / rows) - 1, Math.floor((v.y + v.h) / span));
+  const now = performance.now();
+  let all = true;
+  for (let s = s0; s <= s1; s++) if (!m.strips.has(s)) all = false;
+  if (!all && m.whole2) drawWhole(r, m.whole2);
+  for (let s = s0; s <= s1; s++) {
+    const strip = m.strips.get(s);
+    if (strip) {
+      strip.used = now;
+      drawWhole(r, strip.sprite, s * span);
+    } else if (!m.asked.has(s)) {
+      m.asked.add(s);
+      // One row more than the band (except the last), so the next band covers the join: no gap between them.
+      const row0 = s * rows;
+      const n = Math.min(rows + 1, MAP_H - row0);
+      void mapStripJob(art!.id, art!.full, m.terrain, m.height, m.coldSeed, row0, n).then((px) => {
+        m.asked.delete(s);
+        if (map !== m) return;
+        m.strips.set(s, { sprite: toCanvasSprite(px).sprite, used: performance.now() });
+      });
+    }
+  }
+  forgetStrips(m, now);
+  return all;
+}
+
+/** Lets go of bands not drawn for CONFIG.memory.stripIdleSeconds. */
+function forgetStrips(m: NonNullable<typeof map>, now = performance.now()) {
+  const limit = CONFIG.memory.stripIdleSeconds * 1000;
+  for (const [s, strip] of m.strips)
+    if (now - strip.used > limit) {
+      (strip.sprite.frames[0].image as HTMLCanvasElement).width = 0;
+      m.strips.delete(s);
+    }
+}
+
 /** A whole-map-wide picture (at `y` game pixels down), once for each copy of the map on screen (it wraps left-right). */
 function drawWhole(r: PixelRenderer, whole: Sprite, y = 0) {
   const v = r.view;
@@ -221,7 +283,7 @@ function prepareArt(assets: Assets) {
     layers: sheets.map(sheetPixels),
     craters: framePixels(craters),
   };
-  art = { key, full, sizes: artSizes(full, ts) };
+  art = { key, full, sizes: artSizes(full, ts), id: ++artCount };
   // The map pictures were made from the old art.
   map = null;
   chunks.clear();
@@ -252,14 +314,13 @@ function framePixels(f: Frame): Pixels {
 /** A new map: asks the background worker for the whole-map pictures, and forgets the old chunks. */
 function prepareMap(w: World) {
   const terrain = w.terrain;
-  const m: NonNullable<typeof map> = { terrain, height: w.height, coldSeed: w.coldSeed, whole4: null, whole2: null, whole1: null, planet: null };
+  const m: NonNullable<typeof map> = { terrain, height: w.height, coldSeed: w.coldSeed, strips: new Map(), asked: new Set(), whole2: null, whole1: null, planet: null };
   map = m;
   chunks.clear();
   pixelsKept = 0;
   void wholeMapJob(art!.full, terrain, w.poles, w.planetHeight, w.coldSeed).then((pics) => {
     // (Another map may have appeared while it was being made.)
     if (map !== m) return;
-    m.whole4 = toCanvasSprite(pics.four).sprite;
     m.whole2 = toCanvasSprite(pics.two).sprite;
     m.whole1 = toCanvasSprite(pics.one).sprite;
     m.planet = pics.globe;

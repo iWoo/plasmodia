@@ -7,17 +7,19 @@ import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
 import { makeNebula } from './nebula';
 import { makeTerrain, type PlanetTerrain } from './terrain';
-import { artSizes, wholeMapPictures, type Pixels, type TerrainArt } from './terrainPixels';
+import { artSizes, cachedArtSizes, mapStrip, wholeMapPictures, type Pixels, type TerrainArt } from './terrainPixels';
 
 export type Job =
   | { kind: 'terrain' }
   | { kind: 'wholeMap'; art: TerrainArt; terrain: Uint8Array; poles: Uint8Array; height: Uint8Array; coldSeed: number }
+  | { kind: 'mapStrip'; artId: number; art: TerrainArt; terrain: Uint8Array; height: Uint8Array; coldSeed: number; row0: number; rows: number }
   | { kind: 'flowField'; cost: Uint8Array; targets: number[] }
   | { kind: 'nebula' };
 
 export type JobResult =
   | { kind: 'terrain'; terrain: PlanetTerrain }
-  | { kind: 'wholeMap'; four: Pixels; two: Pixels; one: Pixels; globe: Pixels }
+  | { kind: 'wholeMap'; two: Pixels; one: Pixels; globe: Pixels }
+  | { kind: 'mapStrip'; px: Pixels }
   | { kind: 'flowField'; dist: Float32Array }
   | { kind: 'nebula'; fields: Uint8Array };
 
@@ -53,6 +55,7 @@ function runHere(job: Job): JobResult {
   if (job.kind === 'terrain') return { kind: 'terrain', terrain: makeTerrain() };
   if (job.kind === 'wholeMap') return { kind: 'wholeMap', ...wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed) };
   if (job.kind === 'nebula') return { kind: 'nebula', fields: makeNebula() };
+  if (job.kind === 'mapStrip') return { kind: 'mapStrip', px: mapStrip(cachedArtSizes(job.artId, job.art), job.terrain, job.height, job.coldSeed, job.row0, job.rows) };
   return { kind: 'flowField', dist: computeFlowField(job.cost, job.targets) };
 }
 
@@ -74,7 +77,7 @@ export async function newTerrain(): Promise<PlanetTerrain> {
 }
 
 /**
- * The zoomed-out pictures of the whole map (4, 2 and 1 pixels per tile), and the whole
+ * The zoomed-out pictures of the whole map (2 and 1 pixels per tile; 4 is made in bands: mapStripJob), and the whole
  * planet's surface for the globe (1 pixel per tile, poles included), and the polar regions
  * beyond the map's edges (see wholeMapPictures). The terrain is copied.
  * `planetHeight`: every tile's height level, whole planet.
@@ -82,6 +85,15 @@ export async function newTerrain(): Promise<PlanetTerrain> {
 export async function wholeMapJob(art: TerrainArt, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array, coldSeed: number) {
   const r = await run({ kind: 'wholeMap', art, terrain, poles, height: planetHeight, coldSeed });
   return r as Extract<JobResult, { kind: 'wholeMap' }>;
+}
+
+/**
+ * One band of the zoomed-out map picture at 4 pixels per tile (see mapStrip). `artId` changes
+ * when the art does. What it's sent is copied.
+ */
+export async function mapStripJob(artId: number, art: TerrainArt, terrain: Uint8Array, height: Uint8Array, coldSeed: number, row0: number, rows: number): Promise<Pixels> {
+  const r = await run({ kind: 'mapStrip', artId, art, terrain, height, coldSeed, row0, rows });
+  return (r as Extract<JobResult, { kind: 'mapStrip' }>).px;
 }
 
 /** Enemy routes: distance from every tile to the nearest target (see flowfield.ts). `cost` is copied. */

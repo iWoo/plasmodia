@@ -13,6 +13,7 @@ import type { Frame, Sprite } from '../engine/assets';
 import { CONFIG } from './config';
 import { focalLength, skyPixel, type SkyTurn } from './sky';
 import { sunInCamera, sunOnScreen } from './skySun';
+import { freeWhenIdle } from './idle';
 
 /** The sun's art is this many sky pixels across, near enough (for how much of it peeks past the planet). */
 const SUN_SIZE = 23;
@@ -31,6 +32,14 @@ let lastGlintTime = 0;
 
 let flareLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 let frostLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+const usedFlare = freeWhenIdle(() => {
+  if (flareLayer) flareLayer.canvas.width = 0;
+  flareLayer = null;
+});
+const usedFrost = freeWhenIdle(() => {
+  if (frostLayer) frostLayer.canvas.width = 0;
+  frostLayer = null;
+});
 
 /** Draws the lens effects, if the sun is near the planet's edge or just out of view. `frost`: the frost picture's frame; `sparkle`: the glint animation. */
 export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null, sparkle: Sprite | null) {
@@ -235,6 +244,7 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
   const flare = CONFIG.sun.lensFlare;
   const bw = Math.ceil(fw / P);
   const bh = Math.ceil(fh / P);
+  usedFlare();
   if (!flareLayer || flareLayer.canvas.width !== bw || flareLayer.canvas.height !== bh) {
     const canvas = flareLayer?.canvas ?? document.createElement('canvas');
     canvas.width = bw;
@@ -288,6 +298,7 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
 
 /** Fills the frost layer with the whole frost picture, covering the screen, ready to be cut down (draw on it with destination-in). */
 function frostPicture(fw: number, fh: number, frost: Frame) {
+  usedFrost();
   if (!frostLayer || frostLayer.canvas.width !== fw || frostLayer.canvas.height !== fh) {
     const canvas = frostLayer?.canvas ?? document.createElement('canvas');
     canvas.width = fw;

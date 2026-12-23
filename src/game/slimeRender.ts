@@ -15,9 +15,9 @@
 // - Behind the edge: a fine lace between the tubes, its threads pointing the way the slime is
 //   advancing (a few degrees either way, forking like lightning), fading in the older parts.
 // - Close up, the slime is painted into the terrain pictures (terrainRender.ts chunks). At 8
-//   and 16 pixels per tile it's one simpler picture of the whole map instead (4 pixels per
-//   tile, no lace), changed only where the slime changed, so the terrain pictures never need
-//   making again for it.
+//   and 16 pixels per tile it's a simpler stand-in instead (4 pixels per tile, no lace): one
+//   small picture per 16 x 16 tile block that has slime (none for the rest, to save memory),
+//   changed only where the slime changed, so the terrain pictures never need making again for it.
 
 import type { Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
@@ -618,7 +618,11 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
 
 /** Pixels per tile of the stand-in picture. */
 const STAND_IN = 4;
-let standIn: { terrain: Uint8Array; sprite: Sprite; ctx: CanvasRenderingContext2D; dirty: Set<number> } | null = null;
+/**
+ * The stand-in: one small picture per block of 16 x 16 tiles, made only for blocks with slime
+ * on or next to them (most of the planet has none, so most blocks take no memory).
+ */
+let standIn: { terrain: Uint8Array; blocks: Map<number, HTMLCanvasElement>; dirty: Set<number> } | null = null;
 
 /** Blocks of 16 x 16 tiles whose slime changed (terrainRender.ts's markChanged tells this). */
 export function slimeBlocksChanged(blocks: Iterable<number>) {
@@ -626,28 +630,73 @@ export function slimeBlocksChanged(blocks: Iterable<number>) {
   for (const b of blocks) standIn.dirty.add(b);
 }
 
-/** The stand-in picture of all the slime, brought up to date (only the blocks that changed are painted again). */
-export function slimeStandIn(w: World): Sprite {
+/** Whether there's slime on block b or the tiles round it (it would show on the block's picture). */
+function blockHasSlime(w: World, b: number) {
+  const tx0 = (b % BLOCKS_X) * BLOCK;
+  const ty0 = Math.floor(b / BLOCKS_X) * BLOCK;
+  for (let ty = Math.max(0, ty0 - 1); ty <= Math.min(MAP_H - 1, ty0 + BLOCK); ty++)
+    for (let tx = tx0 - 1; tx <= tx0 + BLOCK; tx++) if (w.slime[ty * MAP_W + wrapX(tx)]) return true;
+  return false;
+}
+
+/** Brings the stand-in up to date: only the blocks that changed are painted again (or let go, once their slime is gone). */
+function updateStandIn(w: World) {
   if (!standIn || standIn.terrain !== w.terrain) {
-    const canvas = standIn?.sprite.frames[0].image as HTMLCanvasElement | undefined ?? document.createElement('canvas');
-    canvas.width = MAP_W * STAND_IN;
-    canvas.height = MAP_H * STAND_IN;
-    const ctx = canvas.getContext('2d')!;
-    const sprite: Sprite = { frames: [{ image: canvas, sx: 0, sy: 0, w: canvas.width, h: canvas.height }], fps: 0, loop: true, anchorX: 0, anchorY: 0 };
     const dirty = new Set<number>();
     for (let b = 0; b < BLOCKS_X * BLOCKS_Y; b++) dirty.add(b);
-    standIn = { terrain: w.terrain, sprite, ctx, dirty };
+    standIn = { terrain: w.terrain, blocks: new Map(), dirty };
   }
   const s = standIn;
+  const N = BLOCK * STAND_IN;
   for (const b of s.dirty) {
-    const tx0 = (b % BLOCKS_X) * BLOCK;
-    const ty0 = Math.floor(b / BLOCKS_X) * BLOCK;
-    const N = BLOCK * STAND_IN;
-    s.ctx.clearRect(tx0 * STAND_IN, ty0 * STAND_IN, N, N);
-    paintSlime(s.ctx, w, tx0, ty0, STAND_IN, tx0 * STAND_IN, ty0 * STAND_IN);
+    let canvas = s.blocks.get(b);
+    if (!blockHasSlime(w, b)) {
+      if (canvas) canvas.width = 0;
+      s.blocks.delete(b);
+      continue;
+    }
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.width = N;
+      canvas.height = N;
+      s.blocks.set(b, canvas);
+    }
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, N, N);
+    paintSlime(ctx, w, (b % BLOCKS_X) * BLOCK, Math.floor(b / BLOCKS_X) * BLOCK, STAND_IN);
   }
   s.dirty.clear();
-  return s.sprite;
+}
+
+/**
+ * At 8 and 16 pixels per tile: draws the stand-in's blocks that are on screen (each copy of the
+ * map). Edges are put on whole frame pixels, so neighbouring blocks meet with no gap.
+ */
+export function drawSlimeStandIn(r: PixelRenderer, w: World, copies: number[]) {
+  updateStandIn(w);
+  const blocks = standIn!.blocks;
+  if (!blocks.size) return;
+  const span = BLOCK * CONFIG.map.tileSize;
+  const v = r.view;
+  const by0 = Math.max(0, Math.floor(v.y / span));
+  const by1 = Math.min(BLOCKS_Y - 1, Math.floor((v.y + v.h) / span));
+  r.drawRaw((ctx) => {
+    ctx.imageSmoothingEnabled = false;
+    for (const off of copies) {
+      const bx0 = Math.floor((v.x - off) / span);
+      const bx1 = Math.floor((v.x + v.w - off) / span);
+      for (let by = by0; by <= by1; by++)
+        for (let bx = Math.max(0, bx0); bx <= Math.min(BLOCKS_X - 1, bx1); bx++) {
+          const canvas = blocks.get(by * BLOCKS_X + bx);
+          if (!canvas) continue;
+          const a = r.toFrame(bx * span + off, by * span);
+          const z = r.toFrame((bx + 1) * span + off, (by + 1) * span);
+          const x0 = Math.round(a.x);
+          const y0 = Math.round(a.y);
+          ctx.drawImage(canvas, x0, y0, Math.round(z.x) - x0, Math.round(z.y) - y0);
+        }
+    }
+  });
 }
 
 // ---------- New tiles spilling in ----------

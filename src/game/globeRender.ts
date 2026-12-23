@@ -36,6 +36,7 @@ import { drawSky, type SkyTurn } from './sky';
 import { drawSun, drawSunlight } from './skySun';
 import { drawLens } from './lens';
 import type { World } from './world';
+import { freeWhenIdle } from './idle';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
 const TW = MAP_W;
@@ -67,6 +68,14 @@ const pic = document.createElement('canvas');
 const picCtx = pic.getContext('2d')!;
 let picImg: ImageData | null = null;
 let picKey = '';
+/** The globe's picture and look-up tables are let go when the globe hasn't been shown for a while (made again in a moment when it is). */
+const usedGlobe = freeWhenIdle(() => {
+  pic.width = 0;
+  pic.height = 0;
+  picImg = null;
+  picKey = '';
+  disc = null;
+});
 
 /** Where the globe is in the frame (frame pixels). */
 export function globeGeometry(fw: number, fh: number) {
@@ -198,6 +207,11 @@ export interface MorphView {
 const morphCanvas = document.createElement('canvas');
 const morphCtx = morphCanvas.getContext('2d')!;
 let morphImg: ImageData | null = null;
+const usedMorph = freeWhenIdle(() => {
+  morphCanvas.width = 0;
+  morphCanvas.height = 0;
+  morphImg = null;
+});
 
 /**
  * The planet partway between the flat map and the globe, for the zoom from one to the other.
@@ -219,6 +233,7 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     const k = Math.max(1, Math.floor(m.tilePx));
     const bw = Math.ceil(fw / k);
     const bh = Math.ceil(fh / k);
+    usedMorph();
     if (morphCanvas.width !== bw || morphCanvas.height !== bh || !morphImg) {
       morphCanvas.width = bw;
       morphCanvas.height = bh;
@@ -327,6 +342,7 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
 // ---------- The globe ----------
 
 function renderGlobe(size: number, w: World, camX: number, tilt: number, rv: Reveal | null) {
+  usedGlobe();
   if (!disc || disc.size !== size || disc.tilt !== tilt) prepareDisc(size, tilt);
   const d = disc!;
   const view4 = Math.round(viewCol(camX) * 4);
@@ -413,11 +429,12 @@ function prepareDisc(size: number, tilt: number) {
   disc = {
     size,
     tilt,
-    out: out.subarray(0, n),
-    rowBase: rowBase.subarray(0, n),
-    col4: col4.subarray(0, n),
-    cosLat: cosLat.subarray(0, n),
-    edge: edge.subarray(0, n),
+    // (Copies of just the pixels on the globe, so the room for the rest of the square is let go.)
+    out: out.slice(0, n),
+    rowBase: rowBase.slice(0, n),
+    col4: col4.slice(0, n),
+    cosLat: cosLat.slice(0, n),
+    edge: edge.slice(0, n),
   };
   picKey = '';
 }

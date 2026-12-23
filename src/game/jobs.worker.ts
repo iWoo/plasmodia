@@ -6,7 +6,7 @@ import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
 import { makeNebula } from './nebula';
 import { makeTerrain } from './terrain';
-import { artSizes, wholeMapPictures } from './terrainPixels';
+import { artSizes, cachedArtSizes, mapStrip, wholeMapPictures } from './terrainPixels';
 import type { Job, JobResult } from './jobs';
 
 const me = self as unknown as {
@@ -31,7 +31,11 @@ function run(job: Job): [JobResult, Transferable[]] {
   }
   if (job.kind === 'wholeMap') {
     const pics = wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed);
-    return [{ kind: 'wholeMap', ...pics }, [pics.four.data.buffer, pics.two.data.buffer, pics.one.data.buffer, pics.globe.data.buffer]];
+    return [{ kind: 'wholeMap', ...pics }, [pics.two.data.buffer, pics.one.data.buffer, pics.globe.data.buffer]];
+  }
+  if (job.kind === 'mapStrip') {
+    const px = mapStrip(cachedArtSizes(job.artId, job.art), job.terrain, job.height, job.coldSeed, job.row0, job.rows);
+    return [{ kind: 'mapStrip', px }, [px.data.buffer]];
   }
   if (job.kind === 'nebula') {
     const fields = makeNebula();

@@ -30,6 +30,7 @@ import { sunlightSignature } from './buildingLight';
 import { prepareSky } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
+import { freeIdle } from './idle';
 
 type Loaded = ReturnType<typeof loadLatest>;
 
@@ -1097,6 +1098,7 @@ export class Game {
   // ---------- Drawing and the on-screen text ----------
 
   private render(frameDt: number) {
+    freeIdle();
     const w = this.world;
     this.animate(frameDt);
     // The planet's turning, as a running total.

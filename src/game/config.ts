@@ -193,6 +193,15 @@ export const CONFIG = {
     sparkleShare: 0.3,
   },
 
+  /**
+   * Memory (matters most on phones):
+   * - idleSeconds: big pictures used only now and then (the globe's sky, the zoom to the globe,
+   *   lens effects, the night layer) are let go after this long unused, and made again when needed.
+   * - stripRows: the zoomed-out map picture (4 pixels per tile) is made in bands this many tiles
+   *   tall, only for the bands on screen; stripIdleSeconds: a band unseen this long is let go.
+   */
+  memory: { idleSeconds: 5, stripRows: 50, stripIdleSeconds: 10 },
+
   camera: {
     /** Zoom levels the mouse wheel steps through (screen pixels per art pixel on a 1080-pixel-tall monitor). */
     zoomSteps: [0.03125, 0.125, 0.25, 0.5, 1, 1.5, 2, 3],

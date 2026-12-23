@@ -17,10 +17,13 @@
 //   tap:200,400        tap with a finger (needs --mobile)
 //   touchdrag:200,400,250,300   drag one finger from x1,y1 to x2,y2 (needs --mobile)
 //   pinch:195,400,out  pinch two fingers apart (out = zoom in) or together (in) around x,y (needs --mobile)
+//   pinch:195,400,in,25  the same, each finger moving only 25 pixels (a smaller pinch; default 120)
 //
 // --mobile: act like an iPhone 13 held upright (390x844, touch screen, 3x pixels).
 //           Add --size 844x390 for the phone held sideways.
 //   shot:name          save a screenshot as <out>/name.png
+//   memory:name        print how much memory the page uses now (after clearing out garbage):
+//                      JavaScript, its raw data (pixel arrays), and every picture (canvas) still kept
 // With no steps: wait 1.5 s, then take one screenshot called "game".
 //
 // --profile <folder>: keep the browser's storage (the saved game) in this folder between runs,
@@ -57,10 +60,35 @@ const screen = mobile
   : { viewport: { width, height }, deviceScaleFactor: 1 };
 const browser = profile ? null : await chromium.launch(launch);
 const context = profile ? await chromium.launchPersistentContext(profile, { ...launch, ...screen }) : await browser.newContext(screen);
+// For memory:name: keep a weak list of every picture (canvas) the page makes, so their size can be added up.
+await context.addInitScript(() => {
+  const made = [];
+  window.__canvases = made;
+  const create = Document.prototype.createElement;
+  Document.prototype.createElement = function (tag, ...rest) {
+    const el = create.call(this, tag, ...rest);
+    if (String(tag).toLowerCase() === 'canvas') {
+      // Where in the game's code it was made (for the memory list).
+      const line = (new Error().stack ?? '').split('\n').find((l) => l.includes('/src/')) ?? '';
+      el.__madeAt = (line.match(/src\/[^?:)]+(?:\?[^:)]*)?:(\d+)/) ?? [''])[0].replace(/\?[^:]*/, '');
+      made.push(new WeakRef(el));
+    }
+    return el;
+  };
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const Real = OffscreenCanvas;
+    window.OffscreenCanvas = class extends Real {
+      constructor(w, h) {
+        super(w, h);
+        made.push(new WeakRef(this));
+      }
+    };
+  }
+});
 try {
   const page = await context.newPage();
   // Several fingers at once need the browser's own touch commands.
-  const cdp = mobile ? await page.context().newCDPSession(page) : null;
+  const cdp = await page.context().newCDPSession(page);
   const touch = (type, points) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   /** Moves fingers smoothly from one set of points to another, in 10 small steps. */
@@ -118,11 +146,11 @@ try {
       await touch('touchEnd', []);
       await page.waitForTimeout(50);
     } else if (cmd === 'pinch') {
-      const [x, y, dir] = arg.split(',');
+      const [x, y, dir, move = '120'] = arg.split(',');
       const cx = Number(x);
       const cy = Number(y);
       const near = [[cx - 20, cy], [cx + 20, cy]];
-      const far = [[cx - 140, cy], [cx + 140, cy]];
+      const far = [[cx - 20 - Number(move), cy], [cx + 20 + Number(move), cy]];
       const [from, to] = dir === 'in' ? [far, near] : [near, far];
       await touch('touchStart', from);
       await slide(from, to);
@@ -136,7 +164,23 @@ try {
       await page.mouse.wheel(0, arg === 'up' ? -100 : 100);
       await page.waitForTimeout(200); // let the game see this step before the next one
     }
-    else if (cmd === 'shot') {
+    else if (cmd === 'memory') {
+      await cdp.send('HeapProfiler.enable');
+      await cdp.send('HeapProfiler.collectGarbage');
+      await page.waitForTimeout(300);
+      await cdp.send('HeapProfiler.collectGarbage');
+      const heap = await cdp.send('Runtime.getHeapUsage');
+      const pics = await page.evaluate(() => {
+        const live = window.__canvases.map((r) => r.deref()).filter((c) => c && c.width * c.height > 0);
+        const sizes = live.map((c) => ({ w: c.width, h: c.height, at: c.__madeAt || (c === document.querySelector('canvas') ? 'screen' : '?'), bytes: c.width * c.height * 4 })).sort((a, b) => b.bytes - a.bytes);
+        return { count: sizes.length, bytes: sizes.reduce((n, c) => n + c.bytes, 0), top: sizes.slice(0, 8).map((c) => `${c.w}x${c.h} ${c.at}`) };
+      });
+      const mb = (n) => (n / 1048576).toFixed(1);
+      const arrays = heap.backingStorageSize ?? 0;
+      console.log(
+        `[memory ${arg}] total ${mb(heap.usedSize + arrays + pics.bytes)} MB = JavaScript ${mb(heap.usedSize)} + raw data ${mb(arrays)} + pictures ${mb(pics.bytes)} (${pics.count} canvases)\n    biggest: ${pics.top.join(' | ')}`,
+      );
+    } else if (cmd === 'shot') {
       const file = join(outDir, `${arg || 'shot'}.png`);
       await page.screenshot({ path: file });
       console.log(`saved ${file}`);

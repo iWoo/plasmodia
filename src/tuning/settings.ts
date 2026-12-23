@@ -15,13 +15,13 @@ export const FRACTIONS = list(
   'laneFrom laneSoftness',
 );
 /** Exceptions to FRACTIONS that can go above 1. */
-export const ABOVE_ONE = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength');
+export const ABOVE_ONE = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength sun.glow.radius');
 /** Take decimals even when they're whole numbers now (otherwise a whole number is taken to be a count, in whole steps). */
 export const DECIMALS = list(
   'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.* aberration bloomRadius',
   'maskSize overviewTilePx selectTilePx minTilePx pulseSeconds rippleFps basinDepth buildCostGrowth upgradeCostGrowth outputGrowth researchCostGrowth',
   'perMountain nextToWater perStepUp damagePerSecond downhillCost creepSeconds pull paintSeconds clearSeconds blackSeconds pulseSeconds decayPerSecond',
-  'wispScale wispSharpness laneScale hotScale cloudScale swirl wisps',
+  'wispScale wispSharpness laneScale hotScale cloudScale swirl wisps tileScale secondScale',
 );
 /** Can go below 0. */
 export const SIGNED = list('offsetX offsetY perStepUp');

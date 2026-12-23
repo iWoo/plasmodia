@@ -1303,24 +1303,18 @@ cameraIcon('icons/camera-orbit.png', true);
 // clear except for scattered white octagons, each fading out toward a random side. The game
 // tiles it over the screen twice, at two sizes and turned, so the repeat doesn't show (see
 // lensFrost in config.ts), and only ever shows a narrow band of it, briefly, when the sun is
-// at the planet's edge. Each layer has about half as many crystals for its area as the old
-// full-screen picture had, so together they're about as thick as before.
+// at the planet's edge. Two crystals in each square of a 4 x 4 grid (spread evenly: clumps
+// would make the repeat easy to spot), plus a couple of pairs that overlap. Where crystals
+// overlap, the one on top adds to the one below (brighter where both are).
 {
   const W = 256;
   const H = 256;
   const frost = new Img(W, H);
   const rand = rng(1234);
-  // Spread evenly: one crystal somewhere in each square of a 4 x 4 grid (clumps would make the repeat easy to spot).
-  const crystals = 16;
-  for (let n = 0; n < crystals; n++) {
-    const cx = ((n % 4) + rand()) * (W / 4);
-    const cy = (Math.floor(n / 4) + rand()) * (H / 4);
-    // Mostly small; a few bigger.
-    const size = 1.5 + rand() ** 3 * 9;
-    const dir = rand() * Math.PI * 2;
+  /** One crystal: middle (cx, cy), inner radius `size`, fading away from direction `dir`. */
+  const crystal = (cx, cy, size, dir, strength) => {
     const dx = Math.cos(dir);
     const dy = Math.sin(dir);
-    const strength = 0.35 + rand() * 0.65;
     const reach = Math.ceil(size);
     for (let y = -reach; y <= reach; y++)
       for (let x = -reach; x <= reach; x++) {
@@ -1330,13 +1324,31 @@ cameraIcon('icons/camera-orbit.png', true);
         if (Math.abs(px) > size || Math.abs(py) > size || Math.abs(px) + Math.abs(py) > size * Math.SQRT2) continue;
         // Faded toward one side: solid on the other.
         const t = ((px * dx + py * dy) / size + 1) / 2;
-        const a = Math.round(255 * strength * Math.max(0, 1 - t) ** 1.5);
+        const a = strength * Math.max(0, 1 - t) ** 1.5;
+        if (a <= 0) continue;
         // (Wrapped round the edges, so the tile repeats with no seam.)
         const X = (((Math.floor(cx) + x) % W) + W) % W;
         const Y = (((Math.floor(cy) + y) % H) + H) % H;
-        if (a <= frost.data[(Y * W + X) * 4 + 3]) continue;
-        frost.set(X, Y, [255, 255, 255, a]);
+        const below = frost.data[(Y * W + X) * 4 + 3] / 255;
+        frost.set(X, Y, [255, 255, 255, Math.round(255 * (a + below * (1 - a)))]);
       }
+  };
+  for (let n = 0; n < 32; n++) {
+    const cell = n % 16;
+    const cx = ((cell % 4) + rand()) * (W / 4);
+    const cy = (Math.floor(cell / 4) + rand()) * (H / 4);
+    // Mostly small; a few bigger.
+    crystal(cx, cy, 1.5 + rand() ** 3 * 9, rand() * Math.PI * 2, 0.35 + rand() * 0.65);
+  }
+  // Pairs that overlap: a medium crystal, and another partly over it (a little off to one side).
+  for (let n = 0; n < 2; n++) {
+    const cx = rand() * W;
+    const cy = rand() * H;
+    const size = 4 + rand() * 3;
+    const away = rand() * Math.PI * 2;
+    crystal(cx, cy, size, rand() * Math.PI * 2, 0.6 + rand() * 0.3);
+    const size2 = 3 + rand() * 3;
+    crystal(cx + Math.cos(away) * size * 1.1, cy + Math.sin(away) * size * 1.1, size2, rand() * Math.PI * 2, 0.6 + rand() * 0.3);
   }
   save('fx/lensfrost.png', frost);
 }

@@ -3,6 +3,12 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Compact build bar:** build buttons now show just their number key, picture and costs (stacked). Point at one (or tap it) for its name, costs and upkeep. Buildings you can't afford yet have a dark gray button.
+- **Tips stay visible:** tips about the ground under the pointer (slime, the cold, ground bonuses) now stack neatly just above the build bar instead of hiding behind it or each other.
+- **Interface look settings:** Look settings has a new Interface tab to tune the build bar and tooltips (sizes, gaps, text sizes, colours) live.
+
 ## v104 (2026-12-23)
 
 - **The whole planet:** the map now reaches all the way to the poles (400 tiles from top to bottom, was 128), drawn in the same detail as everywhere else. Frost and ice caps grow toward the poles, and the polar slime is real slime now, with patches that grow. Your current game ends as a run and a new planet starts.

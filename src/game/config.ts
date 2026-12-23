@@ -1100,6 +1100,36 @@ export const CONFIG = {
    */
   bootConsole: { endEarly: 1.5, shown: 12, fold: 0.5, welcome: 3 },
 
+  /**
+   * How the on-screen interface looks (Options → Look settings → Interface tunes these live).
+   * Sizes are pixels at 100% interface size (they grow and shrink with it).
+   */
+  ui: {
+    /** The build bar along the bottom: each button is its number key, picture and costs (stacked); its name, costs and upkeep show in a tooltip. */
+    buildBar: {
+      /** Size of each building's picture. */
+      iconSize: 32,
+      /** Space inside each button, and between buttons. */
+      padding: 4,
+      gap: 6,
+      /** The number key's size, the costs' text size, and space between cost lines. */
+      keyFont: 11,
+      costFont: 12,
+      costGap: 0,
+      /** A button whose building the colony can't afford yet: its background and text colour. */
+      unaffordableBg: '#16181c',
+      unaffordableText: '#6e7680',
+    },
+    /** Tooltips (build buttons, and the tips above the build bar: slime, the cold, the ground). */
+    tips: {
+      font: 13,
+      /** Space between the build bar's top and the tips above it. */
+      aboveBar: 8,
+      background: '#10141c',
+      opacity: 0.94,
+    },
+  },
+
   /** F switches time to this many times faster (and back), for testing. Works in published builds too, so testers can use it. */
   devFastForward: 20,
 

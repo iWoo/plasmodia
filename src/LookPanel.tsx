@@ -1,5 +1,5 @@
 // The Look window (Options → Look settings): sliders and colour pickers for how things look
-// (the nebula, the CRT screen, the sun and lens effects), in tabs. Changes show in the game
+// (the nebula, the CRT screen, the sun and lens effects, the interface), in tabs. Changes show in the game
 // straight away, but only until the page is reloaded: each tab's "Copy changes" puts them on
 // the clipboard as a message to paste into the chat with Claude, who then puts them into
 // src/game/config.ts. (The same message as the tuning page's "Copy for Claude".)
@@ -9,6 +9,7 @@ import { CONFIG } from './game/config'
 import type { Game } from './game/Game'
 import configSource from './game/config.ts?raw'
 import { readDocs } from './tuning/docs'
+import { applyUiLook } from './uiLook'
 import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap } from './tuning/settings'
 
 interface Setting {
@@ -48,6 +49,11 @@ const TABS: Tab[] = [
     title: 'Sun & lens',
     note: 'Seen on the globe: the sun, its glow and flares, and the lens flare and frost when the sun is near the planet\'s edge.',
     groups: groupsUnder('sun'),
+  },
+  {
+    title: 'Interface',
+    note: 'The build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
+    groups: groupsUnder('ui'),
   },
 ]
 
@@ -115,7 +121,8 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
 
   const change = (path: string, value: number | string) => {
     setAt(path, value)
-    game?.lookChanged(path)
+    if (path.startsWith('ui.')) applyUiLook()
+    else game?.lookChanged(path)
     setVersion((v) => v + 1)
   }
   const resetTab = () => {

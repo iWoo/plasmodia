@@ -11,11 +11,36 @@ import { FpsMeter } from './FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
 import { RunLog } from './RunLog'
 import { BootConsole } from './BootConsole'
+import { applyUiLook } from './uiLook'
+import { createPortal } from 'react-dom'
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
   const [hud, setHud] = useState<Hud | null>(null)
+  // The interface's look (CONFIG.ui, tuned live in Look settings → Interface).
+  useEffect(applyUiLook, [])
+  // How far the build bar's top is from the bottom of the screen (its height changes: a scroll
+  // bar, the interface size), so the tips above it never sit behind it.
+  const barObserver = useRef<ResizeObserver | null>(null)
+  const buildBarRef = useCallback((el: HTMLDivElement | null) => {
+    barObserver.current?.disconnect()
+    const set = () => {
+      const top = el ? el.getBoundingClientRect().top : window.innerHeight
+      document.documentElement.style.setProperty('--build-clear', `${Math.max(0, window.innerHeight - top)}px`)
+    }
+    set()
+    if (!el) return
+    barObserver.current = new ResizeObserver(set)
+    barObserver.current.observe(el)
+  }, [])
+  // The build button whose tooltip shows: pointed at with a mouse, or (on touch) the one just tapped while it's chosen.
+  const [buildTip, setBuildTip] = useState<{ type: string; x: number; y: number; touch: boolean } | null>(null)
+  const tipAt = (type: string, el: HTMLElement, touch: boolean) => {
+    const r = el.getBoundingClientRect()
+    setBuildTip({ type, x: r.left + r.width / 2, y: r.top, touch })
+  }
+
   // The boot console: opens once, when the planet first loads in on the globe; closes on leaving the globe.
   const [bootOpen, setBootOpen] = useState(false)
   const bootSeen = useRef(false)
@@ -198,9 +223,6 @@ export default function App() {
         </div>
       )}
 
-      {hud?.hoverSlime && (
-        <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>
-      )}
 
       {/* While placing something the colony can't afford yet: what's missing, beside the pointed tile. */}
       {hud?.placeShort && (
@@ -220,15 +242,18 @@ export default function App() {
         </div>
       )}
 
-      {/* While placing: why it can't go here, when that needs explaining (the cold). */}
-      {hud?.placeWarning && <div className="panel tip problem">{hud.placeWarning}</div>}
-
-      {/* While placing a mine or water generator: how the ground under the mouse changes what it would make. */}
-      {!hud?.placeWarning && hud?.placeTerrain && !hud.hoverSlime && (
-        <div className="panel tip">
-          {hud.placeTerrain.name} here: {hud.placeTerrain.notes.length ? hud.placeTerrain.notes.join('; ') : 'no bonus from the ground'}
-        </div>
-      )}
+      {/* Tips about the pointed tile, stacked just above the build bar (however tall it is). */}
+      <div className="tips">
+        {hud?.hoverSlime && <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>}
+        {/* While placing: why it can't go here, when that needs explaining (the cold). */}
+        {hud?.placeWarning && <div className="panel tip problem">{hud.placeWarning}</div>}
+        {/* While placing a mine or water generator: how the ground under the mouse changes what it would make. */}
+        {!hud?.placeWarning && hud?.placeTerrain && !hud.hoverSlime && (
+          <div className="panel tip">
+            {hud.placeTerrain.name} here: {hud.placeTerrain.notes.length ? hud.placeTerrain.notes.join('; ') : 'no bonus from the ground'}
+          </div>
+        )}
+      </div>
 
       {/* Top left: the FPS meter (if switched on) and the selected building */}
       <div className="top-left">
@@ -303,7 +328,7 @@ export default function App() {
 
       {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}
       {hud?.globeCamera ? (
-        <div className="panel build cameras">
+        <div className="panel build cameras" ref={buildBarRef}>
           <button
             className={`camera-button${hud.globeCamera.mode === 'colony' ? ' active' : ''}`}
             title="Hover over the colony: the sun and stars wheel round"
@@ -322,30 +347,53 @@ export default function App() {
           </button>
         </div>
       ) : (
-        <div className="panel build">
+        <div className="panel build" ref={buildBarRef}>
           <div className="build-tabs">
             <button className={hud?.buildTab === 'make' ? 'active' : ''} onClick={() => game.current?.setBuildTab('make')}>Generators</button>
             <button className={hud?.buildTab === 'store' ? 'active' : ''} onClick={() => game.current?.setBuildTab('store')}>Storage</button>
             <span className="dim">hold <span className="key">Shift</span> to switch</span>
           </div>
+          {/* Compact buttons: number key, picture, costs stacked; the rest in a tooltip. */}
           {hud?.build.map((b) => (
             <button
               key={b.type}
-              className={`build-button${b.active ? ' active' : ''}`}
+              className={`build-button${b.active ? ' active' : ''}${!b.affordable && !b.limitReached ? ' poor' : ''}`}
               disabled={b.limitReached}
-              title={[b.hint, b.upkeep && `Upkeep while working: ${b.upkeep}`].filter(Boolean).join('. ') || undefined}
+              aria-label={b.name}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && tipAt(b.type, e.currentTarget, false)}
+              onPointerLeave={(e) => e.pointerType === 'mouse' && setBuildTip(null)}
+              onPointerDown={(e) => e.pointerType !== 'mouse' && tipAt(b.type, e.currentTarget, true)}
               onClick={() => game.current?.choose(b.type)}
             >
+              <span className="build-key">{b.key}</span>
               <img className="build-icon" src={b.icon} alt="" />
-              <div>
-                <div className="title"><span className="key">{b.key}. </span>{b.name}</div>
-                {b.limitReached ? <span className="price">Only one allowed</span> : <Price price={b.price} />}
-                {b.upkeep && <div className="upkeep">uses {b.upkeep}</div>}
-              </div>
+              <span className="build-costs">
+                {b.limitReached ? <span className="dim">Only one</span> : <Price price={b.price} />}
+              </span>
             </button>
           ))}
         </div>
       )}
+
+      {/* The build button's tooltip: its name, price and upkeep (and any hint). Drawn on the page, so the bar doesn't clip it. */}
+      {(() => {
+        const b = buildTip && !hud?.globeCamera ? hud?.build.find((x) => x.type === buildTip.type) : null
+        // (On touch it shows while that building is chosen.)
+        if (!b || !buildTip || (buildTip.touch && !b.active)) return null
+        return createPortal(
+          <div className="build-tip" style={{ left: buildTip.x, top: buildTip.y }}>
+            <div className="title">
+              <span className="key">{b.key}. </span>
+              {b.name}
+            </div>
+            {b.limitReached ? <div className="dim">Only one allowed</div> : <Price price={b.price} />}
+            {b.upkeep && <div className="upkeep">Uses {b.upkeep} while working</div>}
+            {b.hint && <div className="dim">{b.hint}</div>}
+            {!b.affordable && !b.limitReached && <div className="problem">Not enough resources yet</div>}
+          </div>,
+          document.body,
+        )
+      })()}
     </>
   )
 }

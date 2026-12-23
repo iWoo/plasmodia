@@ -3,6 +3,7 @@ import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
 import { clock, fmt, whole } from './format'
 import { LabWindow } from './LabWindow'
+import { LookPanel } from './LookPanel'
 import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './FpsMeter'
@@ -58,6 +59,7 @@ export default function App() {
   }, [crt])
   // Sharpness (Options, on very sharp screens): full unless the player chose lighter.
   const [sharp, setSharp] = useState(() => loadSetting('sharp') !== '0')
+  const [lookOpen, setLookOpen] = useState(false)
   const sharpNow = useRef(sharp)
   useEffect(() => {
     sharpNow.current = sharp
@@ -152,6 +154,7 @@ export default function App() {
           setCrt={setCrt}
           sharp={sharp}
           setSharp={setSharp}
+          openLook={() => setLookOpen(true)}
           soundOn={hud.soundOn}
         />
       )}
@@ -257,6 +260,7 @@ export default function App() {
       {hud?.runLog.open && <RunLog log={hud.runLog} game={game.current} />}
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
+      {lookOpen && <LookPanel game={game.current} onClose={() => setLookOpen(false)} />}
 
       {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}
       {hud?.globeCamera ? (

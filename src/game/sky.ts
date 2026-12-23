@@ -85,7 +85,39 @@ const usedNebula = freeWhenIdle(() => {
 export function prepareSky() {
   if (fieldsAsked) return;
   fieldsAsked = true;
-  void nebulaJob().then((f) => (fields = f));
+  askNebula();
+}
+
+/** The shape settings the nebula now showing (or being made) was made from, and whether another is wanted after it. */
+let shapeKey = '';
+let making = false;
+let fieldsVersion = 0;
+function askNebula() {
+  const shape = CONFIG.sky.nebula.shape;
+  shapeKey = JSON.stringify(shape);
+  making = true;
+  void nebulaJob(shape).then((f) => {
+    fields = f;
+    fieldsVersion++;
+    making = false;
+    // The settings changed again while it was being made: make it once more.
+    if (JSON.stringify(CONFIG.sky.nebula.shape) !== shapeKey) askNebula();
+  });
+}
+
+/**
+ * The nebula's shape settings were changed (the Look window): makes it again in the background
+ * (the old one shows until the new one is ready). Returns whether it's being made now.
+ */
+export function remakeNebula(): boolean {
+  if (JSON.stringify(CONFIG.sky.nebula.shape) === shapeKey && !making) return false;
+  if (!making) askNebula();
+  return true;
+}
+
+/** Whether a new nebula is being made in the background. */
+export function nebulaBusy() {
+  return making;
 }
 
 /** Draws the whole sky over the frame. `alpha`: how solid (while fading in). */
@@ -287,7 +319,7 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
   const texelsPerPixel = (step / (2 * Math.PI)) * NEB_W;
   const shift = Math.round((yaw / (2 * Math.PI)) * NEB_W / texelsPerPixel) * texelsPerPixel;
   const palette = nebulaPalette();
-  const drawnKey = `${shift.toFixed(2)}|${palette.key}`;
+  const drawnKey = `${shift.toFixed(2)}|${palette.key}|${fieldsVersion}`;
   if (v.drawnKey !== drawnKey) {
     v.drawnKey = drawnKey;
     paintNebula(v.img, v.u, v.v, shift, palette.colours);

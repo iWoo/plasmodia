@@ -36,6 +36,7 @@ export function OptionsPanel({
   setCrt,
   sharp,
   setSharp,
+  openLook,
   soundOn,
 }: {
   save: Hud['save']
@@ -50,6 +51,7 @@ export function OptionsPanel({
   setCrt: (on: boolean) => void
   sharp: boolean
   setSharp: (full: boolean) => void
+  openLook: () => void
   soundOn: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -114,6 +116,11 @@ export function OptionsPanel({
           <div className="dim small">
             Lower uses less battery. The screen's own refresh rate is the most it can show (often 60).
           </div>
+          <div className="title options-head">Look settings</div>
+          <div className="save-line">
+            <button onClick={openLook}>Nebula, CRT, sun & lens…</button>
+          </div>
+          <div className="dim small">Try out how things look, live, and copy the changes to send to Claude.</div>
           {/* Only on very sharp screens (most phones), where drawing every pixel costs a lot. */}
           {window.devicePixelRatio > CONFIG.lighterSharpness && (
             <>

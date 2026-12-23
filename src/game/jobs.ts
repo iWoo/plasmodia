@@ -5,7 +5,7 @@
 
 import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
-import { makeNebula } from './nebula';
+import { makeNebula, type NebulaShape } from './nebula';
 import { makeTerrain, type PlanetTerrain } from './terrain';
 import { artSizes, cachedArtSizes, mapStrip, wholeMapPictures, type Pixels, type TerrainArt } from './terrainPixels';
 
@@ -14,7 +14,7 @@ export type Job =
   | { kind: 'wholeMap'; art: TerrainArt; terrain: Uint8Array; poles: Uint8Array; height: Uint8Array; coldSeed: number }
   | { kind: 'mapStrip'; artId: number; art: TerrainArt; terrain: Uint8Array; height: Uint8Array; coldSeed: number; row0: number; rows: number }
   | { kind: 'flowField'; cost: Uint8Array; targets: number[] }
-  | { kind: 'nebula' };
+  | { kind: 'nebula'; shape: NebulaShape };
 
 export type JobResult =
   | { kind: 'terrain'; terrain: PlanetTerrain }
@@ -54,7 +54,7 @@ function getWorker(): Worker | null {
 function runHere(job: Job): JobResult {
   if (job.kind === 'terrain') return { kind: 'terrain', terrain: makeTerrain() };
   if (job.kind === 'wholeMap') return { kind: 'wholeMap', ...wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed) };
-  if (job.kind === 'nebula') return { kind: 'nebula', fields: makeNebula() };
+  if (job.kind === 'nebula') return { kind: 'nebula', fields: makeNebula(job.shape) };
   if (job.kind === 'mapStrip') return { kind: 'mapStrip', px: mapStrip(cachedArtSizes(job.artId, job.art), job.terrain, job.height, job.coldSeed, job.row0, job.rows) };
   return { kind: 'flowField', dist: computeFlowField(job.cost, job.targets) };
 }
@@ -102,8 +102,8 @@ export async function flowField(cost: Uint8Array, targets: number[]): Promise<Fl
   return (r as Extract<JobResult, { kind: 'flowField' }>).dist;
 }
 
-/** The nebula's shapes (see nebula.ts). */
-export async function nebulaJob(): Promise<Uint8Array> {
-  const r = await run({ kind: 'nebula' });
+/** The nebula's shapes (see nebula.ts), from its shape settings. */
+export async function nebulaJob(shape: NebulaShape): Promise<Uint8Array> {
+  const r = await run({ kind: 'nebula', shape: { ...shape } });
   return (r as Extract<JobResult, { kind: 'nebula' }>).fields;
 }

@@ -36,6 +36,9 @@ export class Input {
     this.target = target;
     this.listen(window, 'keydown', (e) => {
       const ev = e as KeyboardEvent;
+      // Typing in a box or moving a slider (on-screen settings) isn't for the game.
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       this.keys.add(ev.code);
       // Count presses so fast repeats aren't lost (capped so unused keys can't pile up).
       this.presses.set(ev.code, Math.min((this.presses.get(ev.code) ?? 0) + 1, 20));

@@ -375,6 +375,19 @@ export const CONFIG = {
       gasRange: [0.42, 0.68] as [number, number],
       /** How hot it must be (0 to 1) to glow orange, then gold. */
       hotFrom: [0.64, 0.71] as [number, number],
+      /**
+       * The shapes (made in the background: a change shows a few seconds later).
+       * - cloudScale: how many clouds round the sky (higher = more, smaller clouds).
+       * - swirl: how much the shapes flow and curl (0 = plain blobs).
+       * - laneScale: the dust lanes' size, against the clouds (higher = more, narrower lanes).
+       * - laneFrom: how thick dust must be to show (higher = fewer, thinner lanes); laneSoftness:
+       *   how gradually a lane's edge thins out.
+       * - wispScale: the fine wisps' size (higher = finer); wisps: how strong they are (0 = none);
+       *   wispSharpness: how thin each wisp is (higher = thinner).
+       * - hotScale: the size of the hot patches (higher = more, smaller patches).
+       * - seed: a different whole number gives a different nebula with the same settings.
+       */
+      shape: { cloudScale: 1.4, swirl: 1.1, laneScale: 1.8, laneFrom: 0.5, laneSoftness: 0.12, wispScale: 5, wisps: 0.6, wispSharpness: 4, hotScale: 2.5, seed: 0 },
     },
     /** Faint galaxies on the furthest ball. */
     galaxies: 14,

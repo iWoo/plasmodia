@@ -38,7 +38,7 @@ function run(job: Job): [JobResult, Transferable[]] {
     return [{ kind: 'mapStrip', px }, [px.data.buffer]];
   }
   if (job.kind === 'nebula') {
-    const fields = makeNebula();
+    const fields = makeNebula(job.shape);
     return [{ kind: 'nebula', fields }, [fields.buffer]];
   }
   const dist = computeFlowField(job.cost, job.targets);

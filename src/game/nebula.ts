@@ -13,10 +13,26 @@
 export const NEB_W = 1024;
 export const NEB_H = 512;
 
+/** The shape settings (CONFIG.sky.nebula.shape: they're sent along, as the worker has its own copy of the settings). */
+export interface NebulaShape {
+  cloudScale: number;
+  swirl: number;
+  laneScale: number;
+  laneFrom: number;
+  laneSoftness: number;
+  wispScale: number;
+  wisps: number;
+  wispSharpness: number;
+  hotScale: number;
+  seed: number;
+}
+
 /** gas, dust, hot for each spot (row by row), 0 to 255. */
-export function makeNebula(): Uint8Array {
+export function makeNebula(sh: NebulaShape): Uint8Array {
   const out = new Uint8Array(NEB_W * NEB_H * 3);
-  const scale = 1.4;
+  const scale = sh.cloudScale;
+  // A different seed looks at a different part of the endless noise.
+  const s = sh.seed * 37.17;
   for (let row = 0; row < NEB_H; row++) {
     const lat = (0.5 - (row + 0.5) / NEB_H) * Math.PI;
     for (let col = 0; col < NEB_W; col++) {
@@ -25,15 +41,20 @@ export function makeNebula(): Uint8Array {
       const py = Math.sin(lat) * scale;
       const pz = Math.cos(lat) * Math.cos(lon) * scale;
       // Pushed about by noise, for flowing shapes.
-      const qx = px + 1.1 * (fbm3(px + 5.2, py + 1.3, pz + 7.7, 3) - 0.5);
-      const qy = py + 1.1 * (fbm3(px + 9.1, py + 4.6, pz + 2.4, 3) - 0.5);
-      const qz = pz + 1.1 * (fbm3(px + 3.3, py + 8.8, pz + 6.1, 3) - 0.5);
-      const gas = fbm3(qx, qy, qz, 5);
+      const qx = px + sh.swirl * (fbm3(px + 5.2 + s, py + 1.3, pz + 7.7, 3) - 0.5);
+      const qy = py + sh.swirl * (fbm3(px + 9.1 + s, py + 4.6, pz + 2.4, 3) - 0.5);
+      const qz = pz + sh.swirl * (fbm3(px + 3.3 + s, py + 8.8, pz + 6.1, 3) - 0.5);
+      const gas = fbm3(qx + s, qy, qz, 5);
       // Broad lanes of dust, plus thin wisps (ridges of finer noise) at their edges.
-      const lane = fbm3(qx * 1.8 + 20, qy * 1.8 + 3, qz * 1.8 + 9, 5);
-      const wisp = 1 - Math.abs(2 * fbm3(qx * 5 + 40, qy * 5 + 11, qz * 5 + 27, 4) - 1);
-      const dust = smooth(0.5, 0.62, lane) + 0.6 * wisp ** 4 * smooth(0.4, 0.52, lane);
-      const hot = fbm3(qx * 2.5 + 60, qy * 2.5 + 31, qz * 2.5 + 17, 3);
+      const ls = sh.laneScale;
+      const lane = fbm3(qx * ls + 20 + s, qy * ls + 3, qz * ls + 9, 5);
+      const ws = sh.wispScale;
+      const wisp = 1 - Math.abs(2 * fbm3(qx * ws + 40 + s, qy * ws + 11, qz * ws + 27, 4) - 1);
+      const lf = sh.laneFrom;
+      const soft = Math.max(0.005, sh.laneSoftness);
+      const dust = smooth(lf, lf + soft, lane) + sh.wisps * wisp ** sh.wispSharpness * smooth(lf - 0.1, lf - 0.1 + soft, lane);
+      const hs = sh.hotScale;
+      const hot = fbm3(qx * hs + 60 + s, qy * hs + 31, qz * hs + 17, 3);
       const o = (row * NEB_W + col) * 3;
       out[o] = Math.round(gas * 255);
       out[o + 1] = Math.round(Math.min(1, dust) * 255);

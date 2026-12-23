@@ -27,7 +27,7 @@ import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushB
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
-import { prepareSky } from './sky';
+import { prepareSky, remakeNebula } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from './idle';
@@ -932,6 +932,16 @@ export class Game {
   /** Whether this browser can show the CRT effect (it needs WebGL 2). */
   get crtSupported() {
     return !!this.renderer.crt?.filter.supported;
+  }
+
+  /**
+   * A look setting was changed live (the Look window, src/LookPanel.tsx): passes it on where
+   * the game keeps its own copy (the CRT's settings, the nebula's shapes) and draws again.
+   */
+  lookChanged(path: string) {
+    if (path.startsWith('crt.') && this.renderer.crt) this.renderer.crt.params = { ...CONFIG.crt, enabled: this.renderer.crt.params.enabled };
+    if (path.startsWith('sky.nebula.shape.')) remakeNebula();
+    this.drawAgain = true;
   }
 
   /** Options → Sharpness: full (the screen's own) or lighter (CONFIG.lighterSharpness), for older phones. */

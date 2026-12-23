@@ -20,7 +20,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  droneRange, salvageRate, slotLock, isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
+  droneRange, labProgress, salvageRate, slotLock, isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord } from './runlog';
@@ -1285,6 +1285,8 @@ export class Game {
       slimeSpillSignature(w),
       steamSignature(w),
       droneSignature(w),
+      // (The lab's progress bars: one step per pixel they fill.)
+      Math.floor(labProgress(w) * 21),
       wireSignature(),
       tick,
       moving,

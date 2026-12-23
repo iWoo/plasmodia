@@ -39,8 +39,9 @@ export function sunlightShows(r: PixelRenderer) {
  */
 export function sunlightSignature(r: PixelRenderer, w: World, onScreen: Placed[], assets: Assets): string {
   if (!sunlightShows(r)) return '';
-  const glinting = onScreen.some((p) => glintStrength(w, p.b) > 0);
-  return `${steppedNoon(w.dayPhase)}|${glinting ? Math.floor(w.time * assets.get('terrain.sparkle').fps) : ''}`;
+  // (While something glints: its fade, in 20 steps.)
+  const glint = Math.max(0, ...onScreen.map((p) => glintStrength(w, p.b)));
+  return `${steppedNoon(w.dayPhase)}|${glint > 0 ? Math.round(glint * 20) : ''}|${assets.get('terrain.sparkle').frames.length}`;
 }
 
 // ---------- Shadows ----------
@@ -291,7 +292,8 @@ export function sunOnBuildings(r: PixelRenderer, assets: Assets, w: World, onScr
         ctx.drawImage(pic, Math.round(at.x), Math.round(at.y), f.w * ws, f.h * ws);
       });
     }
-    // Glints: the water's sparkle, on metal and glass.
+    // Glints on metal and glass: steady (the buildings don't move, unlike water), fading in and
+    // out round noon. The sparkle picture at its brightest moment.
     ctx.globalCompositeOperation = 'lighter';
     for (const p of onScreen) {
       const def = defOf(p.b.type);
@@ -301,9 +303,8 @@ export function sunOnBuildings(r: PixelRenderer, assets: Assets, w: World, onScr
       const sprite = assets.get(def.sprite);
       const left = p.b.tx * ts + p.off + (def.tilesWide * ts) / 2 - sprite.anchorX;
       const top = p.b.ty * ts + (def.tilesHigh * ts) / 2 - sprite.anchorY;
-      points.forEach(([gx, gy], k) => {
-        // Each glint in its own time.
-        const frame = sparkle.frames[Math.floor(w.time * sparkle.fps + k * 3 + p.b.tx) % sparkle.frames.length];
+      const frame = sparkle.frames[Math.min(sparkle.frames.length - 1, cfg.glintFrame)];
+      points.forEach(([gx, gy]) => {
         const at = r.toFrame(left + gx, top + gy);
         const size = Math.max(1, ws);
         ctx.globalAlpha = env;
@@ -315,12 +316,13 @@ export function sunOnBuildings(r: PixelRenderer, assets: Assets, w: World, onScr
   });
 }
 
-/** How strongly a building glints now: 1 at its noon, fading to 0 glintSeconds before and after. */
+/** How strongly a building glints now: 1 at its noon, fading smoothly to 0 glintSeconds before and after. */
 function glintStrength(w: World, b: Building): number {
   const def = defOf(b.type);
   if (!def.light?.glints || b.status !== 'ok') return 0;
   const seconds = (deltaX(noonX(w.dayPhase), b.tx + def.tilesWide / 2) / MAP_W) * CONFIG.day.length;
-  return Math.max(0, 1 - Math.abs(seconds) / CONFIG.sunlight.glintSeconds);
+  const k = Math.max(0, 1 - Math.abs(seconds) / CONFIG.sunlight.glintSeconds);
+  return k * k * (3 - 2 * k);
 }
 
 /**

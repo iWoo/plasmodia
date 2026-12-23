@@ -11,7 +11,7 @@ import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
-import { canPlace, defOf, deployRadius, droneRange, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, defOf, deployRadius, droneRange, labProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeSpills, drawSlimeStandIn, paintSlime, slimeFront } from './slimeRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawDrones } from './droneRender';
@@ -165,6 +165,17 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     // (Switched off for want of upkeep: dimmed, with a red mark in its top-right corner.)
     r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time, b.unpaid ? 0.55 : 1);
     if (b.unpaid) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
+    // The lab's research progress, filling the bars in its picture one after another.
+    if (def.progressBars && w.research && b.type === 'lab' && working(b)) {
+      const sprite = assets.get(def.sprite);
+      const left = x + bw / 2 - sprite.anchorX;
+      const top = y + bh / 2 - sprite.anchorY;
+      const done = labProgress(w) * def.progressBars.length;
+      def.progressBars.forEach(([bx, by, pw, ph], i) => {
+        const fill = Math.round(Math.min(1, Math.max(0, done - i)) * pw);
+        if (fill > 0) r.fillRect(left + bx, top + by, fill, ph, def.progressColor ?? '#5aff6a');
+      });
+    }
     // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
     for (let i = 0; i < b.tier - 1; i++) r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
   }

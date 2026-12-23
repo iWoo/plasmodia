@@ -1516,6 +1516,12 @@ export function tryResearchTech(w: World, kind: TechKind) {
   return true;
 }
 
+/** How far the lab's current research has got (0 to 1; 0 when there's none). */
+export function labProgress(w: World) {
+  const r = w.research;
+  return r ? Math.min(1, Math.max(0, 1 - r.left / Math.max(0.01, researchTime(r.kind)))) : 0;
+}
+
 /** Research only moves on while the lab works. */
 function updateResearch(w: World, dt: number) {
   const r = w.research;

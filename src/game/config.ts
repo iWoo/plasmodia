@@ -76,6 +76,13 @@ export interface BuildingDef {
   salvageRange?: number;
   /** A storage building: how much more of each resource the colony can hold, at tier 1 (each tier holds outputGrowth times more). */
   stores?: Amounts;
+  /**
+   * Bars in its picture that fill up with research progress, one after another ([x, y, width,
+   * height] in art pixels from the picture's top-left; the Research Lab's three vents), and
+   * their colour.
+   */
+  progressBars?: [number, number, number, number][];
+  progressColor?: string;
   /** Each tier above 1 adds this much storage (a Salvager's upgrades). */
   storesPerTier?: Amounts;
   /** Each tier above 1 adds this share of its hit points (0.25 = 25% more each). */
@@ -293,8 +300,10 @@ export const CONFIG = {
     highlight: 0.35,
     /** Highlight size, as a share of its dome's radius. */
     highlightSize: 0.5,
-    /** Glints show this many seconds before and after noon (where the building is). */
+    /** Glints show this many seconds before and after noon (where the building is), fading in and out; steady, not twinkling. */
     glintSeconds: 4,
+    /** Which picture of the sparkle animation (terrain.sparkle) a glint shows, held still (0 = the first). */
+    glintFrame: 6,
     /** Shadows, highlights and glints only show at this many screen pixels per tile or more. */
     minTilePx: 8,
   },
@@ -1200,6 +1209,8 @@ export const CONFIG = {
       maxTier: 1,
       hitPoints: 150,
       light: { height: 10, highlights: [[16, 20, 6]], glints: [[22, 9]] },
+      progressBars: [[6, 7, 7, 1], [6, 10, 7, 1], [6, 13, 7, 1]],
+      progressColor: '#5aff6a',
       buildTime: 30,
       maxCount: 1,
     },

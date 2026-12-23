@@ -61,6 +61,11 @@ const TABS: Tab[] = [
     groups: groupsUnder('ice'),
   },
   {
+    title: 'Thermal',
+    note: 'Thermal View: click the temperature readout (under the resources) to see it. Each anchor pins a colour (1 = the coldest in the list) to a temperature; the colours in between spread out evenly. It repaints within a second.',
+    groups: groupsUnder('thermal'),
+  },
+  {
     title: 'Interface',
     note: 'The build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
     groups: groupsUnder('ui'),

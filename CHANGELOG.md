@@ -3,6 +3,13 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Thermal View:** click the temperature readout to colour every tile by its temperature, from white (extreme cold) through blues, navy at freezing, greens where it's comfortable, then yellows, oranges and reds as it gets dangerously hot. It updates every second, zoomed in or on the globe.
+- **Zoom list you can use:** click a zoom level to go there, or press and drag up and down the list to sweep through them. It now waits until the start-up console has closed before appearing.
+- **Compact resources on the globe:** click the resources on the globe to show just their icons and amounts (orange when full), with no box. Click again for the full view.
+- The temperature readout's label is now "Planet avg temp".
+
 ## v112 (2026-12-23)
 
 - **Ice and snow that come and go:** snow now caps the poles and the highest mountain peaks, and glaciers flow down from it into the valleys. Melting ice can leave meltwater pools in hollows. Instead of fixed patches, the ice grows and melts with the planet's temperature, creeping slowly at its edges, and only quickly near a Heater or Cooler or after a big change in temperature. Nothing can be built on ice or pools, and the slime can't cross them. Your saved game keeps going: its old snow and icy ground become the new ice.

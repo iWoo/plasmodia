@@ -11,6 +11,7 @@ import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
+import { thermalPicture } from './thermal';
 import { canPlace, defOf, deployRadius, droneRange, labProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeSpills, drawSlimeStandIn, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { icePicture, paintIce } from './iceRender';
@@ -203,6 +204,10 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 
   // Night on the dark side, with the colony's lights (too small to see when zoomed far out).
   drawNight(r, w, drawn.objects);
+
+  // Thermal View: each tile tinted by its temperature (thermal.ts), over the night so it can be read.
+  const thermal = thermalPicture();
+  if (thermal) for (const off of copies) r.drawSprite(thermal, off, 0, 0, 0, CONFIG.thermal.opacity, false, ts);
 
   for (const { b, off } of onScreen) {
     const def = defOf(b.type);

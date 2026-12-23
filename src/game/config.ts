@@ -1202,6 +1202,36 @@ export const CONFIG = {
    * How the on-screen interface looks (Options → Look settings → Interface tunes these live).
    * Sizes are pixels at 100% interface size (they grow and shrink with it).
    */
+  /**
+   * Thermal View (click the temperature readout): every tile on screen tinted by its temperature,
+   * updated every ui.temperature.seconds. On the map and the globe.
+   * - opacity: how strongly the tint covers the ground (0 to 1).
+   * - colours: coldest first, hottest last. Also a picture, public/assets/ui/thermal-scale.png
+   *   (one pixel each, cold on the left): edit it, then run `node tools/thermal-colours.mjs` to
+   *   read it back in here (`--image` makes the picture from these instead).
+   * - anchors: which colour (1 = the first) shows at which temperature (degrees, freezing at 0);
+   *   in between, the colours spread out evenly, and past the ends they stay the end colours.
+   *   The middle ones are pinned to people and water (freezing, mild, warm, hot = too hot for
+   *   people); stretch coldest and hottest for planets with extremes (Venus: 460, Neptune: -200).
+   */
+  thermal: {
+    opacity: 0.6,
+    anchors: {
+      coldest: { degrees: -60, colour: 1 },
+      freezing: { degrees: 0, colour: 20 },
+      mild: { degrees: 15, colour: 26 },
+      warm: { degrees: 25, colour: 27.5 },
+      hot: { degrees: 40, colour: 34 },
+      hottest: { degrees: 65, colour: 38 },
+    },
+    colours: [
+      '#e5f0ff', '#ddeafa', '#d3e2f6', '#cbdcf4', '#bfd4ed', '#b9cdeb', '#aec6e6', '#a7bfe2',
+      '#9db8df', '#93b1d7', '#8aa5ce', '#7f9bc4', '#7590b9', '#607ba6', '#56719c', '#4d6591',
+      '#415c87', '#395180', '#2e4775', '#25426f', '#245077', '#265b80', '#26678a', '#287594',
+      '#438090', '#638d88', '#869a83', '#aba97c', '#c3ac76', '#c19d60', '#c38a52', '#bf704d',
+      '#af4d4c', '#9f294c', '#87203e', '#6e1631', '#570c25', '#3e0216',
+    ],
+  },
   ui: {
     /**
      * The temperature readout (under the resources): the planet's average, and the average

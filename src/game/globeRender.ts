@@ -33,6 +33,7 @@ import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
 import { FAR_SLIME, coolColour } from './terrainPixels';
 import { iceColour } from './iceRender';
+import { thermalPacked, thermalStamp } from './thermal';
 import { drawSky, type SkyTurn } from './sky';
 import { drawSun, drawSunlight } from './skySun';
 import { drawLens } from './lens';
@@ -48,7 +49,7 @@ const BAND_TOP = POLE_ROWS;
 const SLIME = FAR_SLIME;
 
 /** The texture (one 32-bit colour per pixel) and what it was made from. */
-let tex: { data: Uint32Array; cold: Float32Array; seed: number; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number } | null = null;
+let tex: { data: Uint32Array; cold: Float32Array; seed: number; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number; thermal: number } | null = null;
 /** For each globe pixel, worked out in advance: which pixel of the picture, and how the light falls there. */
 let disc: {
   size: number;
@@ -150,7 +151,7 @@ function latLon(x: number, y: number, t: number) {
 /** What the globe view on screen depends on (for skipping frames that wouldn't change): it's redrawn about 12 times a second for the twinkling stars. */
 export function globeSignature(w: World, camX: number, tilt: number) {
   // (About 30 times a second, for the sun's flares and the turning.)
-  return `${Math.floor(performance.now() / 33)}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}`;
+  return `${Math.floor(performance.now() / 33)}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}|${thermalStamp()}`;
 }
 
 export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number, sky: SkyAngles) {
@@ -585,9 +586,13 @@ function standIn(w: World, view: number) {
 
 /** Brings the globe's picture up to date: the planet's surface, the cold toward the poles, and the slime on the map. */
 function updateTexture(assets: Assets, w: World) {
-  if (!tex || tex.seed !== w.coldSeed) tex = { data: new Uint32Array(TW * TH), cold: coldLayer(w.coldSeed), seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0 };
+  if (!tex || tex.seed !== w.coldSeed) tex = { data: new Uint32Array(TW * TH), cold: coldLayer(w.coldSeed), seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0, thermal: 0 };
   const planet = planetPixels(assets, w);
-  if (tex.version === w.version && tex.terrain === (planet ? w.terrain : null) && tex.slime === w.slime) return;
+  const thermal = thermalStamp();
+  if (tex.version === w.version && tex.terrain === (planet ? w.terrain : null) && tex.slime === w.slime && tex.thermal === thermal) return;
+  tex.thermal = thermal;
+  // Thermal View: each tile's colour mixed over its surface (thermal.ts).
+  const mix = thermal ? CONFIG.thermal.opacity : 0;
   const t = tex.data;
   // A new planet surface: the polar rows (they never change after this).
   if (planet && tex.terrain !== w.terrain) {
@@ -620,6 +625,12 @@ function updateTexture(assets: Assets, w: World) {
       const ice = iceColour(w, i);
       if (ice) [r, g, b] = ice;
       if (w.slime[i]) [r, g, b] = SLIME;
+      const heat = mix ? thermalPacked(i) : null;
+      if (heat !== null) {
+        r += ((heat & 255) - r) * mix;
+        g += (((heat >> 8) & 255) - g) * mix;
+        b += (((heat >> 16) & 255) - b) * mix;
+      }
       t[ti] = (255 << 24) | (b << 16) | (g << 8) | r;
     }
 }

@@ -34,6 +34,7 @@ import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, 
 import { nightSignature } from './nightRender';
 import { freeIdle } from './idle';
 import { averageTemperature, temperatureAround } from './ice';
+import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
 
 type Loaded = ReturnType<typeof loadLatest>;
 
@@ -107,7 +108,7 @@ export interface Hud {
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
   /** Temperatures (degrees, freezing at 0): the planet's average, and around the pointer (null: not over the planet). */
-  temperature: { planet: number; here: number | null };
+  temperature: { planet: number; here: number | null; thermal: boolean };
   /** The zoom steps, closest last ('Orbit' = the globe, then pixels per tile), and which one the view is at. */
   zoom: { labels: string[]; current: number };
   resources: {
@@ -808,6 +809,8 @@ export class Game {
   /** Zooms one step in (1) or out (-1), keeping the spot at `around` (CSS pixels; by default the mouse) in place. */
   private zoom(direction: number, around = { x: this.input.mouseX, y: this.input.mouseY }) {
     if (this.animating) return;
+    // (The wheel takes over from the zoom list.)
+    this.zoomWant = null;
     const steps = CONFIG.camera.zoomSteps;
     const next = clamp(this.zoomIndex + direction, 0, steps.length - 1);
     if (next === this.zoomIndex) return;
@@ -821,6 +824,39 @@ export class Game {
     const after = this.mouseWorld(around.x, around.y);
     this.camX += before.x - after.x;
     this.camY += before.y - after.y;
+  }
+
+  /**
+   * The zoom list on the left: go to this zoom step, smoothly, around the middle of the view.
+   * Can be called again and again while scrubbing up and down the list: each new step takes
+   * over from wherever the zoom has got to. To or from the globe, its animation plays first.
+   */
+  zoomTo(index: number) {
+    this.zoomWant = clamp(Math.round(index), 0, CONFIG.camera.zoomSteps.length - 1);
+  }
+  /** The step the zoom list asked for, until the view gets there (null: none). */
+  private zoomWant: number | null = null;
+  /** How close the zoom is during a fly (the renderer's zoom), so a new step can take over from it. */
+  private flyZoom = 0;
+
+  /** Heads for the step the zoom list asked for (each frame, from animate). */
+  private followZoomList() {
+    const want = this.zoomWant;
+    if (want === null || this.morph || this.orbitFly) return;
+    if (want === this.zoomIndex) {
+      if (!this.fly) this.zoomWant = null;
+      return;
+    }
+    if (want === 0) {
+      // (Only once it has stopped flying: the globe curls up from where it is.)
+      if (!this.fly) this.toGlobe();
+      return;
+    }
+    if (this.zoomIndex === 0) return this.fromGlobe(this.camX, yAtLatitude(this.globeTilt));
+    // A new fly from the zoom now, around the middle of the view.
+    const from = this.fly ? this.flyZoom : this.renderer.exactStep(CONFIG.camera.zoomSteps[this.zoomIndex]);
+    this.fly = { t: 0, from, to: want, x: this.camX, y: this.camY, offX: 0, offY: 0 };
+    this.zoomIndex = want;
   }
 
   // ---------- Zoom animations ----------
@@ -891,11 +927,13 @@ export class Game {
       this.camX = f.x + f.offX * k;
       this.camY = f.y + f.offY * k;
       this.keepCameraOnMap();
+      this.flyZoom = zoom;
       if (f.t >= 1) {
         this.fly = null;
         this.renderer.setZoom(cam.zoomSteps[f.to], true);
       } else this.renderer.setZoom(zoom, true, true);
     }
+    this.followZoomList();
   }
 
   /** What drawMorph shows now (null when no morph is playing). */
@@ -1002,6 +1040,8 @@ export class Game {
     if (path.startsWith('sky.nebula.shape.')) remakeNebula();
     if (path.startsWith('ice.look.')) iceLookChanged(this.world);
     if (path.startsWith('slime.twigs.')) slimeLookChanged(this.world);
+    // (Thermal View's colours: its picture made again at once.)
+    if (path.startsWith('thermal.')) this.temperature = null;
     this.drawAgain = true;
   }
 
@@ -1215,8 +1255,18 @@ export class Game {
     if (this.temperature && now - this.temperatureAt < c.seconds * 1000) return this.temperature;
     this.temperatureAt = now;
     const tile = this.pointerTile();
-    this.temperature = { planet: averageTemperature(), here: tile ? temperatureAround(tile.tx, tile.ty, c.around) : null };
+    this.temperature = { planet: averageTemperature(), here: tile ? temperatureAround(tile.tx, tile.ty, c.around) : null, thermal: thermalOn() };
+    // Thermal View's picture, made again at the same time.
+    refreshThermal();
     return this.temperature;
+  }
+
+  /** Clicking the temperature readout: Thermal View on or off (thermal.ts). */
+  toggleThermal() {
+    setThermal(!thermalOn());
+    // (Worked out again straight away, with the picture.)
+    this.temperature = null;
+    this.drawAgain = true;
   }
   private temperature: Hud['temperature'] | null = null;
   private temperatureAt = 0;
@@ -1327,6 +1377,7 @@ export class Game {
       // (The lab's progress bars: one step per pixel they fill.)
       Math.floor(labProgress(w) * 21),
       wireSignature(),
+      thermalStamp(),
       tick,
       moving,
     ].join('|');

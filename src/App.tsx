@@ -11,6 +11,7 @@ import { FpsMeter } from './FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
 import { RunLog } from './RunLog'
 import { BootConsole } from './BootConsole'
+import { ZoomList } from './ZoomList'
 import { applyUiLook } from './uiLook'
 import { createPortal } from 'react-dom'
 
@@ -54,6 +55,9 @@ export default function App() {
 
   // The boot console: opens once, when the planet first loads in on the globe; closes on leaving the globe.
   const [bootOpen, setBootOpen] = useState(false)
+  // On the globe, the resources can be shown compact (just icons and amounts): click them to switch.
+  const [resCompact, setResCompact] = useState(() => loadSetting('resCompact') !== '0')
+  useEffect(() => saveSetting('resCompact', resCompact ? '1' : '0'), [resCompact])
   const bootSeen = useRef(false)
   const closeBoot = useCallback(() => setBootOpen(false), [])
   const bootReport = useCallback(() => game.current?.bootReport() ?? null, [])
@@ -146,13 +150,8 @@ export default function App() {
     <>
       <canvas ref={canvas} />
 
-      {hud && !hud.boot && (
-        <ol className="zoom-list" aria-label="Zoom level">
-          {hud.zoom.labels.map((label, i) => (
-            <li key={label} className={i === hud.zoom.current ? 'current' : undefined}>{label}</li>
-          ))}
-        </ol>
-      )}
+      {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
+      {hud && !hud.boot && !bootOpen && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}
@@ -189,11 +188,15 @@ export default function App() {
 
       {/* Top right: the resources (names, amounts and rates in lined-up columns), with the Options panel under them, the same width. */}
       <div className="top-right">
-      <div className="panel resources">
+      <div
+        className={`panel resources${hud?.globeCamera ? ' on-globe' : ''}${hud?.globeCamera && resCompact ? ' compact' : ''}`}
+        title={hud?.globeCamera ? (resCompact ? 'Click to show capacity and income' : 'Click to show just the amounts') : undefined}
+        onClick={() => hud?.globeCamera && setResCompact((c) => !c)}
+      >
         {hud?.resources.map((r) => (
           // The row fills from left to right in the resource's colour as its income cycle goes by.
           <div key={r.id} className={`res res-${r.id}`} style={{ '--p': `${r.progress}%` } as React.CSSProperties}>
-            <span className="res-name"><img className="res-icon" src={r.icon} alt="" />{r.name}</span>
+            <span className="res-name"><img className="res-icon" src={r.icon} alt={r.name} /><span className="res-label">{r.name}</span></span>
             <span className={`res-amount${r.amount >= r.cap ? ' full' : ''}`} title={r.amount >= r.cap ? 'Full: build storage to hold more' : `Holds up to ${whole(r.cap)}`}>
               {whole(r.amount)}<span className="cap">/{whole(r.cap)}</span>
             </span>
@@ -204,8 +207,12 @@ export default function App() {
         ))}
       </div>
       {hud && (
-        <div className="panel temperature" title="Freezing is 0°. Ice grows where it's below freezing and melts where it's above.">
-          <div><span className="dim">Planet average</span><span>{degrees(hud.temperature.planet)}</span></div>
+        <div
+          className={`panel temperature${hud.temperature.thermal ? ' on' : ''}`}
+          title={`Click to ${hud.temperature.thermal ? 'hide' : 'show'} Thermal View: every tile coloured by its temperature (updated every second).\nFreezing is 0°: ice grows below it and melts above it.`}
+          onClick={() => game.current?.toggleThermal()}
+        >
+          <div><span className="dim">Planet avg temp</span><span>{degrees(hud.temperature.planet)}</span></div>
           {hud.temperature.here !== null && <div><span className="dim">Here</span><span>{degrees(hud.temperature.here)}</span></div>}
         </div>
       )}

@@ -521,10 +521,31 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .zoom-list {
   position: fixed; left: 8px; top: 50%; transform: translateY(-50%);
   margin: 0; padding: 0; list-style: none;
+  /* Click a level to zoom there, or press and drag up and down to scrub (ZoomList.tsx). */
+  cursor: pointer; user-select: none; touch-action: none;
+  animation: zoom-list-in 0.4s ease-out;
   font-size: 0.75rem; line-height: 1.5; color: #4ad0e0;
-  pointer-events: none; text-shadow: 0 1px 2px #000;
+  text-shadow: 0 1px 2px #000;
 }
+.zoom-list li { padding: 0 0.25rem; }
+.zoom-list li:hover { text-decoration: underline; }
+@keyframes zoom-list-in { from { opacity: 0; } }
 .zoom-list .current { color: #fff; font-weight: bold; }
 
 /* Temperature readout under the resources: label on the left, degrees on the right. */
 .temperature > div { display: flex; justify-content: space-between; gap: 0.75rem; }
+/* Clicking it switches Thermal View on and off; framed in its colours while on. */
+.temperature { cursor: pointer; user-select: none; }
+.temperature.on { border-color: #c38a52; }
+
+/* On the globe the resources can be clicked to switch to compact: just each icon and amount
+   (orange when full), with no frame or background. */
+.resources.on-globe { cursor: pointer; user-select: none; }
+.resources.compact {
+  grid-template-columns: auto auto;
+  align-self: flex-end;
+  background: none; border-color: transparent;
+  text-shadow: 0 1px 2px #000;
+}
+.resources.compact .res { background: none; }
+.resources.compact .res-label, .resources.compact .cap, .resources.compact .rate { display: none; }

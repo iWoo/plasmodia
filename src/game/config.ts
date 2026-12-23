@@ -65,6 +65,8 @@ export interface BuildingDef {
    * When the colony can't pay, the newest buildings switch off (see CONFIG.upkeep).
    */
   upkeep?: Amounts;
+  /** New buildings may go this many tiles from this one (instead of deploy.radius; research adds to both). */
+  deployRange?: number;
   /** Can only be built on a steaming geothermal vent. */
   onVent?: boolean;
   /**
@@ -505,8 +507,9 @@ export const CONFIG = {
 
   /**
    * Where new buildings may go: within `radius` tiles of a working building (1 = right next
-   * to one, corners too). Research will raise it (TechDef.deployBonus). The Command Center is
-   * set down on its own.
+   * to one, corners too; a building's own deployRange instead, if it has one: the Command
+   * Center's is 3). Research will raise it (TechDef.deployBonus). The Command Center is set
+   * down on its own.
    */
   deploy: {
     radius: 1,
@@ -830,6 +833,7 @@ export const CONFIG = {
     command: {
       name: 'Command Center',
       sprite: 'building.command',
+      deployRange: 3,
       tilesWide: 1,
       tilesHigh: 1,
       produces: { energy: 25, metal: 25, water: 25, food: 25 },

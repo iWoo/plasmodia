@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Build next to your colony:** new buildings must go right next to a working building (corners count), so your colony grows outward from the Command Center. While placing, the tiles around the pointer glow faintly green where you can build and red where you can't. Research will let you build further out later.
+- **Build next to your colony:** new buildings must go right next to a finished, working building (corners count), or up to 3 tiles from the Command Center, so your colony grows outward from it. While placing, the tiles around the pointer glow faintly green where you can build and red where you can't. Research will let you build further out later.
 - **Power wires:** a wire along the ground now links your buildings together, curving gently from one to the next. When a building is lost, its wire fades away.
 - **Whole numbers:** all resource amounts are now whole numbers, scaled up 20 times (a Mine costs 200 energy instead of 10). What buildings make and use is shown per 5-second income cycle, like the resource bar. The game plays the same, and your save is scaled up to match.
 - **Repairs:** buildings mend slowly while they're working and no slime is touching them.

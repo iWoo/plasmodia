@@ -570,9 +570,9 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   return type === CONFIG.startBuilding || inDeployRange(w, type, tx, ty);
 }
 
-/** How many tiles from a working building new ones may go (deploy.radius, plus research). */
-export function deployRadius(w: World): number {
-  let r = CONFIG.deploy.radius;
+/** How many tiles from this building new ones may go (its deployRange, or deploy.radius; plus research). */
+export function deployRadius(w: World, b: Building): number {
+  let r = defOf(b.type).deployRange ?? CONFIG.deploy.radius;
   for (const t of w.techs) r += techDef(t).deployBonus ?? 0;
   return r;
 }
@@ -592,11 +592,10 @@ export function tilesApart(ax: number, ay: number, aw: number, ah: number, bx: n
 /** Whether a building of this kind at (tx, ty) would be within deploy range of a working building. */
 export function inDeployRange(w: World, type: BuildingType, tx: number, ty: number): boolean {
   const def = defOf(type);
-  const range = deployRadius(w);
   return w.buildings.some((b) => {
     if (!working(b)) return false;
     const bd = defOf(b.type);
-    return tilesApart(tx, ty, def.tilesWide, def.tilesHigh, b.tx, b.ty, bd.tilesWide, bd.tilesHigh) <= range;
+    return tilesApart(tx, ty, def.tilesWide, def.tilesHigh, b.tx, b.ty, bd.tilesWide, bd.tilesHigh) <= deployRadius(w, b);
   });
 }
 

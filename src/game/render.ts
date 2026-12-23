@@ -259,7 +259,7 @@ function drawPlacingHint(r: PixelRenderer, w: World, type: BuildingType, hover: 
   const near = w.buildings.some((b) => {
     if (!working(b)) return false;
     const def = defOf(b.type);
-    return tilesApart(hover.tx, hover.ty, 1, 1, b.tx, b.ty, def.tilesWide, def.tilesHigh) <= reach + deployRadius(w);
+    return tilesApart(hover.tx, hover.ty, 1, 1, b.tx, b.ty, def.tilesWide, def.tilesHigh) <= reach + deployRadius(w, b);
   });
   if (!near) return;
   for (let dy = -reach; dy <= reach; dy++)

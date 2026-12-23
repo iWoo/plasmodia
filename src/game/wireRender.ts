@@ -1,5 +1,5 @@
 // Wires along the ground joining the colony's buildings into one network: each building is
-// joined to its nearest neighbour within deploy range, the shortest way that joins them all
+// joined to its nearest neighbour within deploy range (the larger of the two buildings' ranges), the shortest way that joins them all
 // (a "minimum spanning tree"), in gentle S curves from centre to centre.
 //
 // Wires that stay put are painted into the map pictures under the buildings (terrainRender.ts
@@ -45,7 +45,7 @@ function hash(a: number, b: number) {
 function connect(w: World): Wire[] {
   const bs = w.buildings;
   const n = bs.length;
-  const range = deployRadius(w);
+  const range = bs.map((b) => deployRadius(w, b));
   const joined = new Uint8Array(n);
   const best = new Float64Array(n).fill(Infinity);
   const from = new Int32Array(n).fill(-1);
@@ -55,7 +55,7 @@ function connect(w: World): Wire[] {
     const b = bs[j];
     const da = defOf(a.type);
     const db = defOf(b.type);
-    return tilesApart(a.tx, a.ty, da.tilesWide, da.tilesHigh, b.tx, b.ty, db.tilesWide, db.tilesHigh) <= range;
+    return tilesApart(a.tx, a.ty, da.tilesWide, da.tilesHigh, b.tx, b.ty, db.tilesWide, db.tilesHigh) <= Math.max(range[i], range[j]);
   };
   const length = (i: number, j: number) => {
     const a = middle(bs[i]);
@@ -105,7 +105,7 @@ function touchWire(w: World, wire: Wire) {
  * start fading out. Call once a frame, before the map is drawn.
  */
 export function updateWires(w: World) {
-  const signature = `${deployRadius(w)}|${w.buildings.map((b) => `${b.tx},${b.ty}`).join(';')}`;
+  const signature = w.buildings.map((b) => `${b.tx},${b.ty},${deployRadius(w, b)}`).join(';');
   if (net?.signature === signature) return;
   const wires = connect(w);
   const before = new Map((net?.wires ?? []).map((x) => [x.key, x]));

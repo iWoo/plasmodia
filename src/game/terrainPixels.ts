@@ -190,26 +190,23 @@ export function cachedArtSizes(id: number, art: TerrainArt): ArtSizes {
 export const FAR_SLIME = [154, 184, 50];
 
 /**
- * One spot of the polar regions: its surface colour (r, g, b), frosted, with slime tendrils
- * and ice on top (amounts 0-1, from coldAt). `n`: a fixed random number for the spot, 0-1 (the ice's unevenness).
+ * One spot toward the poles: its surface colour (r, g, b), frosted, with slime tendrils on top
+ * (amounts 0-1, from coldAt).
  */
-export function coolColour(r: number, g: number, b: number, frost: number, slime: number, ice: number, n: number): [number, number, number] {
+export function coolColour(r: number, g: number, b: number, frost: number, slime: number): [number, number, number] {
   r += (122 - r) * frost;
   g += (130 - g) * frost;
   b += (146 - b) * frost;
   r += (FAR_SLIME[0] * 0.75 - r) * slime;
   g += (FAR_SLIME[1] * 0.75 - g) * slime;
   b += (FAR_SLIME[2] * 0.75 - b) * slime;
-  const shade = 0.88 + n / 8;
-  r += (190 * shade - r) * ice;
-  g += (208 * shade - g) * ice;
-  b += (228 * shade - b) * ice;
   return [r, g, b];
 }
 
 /**
  * The cold on a picture of tiles from (tx0, row0) (planet rows), `p` pixels per tile: frost
- * paling the ground and ice caps toward the poles, blended smoothly between tile middles.
+ * paling the ground toward the poles, blended smoothly between tile middles. (Ice and snow are
+ * drawn over the pictures: iceRender.ts.)
  * (The slime tendrils of the cold are real slime on the map, drawn with the rest.)
  * Pictures that are nowhere near the cold are left as they are.
  */
@@ -219,7 +216,7 @@ export function coldPass(px: Pixels, tx0: number, row0: number, p: number, seed:
   // The cold at every tile (one extra all round, for blending).
   const cw = cols + 2;
   const ch = rows + 2;
-  const cold = new Float32Array(cw * ch * 2);
+  const cold = new Float32Array(cw * ch);
   let any = false;
   for (let y = 0; y < ch; y++) {
     const row = Math.min(GLOBE_H - 1, Math.max(0, row0 + y - 1));
@@ -228,14 +225,12 @@ export function coldPass(px: Pixels, tx0: number, row0: number, p: number, seed:
       // (Cheap check first: most of the planet is nowhere near the cold.)
       if (toPoleAt(col, row, seed) < -0.15) continue;
       const c = coldAt(col, row, seed);
-      const i = (y * cw + x) * 2;
-      cold[i] = c.frost;
-      cold[i + 1] = c.ice;
-      any ||= c.frost > 0 || c.ice > 0;
+      cold[y * cw + x] = c.frost;
+      any ||= c.frost > 0;
     }
   }
   if (!any) return px;
-  const at = (x: number, y: number, k: number) => cold[((y + 1) * cw + x + 1) * 2 + k];
+  const at = (x: number, y: number) => cold[(y + 1) * cw + x + 1];
   const d = px.data;
   for (let y = 0; y < px.h; y++) {
     const v = (y + 0.5) / p - 0.5;
@@ -245,14 +240,10 @@ export function coldPass(px: Pixels, tx0: number, row0: number, p: number, seed:
       const u = (x + 0.5) / p - 0.5;
       const tx = Math.floor(u);
       const fx = u - tx;
-      const mix = (k: number) =>
-        (at(tx, ty, k) * (1 - fx) + at(tx + 1, ty, k) * fx) * (1 - fy) + (at(tx, ty + 1, k) * (1 - fx) + at(tx + 1, ty + 1, k) * fx) * fy;
-      const frost = mix(0);
-      const ice = mix(1);
-      if (frost <= 0 && ice <= 0) continue;
+      const frost = (at(tx, ty) * (1 - fx) + at(tx + 1, ty) * fx) * (1 - fy) + (at(tx, ty + 1) * (1 - fx) + at(tx + 1, ty + 1) * fx) * fy;
+      if (frost <= 0) continue;
       const o = (y * px.w + x) * 4;
-      const tile = tx0 + Math.floor(x / p);
-      const c = coolColour(d[o], d[o + 1], d[o + 2], frost, 0, ice, (hash(wrapX(tile), row0 + Math.floor(y / p)) >>> 28) / 16);
+      const c = coolColour(d[o], d[o + 1], d[o + 2], frost, 0);
       d[o] = c[0];
       d[o + 1] = c[1];
       d[o + 2] = c[2];

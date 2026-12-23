@@ -5,7 +5,6 @@
 // its height, and rivers run downhill: into a lake (a river), or into a hollow where they dry
 // up (a dry riverbed ending in a dry lake).
 
-import { toPoleAt, icyPatch } from './cold';
 import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, distance, wrapX } from './grid';
 
@@ -16,9 +15,9 @@ export const TERRAIN = {
   riverbed: 2,
   mountain: 3,
   lake: 4,
-  /** Frozen ground, where the polar cold reaches (can be built on). */
+  /** Frozen ground (no longer made: older saves' is turned into ground; ice is ice.ts now). */
   ice: 5,
-  /** Snow on the highest mountain tops (a mountain: can't be built on or crossed). */
+  /** Snow on the highest mountain tops (no longer made: older saves' is turned into mountain; snow is ice.ts now). */
   snow: 6,
   /** Running water, from the high ground down into a lake (can't be built on or crossed). */
   river: 7,
@@ -101,32 +100,18 @@ export function makeTerrain(): PlanetTerrain {
   const shore = stepsFrom(height, (h) => h >= LEVEL.land);
   for (let i = 0; i < all; i++) if (height[i] < LEVEL.land) height[i] = LEVEL.land - Math.min(LEVEL.steps, shore[i]);
 
-  // What each tile is, from its height. Snow on the top step (a step lower where it's cold).
+  // What each tile is, from its height. (Snow and ice aren't kinds of ground any more: they come
+  // and go on top of it, ice.ts.)
   const coldSeed = Math.floor(Math.random() * 1000);
   const kinds = new Uint8Array(all);
   for (let i = 0; i < all; i++) {
     const h = height[i];
-    const x = i % MAP_W;
-    const y = (i - x) / MAP_W;
-    const snowAt = LEVEL.top - (toPoleAt(x, y, coldSeed) > cfg.coldSnowAt ? 1 : 0);
-    kinds[i] = h < LEVEL.land ? TERRAIN.lake : h < LEVEL.mountain ? TERRAIN.ground : h >= snowAt ? TERRAIN.snow : TERRAIN.mountain;
+    kinds[i] = h < LEVEL.land ? TERRAIN.lake : h < LEVEL.mountain ? TERRAIN.ground : TERRAIN.mountain;
   }
 
   // Rivers and dry riverbeds, on the map (they run downhill).
   const map = mapRows(kinds);
   for (let n = 0; n < cfg.rivers; n++) traceRiver(map, mapRows(height), mapElev);
-
-  // Icy ground where the polar cold reaches (a few patches inside the map, near its top and bottom).
-  for (let y = 0; y < GLOBE_H; y++)
-    for (let x = 0; x < MAP_W; x++) {
-      const i = y * MAP_W + x;
-      if (kinds[i] !== TERRAIN.ground) continue;
-      const toPole = toPoleAt(x, y, coldSeed);
-      if (toPole < -0.1) continue;
-      const my = y - POLE_ROWS;
-      if (my >= 0 && my < MAP_H && distance(x, my, START_TILE.tx, START_TILE.ty) < cfg.clearRadius * 2) continue;
-      if (icyPatch(x, y, coldSeed, toPole) > 0.5) kinds[i] = TERRAIN.ice;
-    }
 
   const poles = new Uint8Array(MAP_W * POLE_ROWS * 2);
   poles.set(kinds.subarray(0, off), 0);

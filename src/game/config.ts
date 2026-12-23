@@ -91,12 +91,19 @@ export interface BuildingDef {
   costGrowth?: number;
   /** Has to be researched in the lab before it can be built (a key of CONFIG.techs). */
   tech?: TechKind;
+  /**
+   * Warms (degrees above 0) or cools (below 0) the land around it while it works, fading to
+   * nothing at `radius` tiles: ice melts back from warmed land, and grows onto cooled land
+   * (CONFIG.ice). Each tier above the first adds `perTier` of that (0.25 = 25%).
+   */
+  climate?: { degrees: number; radius: number; perTier: number };
 }
 
 /** One-off research in the lab that unlocks something (CONFIG.techs). */
 export type TechKind =
   | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
-  | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2';
+  | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2'
+  | 'climate';
 
 export interface TechDef {
   name: string;
@@ -171,8 +178,6 @@ export const CONFIG = {
     riverWander: 0.02,
     /** Smallest and largest dry lake at the end of a dried-up river, in tiles. */
     dryLakeSize: [4, 14] as [number, number],
-    /** How close to the poles (see cold.ts: 0 = where the cold starts) snow comes down one height step lower. */
-    coldSnowAt: 0.2,
     /** Rows round the equator that are warm; the cold starts beyond them (with a wobbly edge) and grows toward the poles. */
     warmRows: 128,
     /** Roughly how many tiles across a mountain range or lake is. */
@@ -732,6 +737,60 @@ export const CONFIG = {
   },
 
   /**
+   * Ice and snow (ice.ts, drawn by iceRender.ts): on the cold poles and the highest peaks, with
+   * glaciers flowing down into the valleys. Every tile has a coldness, in degrees: colder toward
+   * the poles and higher up. Ice forms where that's more than `freezeAt` above the planet's
+   * temperature (plus any Heater or Cooler nearby). When it warms, ice melts back from its
+   * edges, a tile at a time, sometimes leaving meltwater pools in hollows; when it cools, ice
+   * grows back the same way. Nothing can be built on ice or pools, and slime can't cross them.
+   * - temperature: the planet's at the start (later, terraforming raises it). shift: added to
+   *   it, to try out a warmer (more) or colder (less) planet live in Look settings → Ice.
+   * - poleCold: degrees colder at the poles than at the equator; polePower: how that rises
+   *   toward the poles (higher = only near the poles; so a hot planet keeps its polar caps).
+   * - peakCold: degrees colder on the highest mountain tops than at the shore.
+   * - roughness: random unevenness in coldness (degrees either way), so edges aren't smooth bands.
+   * - freezeAt: ice forms where the coldness is above temperature + freezeAt.
+   * - glacier: ice flows downhill from where it forms. `reach`: it can flow onto ground up to
+   *   this many degrees too warm to freeze; `flat`: going along flat ground uses up this many
+   *   times as much as going downhill (so glaciers fill valleys and go down slopes).
+   * - seconds: how often ice grows and melts a step (its edges move a tile at most each time);
+   *   growChance, meltChance: of each edge tile changing each time.
+   * - pools: chance a melting tile in a hollow leaves a meltwater pool; they dry up on land
+   *   warmer than `dryAt` degrees above freezing (a few at a time: dryChance).
+   */
+  ice: {
+    temperature: 0,
+    shift: 0,
+    poleCold: 60,
+    polePower: 2.2,
+    peakCold: 38,
+    roughness: 5,
+    freezeAt: 34,
+    glacier: { reach: 10, flat: 3 },
+    seconds: 2,
+    growChance: 0.3,
+    meltChance: 0.3,
+    pools: { chance: 0.6, dryAt: 18, dryChance: 0.02 },
+    /**
+     * How it looks: snow where it forms, glacier ice where it has flowed (bluer, greyer),
+     * meltwater pools (edge, middle). shade: how much darker slopes facing away from the light
+     * are (0 = flat); mottle: how uneven its colour is; rim: how much darker its very edge is
+     * (close up); roughness: how ragged its edges are; streaks: faint lines along glaciers.
+     */
+    look: {
+      snow: '#e9eff5',
+      glacier: '#b3c6d4',
+      poolEdge: '#5fa8c4',
+      pool: '#2f7aa0',
+      shade: 0.16,
+      mottle: 0.06,
+      rim: 0.18,
+      roughness: 0.6,
+      streaks: 0.08,
+    },
+  },
+
+  /**
    * Geothermal vents: hot springs on the map. Steaming (awake) ones are food for the slime: it
    * senses their heat and grows toward them (slime.seek). Dormant ones are quiet until they
    * wake: as the noon line passes over one, it may wake (wakeChance), at most wakesPerDay a day.
@@ -843,6 +902,29 @@ export const CONFIG = {
      */
     spill: { lobes: 0.35, spread: 0.45, rim: '#eef39a', laceTurn: 12, laceStrands: 22, laceFork: 0.025 },
     /**
+     * Smaller tubes branching off the tubes, and off those again (like a tree, or lightning):
+     * worked out with the tubes, so they cost nothing to draw.
+     * - chance: of a branch starting at each tile along a tube (near the growing edge; in the
+     *   older slime only oldShare of that, past frontAge tiles grown since).
+     * - depth: how many times branches fork again (1 = no forks). length: tiles, the first
+     *   branch (shortest, longest); each fork is `shrink` as long and `thin` as thick.
+     * - angle: degrees a branch turns away from the tube it grows out of (fewest, most); it
+     *   leans `lean` of the way back toward the way the tube was going (0 = not at all).
+     * - wobble: how much it wanders as it goes. width: the first branch's thickness, as a share
+     *   of its tube's (never thinner than look.minWidth). most: the most pieces a patch gets.
+     */
+    twigs: { chance: 0.35, oldShare: 0.3, frontAge: 250, depth: 3, length: [1.2, 2.6], shrink: 0.62, thin: 0.7, angle: [25, 50], lean: 0.25, wobble: 0.25, width: 0.55, most: 20000 },
+    /**
+     * Surges of fluid along the tubes, like a heartbeat: a bulge of brighter, fatter tube runs
+     * out from each vent (close up only, 32 pixels per tile or more).
+     * - speed: tiles a second; every: tiles between one surge and the next along a tube;
+     *   length: tiles a surge is long. bulge: how much fatter at its peak (0.8 = 80%);
+     *   strength: how bright (0 to 1); color.
+     * - minWidth: only tubes at least this thick (tiles) surge, so the finest stay still.
+     * - fps: how many times a second it moves (drawing costs: lower is lighter). 0 = off.
+     */
+    surge: { speed: 3, every: 14, length: 2.5, bulge: 0.8, strength: 0.6, color: '#f6fab8', minWidth: 0.12, fps: 15 },
+    /**
      * The on-screen warning when slime grows within `range` tiles of a building (the colony's
      * sensors): shown for `seconds` after the last time it was seen.
      */
@@ -952,6 +1034,14 @@ export const CONFIG = {
       researchTime: 480,
       needs: 'storage3',
       storageBonus: 1.5,
+    },
+    climate: {
+      name: 'Climate Engineering',
+      sprite: 'building.heater',
+      effect: 'Unlocks the Heater and the Cooler, to melt ice back or grow it',
+      researchCost: { metal: 2500, energy: 2500, water: 800 },
+      researchTime: 150,
+      needs: 'geothermal',
     },
     droneRange1: {
       name: 'Drone Range I',
@@ -1261,6 +1351,39 @@ export const CONFIG = {
       onVent: true,
       tech: 'geothermal',
     },
+    // Climate: warm or cool the land around them (see BuildingDef.climate and CONFIG.ice).
+    heater: {
+      name: 'Heater',
+      sprite: 'building.heater',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      upkeep: { energy: 25 },
+      cost: { metal: 900, energy: 600 },
+      upgradeCost: { metal: 1200, energy: 900 },
+      maxTier: 5,
+      hitPoints: 120,
+      light: { height: 8, glints: [[16, 12]] },
+      buildTime: 20,
+      tech: 'climate',
+      climate: { degrees: 14, radius: 8, perTier: 0.25 },
+    },
+    cooler: {
+      name: 'Cooler',
+      sprite: 'building.cooler',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      upkeep: { energy: 25 },
+      cost: { metal: 900, energy: 600 },
+      upgradeCost: { metal: 1200, energy: 900 },
+      maxTier: 5,
+      hitPoints: 120,
+      light: { height: 8, glints: [[16, 12]] },
+      buildTime: 20,
+      tech: 'climate',
+      climate: { degrees: -14, radius: 8, perTier: 0.25 },
+    },
     // Storage: each holds more of one resource; they get pricey fast (costGrowth).
     battery: {
       name: 'Battery Bank',
@@ -1329,13 +1452,13 @@ export const CONFIG = {
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'battery' | 'depot' | 'tank' | 'silo';
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'heater' | 'cooler' | 'battery' | 'depot' | 'tank' | 'silo';
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
-export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo'];
+export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'heater', 'cooler'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
   'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
-  'storage3', 'droneSpeed2', 'droneRange3', 'polar2', 'storage4',
+  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
 ];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];

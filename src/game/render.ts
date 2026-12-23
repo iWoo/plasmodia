@@ -12,7 +12,8 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
 import { canPlace, defOf, deployRadius, droneRange, labProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
-import { drawSlimeSpills, drawSlimeStandIn, paintSlime, slimeFront } from './slimeRender';
+import { drawSlimeSpills, drawSlimeStandIn, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
+import { icePicture, paintIce } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawDrones } from './droneRender';
 import { drawWreck, drawWreckShadows } from './wreckRender';
@@ -97,15 +98,19 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   const copies = copiesInView(v.x, v.w, ts * 2);
   const tilePx = ts * r.worldScale;
   if (!drawn.objects) {
-    // Zoomed far out: one small picture of all the slime (1 pixel per tile), on each copy of the map.
+    // Zoomed far out: one picture of all the ice (2 pixels per tile), and one small picture of
+    // all the slime (1 pixel per tile), on each copy of the map.
+    const ice = icePicture(w);
+    for (const off of copies) r.drawSprite(ice, off, 0, 0, 0, 1, false, ts / 2);
     const picture = slimePicture(w);
     for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, ts);
   } else if (tilePx <= 16) {
     // At 8 and 16 pixels per tile: the simpler stand-in picture of all the slime (slimeRender.ts).
     drawSlimeStandIn(r, w, copies);
   } else {
-    // Close up: tiles the slime has just grown onto, spilling in.
+    // Close up: tiles the slime has just grown onto, spilling in; surges along its tubes.
     drawSlimeSpills(r, w, copies);
+    drawSlimeSurges(r);
   }
   drawWater(r, assets, w, copies);
   if (drawn.objects) drawFadingWires(r, copies);
@@ -268,6 +273,8 @@ function paintObjects(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0:
   // it's a separate picture instead, so these pictures don't need making again when it grows.
   // Overgrown buildings draw their own slime on top of themselves.
   // The wires between buildings go under the slime.
+  // Ice and snow first (iceRender.ts): nothing else is on the same tiles.
+  paintIce(ctx, w, tx0, ty0, p);
   paintWires(ctx, tx0, ty0, CHUNK, p);
   if (p >= ts) paintSlime(ctx, w, tx0, ty0, p);
 }

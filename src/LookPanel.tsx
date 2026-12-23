@@ -51,6 +51,16 @@ const TABS: Tab[] = [
     groups: groupsUnder('sun'),
   },
   {
+    title: 'Slime',
+    note: 'The slime\'s branching tubes and the surges of fluid along them (zoom in close to see the surges). Branch changes redraw the slime\'s tubes.',
+    groups: [...groupsUnder('slime.twigs'), ...groupsUnder('slime.surge')],
+  },
+  {
+    title: 'Ice',
+    note: 'Ice and snow on the map. "Shift" warms (more) or cools (less) the whole planet: watch the ice melt back or grow, a step every few seconds (press F for 20x time). Colours repaint at once.',
+    groups: groupsUnder('ice'),
+  },
+  {
     title: 'Interface',
     note: 'The build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
     groups: groupsUnder('ui'),

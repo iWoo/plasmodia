@@ -1002,6 +1002,39 @@ building('buildings/geothermal-generator.png', (img) => {
   disc(img, 16, 16, 2, (nx, ny) => mix(C('#5a5458'), C('#9a9498'), topLight(nx, ny)));
 });
 
+// Heater: a squat block of radiator fins, with orange-hot coils glowing between them.
+building('buildings/heater.png', (img) => {
+  rect(img, 4, 4, 24, 24, C('#4a4246'));
+  rect(img, 4, 4, 24, 1, C('#786c70'));
+  rect(img, 4, 4, 1, 24, C('#786c70'));
+  rect(img, 4, 27, 24, 1, C('#2a2428'));
+  rect(img, 27, 4, 1, 24, C('#2a2428'));
+  for (let x = 7; x <= 23; x += 4) {
+    rect(img, x, 7, 2, 18, C('#5e5458'));
+    rect(img, x, 7, 1, 18, C('#8a7e82'));
+    rect(img, x + 2, 8, 1, 16, C('#ff7a2a'));
+    for (let y = 9; y < 24; y += 3) paint(img, x + 2, y, C('#ffd08a'));
+  }
+  disc(img, 16, 16, 3, (nx, ny, d) => mix(C('#fff0b0'), C('#e0601a'), d));
+});
+
+// Cooler: a block with a big fan behind a grille, frost on its corners and a blue glow.
+building('buildings/cooler.png', (img) => {
+  rect(img, 4, 4, 24, 24, C('#46505c'));
+  rect(img, 4, 4, 24, 1, C('#76828e'));
+  rect(img, 4, 4, 1, 24, C('#76828e'));
+  rect(img, 4, 27, 24, 1, C('#262c34'));
+  rect(img, 27, 4, 1, 24, C('#262c34'));
+  disc(img, 16, 16, 9, (nx, ny, d) => {
+    const ang = Math.atan2(ny, nx);
+    const blade = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 10) % 2;
+    if (d > 0.88) return C('#2a3038');
+    return blade ? mix(C('#8ad8ff'), C('#3a7aa8'), d) : C('#24303c');
+  });
+  disc(img, 16, 16, 2.5, (nx, ny) => mix(C('#4a5460'), C('#a8b4c0'), topLight(nx, ny)));
+  for (const [x, y] of [[5, 5], [6, 5], [5, 6], [26, 5], [25, 5], [26, 6], [5, 26], [6, 26], [5, 25], [26, 26], [25, 26], [26, 25]]) paint(img, x, y, C('#e8f4ff'));
+});
+
 // ---------- Storage buildings ----------
 
 // Battery Bank: a low block of three cells with charge bars glowing yellow, and terminals.

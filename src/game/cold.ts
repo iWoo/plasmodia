@@ -1,4 +1,5 @@
-// The cold toward the poles: frost, slime tendrils (the slime likes the cold) and ice caps.
+// The cold toward the poles: frost and slime tendrils (the slime likes the cold). (The ice and
+// snow come and go with the temperature: ice.ts.)
 // Rules only, no drawing, so both the terrain maker (ice and tendrils that reach into the
 // map) and the globe (frost, tendrils and ice over the polar regions) use the same numbers,
 // and line up exactly where they meet.
@@ -18,8 +19,6 @@ export interface Cold {
   frost: number;
   /** Slime tendrils. */
   slime: number;
-  /** The ice cap. */
-  ice: number;
 }
 
 /** Degrees of latitude that are warm on each side of the equator (CONFIG.terrain.warmRows); the cold starts beyond. */
@@ -49,15 +48,7 @@ export function coldAt(col: number, row: number, seed: number): Cold {
   const more = smooth(-0.1, 0.5, toPole);
   const lines = Math.max(smooth(0.965 - more * 0.17, 0.99 - more * 0.12, vein), 0.6 * smooth(0.975 - more * 0.12, 0.995, vein2));
   const slime = lines * smooth(-0.1, 0.15, toPole);
-  // Ice at the very top and bottom, with a ragged edge.
-  const ice = smooth(0.62, 0.8, toPole + ragged);
-  return { toPole, frost, slime, ice };
-}
-
-/** Patches of icy ground: where the cold reaches, some spots freeze over (0 to 1; above 0.5 = ice). */
-export function icyPatch(col: number, row: number, seed: number, toPole: number): number {
-  const patch = fbm(col / 6 + 300 + seed, row / 6, MAP_W / 6, 3);
-  return patch + smooth(-0.05, 0.3, toPole) * 0.5 - 0.25;
+  return { toPole, frost, slime };
 }
 
 // ---------- Smooth noise (the same every time for the same numbers) ----------

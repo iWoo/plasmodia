@@ -88,6 +88,12 @@
     "building.geo": {
       "file": "buildings/geothermal-generator.png"
     },
+    "building.heater": {
+      "file": "buildings/heater.png"
+    },
+    "building.cooler": {
+      "file": "buildings/cooler.png"
+    },
     "building.battery": {
       "file": "buildings/battery-bank.png"
     },
@@ -123,6 +129,12 @@
     },
     "building.geo.ruin": {
       "file": "buildings/ruins/geothermal-generator.png"
+    },
+    "building.heater.ruin": {
+      "file": "buildings/ruins/heater.png"
+    },
+    "building.cooler.ruin": {
+      "file": "buildings/ruins/cooler.png"
     },
     "building.battery.ruin": {
       "file": "buildings/ruins/battery-bank.png"

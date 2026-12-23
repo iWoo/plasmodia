@@ -22,6 +22,8 @@ export const BUILDING_NOTES: Record<BuildingType, string[]> = {
   salvager: ['Indexing salvage manifests', 'Scanning wrecks for recoverable alloys'],
   lab: ['Downloading research lab journals', 'Verifying lab sample containment'],
   geo: ['Reading geothermal bore temperatures', 'Checking geothermal turbine vibration'],
+  heater: ['Reading heater coil temperatures', 'Checking heater radiator fins for frost'],
+  cooler: ['Testing cooler refrigerant pressure', 'Measuring cooler frost output'],
   battery: ['Balancing battery bank cell charge', 'Measuring battery bank thermal drift'],
   depot: ['Auditing metal depot inventory', 'Checking depot load-bearing frames'],
   tank: ['Inspecting water tank seals for leaks', 'Testing water tank fill sensors'],

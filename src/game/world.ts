@@ -5,6 +5,7 @@ import {
   type Resource, type TechDef, type TechKind, type WreckKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
+import { climateSources, settleIce, stepIce, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
@@ -146,6 +147,12 @@ export interface World {
    * tendrils, older saves): it connects to every slime tile next to it.
    */
   slimeFrom: Uint8Array;
+  /** 1 where a tile is covered in ice or snow (same index as tiles; ice.ts). */
+  ice: Uint8Array;
+  /** 1 where a meltwater pool is, left by melting ice (same index as tiles). */
+  pools: Uint8Array;
+  /** The planet's temperature (degrees; ice.ts). Terraforming will raise it. */
+  temperature: number;
   vents: Vent[];
   /** Seconds until the next new vent. */
   nextVentIn: number;
@@ -202,6 +209,8 @@ export interface World {
     salvaging: Map<Building, Salvage>;
     /** Metal storage is full: Salvagers wait (stripping nothing) until there's room. */
     salvageFull: boolean;
+    /** Seconds until the ice next grows or melts a step (CONFIG.ice.seconds). */
+    iceIn: number;
   };
   /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
   changed: number[];
@@ -241,6 +250,9 @@ export function createWorld(planet?: PlanetTerrain): World {
     slime: new Uint8Array(size),
     slimeSun: new Uint8Array(size),
     slimeFrom: new Uint8Array(size),
+    ice: new Uint8Array(size),
+    pools: new Uint8Array(size),
+    temperature: CONFIG.ice.temperature,
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
     chips: [],
@@ -265,10 +277,12 @@ export function createWorld(planet?: PlanetTerrain): World {
     sounds: [],
   };
   place(w, CONFIG.startBuilding, w.home.tx, w.home.ty);
-  for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
-  addColdSlime(w);
   addHeatVents(w);
   addWrecks(w);
+  // The ice and snow (round the wrecks and vents), then the slime (off the ice).
+  settleIce(w, climateOf(w));
+  for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
+  addColdSlime(w);
   return w;
 }
 
@@ -289,6 +303,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     salvageAt: new Map(),
     salvaging: new Map(),
     salvageFull: false,
+    iceIn: CONFIG.ice.seconds,
   };
 }
 
@@ -318,6 +333,7 @@ export function updateWorld(w: World, dt: number) {
     countMade(w, SLOW_STEP);
     openChipSlots(w);
     updateDecay(w, SLOW_STEP);
+    updateIce(w, SLOW_STEP);
   }
   // Salvage drones (every step, so they land and take off on time).
   updateDrones(w);
@@ -595,7 +611,7 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   for (let y = ty; y < ty + def.tilesHigh; y++)
     for (let x = tx; x < tx + def.tilesWide; x++) {
       const i = tileIndex(x, y);
-      if (i < 0 || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i) || tooCold(w, x, y)) return false;
+      if (i < 0 || w.tiles[i] || w.slime[i] || w.ice[i] || w.pools[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i) || tooCold(w, x, y)) return false;
       // Geothermal vents: only for buildings made for them, and only once awake.
       const vent = w.cache.heatAt.get(i);
       if (def.onVent ? !vent?.awake : vent) return false;
@@ -689,6 +705,26 @@ function scale(a: Amounts, k: number, whole = false): Amounts {
   return out;
 }
 
+// ---------- Ice ----------
+
+/** The Heaters and Coolers at work now (ice.ts). */
+export function climateOf(w: World): ClimateSource[] {
+  const list = [];
+  for (const b of w.buildings) {
+    const climate = defOf(b.type).climate;
+    if (climate && working(b)) list.push({ tx: b.tx, ty: b.ty, tier: b.tier, climate });
+  }
+  return climateSources(list);
+}
+
+/** Every CONFIG.ice.seconds the ice's edges grow or melt a step (ice.ts). */
+function updateIce(w: World, dt: number) {
+  w.cache.iceIn -= dt;
+  if (w.cache.iceIn > 0) return;
+  w.cache.iceIn += Math.max(0.25, CONFIG.ice.seconds);
+  for (const i of stepIce(w, climateOf(w))) touch(w, i);
+}
+
 // ---------- Slime mould ----------
 
 /** Grows the vents' patches, damages buildings next to slime, and moves overgrown buildings toward destruction. */
@@ -746,7 +782,7 @@ function addColdSlime(w: World) {
       const toPole = toPoleAt(tx, row, w.coldSeed);
       if (toPole < -0.1) continue;
       const i = ty * MAP_W + tx;
-      if (w.tiles[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) continue;
+      if (w.tiles[i] || w.ice[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) continue;
       if (distance(tx, ty, w.home.tx, w.home.ty) < CONFIG.terrain.clearRadius * 2) continue;
       if (coldAt(tx, row, w.coldSeed).slime > 0.35) {
         w.slime[i] = 1;
@@ -783,6 +819,12 @@ export function tooCold(w: World, tx: number, ty: number): boolean {
 export function placeProblem(w: World, type: BuildingType, tx: number, ty: number): string {
   const def = defOf(type);
   for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) if (tileIndex(x, y) >= 0 && tooCold(w, x, y)) return 'Polar regions require advanced research';
+  for (let y = ty; y < ty + def.tilesHigh; y++)
+    for (let x = tx; x < tx + def.tilesWide; x++) {
+      const i = tileIndex(x, y);
+      if (i >= 0 && w.ice[i]) return 'Ice: nothing can be built on it until it melts (a Heater melts it back)';
+      if (i >= 0 && w.pools[i]) return 'Meltwater pool: nothing can be built on it';
+    }
   return '';
 }
 
@@ -793,7 +835,7 @@ function addVent(w: World) {
     const tx = Math.floor(Math.random() * MAP_W);
     const ty = Math.floor(Math.random() * MAP_H);
     const i = tileIndex(tx, ty);
-    if (distance(tx, ty, w.home.tx, w.home.ty) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i) || !warm(w, tx, ty)) continue;
+    if (distance(tx, ty, w.home.tx, w.home.ty) < min || w.tiles[i] || w.slime[i] || w.ice[i] || w.pools[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i) || !warm(w, tx, ty)) continue;
     w.slime[i] = 1;
     touch(w, i);
     w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
@@ -829,7 +871,7 @@ function grow(w: World, v: Vent): number {
     const next = neighbours(from.tx, from.ty);
     const to = next[Math.floor(Math.random() * next.length)];
     const i = tileIndex(to.tx, to.ty);
-    if (w.slime[i] || w.tiles[i] || isObstacle(w.terrain[i])) continue;
+    if (w.slime[i] || w.tiles[i] || w.ice[i] || w.pools[i] || isObstacle(w.terrain[i])) continue;
     // Sunlight stops it spreading.
     if (w.cache.light[wrapX(to.tx)] > 0.5) continue;
     const cost = slimeMoveCost(w, fi, i);

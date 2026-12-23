@@ -13,7 +13,8 @@ import {
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
-import { forgetSlime, slimeSpillSignature } from './slimeRender';
+import { iceLookChanged } from './iceRender';
+import { forgetSlime, slimeLookChanged, slimeSpillSignature, slimeSurgeSignature } from './slimeRender';
 import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
 import { forgetWires, wireSignature } from './wireRender';
@@ -986,6 +987,8 @@ export class Game {
   lookChanged(path: string) {
     if (path.startsWith('crt.') && this.renderer.crt) this.renderer.crt.params = { ...CONFIG.crt, enabled: this.renderer.crt.params.enabled };
     if (path.startsWith('sky.nebula.shape.')) remakeNebula();
+    if (path.startsWith('ice.look.')) iceLookChanged(this.world);
+    if (path.startsWith('slime.twigs.')) slimeLookChanged(this.world);
     this.drawAgain = true;
   }
 
@@ -1283,6 +1286,7 @@ export class Game {
       sunlightSignature(r, w, buildingsOnScreen(r, w), this.assets),
       waterSignature(w),
       slimeSpillSignature(w),
+      slimeSurgeSignature(CONFIG.map.tileSize * r.worldScale),
       steamSignature(w),
       droneSignature(w),
       // (The lab's progress bars: one step per pixel they fill.)
@@ -1347,7 +1351,7 @@ export class Game {
           affordable: canAfford(w, cost),
           active: this.placing === type,
           limitReached: atLimit(w, type),
-          hint: defOf(type).onVent ? 'Build on a steaming geothermal vent' : defOf(type).salvageRange ? `Its drones strip metal from wrecks and ruins within ${Math.floor(droneRange(w, type))} tiles (nearer is faster)` : '',
+          hint: buildHint(w, type),
           upkeep: upkeepWords(defOf(type).upkeep ?? {}, cycle),
         };
       }),
@@ -1498,4 +1502,18 @@ function ease(t: number) {
 function upkeepWords(up: Amounts, cycle: number): string {
   const parts = RESOURCES.filter((r) => up[r]).map((r) => `${Math.max(1, Math.round(up[r]!))} ${RESOURCE_NAMES[r]}`);
   return parts.length ? `${parts.join(', ')} /${cycle}s` : '';
+}
+
+/** A line about what a building does, for its build button's tooltip ('' when its name says it all). */
+function buildHint(w: World, type: BuildingType): string {
+  const def = defOf(type);
+  if (def.onVent) return 'Build on a steaming geothermal vent';
+  if (def.salvageRange) return `Its drones strip metal from wrecks and ruins within ${Math.floor(droneRange(w, type))} tiles (nearer is faster)`;
+  if (def.climate) {
+    const c = def.climate;
+    return c.degrees > 0
+      ? `Warms the land within ${c.radius} tiles by up to ${c.degrees}°, melting ice back`
+      : `Cools the land within ${c.radius} tiles by up to ${-c.degrees}°, letting ice grow onto it`;
+  }
+  return '';
 }

@@ -32,7 +32,10 @@ const BLOCK = 16;
 const BLOCKS_X = MAP_W / BLOCK;
 const BLOCKS_Y = MAP_H / BLOCK;
 
-/** One straight piece of vein (tile units, x not wrapped), `r` its half-width (tiles), `owner` the vent (-1: the cold). */
+/**
+ * One straight piece of vein (tile units, x not wrapped), `r` its half-width (tiles), `owner`
+ * the vent (-1: the cold), `d` how far along the tubes it is from its vent (tiles; for the surges).
+ */
 interface Seg {
   x0: number;
   y0: number;
@@ -40,6 +43,7 @@ interface Seg {
   y1: number;
   r: number;
   owner: number;
+  d: number;
 }
 
 // ---------- Which vent each slime tile belongs to, and when it grew ----------
@@ -232,8 +236,14 @@ function treeVeins(w: World, n: number, o: NonNullable<typeof owners>): Seg[] {
   const rMax = look.tubeWidth / 2;
   const full = Math.cbrt(Math.max(2, look.flowFull)) - 1;
   const width = (k: number) => rMin + (rMax - rMin) * Math.min(1, (Math.cbrt(carries[k]) - 1) / full);
+  // How far along the tubes each tile's point is from the vent.
+  const dist = new Float32Array(L);
+  for (let k = 1; k < L; k++) {
+    const p = parent[k];
+    dist[k] = p < 0 ? 0 : dist[p] + Math.hypot(x[k] - x[p], y[k] - y[p]);
+  }
   const out: Seg[] = [];
-  const line = (ax: number, ay: number, bx: number, by: number, r: number) => out.push({ x0: ax, y0: ay, x1: bx, y1: by, r, owner: n });
+  const line = (ax: number, ay: number, bx: number, by: number, r: number, d: number) => out.push({ x0: ax, y0: ay, x1: bx, y1: by, r, owner: n, d });
   for (let k = 1; k < L; k++) {
     const p = parent[k];
     if (p < 0) continue;
@@ -242,16 +252,18 @@ function treeVeins(w: World, n: number, o: NonNullable<typeof owners>): Seg[] {
     const rk = width(k);
     const mx = (x[k] + x[p]) / 2;
     const my = (y[k] + y[p]) / 2;
-    if (!kids[k]) line(x[k], y[k], mx, my, rk);
+    const dm = (dist[k] + dist[p]) / 2;
+    if (!kids[k]) line(x[k], y[k], mx, my, rk, dist[k]);
     const q = parent[p];
     if (q < 0) {
-      line(mx, my, x[p], y[p], rk);
+      line(mx, my, x[p], y[p], rk, dm);
       continue;
     }
     // A curve from this tube's middle, round the parent's point, to the middle of the parent's own tube.
     const ex = (x[p] + x[q]) / 2;
     const ey = (y[p] + y[q]) / 2;
     const rp = width(p);
+    const de = (dist[p] + dist[q]) / 2;
     let px = mx;
     let py = my;
     const PIECES = 4;
@@ -262,12 +274,76 @@ function treeVeins(w: World, n: number, o: NonNullable<typeof owners>): Seg[] {
       const c = t * t;
       const cx = a * mx + b * x[p] + c * ex;
       const cy = a * my + b * y[p] + c * ey;
-      line(px, py, cx, cy, rk + (rp - rk) * (t - 0.5 / PIECES));
+      line(px, py, cx, cy, rk + (rp - rk) * (t - 0.5 / PIECES), dm + (de - dm) * (t - 0.5 / PIECES));
       px = cx;
       py = cy;
     }
   }
+  branches(w, n, o, out, L, parent, x, y, dist, width, carries);
   return out;
+}
+
+/**
+ * Smaller tubes branching off a patch's tubes, forking again and again (CONFIG.slime.twigs):
+ * each branch turns away from its tube, leans back the way the tube was heading, wanders a
+ * little and stays in its patch's slime; partway along it may fork into a shorter, thinner one.
+ */
+function branches(
+  w: World, n: number, o: NonNullable<typeof owners>, out: Seg[], L: number, parent: Int32Array,
+  x: Float32Array, y: Float32Array, dist: Float32Array, width: (k: number) => number, carries: Float32Array,
+) {
+  const tw = CONFIG.slime.twigs;
+  const look = CONFIG.slime.look;
+  const rMin = look.minWidth / 2;
+  const most = out.length + tw.most;
+  const rad = Math.PI / 180;
+  const STEP = 0.3;
+  const inPatch = (px: number, py: number) => {
+    if (py < 0 || py >= MAP_H) return false;
+    const i = Math.floor(py) * MAP_W + wrapX(Math.floor(px));
+    return o.owner[i] === n && !!w.slime[i];
+  };
+  const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  const grow = (sx: number, sy: number, heading: number, lean: number, length: number, r: number, depth: number, d: number, rand: () => number) => {
+    let px = sx;
+    let py = sy;
+    let h = heading;
+    const forkAt = length * (0.35 + rand() * 0.35);
+    let forked = depth <= 1;
+    for (let walked = 0; walked < length && out.length < most; walked += STEP) {
+      h += (rand() - 0.5) * tw.wobble + turnTo(h, lean) * tw.lean * 0.15;
+      const nx = px + Math.cos(h) * STEP;
+      const ny = py + Math.sin(h) * STEP;
+      if (!inPatch(nx, ny)) return;
+      // Thinning a little toward its tip.
+      out.push({ x0: px, y0: py, x1: nx, y1: ny, r: Math.max(rMin * 0.6, r * (1 - 0.35 * (walked / length))), owner: n, d: d + walked });
+      px = nx;
+      py = ny;
+      if (!forked && walked >= forkAt) {
+        forked = true;
+        const side = rand() < 0.5 ? -1 : 1;
+        const a = (tw.angle[0] + rand() * (tw.angle[1] - tw.angle[0])) * rad;
+        grow(px, py, h + side * a, h, length * tw.shrink, r * tw.thin, depth - 1, d + walked, rand);
+        // The branch it forked from bends a little the other way.
+        h -= side * a * 0.3;
+      }
+    }
+  };
+  for (let k = 1; k < L && out.length < most; k++) {
+    const p = parent[k];
+    if (p < 0) continue;
+    if (carries[k] < CONFIG.slime.look.starve && L - k > CONFIG.slime.look.starveAge) continue;
+    const chance = tw.chance * (L - k <= tw.frontAge ? 1 : tw.oldShare);
+    // (Picked by the tile, so the same branches come back each time the tubes are worked out.)
+    const i = w.vents[n].patch[k];
+    if (hash2(i, 91) / 4294967296 >= chance) continue;
+    const rand = rng(hash2(i, 92));
+    const along = Math.atan2(y[k] - y[p], x[k] - x[p]);
+    const side = rand() < 0.5 ? -1 : 1;
+    const a = (tw.angle[0] + rand() * (tw.angle[1] - tw.angle[0])) * rad;
+    const length = tw.length[0] + rand() * (tw.length[1] - tw.length[0]);
+    grow(x[k], y[k], along + side * a, along, length, Math.max(rMin, width(k) * tw.width), tw.depth, dist[k], rand);
+  }
 }
 
 /** A steady random number generator from a seed. */
@@ -302,7 +378,7 @@ function twig(w: World, out: Seg[], x: number, y: number, heading: number, lengt
     const nx = x + Math.cos(heading) * 0.25;
     const ny = y + Math.sin(heading) * 0.25;
     if (blocked(w, nx, ny)) return;
-    out.push({ x0: x, y0: y, x1: nx, y1: ny, r, owner });
+    out.push({ x0: x, y0: y, x1: nx, y1: ny, r, owner, d: -1 });
     x = nx;
     y = ny;
   }
@@ -340,7 +416,7 @@ function coldVeins(w: World, owner: Int16Array): Seg[] {
         const nx = x + Math.cos(heading) * step;
         const ny = y + Math.sin(heading) * step;
         if (blocked(w, nx, ny)) break;
-        out.push({ x0: x, y0: y, x1: nx, y1: ny, r, owner: -1 });
+        out.push({ x0: x, y0: y, x1: nx, y1: ny, r, owner: -1, d: -1 });
         x = nx;
         y = ny;
         nextTwig -= step;
@@ -794,4 +870,78 @@ export function drawSlimeSpills(r: PixelRenderer, w: World, copies: number[]) {
       r.drawSprite(pic, x, y);
     }
   }
+}
+
+// ---------- Surges along the tubes ----------
+
+/** Real seconds, for the surges (they keep their own beat, whatever the game's speed). */
+const surgeClock = () => performance.now() / 1000;
+
+/** Changes when the surges have moved (close up only; 0 when there are none). */
+export function slimeSurgeSignature(tilePx: number): number {
+  const cfg = CONFIG.slime.surge;
+  if (cfg.fps <= 0 || tilePx <= 16 || !veins?.vents.some((v) => v?.segs.length)) return 0;
+  return Math.floor(surgeClock() * cfg.fps);
+}
+
+/**
+ * Close up: surges of fluid running out along the tubes from each vent (CONFIG.slime.surge),
+ * a brighter, fatter bulge of tube, drawn over the pictures each frame.
+ */
+export function drawSlimeSurges(r: PixelRenderer) {
+  const cfg = CONFIG.slime.surge;
+  const vs = veins;
+  if (cfg.fps <= 0 || !vs || cfg.every <= 0 || cfg.length <= 0) return;
+  const ts = CONFIG.map.tileSize;
+  const v = r.view;
+  const now = Math.floor(surgeClock() * cfg.fps) / cfg.fps;
+  const run = now * cfg.speed;
+  const tilePx = ts * r.worldScale;
+  // The blocks on screen (block columns not wrapped: the map's copies next door too).
+  const bx0 = Math.floor(v.x / ts / BLOCK) - 1;
+  const bx1 = Math.floor((v.x + v.w) / ts / BLOCK) + 1;
+  const by0 = Math.max(0, Math.floor(v.y / ts / BLOCK) - 1);
+  const by1 = Math.min(BLOCKS_Y - 1, Math.floor((v.y + v.h) / ts / BLOCK) + 1);
+  const minR = cfg.minWidth / 2;
+  r.drawRaw((ctx) => {
+    ctx.strokeStyle = cfg.color;
+    ctx.lineCap = 'round';
+    for (let bx = bx0; bx <= bx1; bx++) {
+      const wrapped = wrapX(bx, BLOCKS_X);
+      // Tiles to add to a piece's x so it's drawn in this copy of the map.
+      const copy = (bx - wrapped) * BLOCK;
+      for (let by = by0; by <= by1; by++) {
+        const list = vs.byBlock.get(by * BLOCKS_X + wrapped);
+        if (!list) continue;
+        for (const s of list) {
+          if (s.owner < 0 || s.r < minR || s.d < 0) continue;
+          // (Only from the block its start is in, so each piece is drawn once.)
+          const sx = Math.floor(s.x0);
+          if (Math.floor(wrapX(sx) / BLOCK) !== wrapped || Math.floor(Math.max(0, Math.min(MAP_H - 1, s.y0)) / BLOCK) !== by) continue;
+          const phase = ((((s.d - run) % cfg.every) + cfg.every) % cfg.every) / cfg.length;
+          if (phase >= 1) continue;
+          const bump = Math.sin(Math.PI * phase);
+          if (bump < 0.05) continue;
+          const shift = copy + wrapX(sx) - sx;
+          const a = r.toFrame((s.x0 + shift) * ts, s.y0 * ts);
+          const b = r.toFrame((s.x1 + shift) * ts, s.y1 * ts);
+          ctx.globalAlpha = cfg.strength * bump;
+          ctx.lineWidth = Math.max(1, 2 * s.r * (1 + cfg.bulge * bump) * tilePx);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+  });
+}
+
+/** The branch settings changed (Look settings → Slime): the tubes are worked out and painted again. */
+export function slimeLookChanged(w: World) {
+  veins = null;
+  const tiles: number[] = [];
+  for (let i = 0; i < w.slime.length; i++) if (w.slime[i]) tiles.push(i);
+  markSlimeChunks(tiles);
+  w.version++;
 }

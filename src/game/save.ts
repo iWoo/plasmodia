@@ -8,7 +8,8 @@
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
-import { addHeatVents, addWrecks, createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type World } from './world';
+import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type World } from './world';
+import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
 
@@ -59,6 +60,10 @@ interface SaveData {
     slime: string;
     /** Which neighbour each slime tile grew from: tile index * 5 + direction, only for tiles that know (older saves: none). */
     slimeFrom?: number[];
+    /** Ice and meltwater pools, one bit per tile, as base64 text, and the planet's temperature (older saves: none, so the ice settles where it wants to be). */
+    ice?: string;
+    pools?: string;
+    temperature?: number;
     /** The surface (TERRAIN numbers), one byte per tile, as base64 text. Older saves don't have it. */
     terrain?: string;
     /** The polar regions beyond the map (older saves: made from the map's edges). */
@@ -153,6 +158,9 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       buildings: w.buildings.map((b) => ({ ...b })),
       slime: packBits(w.slime),
       slimeFrom: [...w.slimeFrom.keys()].filter((i) => w.slimeFrom[i]).map((i) => i * 5 + w.slimeFrom[i]),
+      ice: packBits(w.ice),
+      pools: packBits(w.pools),
+      temperature: w.temperature,
       terrain: packBytes(w.terrain),
       poles: packBytes(w.poles),
       height: packBytes(w.planetHeight),
@@ -436,7 +444,21 @@ export function fromSaveText(text: string): Loaded | null {
       ? steps.reduce((best, s, i) => (Math.abs(s - v.zoomStep!) < Math.abs(steps[best] - v.zoomStep!) ? i : best), 0)
       : num(v?.zoomIndex, CONFIG.camera.startZoom - 1) + 1;
     const view = v && { camX: num(v.camX, 0) * k + shiftX, camY: num(v.camY, 0) * k + shiftY, zoomIndex };
+    // Snow and frozen ground used to be kinds of ground; now they're ice that comes and goes (ice.ts).
+    for (let i = 0; i < count; i++) {
+      if (w.terrain[i] === TERRAIN.snow) w.terrain[i] = TERRAIN.mountain;
+      else if (w.terrain[i] === TERRAIN.ice) w.terrain[i] = TERRAIN.ground;
+    }
     rebuildCaches(w);
+    // The ice and pools as saved (on the same surface), or (older saves, a new surface) where it wants to be.
+    w.temperature = num(s.temperature, CONFIG.ice.temperature);
+    w.ice = new Uint8Array(count);
+    w.pools = new Uint8Array(count);
+    if (terrain && height && poles && sameMap && typeof s.ice === 'string') {
+      w.ice = unpackBits(s.ice, count);
+      w.pools = unpackBits(String(s.pools ?? ''), count);
+      prepareIce(w, climateOf(w));
+    } else settleIce(w, climateOf(w));
     return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()), run: num(data.run, 1) };
   } catch {
     return null;

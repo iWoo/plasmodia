@@ -32,6 +32,7 @@ import { LEVEL, TERRAIN, planetRows } from './terrain';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
 import { FAR_SLIME, coolColour } from './terrainPixels';
+import { iceColour } from './iceRender';
 import { drawSky, type SkyTurn } from './sky';
 import { drawSun, drawSunlight } from './skySun';
 import { drawLens } from './lens';
@@ -546,7 +547,9 @@ function standIn(w: World, view: number) {
       let g = c[1] * (1 + shift);
       let b = c[2] * (1 + shift);
       const mapRow = row - BAND_TOP;
-      [r, g, b] = coolColour(r, g, b, cold[i * 3], cold[i * 3 + 1], cold[i * 3 + 2], ((i * 2654435761) >>> 28) / 16);
+      [r, g, b] = coolColour(r, g, b, cold[i * 3], cold[i * 3 + 1]);
+      const ice = mapRow >= 0 && mapRow < MAP_H ? iceColour(w, mapRow * MAP_W + col) : null;
+      if (ice) [r, g, b] = ice;
       if (mapRow >= 0 && mapRow < MAP_H && w.slime[mapRow * MAP_W + col]) [r, g, b] = SLIME;
       const s = rowS[row] + colS[col];
       sum[s * 3] += r;
@@ -614,6 +617,8 @@ function updateTexture(assets: Assets, w: World) {
         g = planet.data[o + 1];
         b = planet.data[o + 2];
       }
+      const ice = iceColour(w, i);
+      if (ice) [r, g, b] = ice;
       if (w.slime[i]) [r, g, b] = SLIME;
       t[ti] = (255 << 24) | (b << 16) | (g << 8) | r;
     }
@@ -634,7 +639,6 @@ function coldLayer(seed: number): Float32Array {
       const i = (row * TW + col) * 3;
       cold[i] = c.frost;
       cold[i + 1] = onMap ? 0 : c.slime;
-      cold[i + 2] = c.ice;
     }
   }
   return cold;
@@ -642,7 +646,7 @@ function coldLayer(seed: number): Float32Array {
 
 /** One polar spot: the planet's own surface there, frosted, with slime tendrils and ice on top. */
 function cooled(surface: Uint8ClampedArray, i: number, cold: Float32Array, c: number): number {
-  const [r, g, b] = coolColour(surface[i * 4], surface[i * 4 + 1], surface[i * 4 + 2], cold[c * 3], cold[c * 3 + 1], cold[c * 3 + 2], ((i * 2654435761) >>> 28) / 16);
+  const [r, g, b] = coolColour(surface[i * 4], surface[i * 4 + 1], surface[i * 4 + 2], cold[c * 3], cold[c * 3 + 1]);
   return (255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r);
 }
 

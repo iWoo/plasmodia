@@ -595,15 +595,18 @@ export class PixelRenderer {
     ctx.globalAlpha = 1;
   }
 
-  fillRect(x: number, y: number, w: number, h: number, color: string) {
+  /** A filled rectangle, in game pixels. `alpha`: how solid (1 = fully). */
+  fillRect(x: number, y: number, w: number, h: number, color: string, alpha = 1) {
     const ws = this.worldScale;
     this.ctx.fillStyle = color;
+    this.ctx.globalAlpha = alpha;
     this.ctx.fillRect(
       Math.round((x - this.originX) * ws),
       Math.round((y - this.originY) * ws),
       Math.max(1, Math.round(w * ws)),
       Math.max(1, Math.round(h * ws)),
     );
+    this.ctx.globalAlpha = 1;
   }
 
   /** The CRT screen effect (crt.ts) and its settings, if the game uses it. */

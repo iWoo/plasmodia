@@ -96,6 +96,8 @@ export interface TechDef {
   needs?: TechKind;
   /** The colony holds this much more of every resource (0.5 = 50% more; added to other such research). */
   storageBonus?: number;
+  /** New buildings may go this many tiles further from a working one (added to deploy.radius). */
+  deployBonus?: number;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -499,6 +501,37 @@ export const CONFIG = {
     minSpacing: 6,
     /** A ruined building holds this share of the metal spent building and upgrading it (so failing on purpose never pays). */
     ruinShare: 0.5,
+  },
+
+  /**
+   * Where new buildings may go: within `radius` tiles of a working building (1 = right next
+   * to one, corners too). Research will raise it (TechDef.deployBonus). The Command Center is
+   * set down on its own.
+   */
+  deploy: {
+    radius: 1,
+    /** While placing, the tiles this many tiles round the pointer are tinted: green where the building can go, red where it can't. */
+    hintTiles: 2,
+    /** How solid that tint is (0.15 = mostly see-through). */
+    hintAlpha: 0.15,
+    okColor: '#7dff8a',
+    badColor: '#ff6060',
+  },
+
+  /**
+   * Wires along the ground joining the buildings into one network (each to its nearest
+   * neighbour within deploy range), in gentle S curves (wireRender.ts).
+   */
+  wires: {
+    color: '#5a7a8a',
+    /** Width in art pixels (32 to a tile). */
+    width: 1.5,
+    /** How solid they are. */
+    alpha: 0.8,
+    /** How far each S curve bends to the side, as a share of the wire's length. */
+    curve: 0.18,
+    /** Seconds a wire takes to fade out when the network changes (a building lost). */
+    fadeSeconds: 1.5,
   },
 
   /**

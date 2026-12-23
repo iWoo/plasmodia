@@ -15,6 +15,7 @@ import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetSlime, slimeTipSignature } from './slimeRender';
 import { steamSignature } from './steamRender';
+import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
@@ -494,6 +495,7 @@ export class Game {
 
   private replaceWorld(w: World) {
     this.world = w;
+    forgetWires();
     this.selected = null;
     this.selectedSalvage = null;
     this.placing = null;
@@ -1130,6 +1132,7 @@ export class Game {
       waterSignature(w),
       slimeTipSignature(w),
       steamSignature(w),
+      wireSignature(),
       tick,
       moving,
     ].join('|');

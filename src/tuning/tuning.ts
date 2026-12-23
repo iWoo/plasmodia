@@ -1,5 +1,5 @@
 // The tuning page (http://localhost:5173/tuning.html while npm run dev is running).
-// It lists every number in src/game/config.ts. Edit them with the sliders or by typing,
+// It lists every number (and colour) in src/game/config.ts. Edit them with the sliders or by typing,
 // then press "Copy for Claude" and paste the text into the chat (or Export a file and attach
 // it): Claude then puts the new numbers into config.ts.
 // Nothing here changes the game directly.
@@ -12,8 +12,8 @@ import './tuning.css';
 interface Row {
   /** Where the number lives in CONFIG, e.g. "slime.startVents" or "buildings.solar.cost.metal". */
   path: string;
-  /** Its value in config.ts right now. */
-  prev: number;
+  /** Its value in config.ts right now (a colour is text like "#5a7a8a"). */
+  prev: number | string;
   label: string;
   doc: string;
 }
@@ -77,6 +77,8 @@ function walk(key: string, path: string, value: unknown, items: Item[]) {
     value.forEach((v, i) => {
       if (typeof v === 'number') items.push(rowItem(`${humanize(key)} #${i + 1}`, v, `${path}.${i}`, i === 0 ? docOf(path) : ''));
     });
+  } else if (typeof value === 'string' && isColor(value)) {
+    items.push(colorItem(key, value, path));
   } else if (isAmounts(key, value)) {
     RESOURCES.forEach((r, i) => {
       const v = (value as Partial<Record<Resource, number>>)[r] ?? 0;
@@ -93,6 +95,17 @@ function walk(key: string, path: string, value: unknown, items: Item[]) {
     for (const [k, v] of children) walk(k, `${path}.${k}`, v, items);
   }
   // Text (names, art names) isn't tuning, so it's left out.
+}
+
+/** A colour written as #rrggbb (the colour picker only takes those). */
+function isColor(v: unknown): v is string {
+  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+}
+
+function colorItem(key: string, prev: string, path: string): Item {
+  const row: Row = { path, prev: prev.toLowerCase(), label: humanize(key), doc: docOf(path) };
+  rows.push(row);
+  return { kind: 'row', row };
 }
 
 function rowItem(key: string, prev: number, path: string, doc?: string): Item {
@@ -149,7 +162,7 @@ function inList(entries: string[], path: string): boolean {
  * - shares and strengths (FRACTIONS) go from 0 to 1; anything else up to about 4 times its value;
  * - SIGNED ones (and anything below 0 now) go as far below 0 as above.
  */
-function sliderRange(row: Row): { min: number; max: number; step: number } {
+function sliderRange(row: Row & { prev: number }): { min: number; max: number; step: number } {
   const p = Math.abs(row.prev);
   const fraction = inList(FRACTIONS, row.path) && !inList(ABOVE_ONE, row.path);
   const whole = !fraction && Number.isInteger(row.prev) && !inList(DECIMALS, row.path);
@@ -188,10 +201,10 @@ function niceCeil(n: number): number {
 
 // ---------- Saving edits between visits ----------
 
-function loadEdits(): Map<string, number> {
+function loadEdits(): Map<string, number | string> {
   try {
-    const data = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Record<string, number>;
-    return new Map(Object.entries(data).filter(([, v]) => typeof v === 'number' && isFinite(v)));
+    const data = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Record<string, number | string>;
+    return new Map(Object.entries(data).filter(([, v]) => (typeof v === 'number' && isFinite(v)) || isColor(v)));
   } catch {
     return new Map();
   }
@@ -201,7 +214,7 @@ function storeEdits() {
   localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(edits)));
 }
 
-function valueOf(row: Row): number {
+function valueOf(row: Row): number | string {
   return edits.get(row.path) ?? row.prev;
 }
 
@@ -217,20 +230,67 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return e;
 }
 
-function fmt(n: number): string {
-  return String(Math.round(n * 1e6) / 1e6);
+function fmt(n: number | string): string {
+  return typeof n === 'string' ? n : String(Math.round(n * 1e6) / 1e6);
 }
 
 function changeText(row: Row): string {
   const v = valueOf(row);
   if (v === row.prev) return '';
+  if (typeof v === 'string' || typeof row.prev === 'string') return 'changed';
   if (row.prev === 0) return 'new';
   const pct = ((v - row.prev) / Math.abs(row.prev)) * 100;
   return `${pct > 0 ? '+' : ''}${Math.abs(pct) < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
 }
 
+/** A colour setting: a colour picker, and the colour as text (which can be typed). */
+function makeColorRow(row: Row & { prev: string }): HTMLTableRowElement {
+  const picker = el('input', { type: 'color' });
+  const box = el('input', { type: 'text', className: 'value', spellcheck: false });
+  const change = el('span', { className: 'change' });
+  const reset = el('button', { className: 'reset', textContent: '↺', title: 'Back to the previous value' });
+  const swatch = el('span', { className: 'swatch' });
+  swatch.style.background = row.prev;
+  const tr = el(
+    'tr',
+    { className: 'row' },
+    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc', textContent: row.doc }) : ''),
+    el('td', { className: 'prev' }, swatch, ' ' + row.prev),
+    el('td', { className: 'slider' }, picker),
+    el('td', {}, box),
+    el('td', { className: 'diff' }, change, reset),
+  );
+  const refresh = () => {
+    const v = String(valueOf(row));
+    picker.value = v;
+    if (document.activeElement !== box) box.value = v;
+    change.textContent = changeText(row);
+    tr.classList.toggle('changed', v !== row.prev);
+    box.classList.remove('bad');
+    updateCount();
+  };
+  const set = (v: string) => {
+    v = v.toLowerCase();
+    if (v === row.prev) edits.delete(row.path);
+    else edits.set(row.path, v);
+    storeEdits();
+    refresh();
+  };
+  picker.addEventListener('input', () => set(picker.value));
+  box.addEventListener('input', () => {
+    const v = box.value.trim();
+    if (isColor(v)) set(v);
+    else box.classList.add('bad');
+  });
+  box.addEventListener('blur', refresh);
+  reset.addEventListener('click', () => set(row.prev));
+  rowViews.set(row.path, { tr, refresh });
+  return tr;
+}
+
 function makeRow(row: Row): HTMLTableRowElement {
-  const range = sliderRange(row);
+  if (typeof row.prev === 'string') return makeColorRow(row as Row & { prev: string });
+  const range = sliderRange(row as Row & { prev: number });
   const slider = el('input', { type: 'range', min: String(range.min), max: String(range.max), step: String(range.step) });
   const box = el('input', { type: 'number', step: 'any', className: 'value' });
   const change = el('span', { className: 'change' });
@@ -246,7 +306,7 @@ function makeRow(row: Row): HTMLTableRowElement {
   );
 
   const refresh = () => {
-    const v = valueOf(row);
+    const v = valueOf(row) as number;
     // Let the slider reach a typed value that's past its end.
     if (v > Number(slider.max)) slider.max = String(niceCeil(v));
     slider.value = String(v);
@@ -271,7 +331,7 @@ function makeRow(row: Row): HTMLTableRowElement {
     else set(v);
   });
   box.addEventListener('blur', refresh);
-  reset.addEventListener('click', () => set(row.prev));
+  reset.addEventListener('click', () => set(row.prev as number));
 
   rowViews.set(row.path, { tr, refresh });
   return tr;
@@ -407,7 +467,7 @@ function build() {
     el(
       'p',
       {},
-      'Change any number with its slider or by typing (you can type past the slider’s end). "Previous" is what the game uses now. ',
+      'Change any number with its slider or by typing (you can type past the slider’s end), and any colour with its colour box. "Previous" is what the game uses now. ',
       'Your edits are kept in this browser. To put them into the game: press "Copy for Claude" and paste into the chat (or export a file and attach it).',
     ),
     el('div', { className: 'bar' }, search, el('label', {}, changedOnly, ' Changed only'), countEl, resetAll, exportBtn, copyBtn),

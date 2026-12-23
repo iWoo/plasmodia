@@ -9,8 +9,9 @@ import { isWater } from './terrain';
 import { drawGlobe, drawMorph, noteFrame, type MorphView, type SkyAngles } from './globeRender';
 import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
-import { drawTerrain, markChanged, planetPixels } from './terrainRender';
-import { defOf, salvageInRange, salvageSize, salvageSprite, type Building, type Salvage, type World } from './world';
+import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
+import { drawFadingWires, paintWires, updateWires } from './wireRender';
+import { canPlace, defOf, deployRadius, salvageInRange, salvageSize, salvageSprite, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeTips, paintSlime, slimeFront, slimeStandIn } from './slimeRender';
 import { drawSteam, type SteamSource } from './steamRender';
 
@@ -81,8 +82,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     r.end();
     return { unfinished: !planetPixels(assets, w) };
   }
-  // Slime tiles that have finished filling in go into the pictures (slimeRender.ts).
+  // Slime tiles that have finished filling in go into the pictures (slimeRender.ts), and so do changes to the wires.
   slimeFront(w);
+  updateWires(w);
   // Close up, the terrain pictures already have the buildings and slime painted in
   // (terrainRender.ts); only things that move or count down are drawn here each frame.
   const drawn = drawTerrain(r, assets, w, (ctx, tx0, ty0, px) => paintObjects(ctx, w, tx0, ty0, px));
@@ -106,6 +108,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     drawSlimeTips(r, w, copies);
   }
   drawWater(r, assets, w, copies);
+  if (drawn.objects) drawFadingWires(r, copies);
   const vent = assets.get('slime.vent');
   for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
   // Geothermal vents (a building on one covers it; slime over one shows it faintly), and what steams.
@@ -134,6 +137,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
       }
     }
   }
+  // Placing a building: the tiles round the pointer tinted green where it can go, red where it can't.
+  if (p.placing && p.hover) drawPlacingHint(r, w, p.placing, p.hover, copies);
   // Buildings: their shadows on the ground first, then the buildings, then shadows falling on
   // buildings, and the sun's highlights and glints on them (buildingLight.ts).
   const onScreen = buildingsOnScreen(r, w, copies);
@@ -237,7 +242,35 @@ function paintObjects(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0:
   // Slime: a network of veins (slimeRender.ts), only close up: at 8 and 16 pixels per tile
   // it's a separate picture instead, so these pictures don't need making again when it grows.
   // Overgrown buildings draw their own slime on top of themselves.
+  // The wires between buildings go under the slime.
+  paintWires(ctx, tx0, ty0, CHUNK, p);
   if (p >= ts) paintSlime(ctx, w, tx0, ty0, p);
+}
+
+/**
+ * While placing: each tile within deploy.hintTiles of the pointer, tinted green if the building
+ * could go there and red if not (too far from a working building, or ground it can't go on).
+ * Tiles with a building on them are left alone. Only near the colony.
+ */
+function drawPlacingHint(r: PixelRenderer, w: World, type: BuildingType, hover: { tx: number; ty: number }, copies: number[]) {
+  const cfg = CONFIG.deploy;
+  const ts = CONFIG.map.tileSize;
+  const reach = cfg.hintTiles;
+  const near = w.buildings.some((b) => {
+    if (!working(b)) return false;
+    const def = defOf(b.type);
+    return tilesApart(hover.tx, hover.ty, 1, 1, b.tx, b.ty, def.tilesWide, def.tilesHigh) <= reach + deployRadius(w);
+  });
+  if (!near) return;
+  for (let dy = -reach; dy <= reach; dy++)
+    for (let dx = -reach; dx <= reach; dx++) {
+      const tx = wrapX(hover.tx + dx);
+      const ty = hover.ty + dy;
+      const i = tileIndex(tx, ty);
+      if (i < 0 || w.tiles[i]) continue;
+      const color = canPlace(w, type, tx, ty) ? cfg.okColor : cfg.badColor;
+      for (const off of copies) r.fillRect((hover.tx + dx) * ts + off, ty * ts, ts, ts, color, cfg.hintAlpha);
+    }
 }
 
 /**

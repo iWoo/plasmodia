@@ -566,7 +566,38 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
       const vent = w.cache.heatAt.get(i);
       if (def.onVent ? !vent?.awake : vent) return false;
     }
-  return true;
+  // Near enough to a working building (the Command Center is set down on its own).
+  return type === CONFIG.startBuilding || inDeployRange(w, type, tx, ty);
+}
+
+/** How many tiles from a working building new ones may go (deploy.radius, plus research). */
+export function deployRadius(w: World): number {
+  let r = CONFIG.deploy.radius;
+  for (const t of w.techs) r += techDef(t).deployBonus ?? 0;
+  return r;
+}
+
+/**
+ * How far apart two buildings' footprints are, in tiles, counting corners (1 = touching,
+ * sides or corners; 0 or less = overlapping). The map wraps left-right.
+ */
+export function tilesApart(ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): number {
+  const dx = deltaX(ax, bx);
+  const dy = by - ay;
+  const gx = dx >= 0 ? dx - aw + 1 : -dx - bw + 1;
+  const gy = dy >= 0 ? dy - ah + 1 : -dy - bh + 1;
+  return Math.max(gx, gy);
+}
+
+/** Whether a building of this kind at (tx, ty) would be within deploy range of a working building. */
+export function inDeployRange(w: World, type: BuildingType, tx: number, ty: number): boolean {
+  const def = defOf(type);
+  const range = deployRadius(w);
+  return w.buildings.some((b) => {
+    if (!working(b)) return false;
+    const bd = defOf(b.type);
+    return tilesApart(tx, ty, def.tilesWide, def.tilesHigh, b.tx, b.ty, bd.tilesWide, bd.tilesHigh) <= range;
+  });
 }
 
 /** Whether a building type can be built yet (some need research first). */

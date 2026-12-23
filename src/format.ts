@@ -5,6 +5,14 @@ export function clock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+/** A wait: 0:45, 12:05, or from an hour up 1:02:05. */
+export function wait(seconds: number) {
+  const s = Math.max(0, Math.round(seconds))
+  if (s < 3600) return clock(s)
+  const h = Math.floor(s / 3600)
+  return `${h}:${clock(s % 3600).padStart(5, '0')}`
+}
+
 /** Short number: whole numbers below 1000 (12, 456), then 7.8K, 1.2M ... */
 export function fmt(n: number): string {
   const units = ['', 'K', 'M', 'B', 'T']

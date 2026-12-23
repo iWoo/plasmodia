@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
-import { clock, fmt, whole } from './format'
+import { clock, fmt, wait, whole } from './format'
 import { LabWindow } from './LabWindow'
 import { LookPanel } from './LookPanel'
 import { Price } from './Price'
@@ -199,6 +199,24 @@ export default function App() {
 
       {hud?.hoverSlime && (
         <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>
+      )}
+
+      {/* While placing something the colony can't afford yet: what's missing, beside the pointed tile. */}
+      {hud?.placeShort && (
+        <div className="place-short" style={{ left: hud.placeShort.x, top: hud.placeShort.y }}>
+          {hud.placeShort.lines.map((l) => (
+            <div className="place-short-line" key={l.resource}>
+              <div className="place-short-amount">
+                <img src={l.icon} alt={RESOURCE_NAMES[l.resource]} />
+                {whole(l.have)} / {whole(l.need)}
+              </div>
+              <div className="place-short-bar">
+                <div style={{ width: `${Math.min(100, (l.have / Math.max(1, l.need)) * 100)}%` }} />
+              </div>
+              <div className="place-short-time">{l.overCap ? 'needs more storage' : l.seconds === null ? 'no income' : wait(l.seconds)}</div>
+            </div>
+          ))}
+        </div>
       )}
 
       {/* While placing: why it can't go here, when that needs explaining (the cold). */}

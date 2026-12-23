@@ -425,3 +425,26 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   }
   .boot-console.folded { max-height: 2.7em; }
 }
+/* While placing something the colony can't afford: what's missing, just right of the pointed tile. */
+.place-short {
+  position: fixed;
+  transform: translate(0.5rem, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
+  background: #10141cc0;
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 4;
+}
+.place-short-line { display: grid; grid-template-columns: auto auto; gap: 0.125rem 0.5rem; align-items: center; }
+.place-short-amount { display: flex; align-items: center; gap: 0.25rem; grid-column: 1 / -1; }
+.place-short-amount img { width: 1rem; height: 1rem; image-rendering: pixelated; }
+.place-short-bar { height: 2px; min-width: 4rem; background: #ffffff26; }
+.place-short-bar > div { height: 100%; background: #ffd24a; transition: width 0.1s linear; }
+.place-short-time { color: #aab6c6; font-size: 0.6875rem; }

@@ -166,6 +166,13 @@ export interface Hud {
   placeTerrain: { name: string; notes: string[] } | null;
   /** While placing: why it can't go under the mouse, when the player should be told ('' otherwise). */
   placeWarning: string;
+  /**
+   * While placing a building the colony can't afford yet: next to the pointed tile (x, y in CSS
+   * pixels: its right edge, middle), each resource it's short of: how much it has and needs, and
+   * about how many seconds until income covers it (null: never at this income; overCap: it needs
+   * more storage first). Null when it can be afforded (or nothing is being placed).
+   */
+  placeShort: { x: number; y: number; lines: { resource: Resource; icon: string; have: number; need: number; seconds: number | null; overCap: boolean }[] } | null;
   /** The colony's sensors saw slime grow near a building: where ('' otherwise). */
   slimeAlert: string;
   lab: LabHud;
@@ -1028,6 +1035,30 @@ export class Game {
   }
 
   /** Zoomed far out: where the Command Center is on screen (CSS pixels, its nearest copy), for its clickable icon. */
+  /** What's missing to build what's being placed, shown beside the pointed tile (see Hud.placeShort). */
+  private placeShort(hover: { tx: number; ty: number }, rates: Record<Resource, number>, caps: Record<Resource, number>): Hud['placeShort'] {
+    const w = this.world;
+    if (!this.placing || this.globe) return null;
+    const cost = buildCost(w, this.placing);
+    const lines = RESOURCES.filter((r) => (cost[r] ?? 0) > w.resources[r]).map((r) => {
+      const need = cost[r]!;
+      const have = Math.floor(w.resources[r]);
+      const overCap = need > caps[r];
+      // Income arrives once per cycle: how many cycles it takes, less how far into this one it is.
+      const cycle = cycleSeconds();
+      const cycles = Math.ceil((need - w.resources[r]) / (rates[r] * cycle));
+      const seconds = overCap || rates[r] <= 0 ? null : Math.max(0, Math.ceil(cycles * cycle - w.income[r].elapsed));
+      return { resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), have, need, seconds, overCap };
+    });
+    if (!lines.length) return null;
+    const ts = CONFIG.map.tileSize;
+    const k = this.worldPerCssPixel();
+    const rect = this.canvas.getBoundingClientRect();
+    const x = rect.width / 2 + deltaX(this.camX, (hover.tx + 1) * ts, MAP_PX_W) / k;
+    const y = rect.height / 2 + ((hover.ty + 0.5) * ts - this.camY) / k;
+    return { x: Math.round(x), y: Math.round(y), lines };
+  }
+
   private commandIcon(): Hud['commandIcon'] {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc || !this.overview || this.animating) return null;
@@ -1334,6 +1365,7 @@ export class Game {
           ? { name: defOf(this.placing).name, notes: terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
           : null,
       placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : '',
+      placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
       slimeAlert: this.slimeAlert(),
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),

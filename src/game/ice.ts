@@ -312,3 +312,42 @@ export function climateSources(list: { tx: number; ty: number; tier: number; cli
 export function warmthAt(i: number): number {
   return field?.warmth[i] ?? 0;
 }
+
+/**
+ * A tile's temperature (degrees, freezing at 0), as last worked out: the planet's, plus any
+ * Heater or Cooler near it, less how cold its spot is (latitude, height). It's how far from
+ * freezing the ice rules see it.
+ */
+export function tileTemperature(i: number): number {
+  return -iceMargin(i);
+}
+
+/** The average temperature of the tiles within `around` tiles of a tile (a square; none past the poles). */
+export function temperatureAround(tx: number, ty: number, around: number): number {
+  let sum = 0;
+  let n = 0;
+  for (let dy = -around; dy <= around; dy++) {
+    const y = ty + dy;
+    if (y < 0 || y >= MAP_H) continue;
+    for (let dx = -around; dx <= around; dx++) {
+      sum += tileTemperature(y * MAP_W + wrapX(tx + dx));
+      n++;
+    }
+  }
+  return n ? sum / n : 0;
+}
+
+/** The whole planet's average temperature: each row counted by its real area on the globe (rows near the poles are smaller). */
+export function averageTemperature(): number {
+  if (!field) return 0;
+  let sum = 0;
+  let weight = 0;
+  for (let ty = 0; ty < MAP_H; ty++) {
+    const area = Math.cos((((ty + 0.5) / MAP_H) * 2 - 1) * (Math.PI / 2));
+    let row = 0;
+    for (let tx = 0; tx < MAP_W; tx++) row += field.margin[ty * MAP_W + tx];
+    sum -= (row / MAP_W) * area;
+    weight += area;
+  }
+  return sum / weight;
+}

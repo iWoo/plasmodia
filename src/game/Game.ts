@@ -33,6 +33,7 @@ import { prepareSky, remakeNebula } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, revealPlaying, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from './idle';
+import { averageTemperature, temperatureAround } from './ice';
 
 type Loaded = ReturnType<typeof loadLatest>;
 
@@ -105,6 +106,8 @@ export interface Hud {
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
+  /** Temperatures (degrees, freezing at 0): the planet's average, and around the pointer (null: not over the planet). */
+  temperature: { planet: number; here: number | null };
   /** The zoom steps, closest last ('Orbit' = the globe, then pixels per tile), and which one the view is at. */
   zoom: { labels: string[]; current: number };
   resources: {
@@ -1205,6 +1208,28 @@ export class Game {
     return this.tileAt(this.input.mouseX, this.input.mouseY);
   }
 
+  /** The temperature readout, worked out again only every CONFIG.ui.temperature.seconds. */
+  private temperatureReading() {
+    const c = CONFIG.ui.temperature;
+    const now = performance.now();
+    if (this.temperature && now - this.temperatureAt < c.seconds * 1000) return this.temperature;
+    this.temperatureAt = now;
+    const tile = this.pointerTile();
+    this.temperature = { planet: averageTemperature(), here: tile ? temperatureAround(tile.tx, tile.ty, c.around) : null };
+    return this.temperature;
+  }
+  private temperature: Hud['temperature'] | null = null;
+  private temperatureAt = 0;
+
+  /** The tile under the mouse, on the map or on the globe (null: off the planet, over a menu, or a touch screen). */
+  private pointerTile() {
+    if (this.animating || !this.mouseOnMap || this.pointerType !== 'mouse') return null;
+    if (!this.globe) return this.tileAt(this.input.mouseX, this.input.mouseY);
+    const k = this.framePerCss();
+    const { fw, fh } = this.frameSize();
+    return globeTileAt(this.input.mouseX * k, this.input.mouseY * k, fw, fh, this.camX, this.globeTilt);
+  }
+
   /** The tile at a point on the canvas (CSS pixels), or null when that's off the map. */
   private tileAt(cssX: number, cssY: number) {
     const m = this.mouseWorld(cssX, cssY);
@@ -1415,6 +1440,7 @@ export class Game {
         ? { mode: this.globeCamera, icons: { colony: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
       boot: this.globe && revealPlaying(),
+      temperature: this.temperatureReading(),
       lab: this.labHud(price),
       chips: this.chipsHud(),
       save: {

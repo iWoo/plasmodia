@@ -1203,6 +1203,11 @@ export const CONFIG = {
    * Sizes are pixels at 100% interface size (they grow and shrink with it).
    */
   ui: {
+    /**
+     * The temperature readout (under the resources): the planet's average, and the average
+     * of the tiles within `around` tiles of the pointer. Freezing is 0. Updated every `seconds`.
+     */
+    temperature: { seconds: 1, around: 1 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */
     buildBar: {
       /** Size of each building's picture. */

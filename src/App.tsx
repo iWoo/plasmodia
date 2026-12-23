@@ -14,6 +14,12 @@ import { BootConsole } from './BootConsole'
 import { applyUiLook } from './uiLook'
 import { createPortal } from 'react-dom'
 
+/** A temperature for the readout: whole degrees, with a minus sign below freezing. */
+function degrees(d: number) {
+  const r = Math.round(d);
+  return `${r < 0 ? '−' : ''}${Math.abs(r)}°`;
+}
+
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
@@ -197,6 +203,12 @@ export default function App() {
           </div>
         ))}
       </div>
+      {hud && (
+        <div className="panel temperature" title="Freezing is 0°. Ice grows where it's below freezing and melts where it's above.">
+          <div><span className="dim">Planet average</span><span>{degrees(hud.temperature.planet)}</span></div>
+          {hud.temperature.here !== null && <div><span className="dim">Here</span><span>{degrees(hud.temperature.here)}</span></div>}
+        </div>
+      )}
       {hud && (
         <OptionsPanel
           save={hud.save}

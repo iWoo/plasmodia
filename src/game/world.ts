@@ -92,6 +92,8 @@ export interface Salvage {
   /** Metal left, and what it started with. */
   metal: number;
   full: number;
+  /** How it lies, in degrees clockwise (a wreck: a quarter turn plus a little; ruins and older saves: 0). Odd quarter turns swap its width and height. */
+  angle?: number;
 }
 
 /** A computer chip: in the colony's store, or in a building type's slot. */
@@ -1031,7 +1033,12 @@ export function salvageSize(s: Salvage): { w: number; h: number } {
     return { w: def.tilesWide, h: def.tilesHigh };
   }
   const k = CONFIG.salvage.wrecks[s.kind];
-  return { w: k.tilesWide, h: k.tilesHigh };
+  return quarterTurned(s.angle ?? 0) ? { w: k.tilesHigh, h: k.tilesWide } : { w: k.tilesWide, h: k.tilesHigh };
+}
+
+/** Whether a turn (degrees) is nearer a quarter or three-quarter turn than to straight (so width and height swap). */
+function quarterTurned(angle: number) {
+  return Math.round(angle / 90) % 2 !== 0;
 }
 
 /** A wreck's or ruin's name, for the panels. */
@@ -1087,6 +1094,12 @@ export function addWrecks(w: World) {
   kinds.forEach((kind, n) => {
     const def = cfg.wrecks[kind];
     const near = n < cfg.nearStart;
+    // Turned at random: a quarter turn, plus a little either way.
+    const jitter = def.jitter ?? cfg.jitter;
+    const angle = Math.floor(Math.random() * 4) * 90 + (Math.random() * 2 - 1) * jitter;
+    const turned = quarterTurned(angle);
+    const tw = turned ? def.tilesHigh : def.tilesWide;
+    const th = turned ? def.tilesWide : def.tilesHigh;
     for (let tries = 0; tries < 400; tries++) {
       let tx: number;
       let ty: number;
@@ -1097,17 +1110,42 @@ export function addWrecks(w: World) {
         ty = Math.round(w.home.ty + Math.sin(a) * r);
       } else {
         tx = Math.floor(Math.random() * MAP_W);
-        ty = 1 + Math.floor(Math.random() * (MAP_H - def.tilesHigh - 2));
+        ty = 1 + Math.floor(Math.random() * (MAP_H - th - 2));
         if (distance(tx, ty, w.home.tx, w.home.ty) < cfg.nearStartTiles) continue;
       }
-      if (!wreckFits(w, tx, ty, def.tilesWide, def.tilesHigh) || !warm(w, tx, ty) || !warm(w, tx + def.tilesWide - 1, ty + def.tilesHigh - 1)) continue;
+      if (!wreckFits(w, tx, ty, tw, th) || !warm(w, tx, ty) || !warm(w, tx + tw - 1, ty + th - 1)) continue;
       // Keep clear of the Command Center's own tile and its neighbours.
-      if (distance(tx + def.tilesWide / 2, ty + def.tilesHigh / 2, w.home.tx + 0.5, w.home.ty + 0.5) < cfg.minFromStart) continue;
+      if (distance(tx + tw / 2, ty + th / 2, w.home.tx + 0.5, w.home.ty + 0.5) < cfg.minFromStart) continue;
       if (w.salvage.some((s) => distance(tx, ty, s.tx, s.ty) < cfg.minSpacing)) continue;
-      addSalvage(w, { kind, tx, ty, metal: def.metal, full: def.metal });
+      addSalvage(w, { kind, tx, ty, metal: def.metal, full: def.metal, angle });
+      if (def.chain) addChain(w, kind, tx, ty, tw, th, angle, def.chain);
       return;
     }
   });
+}
+
+/**
+ * More of a wreck laid end to end in line with one just placed (a pipeline), a tile apart along
+ * its length: `range` more (a random number between the two), on whichever side has room.
+ */
+function addChain(w: World, kind: WreckKind, tx: number, ty: number, tw: number, th: number, angle: number, range: [number, number]) {
+  const def = CONFIG.salvage.wrecks[kind];
+  const more = range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+  // Along its length: across the map if it lies wide, up and down if tall.
+  const stepX = tw >= th ? tw + 1 : 0;
+  const stepY = tw >= th ? 0 : th + 1;
+  const sides = Math.random() < 0.5 ? [1, -1] : [-1, 1];
+  let placed = 0;
+  for (const side of sides) {
+    for (let k = 1; placed < more; k++) {
+      const x = wrapX(tx + side * stepX * k);
+      const y = ty + side * stepY * k;
+      if (!wreckFits(w, x, y, tw, th) || !warm(w, x, y) || !warm(w, x + tw - 1, y + th - 1)) break;
+      addSalvage(w, { kind, tx: x, ty: y, metal: def.metal, full: def.metal, angle });
+      placed++;
+    }
+    if (placed >= more) break;
+  }
 }
 
 /** How far a tile is from the nearest tile of a wreck or ruin. */

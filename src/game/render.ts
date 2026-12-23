@@ -11,10 +11,11 @@ import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
-import { canPlace, defOf, deployRadius, droneRange, salvageInRange, salvageSize, salvageSprite, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, defOf, deployRadius, droneRange, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeSpills, drawSlimeStandIn, paintSlime, slimeFront } from './slimeRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawDrones } from './droneRender';
+import { drawWreck, drawWreckShadows } from './wreckRender';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
@@ -120,20 +121,31 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     if (!on) for (const off of copies) r.drawSprite(h.awake ? geoAwake : geoDormant, h.tx * ts + ts / 2 + off, h.ty * ts + ts / 2, 0, w.time, w.slime[i] ? 0.4 : 1);
     if (h.awake) steaming.push({ tx: h.tx, ty: h.ty, rate: on?.type === 'geo' && on.buildLeft <= 0 ? 1.5 : on ? 0 : w.slime[i] ? 0.5 : 1 });
   }
-  // Wrecks and ruins, with a bar for the metal left once Salvagers have started on them.
+  // Wrecks and ruins (turned as they lie, with short shadows: wreckRender.ts), with a bar for
+  // the metal left once Salvagers have started on them.
+  const wrecksShown: { s: Salvage; off: number }[] = [];
   for (const s of w.salvage) {
     const size = salvageSize(s);
     const sw = size.w * ts;
     const sh = size.h * ts;
     const y = s.ty * ts;
+    // (Turned, a wreck can stick out of its tiles a little: a tile's margin.)
     for (const off of copies) {
       const x = s.tx * ts + off;
-      if (x + sw < v.x || y + sh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-      r.drawSprite(assets.get(salvageSprite(s)), x + sw / 2, y + sh / 2, 0, w.time);
-      if (s.metal < s.full) {
-        r.fillRect(x + 1, y + 1, sw - 2, 2, COLORS.hpBack);
-        r.fillRect(x + 1, y + 1, (sw - 2) * (s.metal / s.full), 2, COLORS.metal);
-      }
+      if (x + sw + ts < v.x || y + sh + ts < v.y || x - ts > v.x + v.w || y - ts > v.y + v.h) continue;
+      wrecksShown.push({ s, off });
+    }
+  }
+  if (sunlightShows(r)) drawWreckShadows(r, assets, w, wrecksShown);
+  for (const { s, off } of wrecksShown) {
+    const size = salvageSize(s);
+    const sw = size.w * ts;
+    const y = s.ty * ts;
+    const x = s.tx * ts + off;
+    drawWreck(r, assets, w, s, off);
+    if (s.metal < s.full) {
+      r.fillRect(x + 1, y + 1, sw - 2, 2, COLORS.hpBack);
+      r.fillRect(x + 1, y + 1, (sw - 2) * (s.metal / s.full), 2, COLORS.metal);
     }
   }
   // Placing a building: the tiles round the pointer tinted green where it can go, red where it can't.

@@ -1160,6 +1160,236 @@ wreck('wrecks/ruined-factory.png', 3, 3, 307, (img, rand, noise) => {
   for (let n = 0; n < 160; n++) paint(img, 8 + Math.floor(rand() * 80), 8 + Math.floor(rand() * 80), rand() < 0.5 ? C('#3a3436') : C('#5a5254'));
 });
 
+// ---------- More wrecks, with a darker, more worn finish (to sit with the hand-finished ones) ----------
+function wreckWorn(file, tw, th, seed, draw) {
+  const img = new Img(tw * T, th * T);
+  draw(img, rng(seed), fbm(seed, [16, 8, 4, 2], 32));
+  // Darker and more weathered, like the hand-finished wrecks: dimmed, heavy rust and soot.
+  const rust = fbm(seed + 7, [8, 4, 2], 32);
+  const grit = fbm(seed + 13, [4, 2], 32);
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) {
+      if (!img.alpha(x, y)) continue;
+      const i = (y * img.w + x) * 4;
+      for (let k = 0; k < 3; k++) img.data[i + k] = Math.round(img.data[i + k] * 0.72);
+      const v = rust(x, y);
+      if (v > 0.62) paint(img, x, y, C(grit(x, y) > 0.5 ? '#a2542a' : '#7a3e22', 150));
+      else if (v < 0.36) paint(img, x, y, C('#100c0e', 150));
+    }
+  outline(img);
+  save(file, img);
+}
+
+// ---------- Shape helpers ----------
+const shade = (dark, light) => (nx, ny) => mix(C(dark), C(light), topLight(nx, ny));
+/** A thick line (a row of discs). */
+function limb(img, x0, y0, x1, y1, w, dark, light) {
+  const steps = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+  for (let t = 0; t <= steps; t++) disc(img, x0 + ((x1 - x0) * t) / steps, y0 + ((y1 - y0) * t) / steps, w, shade(dark, light));
+}
+/** A thin line, one pixel wide. */
+function line(img, x0, y0, x1, y1, c, thick = 1) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+  for (let t = 0; t <= steps; t++)
+    for (let d = 0; d < thick; d++) paint(img, Math.round(x0 + ((x1 - x0) * t) / steps) + d, Math.round(y0 + ((y1 - y0) * t) / steps), c);
+}
+/** A turned rectangle round (cx, cy), w x h, turned `a` radians; `color(u, v)` gets the spot inside it (-1 to 1 each way). */
+function box(img, cx, cy, w, h, a, color) {
+  const r = Math.hypot(w, h) / 2 + 1;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++)
+    for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+      const dx = x + 0.5 - cx;
+      const dy = y + 0.5 - cy;
+      const u = (dx * cos + dy * sin) / (w / 2);
+      const v = (-dx * sin + dy * cos) / (h / 2);
+      if (Math.abs(u) <= 1 && Math.abs(v) <= 1) {
+        const c = color(u, v);
+        if (c) paint(img, x, y, c);
+      }
+    }
+}
+/** Panel shading for a box: lighter in the middle, darker at the edges. */
+const plate = (dark, light) => (u, v) => mix(C(dark), C(light), 1 - Math.max(Math.abs(u), Math.abs(v)) ** 3);
+/** A filled shape through these points. */
+function poly(img, pts, color) {
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++)
+    for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i];
+        const [xj, yj] = pts[j];
+        if (yi > y + 0.5 !== yj > y + 0.5 && x + 0.5 < ((xj - xi) * (y + 0.5 - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      if (!inside) continue;
+      const c = typeof color === 'function' ? color(x, y) : color;
+      if (c) paint(img, x, y, c);
+    }
+}
+function debris(img, rand, x, y, w, h, n0, colors = ['#5a5e6a', '#2a2c34', '#5a5254']) {
+  const n = Math.round(n0 * 0.5);
+  for (let k = 0; k < n; k++) paint(img, x + Math.floor(rand() * w), y + Math.floor(rand() * h), C(colors[Math.floor(rand() * colors.length)]));
+}
+
+// 1. Downed Dropship (3x2): a boxy cargo lander on its side, rear ramp open, one engine pod torn off.
+wreckWorn('wrecks/downed-dropship.png', 3, 2, 1201, (img, rand) => {
+  box(img, 44, 32, 56, 26, -0.18, plate('#3a3e48', '#7a7e8a'));
+  for (let i = 0; i < 6; i++) box(img, 26 + i * 7.5, 35 - i * 1.4, 1, 22, -0.18, () => C('#2a2c34'));
+  box(img, 12, 38, 14, 20, -0.18, plate('#2a2c34', '#5a5e6a')); // the ramp, down
+  box(img, 70, 26, 12, 18, -0.18, plate('#4a4e5a', '#8a8e9a')); // cockpit block
+  for (let i = 0; i < 3; i++) paint(img, 73, 21 + i * 3, C('#ffb050', 110)); // dead cockpit lights
+  disc(img, 40, 14, 6, shade('#3e424e', '#6a6e7a')); // engine pod still on
+  disc(img, 40, 14, 2.5, () => C('#120d12'));
+  disc(img, 84, 52, 6, shade('#3e424e', '#6a6e7a')); // the one torn off
+  disc(img, 84, 52, 2.5, () => C('#120d12'));
+  line(img, 50, 46, 80, 50, C('#2a2c34'));
+  debris(img, rand, 56, 40, 26, 18, 40);
+});
+
+// 2. Fallen Satellite (2x2): its body crumpled, one solar wing still on, the other snapped off.
+wreckWorn('wrecks/fallen-satellite.png', 2, 2, 1307, (img, rand) => {
+  const cells = (cx, cy, w, h, a) =>
+    box(img, cx, cy, w, h, a, (u, v) => {
+      const gu = Math.abs(((u + 1) * 4) % 1 - 0.5) > 0.42;
+      const gv = Math.abs(((v + 1) * 1.5) % 1 - 0.5) > 0.4;
+      return gu || gv ? C('#8a8e9a') : mix(C('#1c2440'), C('#3a4a78'), 0.5 + 0.5 * v);
+    });
+  cells(18, 22, 26, 12, 0.35); // wing on
+  box(img, 18, 22, 3, 3, 0.35, () => C('#8a8e9a'));
+  cells(48, 48, 24, 11, -0.6); // wing off
+  box(img, 34, 32, 14, 14, 0.2, plate('#5a5254', '#b89a5a')); // gold-foil body
+  disc(img, 40, 24, 6, (nx, ny, d) => mix(C('#6a6e7a'), C('#c8ccd6'), 1 - d)); // dish
+  line(img, 40, 24, 44, 19, C('#2a2c34'));
+  debris(img, rand, 26, 36, 24, 14, 26, ['#b89a5a', '#5a5e6a', '#2a2c34']);
+});
+
+
+// 4. Crashed Fighter (2x2): a delta-wing jet, nose down, one wing sheared off and lying apart.
+wreckWorn('wrecks/crashed-fighter.png', 2, 2, 1511, (img, rand) => {
+  poly(img, [[30, 6], [42, 40], [36, 44], [26, 44], [20, 40]], (x, y) => mix(C('#3e424e'), C('#7a7e8a'), 1 - Math.abs(x - 31) / 12)); // body
+  poly(img, [[22, 34], [6, 46], [22, 44]], C('#4a4e5a')); // wing on
+  poly(img, [[44, 52], [60, 58], [50, 44]], C('#4a4e5a')); // wing off
+  poly(img, [[27, 14], [33, 14], [32, 24], [28, 24]], (x, y) => mix(C('#20344a'), C('#6a9ac0'), (24 - y) / 10)); // canopy
+  for (const x of [27, 33]) disc(img, x, 45, 2.5, (nx, ny, d) => (d < 0.5 ? C('#120d12') : C('#4a4448'))); // exhausts
+  debris(img, rand, 34, 38, 20, 16, 24);
+});
+
+// 5. Cracked Reactor (3x3): a round containment dome, one segment caved in over a faint glow.
+wreckWorn('wrecks/cracked-reactor.png', 3, 3, 1613, (img, rand, noise) => {
+  disc(img, 48, 48, 44, (nx, ny, d) => (d > 0.86 && noise(nx * 40 + 48, ny * 40 + 48) > 0.4 ? mix(C('#4e4a50'), C('#7a7478'), d) : null)); // outer wall
+  disc(img, 48, 48, 32, (nx, ny) => mix(C('#4a4e5a'), C('#9a9ea8'), domeLight(nx, ny))); // the dome
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    line(img, 48 + Math.cos(a) * 6, 48 + Math.sin(a) * 6, 48 + Math.cos(a) * 31, 48 + Math.sin(a) * 31, C('#3a3e48', 160));
+  }
+  // The caved-in segment and the glow inside.
+  poly(img, [[48, 48], [72, 30], [78, 46], [70, 58]], (x, y) => C('#120d12'));
+  disc(img, 66, 46, 7, (nx, ny, d) => C('#3ad8b0', Math.round(150 * (1 - d))));
+  paint(img, 66, 46, C('#c8fff0'));
+  debris(img, rand, 60, 56, 24, 20, 50);
+});
+
+
+// 7. Container Spill (2x2): shipping containers scattered at angles, one burst open.
+wreckWorn('wrecks/container-spill.png', 2, 2, 1823, (img, rand) => {
+  const container = (cx, cy, a, dark, light, open) =>
+    box(img, cx, cy, 24, 10, a, (u, v) => {
+      if (open && u > 0.55) return Math.abs(v) > 0.7 ? C(dark) : C('#120d12');
+      return Math.floor((u + 1) * 8) % 2 ? C(dark) : C(light);
+    });
+  container(20, 14, 0.1, '#6a2a1e', '#8a3a2a', false);
+  container(42, 22, 0.9, '#2a3a54', '#3a4e6a', false);
+  container(18, 34, -0.25, '#4a5232', '#5e6840', true);
+  container(42, 48, 0.15, '#6a2a1e', '#8a3a2a', false);
+  debris(img, rand, 28, 30, 18, 14, 30, ['#c89a3a', '#5a5e6a', '#2a2c34']);
+});
+
+// 8. Escape Pod (2x2): a small capsule in a scorched crater, its parachute draped beside it.
+wreckWorn('wrecks/escape-pod.png', 2, 2, 1931, (img, rand, noise) => {
+  disc(img, 28, 30, 22, (nx, ny, d) => (noise(nx * 30 + 30, ny * 30 + 30) + d * 0.6 < 1.05 ? C('#1c1614', Math.round(200 * (1 - d * d))) : null)); // crater scorch
+  disc(img, 28, 30, 9, (nx, ny) => mix(C('#5a5e6a'), C('#c8ccd6'), domeLight(nx, ny))); // capsule
+  disc(img, 25, 27, 2.5, () => C('#20344a')); // porthole
+  paint(img, 24, 26, C('#6a9ac0'));
+  // The parachute: pale cloth in folds, lines to the pod.
+  for (let k = 0; k < 4; k++) poly(img, [[44 + k * 4, 42 + k * 2], [60, 46 + k * 3], [58, 52 + k * 3], [42 + k * 4, 48 + k * 2]], k % 2 ? C('#d8c8a8') : C('#b8a888'));
+  for (const y of [42, 46, 50]) line(img, 34, 34, 44, y, C('#8a8478'));
+  debris(img, rand, 14, 40, 20, 12, 16);
+});
+
+// 9. Gun Emplacement (2x2): an octagonal bunker ring round a turret, one twin barrel snapped.
+wreckWorn('wrecks/gun-emplacement.png', 2, 2, 2039, (img, rand, noise) => {
+  const oct = (r) => Array.from({ length: 8 }, (_, k) => [32 + Math.cos(Math.PI / 8 + (k * Math.PI) / 4) * r, 32 + Math.sin(Math.PI / 8 + (k * Math.PI) / 4) * r]);
+  poly(img, oct(28), (x, y) => (noise(x, y) > 0.34 ? mix(C('#4e4a50'), C('#7a7478'), noise(x * 2, y * 2)) : null));
+  poly(img, oct(20), C('#2a2426'));
+  disc(img, 32, 32, 10, shade('#3e424e', '#7a7e8a'));
+  limb(img, 36, 28, 54, 12, 1.4, '#2a2c34', '#5a5e6a'); // barrel
+  limb(img, 38, 31, 46, 23, 1.4, '#2a2c34', '#5a5e6a'); // snapped barrel
+  limb(img, 50, 18, 56, 22, 1.4, '#2a2c34', '#5a5e6a'); // its broken end
+  paint(img, 30, 30, C('#120d12'));
+  debris(img, rand, 10, 40, 30, 16, 28, ['#5a5254', '#3a3436', '#7a7478']);
+});
+
+// 10. Bucket-wheel Excavator (3x3): a giant mining machine fallen, its boom and digging wheel stretched out.
+wreckWorn('wrecks/bucket-wheel-excavator.png', 3, 3, 2141, (img, rand) => {
+  for (const s of [-1, 1]) box(img, 26 + s * 4, 62 + s * 12, 34, 9, -0.15, (u) => (Math.floor((u + 1) * 10) % 2 ? C('#1c1a1c') : C('#3a3634'))); // crawler tracks
+  box(img, 28, 62, 30, 22, -0.15, plate('#6a5a2e', '#b89a4a')); // body, old yellow
+  box(img, 26, 62, 10, 8, -0.15, plate('#2a2c34', '#5a5e6a')); // cab
+  // The boom: a long lattice out to the wheel.
+  for (let i = 0; i < 48; i++) {
+    const x = 40 + i;
+    const y = 56 - i * 0.62;
+    rect(img, x, Math.round(y - 4), 1, 2, C('#b89a4a'));
+    rect(img, x, Math.round(y + 3), 1, 2, C('#b89a4a'));
+    if (i % 5 === 0) line(img, x, y - 3, x + 4, y + 3, C('#8a7a3a'), 2);
+  }
+  // The wheel, with its buckets round the rim.
+  disc(img, 82, 22, 13, (nx, ny, d) => (d > 0.78 ? C('#6a5a2e') : d < 0.18 ? C('#4a4448') : null));
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    disc(img, 82 + Math.cos(a) * 13, 22 + Math.sin(a) * 13, 2.5, shade('#3a3634', '#6a6668'));
+  }
+  for (let k = 0; k < 5; k++) line(img, 82, 22, 82 + Math.cos(k * 1.26) * 11, 22 + Math.sin(k * 1.26) * 11, C('#6a5a2e'));
+  debris(img, rand, 50, 60, 40, 30, 60, ['#8a7a3a', '#5a5254', '#2a2c34']);
+});
+
+// 11. Toppled Radar Mast (2x2): a lattice mast lying across, its dish face-up at the end.
+wreckWorn('wrecks/toppled-radar.png', 2, 2, 2243, (img, rand) => {
+  rect(img, 4, 46, 12, 12, C('#4a4448')); // footing
+  for (let i = 0; i < 34; i++) {
+    const x = 12 + i;
+    const y = 50 - i * 0.7;
+    rect(img, x, Math.round(y - 3), 1, 2, C('#9a9498'));
+    rect(img, x, Math.round(y + 2), 1, 2, C('#9a9498'));
+    if (i % 4 === 0) line(img, x, y - 2, x + 3, y + 2, C('#7a7478'), 2);
+  }
+  disc(img, 48, 20, 13, (nx, ny, d) => mix(C('#6a6e7a'), C('#d0d4dc'), 1 - d * 0.8)); // dish
+  disc(img, 48, 20, 13, (nx, ny, d) => (Math.abs(d - 0.55) < 0.06 ? C('#5a5e6a', 160) : null));
+  disc(img, 48, 20, 2, () => C('#2a2c34')); // feed
+  poly(img, [[53, 26], [62, 24], [60, 34]], C('#120d12')); // a bite out of the rim
+  debris(img, rand, 30, 30, 26, 22, 26);
+});
+
+// 12. Ruptured Pipeline (3x1): a section of big pipe broken in two, a valve wheel at the joint.
+wreckWorn('wrecks/ruptured-pipeline.png', 3, 1, 2347, (img, rand) => {
+  const pipe = (x0, x1, y0, y1) => {
+    for (let x = x0; x <= x1; x++) {
+      const y = y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+      for (let d = -6; d <= 6; d++) paint(img, x, Math.round(y + d), mix(C('#3e424e'), C('#8a8e9a'), 1 - Math.abs(d + 2) / 8));
+    }
+  };
+  pipe(2, 44, 17, 15);
+  pipe(54, 94, 19, 13);
+  for (const x of [20, 74]) rect(img, x, 8, 3, 16, C('#5a5e6a')); // flanges
+  disc(img, 44, 15, 5, (nx, ny, d) => (d > 0.6 ? C('#8a3a2a') : null)); // valve wheel
+  line(img, 40, 15, 48, 15, C('#8a3a2a'));
+  line(img, 44, 11, 44, 19, C('#8a3a2a'));
+  disc(img, 50, 20, 5, (nx, ny, d) => C('#1a2a2a', Math.round(150 * (1 - d)))); // a dark spill
+  debris(img, rand, 42, 8, 16, 18, 20);
+});
+
 // ---------- Geothermal vents: 32x32, a cracked mound of mineral crust round a hole ----------
 // Awake: the crust is pale and wet, the hole glows. Dormant: dull, dry and dark.
 function geoVent(file, awake) {

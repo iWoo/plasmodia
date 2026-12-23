@@ -373,7 +373,8 @@ export function fromSaveText(text: string): Loaded | null {
       const kinds = ['ruin', ...Object.keys(CONFIG.salvage.wrecks)];
       w.salvage = s.salvage
         .filter((x) => kinds.includes(x.kind) && (x.kind !== 'ruin' || (x.ruinOf ?? '') in CONFIG.buildings))
-        .map((x) => ({ ...x, tx: num(x.tx, -1), ty: num(x.ty, -1), metal: num(x.metal, 0) * units, full: num(x.full, 1) * units }))
+        // (Older saves' wrecks lie straight: no angle.)
+        .map((x) => ({ ...x, tx: num(x.tx, -1), ty: num(x.ty, -1), metal: num(x.metal, 0) * units, full: num(x.full, 1) * units, angle: x.angle === undefined ? undefined : num(x.angle, 0) }))
         .filter((x) => x.metal > 0 && tileIndex(x.tx, x.ty) >= 0);
     } else {
       rebuildCaches(w);

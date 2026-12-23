@@ -148,6 +148,36 @@
     "wreck.factory": {
       "file": "wrecks/ruined-factory.png"
     },
+    "wreck.dropship": {
+      "file": "wrecks/downed-dropship.png"
+    },
+    "wreck.satellite": {
+      "file": "wrecks/fallen-satellite.png"
+    },
+    "wreck.fighter": {
+      "file": "wrecks/crashed-fighter.png"
+    },
+    "wreck.reactor": {
+      "file": "wrecks/cracked-reactor.png"
+    },
+    "wreck.containers": {
+      "file": "wrecks/container-spill.png"
+    },
+    "wreck.pod": {
+      "file": "wrecks/escape-pod.png"
+    },
+    "wreck.gun": {
+      "file": "wrecks/gun-emplacement.png"
+    },
+    "wreck.excavator": {
+      "file": "wrecks/bucket-wheel-excavator.png"
+    },
+    "wreck.radar": {
+      "file": "wrecks/toppled-radar.png"
+    },
+    "wreck.pipeline": {
+      "file": "wrecks/ruptured-pipeline.png"
+    },
     "geo.vent": {
       "file": "geothermal/vent.png"
     },

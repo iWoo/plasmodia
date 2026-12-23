@@ -12,6 +12,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Sharpness option for phones:** on very sharp screens, Options now has a Sharpness choice: Full (as before) or Lighter, which is a little softer but uses much less memory and battery. Worth trying on older phones.
 - **CRT screen effect off by default:** the old-TV look now starts switched off for everyone. Turn it back on any time in Options.
 - **Look settings:** Options has a new Look settings window with tabs for the nebula, the CRT screen, and the sun and lens effects. Move the sliders and see the result straight away, then copy your changes to share them. The nebula's shapes can now be changed too, not just its colours.
+- **Ten new wrecks:** downed dropships, fallen satellites, crashed fighters, cracked reactors, container spills, escape pods, gun emplacements, bucket-wheel excavators, toppled radar masts and ruptured pipelines (in broken runs). Each wreck now holds metal by its size. There are twice as many wrecks, each holding about half as much.
+- **Wrecks lie at angles:** every wreck is turned at random and casts a short shadow in the sun.
 - **Salvage drones do the work:** each Salvager's two drones really fetch the metal. They fly to the nearest wreck in range, cut away in showers of bouncing sparks, and drop their load into storage when they land. Nearer wrecks pay more, and Salvagers now reach 10 tiles. At night the sparks briefly light up the ground.
 - **Drone research:** new lab research for all your Salvagers: Drone Range I–III, Drone Speed I–II and Drone Cargo I–II.
 - **Salvager upgrades** now add metal storage and toughness instead of more salvage.

@@ -568,12 +568,32 @@ export const CONFIG = {
    * Salvagers strip metal from them; once empty they're gone and the ground is free again.
    */
   salvage: {
-    /** The kinds of wreck scattered over each planet. */
+    /**
+     * The kinds of wreck scattered over each planet: size in tiles (before turning), metal,
+     * and how many. Metal is 3 per visible pixel of its picture, rounded to 100.
+     * jitter: it's laid at a random quarter turn, plus up to this many degrees either way
+     * (default `jitter` below). chain: this many more laid end to end in line with it (a
+     * random number between the two), a tile apart.
+     */
     wrecks: {
-      ship: { name: 'Crashed Ship', sprite: 'wreck.ship', tilesWide: 3, tilesHigh: 2, metal: 12000, count: 25 },
-      mech: { name: 'Wrecked Battle Mech', sprite: 'wreck.mech', tilesWide: 2, tilesHigh: 2, metal: 6000, count: 35 },
-      factory: { name: 'Ruined Factory', sprite: 'wreck.factory', tilesWide: 3, tilesHigh: 3, metal: 24000, count: 15 },
-    },
+      ship: { name: 'Crashed Ship', sprite: 'wreck.ship', tilesWide: 3, tilesHigh: 2, metal: 4600, count: 12 },
+      mech: { name: 'Wrecked Battle Mech', sprite: 'wreck.mech', tilesWide: 2, tilesHigh: 2, metal: 3100, count: 13 },
+      factory: { name: 'Ruined Factory', sprite: 'wreck.factory', tilesWide: 3, tilesHigh: 3, metal: 21300, count: 8 },
+      dropship: { name: 'Downed Dropship', sprite: 'wreck.dropship', tilesWide: 3, tilesHigh: 2, metal: 6100, count: 12 },
+      satellite: { name: 'Fallen Satellite', sprite: 'wreck.satellite', tilesWide: 2, tilesHigh: 2, metal: 2500, count: 13 },
+      fighter: { name: 'Crashed Fighter', sprite: 'wreck.fighter', tilesWide: 2, tilesHigh: 2, metal: 1900, count: 13 },
+      reactor: { name: 'Cracked Reactor', sprite: 'wreck.reactor', tilesWide: 3, tilesHigh: 3, metal: 14400, count: 8 },
+      containers: { name: 'Container Spill', sprite: 'wreck.containers', tilesWide: 2, tilesHigh: 2, metal: 2900, count: 13 },
+      pod: { name: 'Escape Pod', sprite: 'wreck.pod', tilesWide: 2, tilesHigh: 2, metal: 4600, count: 13 },
+      gun: { name: 'Gun Emplacement', sprite: 'wreck.gun', tilesWide: 2, tilesHigh: 2, metal: 6600, count: 13 },
+      excavator: { name: 'Bucket-wheel Excavator', sprite: 'wreck.excavator', tilesWide: 3, tilesHigh: 3, metal: 5200, count: 8 },
+      radar: { name: 'Toppled Radar Mast', sprite: 'wreck.radar', tilesWide: 2, tilesHigh: 2, metal: 2600, count: 13 },
+      pipeline: { name: 'Ruptured Pipeline', sprite: 'wreck.pipeline', tilesWide: 3, tilesHigh: 1, metal: 3600, count: 9, jitter: 0, chain: [1, 2] },
+    } satisfies Record<WreckKind, WreckDef> as Record<WreckKind, WreckDef>,
+    /** Wrecks lie turned at random: a quarter turn plus up to this many degrees either way. */
+    jitter: 25,
+    /** Wrecks are low and half buried: their shadows are this many art pixels tall (buildings: 6-14). */
+    shadowHeight: 2,
     /** At least this many wrecks lie close to where the colony starts (within nearStartTiles, but not closer than minFromStart). */
     nearStart: 4,
     nearStartTiles: 14,
@@ -1261,7 +1281,19 @@ export const TECH_KINDS: TechKind[] = [
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];
 /** The kinds of wreck (see CONFIG.salvage.wrecks). */
-export type WreckKind = keyof typeof CONFIG.salvage.wrecks;
+export type WreckKind = 'ship' | 'mech' | 'factory' | 'dropship' | 'satellite' | 'fighter' | 'reactor' | 'containers' | 'pod' | 'gun' | 'excavator' | 'radar' | 'pipeline';
+
+/** A kind of wreck (CONFIG.salvage.wrecks). */
+export interface WreckDef {
+  name: string;
+  sprite: string;
+  tilesWide: number;
+  tilesHigh: number;
+  metal: number;
+  count: number;
+  jitter?: number;
+  chain?: [number, number];
+}
 export const WRECK_KINDS = Object.keys(CONFIG.salvage.wrecks) as WreckKind[];
 /** Building types that have chip slots, in the order the lab window shows them. */
 export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio'];

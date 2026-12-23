@@ -444,7 +444,7 @@ export const CONFIG = {
       colors: ['#fff2b8', '#ffbc55', '#ff7a32'],
     },
     /** The planet's edge lit by the sun: strength (0 to 1; brightest with the sun right behind the planet), width in sky pixels, colour. */
-    rim: { strength: 0.75, width: 2, color: '#ffc27a' },
+    rim: { strength: 0.75, width: 3, color: '#ffc27a' },
     /** Light from the edge of the screen when the sun is just out of view: strength (0 to 1), how far past the edge it still shows (degrees), colour. */
     edgeGlow: { strength: 0.35, reach: 50, color: '#ffcf80' },
     /**
@@ -454,33 +454,33 @@ export const CONFIG = {
      */
     lensFlare: {
       /** Shows while the sun is this close to the planet's edge; strongest right at it. */
-      range: 200,
+      range: 415,
       /** Overall strength (0 to 1). */
-      strength: 0.8,
+      strength: 1,
       /**
        * A burst as the sun's middle comes out from behind the planet: the flare jumps to `grow`
        * times its size (rays and ghosts) and shrinks back over `burstSeconds`, while the whole
        * scene's contrast is boosted by `contrast` (0 none ... 1 strong), fading at the same rate,
        * like a camera adjusting after being dazzled.
        */
-      grow: 2,
+      grow: 4,
       burstSeconds: 1.5,
-      contrast: 0.3,
+      contrast: 0.5,
       /** The star: its four long points and four short ones (diagonals), in sky pixels; colour. */
-      longRay: 70,
-      shortRay: 32,
+      longRay: 175,
+      shortRay: 93,
       rayColor: '#fff4d0',
       /** The ghosts: where along the line (0 = the sun, 1 = the middle of the screen, past 1 = beyond it), radius in sky pixels, and strength (0 to 1). */
       ghosts: [
-        { at: 0.35, size: 4, strength: 0.25 },
-        { at: 0.6, size: 9, strength: 0.12 },
-        { at: 0.82, size: 3, strength: 0.3 },
+        { at: 0.35, size: 8, strength: 0.25 },
+        { at: 0.6, size: 12, strength: 0.12 },
+        { at: 0.82, size: 4, strength: 0.08 },
         { at: 1.25, size: 14, strength: 0.08 },
         { at: 1.5, size: 6, strength: 0.16 },
         { at: 1.85, size: 20, strength: 0.06 },
       ],
       /** Their colours (in turn). */
-      ghostColors: ['#6cff9a', '#3fd48a', '#a8ffcc'],
+      ghostColors: ['#6cff9a', '#3fd48a', '#e20aff'],
     },
     /**
      * Ice crystals on the camera's lens, lit for a moment as the sun passes the planet's edge:
@@ -495,14 +495,14 @@ export const CONFIG = {
        * times bigger and turned a quarter.
        */
       tileScale: 1,
-      secondScale: 1.37,
+      secondScale: 1.3,
       /** Shows while the sun is this close to the planet's edge; strongest right at it. */
       range: 40,
       /** Overall strength: 1 = the crystals as painted; above 1 shines them extra bright (up to 3). */
-      strength: 3,
+      strength: 2,
       /** The band: how wide (across) and how long (along the planet's edge). */
-      bandWidth: 170,
-      bandLength: 1500,
+      bandWidth: 99,
+      bandLength: 800,
       /** How much it shimmers (0 = steady, 1 = flickers right down), and how fast (higher = quicker flicker). */
       shimmer: 0.75,
       shimmerSpeed: 7,
@@ -524,13 +524,13 @@ export const CONFIG = {
        *   (share of the screen across).
        * - fadeOut: once the sun is on screen, it fades out over this many degrees.
        */
-      offScreen: { strength: 0.8, reach: 30, width: 300, fade: 0.33, travel: 0.25, fadeOut: 4 },
+      offScreen: { strength: 2.12, reach: 30, width: 445, fade: 2, travel: 0.25, fadeOut: 4 },
       /**
        * Glints in the lit frost (the water's sparkle animation, terrain.sparkle): each plays once
        * at a random spot, as bright as the frost there. How many start each second (at full
        * strength), most at once, and size (sky pixels per pixel of the art).
        */
-      glints: { perSecond: 6, most: 30, size: 1 },
+      glints: { perSecond: 7, most: 30, size: 3 },
     },
   },
 

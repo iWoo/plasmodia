@@ -140,6 +140,13 @@ export default function App() {
     <>
       <canvas ref={canvas} />
 
+      {hud && !hud.boot && (
+        <ol className="zoom-list" aria-label="Zoom level">
+          {hud.zoom.labels.map((label, i) => (
+            <li key={label} className={i === hud.zoom.current ? 'current' : undefined}>{label}</li>
+          ))}
+        </ol>
+      )}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}

@@ -105,6 +105,8 @@ export interface Hud {
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
+  /** The zoom steps, closest last ('Orbit' = the globe, then pixels per tile), and which one the view is at. */
+  zoom: { labels: string[]; current: number };
   resources: {
     id: Resource;
     name: string;
@@ -240,7 +242,8 @@ export class Game {
   /** Camera centre, in game pixels. Starts on the Command Center. */
   private camX = (START_TILE.tx + 0.5) * CONFIG.map.tileSize;
   private camY = (START_TILE.ty + 0.5) * CONFIG.map.tileSize;
-  private zoomIndex = CONFIG.camera.startZoom;
+  /** Which of CONFIG.camera.zoomSteps the view is at (0 = the globe, where a game always opens). */
+  private zoomIndex = 0;
 
   /** Real seconds until the next autosave. */
   private saveIn = CONFIG.save.autosaveEvery;
@@ -442,7 +445,8 @@ export class Game {
   /** The saved game if there is one (or the newest working backup), otherwise a new one. */
   private loadOnStart(loaded: Loaded, terrain: PlanetTerrain | null): World {
     if (!loaded) return createWorld(terrain ?? undefined);
-    if (loaded.view) this.setView(loaded.view);
+    // (The zoom isn't kept: a game always opens on the globe, facing where the camera was.)
+    if (loaded.view) this.setView({ ...loaded.view, zoomIndex: 0 });
     this.lastSavedAt = loaded.savedAt;
     this.lastBackupAt = loaded.lastBackupAt;
     // (The latest save is tried first, so anything damaged means a backup was loaded instead.)
@@ -452,7 +456,8 @@ export class Game {
   }
 
   private get view() {
-    return { camX: this.camX, camY: this.camY, zoomIndex: this.zoomIndex, zoomStep: CONFIG.camera.zoomSteps[this.zoomIndex] };
+    // (The zoom isn't saved: a game always opens on the globe.)
+    return { camX: this.camX, camY: this.camY, zoomIndex: 0, zoomStep: CONFIG.camera.zoomSteps[0] };
   }
 
   private setView(v: { camX: number; camY: number; zoomIndex: number }) {
@@ -460,6 +465,11 @@ export class Game {
     this.camY = v.camY;
     this.zoomIndex = clamp(Math.round(v.zoomIndex), 0, CONFIG.camera.zoomSteps.length - 1);
     this.renderer?.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
+    // On the globe: tipped to face the camera's latitude.
+    if (this.zoomIndex === 0) {
+      this.globeTilt = 0;
+      this.tiltGlobe(latitudeAt(this.camY));
+    }
   }
 
   /** Saves now, first making a backup of the previous save if one is due. */
@@ -526,7 +536,7 @@ export class Game {
     this.starting = false;
     this.replaceWorld(createWorld(terrain));
     const ts = CONFIG.map.tileSize;
-    this.setView({ camX: (START_TILE.tx + 0.5) * ts, camY: (START_TILE.ty + 0.5) * ts, zoomIndex: CONFIG.camera.startZoom });
+    this.setView({ camX: (START_TILE.tx + 0.5) * ts, camY: (START_TILE.ty + 0.5) * ts, zoomIndex: 0 });
     this.lastBackupAt = Date.now();
     this.save();
   }
@@ -539,7 +549,7 @@ export class Game {
     if (!loaded) return;
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
     this.replaceWorld(loaded.world);
-    if (loaded.view) this.setView(loaded.view);
+    if (loaded.view) this.setView({ ...loaded.view, zoomIndex: 0 });
     this.save();
   }
 
@@ -1400,6 +1410,7 @@ export class Game {
       slimeAlert: this.slimeAlert(),
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),
+      zoom: { labels: ZOOM_LABELS, current: this.zoomIndex },
       globeCamera: this.globe
         ? { mode: this.globeCamera, icons: { colony: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
@@ -1503,6 +1514,9 @@ function upkeepWords(up: Amounts, cycle: number): string {
   const parts = RESOURCES.filter((r) => up[r]).map((r) => `${Math.max(1, Math.round(up[r]!))} ${RESOURCE_NAMES[r]}`);
   return parts.length ? `${parts.join(', ')} /${cycle}s` : '';
 }
+
+/** The zoom steps' labels for the HUD: the globe, then pixels per tile (CONFIG.camera.zoomSteps). */
+const ZOOM_LABELS = CONFIG.camera.zoomSteps.map((s, i) => (i === 0 ? 'Orbit' : `${Math.round(s * CONFIG.map.tileSize)}px`));
 
 /** A line about what a building does, for its build button's tooltip ('' when its name says it all). */
 function buildHint(w: World, type: BuildingType): string {

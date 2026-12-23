@@ -14,6 +14,7 @@ import { drawFadingWires, paintWires, updateWires } from './wireRender';
 import { canPlace, defOf, deployRadius, salvageInRange, salvageSize, salvageSprite, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeSpills, drawSlimeStandIn, paintSlime, slimeFront } from './slimeRender';
 import { drawSteam, type SteamSource } from './steamRender';
+import { drawDrones } from './droneRender';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
@@ -165,6 +166,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const def = defOf(b.type);
     r.drawSprite(assets.get('slime'), b.tx * ts + off + (def.tilesWide * ts) / 2, b.ty * ts + (def.tilesHigh * ts) / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
   }
+
+  // Salvage drones and their sparks, over the buildings (too small to see when zoomed far out).
+  drawDrones(r, assets, w, copies, tilePx >= CONFIG.drones.minTilePx);
 
   // Steam, over the buildings (too small to see when zoomed far out).
   drawSteam(r, w, copies, tilePx >= 4 ? steaming : []);

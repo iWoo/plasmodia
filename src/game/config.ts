@@ -573,6 +573,38 @@ export const CONFIG = {
   },
 
   /**
+   * Salvage drones (looks only: droneRender.ts; art fx.drone). Each working Salvager sends
+   * `perSalvager` little quadcopters on round trips to what it's stripping: a gently curved path
+   * (`curve`: how far it bows sideways, a share of the distance), speeding up and slowing down
+   * (`speed`: top speed, game pixels a second), lifting to `height` game pixels and landing.
+   * At the wreck each lingers for `linger` seconds (a random time between the two), throwing
+   * sparks; back home it rests `rest` seconds. Hidden when zoomed out past `minTilePx` (screen
+   * pixels per tile).
+   * sparks: bursts per second per drone, sparks per burst, speed out (game px/s), how fast they
+   * fly up, gravity, how much of their bounce they keep, life in seconds, and their colours from
+   * hot to cold (they dim through these, then fade).
+   */
+  drones: {
+    perSalvager: 2,
+    speed: 40,
+    curve: 0.25,
+    height: 10,
+    linger: [1.5, 3.5] as [number, number],
+    rest: [0.4, 1.5] as [number, number],
+    minTilePx: 8,
+    sparks: {
+      perSecond: 1.2,
+      count: [4, 10] as [number, number],
+      speed: [12, 35] as [number, number],
+      rise: [20, 45] as [number, number],
+      gravity: 140,
+      bounce: 0.45,
+      life: [0.5, 1.1] as [number, number],
+      colors: ['#fffbe0', '#ffd36a', '#ff8a2a', '#a8321a', '#000000'],
+    },
+  },
+
+  /**
    * Where new buildings may go: within `radius` tiles of a working building (1 = right next
    * to one, corners too; a building's own deployRange instead, if it has one: the Command
    * Center's is 3). Research will raise it (TechDef.deployBonus). The Command Center is set

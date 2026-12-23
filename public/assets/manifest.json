@@ -59,6 +59,12 @@
       "frameWidth": 32,
       "frames": 8
     },
+    "fx.drone": {
+      "file": "fx/drone.png",
+      "frameWidth": 9,
+      "frames": 2,
+      "fps": 24
+    },
     "terrain.sparkle": {
       "file": "terrain/sparkle.png",
       "frameWidth": 7,

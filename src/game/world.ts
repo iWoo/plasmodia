@@ -177,6 +177,8 @@ export interface World {
     salvageAt: Map<number, Salvage>;
     /** What each working Salvager is stripping just now (worked out with the slow systems). */
     salvaging: Map<Building, Salvage>;
+    /** Metal storage is full: Salvagers wait (stripping nothing) until there's room. */
+    salvageFull: boolean;
   };
   /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
   changed: number[];
@@ -262,6 +264,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     lastNoon: noonX(dayPhase),
     salvageAt: new Map(),
     salvaging: new Map(),
+    salvageFull: false,
   };
 }
 
@@ -1103,11 +1106,14 @@ export function salvageInRange(w: World, tx: number, ty: number, range: number):
   return best;
 }
 
-/** Salvagers pick what to strip and strip it; an empty wreck or ruin is gone. */
+/** Salvagers pick what to strip and strip it; an empty wreck or ruin is gone. While metal storage is full they wait, taking nothing. */
 function updateSalvage(w: World, dt: number) {
   const c = w.cache;
   c.salvaging.clear();
+  // (Counting what's on its way this income cycle: past the cap it would only be lost.)
+  c.salvageFull = w.resources.metal + Math.max(0, w.income.metal.pending) >= capsOf(w).metal;
   for (const b of w.buildings) {
+    if (c.salvageFull) break;
     const range = defOf(b.type).salvageRange;
     if (!range || !working(b)) continue;
     const s = salvageInRange(w, b.tx, b.ty, range);

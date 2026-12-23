@@ -1298,6 +1298,45 @@ function cameraIcon(file, orbit) {
 cameraIcon('icons/camera-geostationary.png', false);
 cameraIcon('icons/camera-orbit.png', true);
 
+// ---------- Salvage drone: a 9x9 quadcopter seen from above, two frames (its rotors spin) ----------
+{
+  const frames = [
+    [
+      'rr.....rr',
+      'rka...akr',
+      '.akk.kka.',
+      '..khhbk..',
+      '...hlb...',
+      '..kbbbk..',
+      '.akk.kka.',
+      'rka...akr',
+      'rr.....rr',
+    ],
+    [
+      '.r.....r.',
+      'rkr...rkr',
+      '.akk.kka.',
+      '..khhbk..',
+      '...hlb...',
+      '..kbbbk..',
+      '.akk.kka.',
+      'rkr...rkr',
+      '.r.....r.',
+    ],
+  ];
+  const colors = { k: '#1c1a22', a: '#4a5160', b: '#6b7484', h: '#a9b4c2', l: '#ffb347' };
+  const sheet = new Img(18, 9);
+  frames.forEach((rows, n) =>
+    rows.forEach((row, y) =>
+      [...row].forEach((c, x) => {
+        if (c === 'r') sheet.set(n * 9 + x, y, C('#d6dee8', 110));
+        else if (colors[c]) sheet.set(n * 9 + x, y, C(colors[c]));
+      }),
+    ),
+  );
+  save('fx/drone.png', sheet);
+}
+
 // ---------- Ice crystals on the camera's lens (fx.lensfrost) ----------
 // A 256 x 256 tile that repeats seamlessly (crystals over an edge carry on at the other side),
 // clear except for scattered white octagons, each fading out toward a random side. The game

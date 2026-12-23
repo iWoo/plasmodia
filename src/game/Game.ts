@@ -15,6 +15,7 @@ import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetSlime, slimeSpillSignature } from './slimeRender';
 import { steamSignature } from './steamRender';
+import { droneSignature } from './droneRender';
 import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
@@ -1262,6 +1263,7 @@ export class Game {
       waterSignature(w),
       slimeSpillSignature(w),
       steamSignature(w),
+      droneSignature(w),
       wireSignature(),
       tick,
       moving,
@@ -1346,7 +1348,9 @@ export class Game {
           ? ''
           : w.cache.salvaging.get(s)
             ? `Stripping: ${salvageName(w.cache.salvaging.get(s)!)}`
-            : working(s)
+            : working(s) && w.cache.salvageFull
+              ? 'Paused: metal storage is full'
+              : working(s)
               ? `No wreck or ruin within ${defOf(s.type).salvageRange} tiles`
               : '',
         upgrade: up

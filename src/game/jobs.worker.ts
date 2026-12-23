@@ -31,7 +31,7 @@ function run(job: Job): [JobResult, Transferable[]] {
   }
   if (job.kind === 'wholeMap') {
     const pics = wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed);
-    return [{ kind: 'wholeMap', ...pics }, [pics.four.data.buffer, pics.two.data.buffer, pics.one.data.buffer, pics.globe.data.buffer, pics.north.data.buffer, pics.south.data.buffer]];
+    return [{ kind: 'wholeMap', ...pics }, [pics.four.data.buffer, pics.two.data.buffer, pics.one.data.buffer, pics.globe.data.buffer]];
   }
   if (job.kind === 'nebula') {
     const fields = makeNebula();

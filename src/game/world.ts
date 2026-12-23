@@ -561,7 +561,7 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   for (let y = ty; y < ty + def.tilesHigh; y++)
     for (let x = tx; x < tx + def.tilesWide; x++) {
       const i = tileIndex(x, y);
-      if (i < 0 || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) return false;
+      if (i < 0 || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i) || tooCold(w, x, y)) return false;
       // Geothermal vents: only for buildings made for them, and only once awake.
       const vent = w.cache.heatAt.get(i);
       if (def.onVent ? !vent?.awake : vent) return false;
@@ -698,22 +698,55 @@ function updateSlime(w: World, dt: number) {
 }
 
 /**
- * Slime tendrils reaching into the map from the cold poles (the same tendrils the globe
- * shows over the polar regions, see cold.ts). They don't grow: only vents do.
+ * The polar slime: tendrils spreading through the cold toward the poles (see cold.ts), more
+ * of them the colder it gets. A few patches in it grow like vents' patches (cold.polarVents).
  */
 function addColdSlime(w: World) {
+  const cold: number[] = [];
   for (let ty = 0; ty < MAP_H; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const row = ty + POLE_ROWS;
-      if (toPoleAt(tx, row, w.coldSeed) < -0.1) continue;
+      const toPole = toPoleAt(tx, row, w.coldSeed);
+      if (toPole < -0.1) continue;
       const i = ty * MAP_W + tx;
-      if (w.tiles[i] || isObstacle(w.terrain[i])) continue;
+      if (w.tiles[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) continue;
       if (distance(tx, ty, w.home.tx, w.home.ty) < CONFIG.terrain.clearRadius * 2) continue;
       if (coldAt(tx, row, w.coldSeed).slime > 0.35) {
         w.slime[i] = 1;
         touch(w, i);
+        if (toPole >= CONFIG.cold.polarVentsFrom) cold.push(i);
       }
     }
+  // The growing patches: started on random tendril tiles deep in the cold.
+  for (let n = 0; n < CONFIG.cold.polarVents && cold.length; n++) {
+    const i = cold.splice(Math.floor(Math.random() * cold.length), 1)[0];
+    const { tx, ty } = tileOf(i);
+    w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
+  }
+}
+
+/** Whether a tile is warmer than where building is allowed without research (cold.reach): where wrecks and vents go at the start. */
+function warm(w: World, tx: number, ty: number) {
+  return toPoleAt(tx, ty + POLE_ROWS, w.coldSeed) <= CONFIG.cold.reach;
+}
+
+/** How far into the cold building is allowed (cold.reach, plus research; see cold.ts for the scale). */
+export function coldReach(w: World): number {
+  let r = CONFIG.cold.reach;
+  for (const t of w.techs) r += techDef(t).coldBonus ?? 0;
+  return r;
+}
+
+/** Whether a tile is too cold to build on yet. */
+export function tooCold(w: World, tx: number, ty: number): boolean {
+  return toPoleAt(wrapX(tx), ty + POLE_ROWS, w.coldSeed) > coldReach(w);
+}
+
+/** Why a building can't go at (tx, ty), when it's something the player should be told ('' otherwise). */
+export function placeProblem(w: World, type: BuildingType, tx: number, ty: number): string {
+  const def = defOf(type);
+  for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) if (tileIndex(x, y) >= 0 && tooCold(w, x, y)) return 'Polar regions require advanced research';
+  return '';
 }
 
 /** Puts a new vent on a random empty tile far enough from the Command Center. Gives up quietly if it can't find one. */
@@ -723,7 +756,7 @@ function addVent(w: World) {
     const tx = Math.floor(Math.random() * MAP_W);
     const ty = Math.floor(Math.random() * MAP_H);
     const i = tileIndex(tx, ty);
-    if (distance(tx, ty, w.home.tx, w.home.ty) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) continue;
+    if (distance(tx, ty, w.home.tx, w.home.ty) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i) || !warm(w, tx, ty)) continue;
     w.slime[i] = 1;
     touch(w, i);
     w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
@@ -801,7 +834,7 @@ export function addHeatVents(w: World) {
     const ty = 2 + Math.floor(Math.random() * (MAP_H - 4));
     const i = ty * MAP_W + tx;
     if (w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
-    if (distance(tx, ty, w.home.tx, w.home.ty) < g.minTilesFromStart) continue;
+    if (distance(tx, ty, w.home.tx, w.home.ty) < g.minTilesFromStart || !warm(w, tx, ty)) continue;
     // (Spread out less strictly if they don't all fit.)
     const spacing = tries < 3000 ? g.minSpacing : g.minSpacing / 2;
     if (w.heatVents.some((h) => distance(tx, ty, h.tx, h.ty) < spacing)) continue;
@@ -1037,7 +1070,7 @@ export function addWrecks(w: World) {
         ty = 1 + Math.floor(Math.random() * (MAP_H - def.tilesHigh - 2));
         if (distance(tx, ty, w.home.tx, w.home.ty) < cfg.nearStartTiles) continue;
       }
-      if (!wreckFits(w, tx, ty, def.tilesWide, def.tilesHigh)) continue;
+      if (!wreckFits(w, tx, ty, def.tilesWide, def.tilesHigh) || !warm(w, tx, ty) || !warm(w, tx + def.tilesWide - 1, ty + def.tilesHigh - 1)) continue;
       // Keep clear of the Command Center's own tile and its neighbours.
       if (distance(tx + def.tilesWide / 2, ty + def.tilesHigh / 2, w.home.tx + 0.5, w.home.ty + 0.5) < cfg.minFromStart) continue;
       if (w.salvage.some((s) => distance(tx, ty, s.tx, s.ty) < cfg.minSpacing)) continue;
@@ -1155,14 +1188,13 @@ export function newLife(w: World) {
   addColdSlime(w);
 }
 
-/** A random spot for a new Command Center: buildable, away from the cold edges, and near a wreck or ruin to salvage. */
+/** A random spot for a new Command Center: buildable (so not too cold), and near a wreck or ruin to salvage. */
 function newHomeSpot(w: World): { tx: number; ty: number } {
   const nc = CONFIG.newCommand;
-  const edge = Math.floor(MAP_H * nc.edgeShare);
   const sites = w.salvage.filter((s) => s.metal > 0);
   for (let tries = 0; tries < 20000; tries++) {
     const tx = Math.floor(Math.random() * MAP_W);
-    const ty = edge + Math.floor(Math.random() * (MAP_H - edge * 2));
+    const ty = Math.floor(Math.random() * MAP_H);
     if (!canPlace(w, CONFIG.startBuilding, tx, ty)) continue;
     // (Not right next to a wreck: a little room to build round it.)
     const near = sites.map((s) => tilesTo(s, tx, ty));
@@ -1173,7 +1205,7 @@ function newHomeSpot(w: World): { tx: number; ty: number } {
   // (Hardly possible: anywhere it fits, searching out from the middle.)
   for (let r = 0; r < MAP_W; r++)
     for (const dx of [r, -r])
-      for (let ty = edge; ty < MAP_H - edge; ty++) {
+      for (let ty = 0; ty < MAP_H; ty++) {
         const tx = wrapX(START_TILE.tx + dx);
         if (canPlace(w, CONFIG.startBuilding, tx, ty)) return { tx, ty };
       }

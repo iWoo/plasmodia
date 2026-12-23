@@ -3,6 +3,11 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **The whole planet:** the map now reaches all the way to the poles (400 tiles from top to bottom, was 128), drawn in the same detail as everywhere else. Frost and ice caps grow toward the poles, and the polar slime is real slime now, with patches that grow. Your current game ends as a run and a new planet starts.
+- **Polar regions are locked:** building in the cold needs research first. Cold-Weather Engineering lets you build further toward the poles, and Polar Engineering lets you build anywhere.
+
 ## v77 (2026-12-22)
 
 - **Build next to your colony:** new buildings must go right next to a finished, working building (corners count), or up to 3 tiles from the Command Center, so your colony grows outward from it. While placing, the tiles around the pointer glow faintly green where you can build and red where you can't. Research will let you build further out later.

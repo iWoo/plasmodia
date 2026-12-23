@@ -27,7 +27,7 @@ import type { PixelRenderer } from '../engine/renderer';
 import { drawGlitch } from '../engine/glitch';
 import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
-import { coldAt } from './cold';
+import { coldAt, toPoleAt } from './cold';
 import { LEVEL, TERRAIN, planetRows } from './terrain';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
@@ -524,12 +524,8 @@ function standIn(w: World, view: number) {
       let g = c[1] * (1 + shift);
       let b = c[2] * (1 + shift);
       const mapRow = row - BAND_TOP;
-      if (mapRow < 0 || mapRow >= MAP_H) {
-        [r, g, b] = coolColour(r, g, b, cold[i * 3], cold[i * 3 + 1], cold[i * 3 + 2], ((i * 2654435761) >>> 28) / 16);
-      } else {
-        const m = mapRow * MAP_W + col;
-        if (w.slime[m]) [r, g, b] = SLIME;
-      }
+      [r, g, b] = coolColour(r, g, b, cold[i * 3], cold[i * 3 + 1], cold[i * 3 + 2], ((i * 2654435761) >>> 28) / 16);
+      if (mapRow >= 0 && mapRow < MAP_H && w.slime[mapRow * MAP_W + col]) [r, g, b] = SLIME;
       const s = rowS[row] + colS[col];
       sum[s * 3] += r;
       sum[s * 3 + 1] += g;
@@ -602,19 +598,20 @@ function updateTexture(assets: Assets, w: World) {
 }
 
 /**
- * How cold each spot of the polar regions looks, worked out once (it doesn't depend on the
- * map): frost (pales the ground, growing toward the poles), slime tendrils (the slime likes
- * the cold), and the ice caps at the very top and bottom. Three numbers per spot, 0 to 1.
+ * How cold each spot looks, worked out once (it doesn't depend on the map): frost (pales the
+ * ground, growing toward the poles) and the ice caps at the very top and bottom. Three numbers
+ * per spot, 0 to 1 (the middle one, slime tendrils, is 0 where the map is: its slime is real).
  */
 function coldLayer(seed: number): Float32Array {
   const cold = new Float32Array(TW * TH * 3);
   for (let row = 0; row < TH; row++) {
-    if (row >= BAND_TOP && row < BAND_TOP + MAP_H) continue;
+    const onMap = row >= BAND_TOP && row < BAND_TOP + MAP_H;
     for (let col = 0; col < TW; col++) {
+      if (toPoleAt(col, row, seed) < -0.15) continue;
       const c = coldAt(col, row, seed);
       const i = (row * TW + col) * 3;
       cold[i] = c.frost;
-      cold[i + 1] = c.slime;
+      cold[i + 1] = onMap ? 0 : c.slime;
       cold[i + 2] = c.ice;
     }
   }

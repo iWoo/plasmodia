@@ -18,7 +18,7 @@
 
 import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
-import { coldAt } from './cold';
+import { coldAt, toPoleAt } from './cold';
 import { LEVEL, TERRAIN, isObstacle, planetRows } from './terrain';
 
 /**
@@ -157,22 +157,18 @@ export function halve(src: Pixels): Pixels {
 }
 
 /**
- * The pictures of the whole map used when zoomed out (4, 2 and 1 pixels per tile), the polar
- * regions beyond its top and bottom edges (4 pixels per tile, with the cold on them: `north`,
- * `south`), and the whole planet's surface for the globe (1 pixel per tile, polar regions
- * included, GLOBE_H rows). `planetHeight`: every tile's height level, whole planet.
+ * The pictures of the whole map used when zoomed out (4, 2 and 1 pixels per tile), and the
+ * whole planet's surface for the globe (1 pixel per tile), all with the cold on them
+ * (frost and ice toward the poles). `planetHeight`: every tile's height level.
  */
 export function wholeMapPictures(art: ArtSizes, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array, coldSeed: number) {
   const height = planetHeight.subarray(POLE_ROWS * MAP_W, (POLE_ROWS + MAP_H) * MAP_W);
-  const four = compose(art, terrain, height, 4, 0, 0, MAP_W, MAP_H);
-  const two = compose(art, terrain, height, 2, 0, 0, MAP_W, MAP_H);
+  const four = coldPass(compose(art, terrain, height, 4, 0, 0, MAP_W, MAP_H), 0, POLE_ROWS, 4, coldSeed);
+  const two = coldPass(compose(art, terrain, height, 2, 0, 0, MAP_W, MAP_H), 0, POLE_ROWS, 2, coldSeed);
   // 1 pixel per tile: quarters can't be half a pixel, so it's the 2-pixel picture halved.
   const planet = planetRows(terrain, poles);
-  const globe = halve(compose(art, planet, planetHeight, 2, 0, 0, MAP_W, GLOBE_H, GLOBE_H));
-  const north = coldPicture(compose(art, planet, planetHeight, 4, 0, 0, MAP_W, POLE_ROWS, GLOBE_H), 0, 4, coldSeed);
-  const southTop = POLE_ROWS + MAP_H;
-  const south = coldPicture(compose(art, planet, planetHeight, 4, 0, southTop, MAP_W, POLE_ROWS, GLOBE_H), southTop, 4, coldSeed);
-  return { four, two, one: halve(two), globe, north, south };
+  const globe = halve(coldPass(compose(art, planet, planetHeight, 2, 0, 0, MAP_W, GLOBE_H, GLOBE_H), 0, 0, 2, coldSeed));
+  return { four, two, one: halve(two), globe };
 }
 
 /** The slime's colour on the planet seen from far away (the globe, the polar regions). */
@@ -197,24 +193,34 @@ export function coolColour(r: number, g: number, b: number, frost: number, slime
 }
 
 /**
- * The cold on a picture of polar rows (from planet row `row0`, `p` pixels per tile): the
- * same frost, tendrils and ice as the globe, blended smoothly between tile middles.
+ * The cold on a picture of tiles from (tx0, row0) (planet rows), `p` pixels per tile: frost
+ * paling the ground and ice caps toward the poles, blended smoothly between tile middles.
+ * (The slime tendrils of the cold are real slime on the map, drawn with the rest.)
+ * Pictures that are nowhere near the cold are left as they are.
  */
-function coldPicture(px: Pixels, row0: number, p: number, seed: number): Pixels {
-  const rows = px.h / p;
+export function coldPass(px: Pixels, tx0: number, row0: number, p: number, seed: number): Pixels {
+  const cols = Math.ceil(px.w / p);
+  const rows = Math.ceil(px.h / p);
   // The cold at every tile (one extra all round, for blending).
-  const cw = MAP_W;
+  const cw = cols + 2;
   const ch = rows + 2;
-  const cold = new Float32Array(cw * ch * 3);
-  for (let y = 0; y < ch; y++)
+  const cold = new Float32Array(cw * ch * 2);
+  let any = false;
+  for (let y = 0; y < ch; y++) {
+    const row = Math.min(GLOBE_H - 1, Math.max(0, row0 + y - 1));
     for (let x = 0; x < cw; x++) {
-      const c = coldAt(x, Math.min(GLOBE_H - 1, Math.max(0, row0 + y - 1)), seed);
-      const i = (y * cw + x) * 3;
+      const col = wrapX(tx0 + x - 1);
+      // (Cheap check first: most of the planet is nowhere near the cold.)
+      if (toPoleAt(col, row, seed) < -0.15) continue;
+      const c = coldAt(col, row, seed);
+      const i = (y * cw + x) * 2;
       cold[i] = c.frost;
-      cold[i + 1] = c.slime;
-      cold[i + 2] = c.ice;
+      cold[i + 1] = c.ice;
+      any ||= c.frost > 0 || c.ice > 0;
     }
-  const at = (x: number, y: number, k: number) => cold[((y + 1) * cw + wrapX(x)) * 3 + k];
+  }
+  if (!any) return px;
+  const at = (x: number, y: number, k: number) => cold[((y + 1) * cw + x + 1) * 2 + k];
   const d = px.data;
   for (let y = 0; y < px.h; y++) {
     const v = (y + 0.5) / p - 0.5;
@@ -226,9 +232,12 @@ function coldPicture(px: Pixels, row0: number, p: number, seed: number): Pixels 
       const fx = u - tx;
       const mix = (k: number) =>
         (at(tx, ty, k) * (1 - fx) + at(tx + 1, ty, k) * fx) * (1 - fy) + (at(tx, ty + 1, k) * (1 - fx) + at(tx + 1, ty + 1, k) * fx) * fy;
+      const frost = mix(0);
+      const ice = mix(1);
+      if (frost <= 0 && ice <= 0) continue;
       const o = (y * px.w + x) * 4;
-      const tile = Math.floor(x / p);
-      const c = coolColour(d[o], d[o + 1], d[o + 2], mix(0), mix(1), mix(2), (hash(tile, row0 + Math.floor(y / p)) >>> 28) / 16);
+      const tile = tx0 + Math.floor(x / p);
+      const c = coolColour(d[o], d[o + 1], d[o + 2], frost, 0, ice, (hash(wrapX(tile), row0 + Math.floor(y / p)) >>> 28) / 16);
       d[o] = c[0];
       d[o + 1] = c[1];
       d[o + 2] = c[2];

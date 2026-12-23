@@ -159,8 +159,11 @@ export default function App() {
         <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>
       )}
 
+      {/* While placing: why it can't go here, when that needs explaining (the cold). */}
+      {hud?.placeWarning && <div className="panel tip problem">{hud.placeWarning}</div>}
+
       {/* While placing a mine or water generator: how the ground under the mouse changes what it would make. */}
-      {hud?.placeTerrain && !hud.hoverSlime && (
+      {!hud?.placeWarning && hud?.placeTerrain && !hud.hoverSlime && (
         <div className="panel tip">
           {hud.placeTerrain.name} here: {hud.placeTerrain.notes.length ? hud.placeTerrain.notes.join('; ') : 'no bonus from the ground'}
         </div>

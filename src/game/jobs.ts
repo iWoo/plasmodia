@@ -17,7 +17,7 @@ export type Job =
 
 export type JobResult =
   | { kind: 'terrain'; terrain: PlanetTerrain }
-  | { kind: 'wholeMap'; four: Pixels; two: Pixels; one: Pixels; globe: Pixels; north: Pixels; south: Pixels }
+  | { kind: 'wholeMap'; four: Pixels; two: Pixels; one: Pixels; globe: Pixels }
   | { kind: 'flowField'; dist: Float32Array }
   | { kind: 'nebula'; fields: Uint8Array };
 

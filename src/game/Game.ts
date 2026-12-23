@@ -19,7 +19,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  isTech, newLife, salvageAt, salvageName, upkeepOf, working,
+  isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { loadRuns, recordRun, type RunRecord } from './runlog';
@@ -149,6 +149,8 @@ export interface Hud {
   hoverSlime: boolean;
   /** While placing a building whose output depends on the ground: how the spot under the mouse changes it. */
   placeTerrain: { name: string; notes: string[] } | null;
+  /** While placing: why it can't go under the mouse, when the player should be told ('' otherwise). */
+  placeWarning: string;
   lab: LabHud;
   save: {
     /** Whole seconds since the last save, or null before the first. */
@@ -1234,6 +1236,7 @@ export class Game {
         hover && this.placing && defOf(this.placing).terrain
           ? { name: defOf(this.placing).name, notes: terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
           : null,
+      placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : '',
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),
       globeCamera: this.globe

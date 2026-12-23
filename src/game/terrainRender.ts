@@ -18,10 +18,10 @@
 import type { Assets, Frame, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
-import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
+import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
 import { wholeMapJob } from './jobs';
 import { slimeBlocksChanged } from './slimeRender';
-import { LAYERS, artSizes, compose, type ArtSizes, type Pixels, type TerrainArt } from './terrainPixels';
+import { LAYERS, artSizes, coldPass, compose, type ArtSizes, type Pixels, type TerrainArt } from './terrainPixels';
 import type { World } from './world';
 
 export const CHUNK = 16;
@@ -50,7 +50,7 @@ interface Chunk {
 /** The art at every size (made again only if the art changes). */
 let art: { key: Frame[]; full: TerrainArt; sizes: ArtSizes } | null = null;
 /** Pictures of the current map (null until the background job sends them). */
-let map: { terrain: Uint8Array; height: Uint8Array; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null; planet: Pixels | null; north: Sprite | null; south: Sprite | null } | null = null;
+let map: { terrain: Uint8Array; height: Uint8Array; coldSeed: number; whole4: Sprite | null; whole2: Sprite | null; whole1: Sprite | null; planet: Pixels | null } | null = null;
 const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
 let frameNo = 0;
@@ -72,9 +72,6 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
   markChanged(w);
 
   const ws = r.worldScale;
-  // Beyond the map's top and bottom edges: the polar regions (only seen zoomed out).
-  if (m.north && r.view.y < 0) drawWhole(r, m.north, -POLE_ROWS * ts);
-  if (m.south && r.view.y + r.view.h > MAP_PX_H) drawWhole(r, m.south, MAP_PX_H);
   // Screen (buffer) pixels each tile covers: the smallest picture that still has enough detail.
   const need = ts * ws;
   if (need <= 4) {
@@ -255,7 +252,7 @@ function framePixels(f: Frame): Pixels {
 /** A new map: asks the background worker for the whole-map pictures, and forgets the old chunks. */
 function prepareMap(w: World) {
   const terrain = w.terrain;
-  const m: NonNullable<typeof map> = { terrain, height: w.height, whole4: null, whole2: null, whole1: null, planet: null, north: null, south: null };
+  const m: NonNullable<typeof map> = { terrain, height: w.height, coldSeed: w.coldSeed, whole4: null, whole2: null, whole1: null, planet: null };
   map = m;
   chunks.clear();
   pixelsKept = 0;
@@ -266,14 +263,13 @@ function prepareMap(w: World) {
     m.whole2 = toCanvasSprite(pics.two).sprite;
     m.whole1 = toCanvasSprite(pics.one).sprite;
     m.planet = pics.globe;
-    m.north = toCanvasSprite(pics.north).sprite;
-    m.south = toCanvasSprite(pics.south).sprite;
   });
 }
 
 /** Makes a chunk's picture: terrain first, then the buildings and slime on it. Reuses the old chunk's canvas if there is one. */
 function makeChunk(terrain: Uint8Array, height: Uint8Array, cx: number, cy: number, p: number, paint: PaintObjects, old?: Chunk): Chunk {
-  const px = compose(art!.sizes, terrain, height, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
+  // (With the cold on it, toward the poles.)
+  const px = coldPass(compose(art!.sizes, terrain, height, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK), cx * CHUNK, cy * CHUNK + POLE_ROWS, p, map!.coldSeed);
   let chunk = old;
   if (!chunk) {
     const made = toCanvasSprite(px);

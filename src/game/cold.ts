@@ -4,14 +4,15 @@
 // and line up exactly where they meet.
 //
 // Positions are on the whole planet: `col` = map column, `row` = planet row (0 = north pole,
-// GLOBE_H - 1 = south pole; the map's rows are POLE_ROWS to POLE_ROWS + MAP_H - 1).
+// GLOBE_H - 1 = south pole; the whole planet is the map now, so these are the map's rows).
 // `seed` makes each planet's cold different.
 
-import { GLOBE_H, MAP_H, MAP_W } from './grid';
+import { CONFIG } from './config';
+import { GLOBE_H, MAP_W } from './grid';
 
 /** How cold a spot is. All 0 to 1 except toPole. */
 export interface Cold {
-  /** How far toward the pole, with the cold line's wobble: below 0 inside the map, 0 near its edge, 1 at the pole. */
+  /** How far toward the pole, with the cold line's wobble: below 0 in the warm band, 0 where the cold starts, 1 at the pole. */
   toPole: number;
   /** Frost paling the ground. */
   frost: number;
@@ -21,8 +22,8 @@ export interface Cold {
   ice: number;
 }
 
-/** Degrees of latitude the map covers on each side of the equator. */
-const BAND_DEG = (MAP_H / GLOBE_H) * 90;
+/** Degrees of latitude that are warm on each side of the equator (CONFIG.terrain.warmRows); the cold starts beyond. */
+const BAND_DEG = (CONFIG.terrain.warmRows / GLOBE_H) * 90;
 
 /** How far toward the pole (see Cold.toPole). Cheap: use it to skip spots that are nowhere near cold. */
 export function toPoleAt(col: number, row: number, seed: number): number {

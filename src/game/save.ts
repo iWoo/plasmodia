@@ -17,9 +17,9 @@ const SAVE_VERSION = 1;
 /**
  * Which run of the game saves belong to. Raised when a change needs a fresh planet (e.g. a new
  * kind of terrain): an older save is then ended as a run (it goes in the run log) and a new one starts.
- * Raised so far: 2 = terrain with heights.
+ * Raised so far: 2 = terrain with heights; 3 = the whole planet as the map (poles included).
  */
-export const RUN_VERSION = 2;
+export const RUN_VERSION = 3;
 
 /** Where the camera was, so the game reopens looking at the same spot. */
 export interface View {

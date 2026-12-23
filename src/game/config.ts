@@ -83,7 +83,7 @@ export interface BuildingDef {
 }
 
 /** One-off research in the lab that unlocks something (CONFIG.techs). */
-export type TechKind = 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4';
+export type TechKind = 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2';
 
 export interface TechDef {
   name: string;
@@ -100,6 +100,8 @@ export interface TechDef {
   storageBonus?: number;
   /** New buildings may go this many tiles further from a working one (added to deploy.radius). */
   deployBonus?: number;
+  /** Building may reach this much further into the cold (added to cold.reach; see cold.ts for the scale). */
+  coldBonus?: number;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -126,8 +128,8 @@ export const CONFIG = {
   map: {
     /** The map is this many tiles across. It wraps: going off the right edge comes back on the left. (A multiple of 16.) */
     width: 800,
-    /** The map is this many tiles down. The top and bottom are edges. (A multiple of 16.) */
-    height: 128,
+    /** The map is this many tiles down, pole to pole (half the width: the planet is round). The top and bottom are the poles. (A multiple of 16.) */
+    height: 400,
     /** Game pixels per tile (the ground and building art are this size). */
     tileSize: 32,
   },
@@ -141,7 +143,7 @@ export const CONFIG = {
     /** How deep the bowls in the land are (where lakes collect). Higher = more, rounder lakes in the low ground. */
     basinDepth: 1.2,
     /** How many rivers try to start (at the foot of mountains). Those that reach a lake are rivers; those that end in a hollow dry up. */
-    rivers: 90,
+    rivers: 280,
     /** Longest river, in tiles. */
     riverLength: 160,
     /** Shorter dry riverbeds than this are left out. */
@@ -152,6 +154,8 @@ export const CONFIG = {
     dryLakeSize: [4, 14] as [number, number],
     /** How close to the poles (see cold.ts: 0 = where the cold starts) snow comes down one height step lower. */
     coldSnowAt: 0.2,
+    /** Rows round the equator that are warm; the cold starts beyond them (with a wobbly edge) and grows toward the poles. */
+    warmRows: 128,
     /** Roughly how many tiles across a mountain range or lake is. */
     featureSize: 36,
     /** Tiles around the Command Center kept free of mountains, lakes and riverbeds. */
@@ -556,8 +560,19 @@ export const CONFIG = {
   newCommand: {
     /** Within this many tiles of a wreck or ruin with metal left (so there's salvage to start with). */
     nearSalvage: 20,
-    /** Not in the top or bottom share of the map (the cold slime there). */
-    edgeShare: 0.2,
+  },
+
+  /**
+   * The polar regions: how cold a tile is, 0 where the cold starts (the edge of terrain.warmRows,
+   * wobbly) up to 1 at the poles (see cold.ts). Nothing can be built colder than `reach` until
+   * research (TechDef.coldBonus) pushes it further.
+   */
+  cold: {
+    reach: 0,
+    /** Growing patches of slime started in the polar slime at the start (they grow like vents' patches). */
+    polarVents: 10,
+    /** Polar patches only start this cold or colder. */
+    polarVentsFrom: 0.25,
   },
 
   /**
@@ -744,6 +759,24 @@ export const CONFIG = {
       researchTime: 240,
       needs: 'storage2',
       storageBonus: 1,
+    },
+    polar1: {
+      name: 'Cold-Weather Engineering',
+      sprite: 'building.tank',
+      effect: 'Build further into the cold toward the poles',
+      researchCost: { metal: 3000, energy: 3000, water: 1000 },
+      researchTime: 180,
+      needs: 'storage2',
+      coldBonus: 0.3,
+    },
+    polar2: {
+      name: 'Polar Engineering',
+      sprite: 'building.tank',
+      effect: 'Build anywhere, even on the ice caps',
+      researchCost: { metal: 20000, energy: 20000, water: 8000, food: 4000 },
+      researchTime: 360,
+      needs: 'polar1',
+      coldBonus: 2,
     },
     storage4: {
       name: 'Phase Storage',
@@ -1021,7 +1054,7 @@ export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'sal
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo'];
 /** Technologies the lab can research, in the order it shows them. */
-export const TECH_KINDS: TechKind[] = ['storage1', 'geothermal', 'storage2', 'storage3', 'storage4'];
+export const TECH_KINDS: TechKind[] = ['storage1', 'geothermal', 'storage2', 'polar1', 'storage3', 'polar2', 'storage4'];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];
 /** The kinds of wreck (see CONFIG.salvage.wrecks). */

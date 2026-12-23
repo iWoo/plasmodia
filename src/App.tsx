@@ -187,11 +187,14 @@ export default function App() {
           )}
           {!sel.isLab && sel.stores.length === 0 && <div>
             Makes:{' '}
-            {sel.status === 'ok'
-              ? sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')
-              : 'nothing (switched off)'}
+            {sel.status !== 'ok'
+              ? 'nothing (switched off)'
+              : sel.output.length
+                ? sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')
+                : 'nothing'}
           </div>}
           {sel.terrain.map((t) => <div key={t} className="dim">{t}</div>)}
+          {sel.salvaging && <div className="dim">{sel.salvaging}</div>}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>
               <div className="dim">
@@ -207,6 +210,17 @@ export default function App() {
           ) : sel.maxTier > 1 ? (
             <div className="dim">Top tier</div>
           ) : null}
+        </div>
+      )}
+      {hud?.salvage && (
+        <div className="panel selected">
+          <div className="title">{hud.salvage.name}</div>
+          <div>Metal left: {hud.salvage.metal} / {hud.salvage.full}</div>
+          <div className="dim">
+            {hud.salvage.salvagers > 0
+              ? `${hud.salvage.salvagers} Salvager${hud.salvage.salvagers > 1 ? 's' : ''} stripping it`
+              : 'Build a Salvager nearby to strip its metal.'}
+          </div>
         </div>
       )}
       </div>

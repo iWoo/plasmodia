@@ -11,6 +11,10 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
 ## Built
 - **Resources:** Energy, Metal, Water, Food.
 - **Command Center:** the colony starts with one in the middle of the map. It makes 0.25/s of every resource. It can't be built or upgraded.
+- **Losing the Command Center** (`newLife` in world.ts): the run is recorded in the run log ("Command Center lost"), and a new Command Center lands on a random safe spot on the *same* planet (`newCommand`: buildable, away from the cold top and bottom, within 20 tiles of salvage). Every other building still standing, even one the slime is eating, becomes a **ruin**. Resources go back to the start, and the slime (vents and cold slime) and geothermal vents go back to how they started. Researched technologies and chips are kept: they're knowledge, like a prestige. (End run in Options still starts a brand-new planet.)
+- **Wrecks and ruins** (`CONFIG.salvage`, `World.salvage`): Crashed Ships (3×2, 600 metal), Wrecked Battle Mechs (2×2, 300) and Ruined Factories (3×3, 1200) are scattered over each planet, 4 of them near the start. Ruins hold 40 metal per tile, ×1.3 per tier. Nothing can be built on them. Click one to see its metal left.
+  - **Salvager** (energy 15): strips 1 metal/s (more per tier) from the nearest wreck or ruin within 4 tiles; makes nothing with none in range. An empty wreck or ruin is gone and its ground is free. Placing one frames the wreck it would strip.
+  - **Mines are weak early** (0.15 metal/s, was 0.5): salvage is the main metal source at the start of a planet. Later tech could make mining better.
 - **Producers:** Solar Panel (energy), Mine (metal), Water Generator (water), Bio-Generator (food).
   - **Income cycles:** what buildings make is paid out once per cycle (5 s by default, per resource), not continuously. Each resource row fills with its colour as the cycle goes by. Chips and unlocks will be able to shorten cycles (`cycleSeconds` in world.ts).
   - **Construction:** each building takes time to build (`buildTime`), shown by a cyan pie timer over it that shrinks counterclockwise. It makes nothing and can't be upgraded until finished.
@@ -110,8 +114,10 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
 
 ## Decided, not built yet
 - **Recovery Index** (0% -> 100%), made of four parts: Atmosphere, Temperature, Water and Biomass. Raising it unlocks new tiers of upgrades. At 100% the world is stable and the player can move on to a new planet.
-- **Failure state:** losing the Command Center to enemies or hazards restarts the run with a new Command Center on the *same* planet. Resources are wiped and enemy hazards reset, but the planet's recovery progress is never lost. (Today losing the Command Center doesn't end anything: the run only ends once every building is gone, and then a brand-new planet is made. This replaces that.)
-- **Wrecks:** a source of resources to extract and refine, alongside the environment.
+- **Failure state, the rest:** keep the planet's recovery progress (once the Recovery Index exists), and reset enemy waves and other hazards (once there are any).
+- **Chips renamed:** chips may be renamed and reimagined so they don't seem like physical items (they're knowledge, kept through a lost Command Center).
+- **Wrecks, more:** refining (not just raw metal), other resources from wrecks, and more kinds of remnant.
+- **Hazards by planet:** slime may not be on every planet; other hazards and enemies (working war drones, earthquakes) may appear on different planets.
 - **Terraforming rigs:** buildings that raise the Recovery Index.
 - **Prestige / expansion:** when growth hits a wall, the player can prestige or expand.
 - **New planets:** reached by finishing one (100% Recovery Index).

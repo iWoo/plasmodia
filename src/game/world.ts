@@ -1,8 +1,8 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
 import {
-  CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
-  type Resource, type TechDef, type TechKind,
+  CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
+  type Resource, type TechDef, type TechKind, type WreckKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
 import { MAP_H, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
@@ -49,6 +49,26 @@ export interface HeatVent {
   tx: number;
   ty: number;
   awake: boolean;
+  /** Whether it was awake when the planet was made (it goes back to that when the Command Center is lost). */
+  startAwake: boolean;
+}
+
+/**
+ * Something Salvagers can strip metal from: a wreck from the planet's past (crashed ships,
+ * battle mechs, old factories), or the ruin of a building from a lost Command Center's colony.
+ * It covers tiles like a building (nothing can be built there) until its metal runs out.
+ */
+export interface Salvage {
+  kind: WreckKind | 'ruin';
+  /** A ruin: what building it was, and its tier. */
+  ruinOf?: BuildingType;
+  tier?: number;
+  /** Top-left tile. */
+  tx: number;
+  ty: number;
+  /** Metal left, and what it started with. */
+  metal: number;
+  full: number;
 }
 
 /** A computer chip: in the colony's store, or in a building type's slot. */
@@ -122,6 +142,12 @@ export interface World {
   nextChipId: number;
   /** Numbers about this run, for the run log. */
   stats: RunStats;
+  /** Wrecks and ruins with metal left. */
+  salvage: Salvage[];
+  /** Where this Command Center was set down (the slime keeps its distance from here at the start). */
+  home: { tx: number; ty: number };
+  /** Command Centers this planet has had (1 = the first). */
+  lives: number;
   /** Each resource's income cycle. */
   income: Record<Resource, IncomeCycle>;
   /**
@@ -143,6 +169,10 @@ export interface World {
     toCommand: Float32Array | null;
     /** The noon column at the last slow update (for vents waking as noon passes). */
     lastNoon: number;
+    /** The wreck or ruin on each tile that has one. */
+    salvageAt: Map<number, Salvage>;
+    /** What each working Salvager is stripping just now (worked out with the slow systems). */
+    salvaging: Map<Building, Salvage>;
   };
   /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
   changed: number[];
@@ -193,7 +223,10 @@ export function createWorld(planet?: PlanetTerrain): World {
     wakeDay: 0,
     wakesToday: 0,
     nextChipId: 1,
-    stats: { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 },
+    stats: newStats(),
+    salvage: [],
+    home: { ...START_TILE },
+    lives: 1,
     income: newIncome(),
     cache: newCache(START_PHASE, []),
     changed: [],
@@ -201,11 +234,16 @@ export function createWorld(planet?: PlanetTerrain): World {
     slowTime: 0,
     sounds: [],
   };
-  place(w, CONFIG.startBuilding, START_TILE.tx, START_TILE.ty);
+  place(w, CONFIG.startBuilding, w.home.tx, w.home.ty);
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
   addColdSlime(w);
   addHeatVents(w);
+  addWrecks(w);
   return w;
+}
+
+export function newStats(): RunStats {
+  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 };
 }
 
 function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
@@ -218,6 +256,8 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     heatKey: '',
     toCommand: null,
     lastNoon: noonX(dayPhase),
+    salvageAt: new Map(),
+    salvaging: new Map(),
   };
 }
 
@@ -243,6 +283,7 @@ export function updateWorld(w: World, dt: number) {
     w.cache.rates = null;
     updateSlime(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
+    updateSalvage(w, SLOW_STEP);
   }
   // Building work (every step, so the construction timers move smoothly; only the few being built are looked at).
   for (const b of w.cache.constructing) {
@@ -309,9 +350,14 @@ export function capsOf(w: World): Record<Resource, number> {
   return caps;
 }
 
-/** What one building makes per second at its current tier, with its type's chips. */
-export function outputOf(w: World, b: Building): Amounts {
+/**
+ * What one building makes per second at its current tier, with its type's chips.
+ * `idleToo`: a Salvager's rate even with nothing in range (for the upgrade preview).
+ */
+export function outputOf(w: World, b: Building, idleToo = false): Amounts {
   const def = defOf(b.type);
+  // A Salvager only makes metal while there's a wreck or ruin in range to strip.
+  if (def.salvageRange && !idleToo && !w.cache.salvaging.has(b)) return {};
   let k = CONFIG.outputGrowth ** (b.tier - 1) * (1 + chipBonus(w, b.type, 'yield'));
   // Solar power: full in daylight, fading through dusk, nothing at night.
   if (def.needsSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
@@ -392,9 +438,15 @@ function buildingChanged(w: World, b: Building) {
 /** Fills in the remembered values for a world just made or loaded. */
 export function rebuildCaches(w: World) {
   w.cache = newCache(w.dayPhase, w.buildings);
-  for (const h of w.heatVents) w.cache.heatAt.set(h.ty * MAP_W + h.tx, h);
+  fillLookups(w);
   w.changed = [];
   w.version++;
+}
+
+/** Fills in which geothermal vent, wreck or ruin is on each tile. */
+function fillLookups(w: World) {
+  for (const h of w.heatVents) w.cache.heatAt.set(h.ty * MAP_W + h.tx, h);
+  for (const s of w.salvage) forSalvageTiles(s, (i) => w.cache.salvageAt.set(i, s));
 }
 
 /** The price of the next building of this kind (more for each one already built). */
@@ -436,7 +488,7 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   for (let y = ty; y < ty + def.tilesHigh; y++)
     for (let x = tx; x < tx + def.tilesWide; x++) {
       const i = tileIndex(x, y);
-      if (i < 0 || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) return false;
+      if (i < 0 || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) return false;
       // Geothermal vents: only for buildings made for them, and only once awake.
       const vent = w.cache.heatAt.get(i);
       if (def.onVent ? !vent?.awake : vent) return false;
@@ -550,8 +602,11 @@ function addColdSlime(w: World) {
       if (toPoleAt(tx, row, w.coldSeed) < -0.1) continue;
       const i = ty * MAP_W + tx;
       if (w.tiles[i] || isObstacle(w.terrain[i])) continue;
-      if (distance(tx, ty, START_TILE.tx, START_TILE.ty) < CONFIG.terrain.clearRadius * 2) continue;
-      if (coldAt(tx, row, w.coldSeed).slime > 0.35) w.slime[i] = 1;
+      if (distance(tx, ty, w.home.tx, w.home.ty) < CONFIG.terrain.clearRadius * 2) continue;
+      if (coldAt(tx, row, w.coldSeed).slime > 0.35) {
+        w.slime[i] = 1;
+        touch(w, i);
+      }
     }
 }
 
@@ -562,7 +617,7 @@ function addVent(w: World) {
     const tx = Math.floor(Math.random() * MAP_W);
     const ty = Math.floor(Math.random() * MAP_H);
     const i = tileIndex(tx, ty);
-    if (distance(tx, ty, START_TILE.tx, START_TILE.ty) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
+    if (distance(tx, ty, w.home.tx, w.home.ty) < min || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) continue;
     w.slime[i] = 1;
     touch(w, i);
     w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
@@ -640,11 +695,12 @@ export function addHeatVents(w: World) {
     const ty = 2 + Math.floor(Math.random() * (MAP_H - 4));
     const i = ty * MAP_W + tx;
     if (w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i])) continue;
-    if (distance(tx, ty, START_TILE.tx, START_TILE.ty) < g.minTilesFromStart) continue;
+    if (distance(tx, ty, w.home.tx, w.home.ty) < g.minTilesFromStart) continue;
     // (Spread out less strictly if they don't all fit.)
     const spacing = tries < 3000 ? g.minSpacing : g.minSpacing / 2;
     if (w.heatVents.some((h) => distance(tx, ty, h.tx, h.ty) < spacing)) continue;
-    const h = { tx, ty, awake: w.heatVents.length < g.startAwake };
+    const awake = w.heatVents.length < g.startAwake;
+    const h = { tx, ty, awake, startAwake: awake };
     w.heatVents.push(h);
     w.cache.heatAt.set(i, h);
     touch(w, i);
@@ -687,7 +743,7 @@ function wakeHeatVents(w: World) {
  */
 function heatField(w: World) {
   const c = w.cache;
-  if (!c.toCommand) c.toCommand = distances(w, [{ i: START_TILE.ty * MAP_W + START_TILE.tx, start: 0 }]);
+  if (!c.toCommand) c.toCommand = distances(w, [{ i: w.home.ty * MAP_W + w.home.tx, start: 0 }]);
   const sources: { i: number; start: number }[] = [];
   for (const h of w.heatVents) {
     const i = h.ty * MAP_W + h.tx;
@@ -795,6 +851,222 @@ function forTiles(b: Building, fn: (i: number) => void) {
   const def = defOf(b.type);
   for (let y = b.ty; y < b.ty + def.tilesHigh; y++)
     for (let x = b.tx; x < b.tx + def.tilesWide; x++) fn(tileIndex(x, y));
+}
+
+// ---------- Wrecks, ruins and Salvagers ----------
+
+/** How many tiles a wreck or ruin covers across and down. */
+export function salvageSize(s: Salvage): { w: number; h: number } {
+  if (s.kind === 'ruin') {
+    const def = defOf(s.ruinOf!);
+    return { w: def.tilesWide, h: def.tilesHigh };
+  }
+  const k = CONFIG.salvage.wrecks[s.kind];
+  return { w: k.tilesWide, h: k.tilesHigh };
+}
+
+/** A wreck's or ruin's name, for the panels. */
+export function salvageName(s: Salvage): string {
+  return s.kind === 'ruin' ? `Ruined ${defOf(s.ruinOf!).name}` : CONFIG.salvage.wrecks[s.kind].name;
+}
+
+/** The art for a wreck or ruin, by manifest name. */
+export function salvageSprite(s: Salvage): string {
+  return s.kind === 'ruin' ? `${defOf(s.ruinOf!).sprite}.ruin` : CONFIG.salvage.wrecks[s.kind].sprite;
+}
+
+/** Calls fn with the index of every tile a wreck or ruin covers. */
+function forSalvageTiles(s: Salvage, fn: (i: number) => void) {
+  const { w, h } = salvageSize(s);
+  for (let y = s.ty; y < s.ty + h; y++) for (let x = s.tx; x < s.tx + w; x++) fn(tileIndex(x, y));
+}
+
+/** The wreck or ruin on a tile, if any. */
+export function salvageAt(w: World, tx: number, ty: number): Salvage | undefined {
+  const i = tileIndex(tx, ty);
+  return i < 0 ? undefined : w.cache.salvageAt.get(i);
+}
+
+/** Whether a wreck of this size fits with its top-left at (tx, ty): on the map, on open, empty ground. */
+function wreckFits(w: World, tx: number, ty: number, tw: number, th: number) {
+  for (let y = ty; y < ty + th; y++)
+    for (let x = tx; x < tx + tw; x++) {
+      const i = tileIndex(x, y);
+      if (i < 0 || w.tiles[i] || w.slime[i] || isObstacle(w.terrain[i]) || w.cache.heatAt.has(i) || w.cache.salvageAt.has(i)) return false;
+    }
+  return true;
+}
+
+function addSalvage(w: World, s: Salvage) {
+  w.salvage.push(s);
+  forSalvageTiles(s, (i) => {
+    w.cache.salvageAt.set(i, s);
+    touch(w, i);
+  });
+}
+
+/** Scatters the planet's wrecks: a few near the start, the rest anywhere (spread out). Exported for old saves. */
+export function addWrecks(w: World) {
+  const cfg = CONFIG.salvage;
+  const kinds: WreckKind[] = [];
+  for (const k of WRECK_KINDS) for (let n = 0; n < cfg.wrecks[k].count; n++) kinds.push(k);
+  // (Shuffled, so the ones near the start are a random mix.)
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  kinds.forEach((kind, n) => {
+    const def = cfg.wrecks[kind];
+    const near = n < cfg.nearStart;
+    for (let tries = 0; tries < 400; tries++) {
+      let tx: number;
+      let ty: number;
+      if (near) {
+        const a = Math.random() * Math.PI * 2;
+        const r = cfg.minFromStart + 1 + Math.random() * (cfg.nearStartTiles - cfg.minFromStart - 1);
+        tx = wrapX(Math.round(w.home.tx + Math.cos(a) * r));
+        ty = Math.round(w.home.ty + Math.sin(a) * r);
+      } else {
+        tx = Math.floor(Math.random() * MAP_W);
+        ty = 1 + Math.floor(Math.random() * (MAP_H - def.tilesHigh - 2));
+        if (distance(tx, ty, w.home.tx, w.home.ty) < cfg.nearStartTiles) continue;
+      }
+      if (!wreckFits(w, tx, ty, def.tilesWide, def.tilesHigh)) continue;
+      // Keep clear of the Command Center's own tile and its neighbours.
+      if (distance(tx + def.tilesWide / 2, ty + def.tilesHigh / 2, w.home.tx + 0.5, w.home.ty + 0.5) < cfg.minFromStart) continue;
+      if (w.salvage.some((s) => distance(tx, ty, s.tx, s.ty) < cfg.minSpacing)) continue;
+      addSalvage(w, { kind, tx, ty, metal: def.metal, full: def.metal });
+      return;
+    }
+  });
+}
+
+/** How far a tile is from the nearest tile of a wreck or ruin. */
+function tilesTo(s: Salvage, tx: number, ty: number) {
+  const { w, h } = salvageSize(s);
+  let best = Infinity;
+  for (let y = s.ty; y < s.ty + h; y++) for (let x = s.tx; x < s.tx + w; x++) best = Math.min(best, distance(tx, ty, x, y));
+  return best;
+}
+
+/** The nearest wreck or ruin with metal left within `range` tiles of (tx, ty), if any. */
+export function salvageInRange(w: World, tx: number, ty: number, range: number): Salvage | undefined {
+  let best: Salvage | undefined;
+  let bestD = Infinity;
+  for (const s of w.salvage) {
+    if (s.metal <= 0 || distance(tx, ty, s.tx, s.ty) > range + 4) continue;
+    const d = tilesTo(s, tx, ty);
+    if (d <= range && d < bestD) {
+      best = s;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** Salvagers pick what to strip and strip it; an empty wreck or ruin is gone. */
+function updateSalvage(w: World, dt: number) {
+  const c = w.cache;
+  c.salvaging.clear();
+  for (const b of w.buildings) {
+    const range = defOf(b.type).salvageRange;
+    if (!range || !working(b)) continue;
+    const s = salvageInRange(w, b.tx, b.ty, range);
+    if (s) c.salvaging.set(b, s);
+  }
+  for (const [b, s] of c.salvaging) {
+    s.metal -= (outputOf(w, b).metal ?? 0) * dt;
+    if (s.metal > 0) continue;
+    s.metal = 0;
+    // (Others stripping the same one find something else next time.)
+    removeSalvage(w, s);
+  }
+  c.rates = null;
+}
+
+function removeSalvage(w: World, s: Salvage) {
+  const n = w.salvage.indexOf(s);
+  if (n < 0) return;
+  w.salvage.splice(n, 1);
+  forSalvageTiles(s, (i) => {
+    w.cache.salvageAt.delete(i);
+    touch(w, i);
+  });
+}
+
+// ---------- A lost Command Center ----------
+
+/**
+ * The Command Center is lost: a new one is set down on a random safe spot on the same planet.
+ * Every building still standing (even one the slime is eating) becomes a ruin to salvage.
+ * Resources start again, and so do the slime and the geothermal vents. What the lab has
+ * worked out (technologies, chips) is kept: it's knowledge, not things.
+ */
+export function newLife(w: World) {
+  const cfg = CONFIG.salvage;
+  for (const b of w.buildings) {
+    const def = defOf(b.type);
+    forTiles(b, (i) => {
+      w.tiles[i] = undefined;
+      touch(w, i);
+    });
+    if (b.type === CONFIG.startBuilding) continue;
+    const metal = Math.round(cfg.ruinMetal * def.tilesWide * def.tilesHigh * cfg.ruinTierGrowth ** (b.tier - 1));
+    w.salvage.push({ kind: 'ruin', ruinOf: b.type, tier: b.tier, tx: b.tx, ty: b.ty, metal, full: metal });
+  }
+  w.buildings = [];
+  // The slime starts again.
+  for (let i = 0; i < w.slime.length; i++) {
+    if (!w.slime[i]) continue;
+    w.slime[i] = 0;
+    touch(w, i);
+  }
+  w.slimeFrom.fill(0);
+  w.slimeSun.fill(0);
+  w.vents = [];
+  w.nextVentIn = CONFIG.slime.newVentEvery;
+  for (const h of w.heatVents) {
+    if (h.awake !== h.startAwake) touch(w, h.ty * MAP_W + h.tx);
+    h.awake = h.startAwake;
+  }
+  w.wakesToday = 0;
+  // Everything made is gone; what was learned stays.
+  w.research = null;
+  w.resources = { ...CONFIG.startResources };
+  w.income = newIncome();
+  w.stats = newStats();
+  w.lives++;
+  w.cache = newCache(w.dayPhase, []);
+  fillLookups(w);
+  w.home = newHomeSpot(w);
+  place(w, CONFIG.startBuilding, w.home.tx, w.home.ty);
+  for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
+  addColdSlime(w);
+}
+
+/** A random spot for a new Command Center: buildable, away from the cold edges, and near a wreck or ruin to salvage. */
+function newHomeSpot(w: World): { tx: number; ty: number } {
+  const nc = CONFIG.newCommand;
+  const edge = Math.floor(MAP_H * nc.edgeShare);
+  const sites = w.salvage.filter((s) => s.metal > 0);
+  for (let tries = 0; tries < 20000; tries++) {
+    const tx = Math.floor(Math.random() * MAP_W);
+    const ty = edge + Math.floor(Math.random() * (MAP_H - edge * 2));
+    if (!canPlace(w, CONFIG.startBuilding, tx, ty)) continue;
+    // (Not right next to a wreck: a little room to build round it.)
+    const near = sites.map((s) => tilesTo(s, tx, ty));
+    if (near.some((d) => d < 2)) continue;
+    if (sites.length && !near.some((d) => d <= nc.nearSalvage)) continue;
+    return { tx, ty };
+  }
+  // (Hardly possible: anywhere it fits, searching out from the middle.)
+  for (let r = 0; r < MAP_W; r++)
+    for (const dx of [r, -r])
+      for (let ty = edge; ty < MAP_H - edge; ty++) {
+        const tx = wrapX(START_TILE.tx + dx);
+        if (canPlace(w, CONFIG.startBuilding, tx, ty)) return { tx, ty };
+      }
+  return { ...START_TILE };
 }
 
 // ---------- Research lab and chips ----------

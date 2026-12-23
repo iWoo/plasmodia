@@ -78,6 +78,12 @@ function ownersOf(w: World) {
   return o;
 }
 
+/** Forgets how the slime was drawn (all of it was cleared: a lost Command Center), so it's worked out again from the new vents. */
+export function forgetSlime() {
+  owners = null;
+  veins = null;
+}
+
 /** Whether a slime tile is still filling in (not painted into the pictures yet). */
 function young(o: NonNullable<typeof owners>, w: World, i: number) {
   return w.time - o.grown[i] < CONFIG.slime.look.creepSeconds;

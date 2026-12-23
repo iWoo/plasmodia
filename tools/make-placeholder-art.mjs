@@ -844,6 +844,48 @@ function building(file, draw) {
   draw(img);
   outline(img);
   save(file, img);
+  // And its ruin (what's left when a Command Center is lost): buildings/ruins/<same name>.
+  save(file.replace('buildings/', 'buildings/ruins/'), ruin(img, file.length * 7919));
+}
+
+/**
+ * A burnt-out, broken copy of some art: colours drained and darkened, soot, holes knocked
+ * through, and rubble scattered round it.
+ */
+function ruin(src, seed) {
+  const rand = rng(seed);
+  const soot = fbm(seed, [8, 4, 2], 32);
+  const img = new Img(src.w, src.h);
+  for (let y = 0; y < src.h; y++)
+    for (let x = 0; x < src.w; x++) {
+      const i = (y * src.w + x) * 4;
+      if (!src.data[i + 3]) continue;
+      const [r, g, b] = src.data.subarray(i, i + 3);
+      const grey = (r + g + b) / 3;
+      const burnt = soot(x, y);
+      // Drained of colour, darker, sooty where the noise is high.
+      const k = 0.55 - Math.max(0, burnt - 0.5) * 0.9;
+      const c = [r, g, b].map((v) => Math.round((v * 0.3 + grey * 0.7) * k + 14));
+      img.set(x, y, [...c, 255]);
+    }
+  // Holes knocked through.
+  for (let n = 0; n < 4; n++) {
+    const cx = 4 + rand() * (src.w - 8);
+    const cy = 4 + rand() * (src.h - 8);
+    const r = 1.5 + rand() * 2.5;
+    for (let y = Math.floor(cy - r); y <= cy + r; y++)
+      for (let x = Math.floor(cx - r); x <= cx + r; x++) if (Math.hypot(x - cx, y - cy) <= r) img.set(x, y, CLEAR);
+  }
+  // Rubble round it and in the holes.
+  for (let n = 0; n < src.w * 0.8; n++) {
+    const x = Math.floor(rand() * src.w);
+    const y = Math.floor(rand() * src.h);
+    paint(img, x, y, rand() < 0.5 ? C('#3a3436') : C('#5a5254'));
+  }
+  // A last ember or two.
+  for (let n = 0; n < 2; n++) paint(img, Math.floor(4 + rand() * (src.w - 8)), Math.floor(4 + rand() * (src.h - 8)), C('#c8501a'));
+  outline(img);
+  return img;
 }
 
 // Command Center: a round hub with four docking arms, a dome on top and warm window lights.
@@ -1016,6 +1058,106 @@ building('buildings/food-silo.png', (img) => {
   disc(img, 16, 16, 2.5, (nx, ny) => mix(C('#4a4038'), C('#8a7a6a'), topLight(nx, ny)));
   rect(img, 19, 7, 4, 4, C('#5a5048')); // hatch
   rect(img, 20, 8, 2, 2, C('#e8ffb0'));
+});
+
+// Salvager: a small tracked rig with a crane arm, a claw and a hopper of scrap, sparks at the cutter.
+building('buildings/salvager.png', (img) => {
+  for (const x of [4, 24]) {
+    rect(img, x, 6, 4, 20, C('#24262c'));
+    for (let y = 7; y < 26; y += 3) rect(img, x, y, 4, 1, C('#3a3c44')); // tracks
+  }
+  rect(img, 8, 9, 16, 14, C('#5a5048'));
+  rect(img, 8, 9, 16, 1, C('#8a7a6a'));
+  rect(img, 8, 9, 1, 14, C('#8a7a6a'));
+  rect(img, 10, 16, 8, 5, C('#2a2628')); // hopper
+  for (const [x, y] of [[11, 17], [14, 18], [16, 17], [12, 19]]) paint(img, x, y, C('#8a94a2')); // scrap
+  for (let i = 0; i < 9; i++) {
+    paint(img, 18 + Math.floor(i / 2), 12 - i, C('#c89a3a')); // crane arm
+    paint(img, 19 + Math.floor(i / 2), 12 - i, C('#8a6a2a'));
+  }
+  rect(img, 21, 2, 5, 2, C('#6a6e7a')); // claw
+  paint(img, 21, 4, C('#6a6e7a'));
+  paint(img, 25, 4, C('#6a6e7a'));
+  paint(img, 23, 5, C('#ffe08a')); // sparks
+  paint(img, 22, 6, C('#ff8a2a'));
+  paint(img, 24, 6, C('#ff8a2a'));
+});
+
+// ---------- Wrecks: what's left of old industry and wars, seen from above ----------
+// Scorched, rusted and broken, in the same dusk colours as the buildings.
+function wreck(file, tw, th, seed, draw) {
+  const img = new Img(tw * T, th * T);
+  draw(img, rng(seed), fbm(seed, [16, 8, 4, 2], 32));
+  // Rust and soot over everything drawn.
+  const rust = fbm(seed + 7, [8, 4, 2], 32);
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) {
+      if (!img.alpha(x, y)) continue;
+      const v = rust(x, y);
+      if (v > 0.68) paint(img, x, y, C('#7a3e22', 90));
+      else if (v < 0.32) paint(img, x, y, C('#141012', 110));
+    }
+  outline(img);
+  save(file, img);
+}
+
+// Crashed Ship: a long hull broken in two, nose buried, engines cold, wing torn off.
+wreck('wrecks/crashed-ship.png', 3, 2, 911, (img, rand) => {
+  const hull = (x0, y0, x1, y1, w) => {
+    const steps = Math.hypot(x1 - x0, y1 - y0);
+    for (let t = 0; t <= steps; t++) {
+      const x = x0 + ((x1 - x0) * t) / steps;
+      const y = y0 + ((y1 - y0) * t) / steps;
+      disc(img, x, y, w * (0.7 + 0.3 * Math.sin((t / steps) * Math.PI)), (nx, ny) => mix(C('#3e424e'), C('#7a7e8a'), topLight(nx, ny)));
+    }
+  };
+  hull(10, 42, 38, 34, 9); // back half
+  hull(58, 26, 86, 18, 8); // front half, split off
+  disc(img, 88, 17, 5, (nx, ny) => mix(C('#2a2c34'), C('#4a4e5a'), topLight(nx, ny))); // buried nose
+  for (const [x, y] of [[8, 34], [8, 44]]) disc(img, x, y, 4, (nx, ny, d) => (d < 0.5 ? C('#120d12') : C('#4a4448'))); // engines
+  for (let i = 0; i < 16; i++) rect(img, 18 + i, 48 + Math.floor(i / 2), 4, 4, mix(C('#3e424e'), C('#6a6e7a'), 1 - i / 16)); // the wing left on
+  for (let i = 0; i < 7; i++) paint(img, 20 + i * 2, 39 - Math.floor(i / 2), C('#ffb050', 90)); // dead window lights
+  for (let n = 0; n < 50; n++) paint(img, 42 + Math.floor(rand() * 14), 22 + Math.floor(rand() * 16), rand() < 0.5 ? C('#5a5e6a') : C('#2a2c34')); // debris at the break
+});
+
+// Wrecked Battle Mech: a fallen walker, torso cracked open, legs sprawled, one arm a cannon.
+wreck('wrecks/battle-mech.png', 2, 2, 523, (img, rand) => {
+  const limb = (x0, y0, x1, y1, w, c0, c1) => {
+    const steps = Math.hypot(x1 - x0, y1 - y0);
+    for (let t = 0; t <= steps; t++) disc(img, x0 + ((x1 - x0) * t) / steps, y0 + ((y1 - y0) * t) / steps, w, (nx, ny) => mix(C(c0), C(c1), topLight(nx, ny)));
+  };
+  limb(30, 36, 14, 56, 3.5, '#3a3c44', '#5a5e6a'); // legs
+  limb(36, 36, 52, 54, 3.5, '#3a3c44', '#5a5e6a');
+  limb(24, 26, 8, 14, 3, '#4a4448', '#6e6668'); // arm
+  limb(40, 24, 58, 10, 3.5, '#3a3c44', '#5a5e6a'); // cannon arm
+  disc(img, 58, 9, 3, (nx, ny, d) => (d < 0.5 ? C('#120d12') : C('#2a2c34'))); // barrel
+  disc(img, 32, 30, 11, (nx, ny) => mix(C('#4a4e5a'), C('#7a7e8a'), topLight(nx, ny))); // torso
+  for (let i = 0; i < 12; i++) paint(img, 26 + i, 28 + (i % 3), C('#120d12')); // the crack
+  disc(img, 32, 21, 4, (nx, ny) => mix(C('#2a2c34'), C('#5a5e6a'), topLight(nx, ny))); // head
+  paint(img, 33, 21, C('#ff4a3a')); // one red eye, still faintly lit
+  for (let n = 0; n < 24; n++) paint(img, 20 + Math.floor(rand() * 24), 36 + Math.floor(rand() * 14), C('#5a5254'));
+});
+
+// Ruined Factory: a big roofless shell of halls and walls, chimneys fallen, machines inside.
+wreck('wrecks/ruined-factory.png', 3, 3, 307, (img, rand, noise) => {
+  rect(img, 6, 6, 84, 84, C('#2a2426'));
+  // Walls, broken in places.
+  for (const [x, y, w, h] of [[6, 6, 84, 4], [6, 86, 84, 4], [6, 6, 4, 84], [86, 6, 4, 84], [46, 6, 3, 50], [6, 50, 50, 3]])
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (noise(i, j) > 0.36) paint(img, i, j, mix(C('#4e4a50'), C('#7a7478'), noise(i * 2, j * 2)));
+  // Roof plates left on, in the big hall.
+  for (let k = 0; k < 6; k++) rect(img, 54 + (k % 2) * 16, 14 + Math.floor(k / 2) * 22, 14, 18, k === 3 ? CLEAR : C('#3a3e48'));
+  // Machines.
+  for (const [x, y] of [[16, 18], [28, 30], [18, 64], [36, 70]]) {
+    rect(img, x, y, 10, 8, C('#4a4e5a'));
+    rect(img, x, y, 10, 1, C('#7a7e8a'));
+    paint(img, x + 4, y + 3, C('#c89a3a'));
+  }
+  // Fallen chimneys.
+  for (const [x0, y0, x1, y1] of [[70, 74, 92, 92], [60, 60, 50, 88]]) {
+    const steps = Math.hypot(x1 - x0, y1 - y0);
+    for (let t = 0; t <= steps; t++) disc(img, x0 + ((x1 - x0) * t) / steps, y0 + ((y1 - y0) * t) / steps, 3, (nx, ny) => mix(C('#5a3a2e'), C('#8a5a44'), topLight(nx, ny)));
+  }
+  for (let n = 0; n < 160; n++) paint(img, 8 + Math.floor(rand() * 80), 8 + Math.floor(rand() * 80), rand() < 0.5 ? C('#3a3436') : C('#5a5254'));
 });
 
 // ---------- Geothermal vents: 32x32, a cracked mound of mineral crust round a hole ----------

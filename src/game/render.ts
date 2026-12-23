@@ -10,7 +10,7 @@ import { drawGlobe, drawMorph, noteFrame, type MorphView, type SkyAngles } from 
 import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { drawTerrain, markChanged, planetPixels } from './terrainRender';
-import { defOf, type Building, type World } from './world';
+import { defOf, salvageInRange, salvageSize, salvageSprite, type Building, type Salvage, type World } from './world';
 import { drawSlimeTips, paintSlime, slimeFront, slimeStandIn } from './slimeRender';
 import { drawSteam, type SteamSource } from './steamRender';
 
@@ -23,6 +23,8 @@ export interface Pointer {
   /** Whether it can go on the hovered tile now. */
   placeOk: boolean;
   selected: Building | null;
+  /** A wreck or ruin chosen (to see how much metal it has left). */
+  selectedSalvage: Salvage | null;
 }
 
 const COLORS = {
@@ -36,6 +38,10 @@ const COLORS = {
   hpLow: '#ff6060',
   /** The construction timer drawn over a building being built. */
   building: '#40e8ff',
+  /** The bar over a wreck or ruin showing the metal left. */
+  metal: '#c8d0dc',
+  /** Wrecks and ruins a Salvager being placed would reach. */
+  inRange: '#c8d0dc',
 };
 /** How solid the construction timer is (0.25 = mostly see-through). */
 const BUILDING_ALPHA = 0.25;
@@ -112,6 +118,22 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     if (!on) for (const off of copies) r.drawSprite(h.awake ? geoAwake : geoDormant, h.tx * ts + ts / 2 + off, h.ty * ts + ts / 2, 0, w.time, w.slime[i] ? 0.4 : 1);
     if (h.awake) steaming.push({ tx: h.tx, ty: h.ty, rate: on?.type === 'geo' && on.buildLeft <= 0 ? 1.5 : on ? 0 : w.slime[i] ? 0.5 : 1 });
   }
+  // Wrecks and ruins, with a bar for the metal left once Salvagers have started on them.
+  for (const s of w.salvage) {
+    const size = salvageSize(s);
+    const sw = size.w * ts;
+    const sh = size.h * ts;
+    const y = s.ty * ts;
+    for (const off of copies) {
+      const x = s.tx * ts + off;
+      if (x + sw < v.x || y + sh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
+      r.drawSprite(assets.get(salvageSprite(s)), x + sw / 2, y + sh / 2, 0, w.time);
+      if (s.metal < s.full) {
+        r.fillRect(x + 1, y + 1, sw - 2, 2, COLORS.hpBack);
+        r.fillRect(x + 1, y + 1, (sw - 2) * (s.metal / s.full), 2, COLORS.metal);
+      }
+    }
+  }
   // Buildings: their shadows on the ground first, then the buildings, then shadows falling on
   // buildings, and the sun's highlights and glints on them (buildingLight.ts).
   const onScreen = buildingsOnScreen(r, w, copies);
@@ -172,6 +194,19 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     if (p.selected) {
       const def = defOf(p.selected.type);
       outline(r, p.selected.tx, p.selected.ty, def.tilesWide, def.tilesHigh, COLORS.selected, off);
+    }
+    if (p.selectedSalvage) {
+      const size = salvageSize(p.selectedSalvage);
+      outline(r, p.selectedSalvage.tx, p.selectedSalvage.ty, size.w, size.h, COLORS.selected, off);
+    }
+    // Placing a Salvager: frame the wreck or ruin it would strip from there.
+    const range = p.placing && defOf(p.placing).salvageRange;
+    if (range && p.hover) {
+      const s = salvageInRange(w, p.hover.tx, p.hover.ty, range);
+      if (s) {
+        const size = salvageSize(s);
+        outline(r, s.tx, s.ty, size.w, size.h, COLORS.inRange, off);
+      }
     }
     if (p.hover) {
       if (p.placing) {

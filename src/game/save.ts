@@ -8,7 +8,7 @@
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
-import { addHeatVents, createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type World } from './world';
+import { addHeatVents, addWrecks, createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type Salvage, type World } from './world';
 import { TERRAIN, isObstacle, makeTerrain } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
 
@@ -77,6 +77,12 @@ interface SaveData {
     wakesToday?: number;
     nextChipId: number;
     stats: World['stats'];
+    /** Wrecks and ruins (older saves: none, so they get new wrecks). */
+    salvage?: Salvage[];
+    /** Where the current Command Center was set down (older saves: where it stands). */
+    home?: { tx: number; ty: number };
+    /** Command Centers this planet has had (older saves: 1). */
+    lives?: number;
     /** Each resource's income cycle. Older saves don't have it. */
     income?: Partial<Record<string, { elapsed: number; pending: number }>>;
   };
@@ -148,6 +154,9 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       wakesToday: w.wakesToday,
       nextChipId: w.nextChipId,
       stats: w.stats,
+      salvage: w.salvage,
+      home: w.home,
+      lives: w.lives,
       income: w.income,
     },
   };
@@ -249,6 +258,7 @@ export function fromSaveText(text: string): Loaded | null {
     w.buildings = [];
     w.tiles = new Array(count);
     w.vents = [];
+    w.salvage = [];
 
     w.time = num(s.time, 0);
     w.dayPhase = Math.min(1, Math.max(0, num(s.dayPhase, START_PHASE))) % 1;
@@ -325,11 +335,27 @@ export function fromSaveText(text: string): Loaded | null {
     const heat = terrain && height && poles && Array.isArray(s.heatVents) ? s.heatVents : null;
     if (heat) {
       w.heatVents = heat
-        .map((h) => ({ tx: num(h.tx, -1), ty: num(h.ty, -1), awake: !!h.awake }))
+        // (Older saves didn't keep how each one started: as it is now.)
+        .map((h) => ({ tx: num(h.tx, -1), ty: num(h.ty, -1), awake: !!h.awake, startAwake: typeof h.startAwake === 'boolean' ? h.startAwake : !!h.awake }))
         .filter((h) => tileIndex(h.tx, h.ty) >= 0 && h.tx < MAP_W && !isObstacle(w.terrain[h.ty * MAP_W + h.tx]));
     } else addHeatVents(w);
     w.wakeDay = num(s.wakeDay, 0);
     w.wakesToday = num(s.wakesToday, 0);
+
+    const command = w.buildings.find((b) => b.type === CONFIG.startBuilding);
+    w.home = s.home && tileIndex(num(s.home.tx, -1), num(s.home.ty, -1)) >= 0 ? { tx: s.home.tx, ty: s.home.ty } : command ? { tx: command.tx, ty: command.ty } : { ...START_TILE };
+    w.lives = Math.max(1, num(s.lives, 1));
+    // Wrecks and ruins: the saved ones on the saved surface; otherwise (older saves, or a new surface) new wrecks.
+    if (terrain && height && poles && Array.isArray(s.salvage)) {
+      const kinds = ['ruin', ...Object.keys(CONFIG.salvage.wrecks)];
+      w.salvage = s.salvage
+        .filter((x) => kinds.includes(x.kind) && (x.kind !== 'ruin' || (x.ruinOf ?? '') in CONFIG.buildings))
+        .map((x) => ({ ...x, tx: num(x.tx, -1), ty: num(x.ty, -1), metal: num(x.metal, 0), full: num(x.full, 1) }))
+        .filter((x) => x.metal > 0 && tileIndex(x.tx, x.ty) >= 0);
+    } else {
+      rebuildCaches(w);
+      addWrecks(w);
+    }
 
     const isChip = (c: unknown): c is Chip =>
       !!c && typeof c === 'object' && CHIP_KINDS.includes((c as Chip).kind) && typeof (c as Chip).id === 'number';

@@ -5,6 +5,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **A lost Command Center isn't the end:** when slime destroys it, a new Command Center lands somewhere else on the same planet. Your other buildings become burnt-out ruins, your resources start again, and the slime and geothermal vents go back to how they started, but everything your lab worked out is kept. The run log records each Command Center lost.
+- **Wrecks to salvage:** crashed ships, wrecked battle mechs and ruined factories lie across the planet, with a few near your start. The new **Salvager** strips metal from the nearest wreck or ruin in range until it's gone. Click a wreck to see how much metal is left.
+- **Mines are weaker:** they now make 0.15 metal a second (was 0.5), so salvage is your main source of metal early on.
 - **Command Center:** the Command Module is now called the Command Center.
 - **Fast time for testers:** press F to make time run 20 times faster, and F again to go back to normal. Handy for watching slow things like slime growth.
 

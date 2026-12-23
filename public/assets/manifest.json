@@ -94,6 +94,54 @@
     "building.silo": {
       "file": "buildings/food-silo.png"
     },
+    "building.salvager": {
+      "file": "buildings/salvager.png"
+    },
+    "building.command.ruin": {
+      "file": "buildings/ruins/command-module.png"
+    },
+    "building.solar.ruin": {
+      "file": "buildings/ruins/solar-panel.png"
+    },
+    "building.mine.ruin": {
+      "file": "buildings/ruins/mine.png"
+    },
+    "building.water.ruin": {
+      "file": "buildings/ruins/water-generator.png"
+    },
+    "building.bio.ruin": {
+      "file": "buildings/ruins/bio-generator.png"
+    },
+    "building.lab.ruin": {
+      "file": "buildings/ruins/research-lab.png"
+    },
+    "building.geo.ruin": {
+      "file": "buildings/ruins/geothermal-generator.png"
+    },
+    "building.battery.ruin": {
+      "file": "buildings/ruins/battery-bank.png"
+    },
+    "building.depot.ruin": {
+      "file": "buildings/ruins/metal-depot.png"
+    },
+    "building.tank.ruin": {
+      "file": "buildings/ruins/water-tank.png"
+    },
+    "building.silo.ruin": {
+      "file": "buildings/ruins/food-silo.png"
+    },
+    "building.salvager.ruin": {
+      "file": "buildings/ruins/salvager.png"
+    },
+    "wreck.ship": {
+      "file": "wrecks/crashed-ship.png"
+    },
+    "wreck.mech": {
+      "file": "wrecks/battle-mech.png"
+    },
+    "wreck.factory": {
+      "file": "wrecks/ruined-factory.png"
+    },
     "geo.vent": {
       "file": "geothermal/vent.png"
     },

@@ -13,13 +13,13 @@ import {
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
-import { slimeTipSignature } from './slimeRender';
+import { forgetSlime, slimeTipSignature } from './slimeRender';
 import { steamSignature } from './steamRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  isTech,
-  type Building, type Chip, type World,
+  isTech, newLife, salvageAt, salvageName, working,
+  type Building, type Chip, type Salvage, type World,
 } from './world';
 import { loadRuns, recordRun, type RunRecord } from './runlog';
 import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
@@ -128,9 +128,13 @@ export interface Hud {
     stores: { resource: Resource; amount: number }[];
     /** How the ground it stands on changes what it makes, in words (empty: it doesn't). */
     terrain: string[];
+    /** A Salvager: what it's stripping, in words ('' for other buildings). */
+    salvaging: string;
     /** Null at the top tier. */
     upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[]; nextStores: { resource: Resource; amount: number }[] } | null;
   } | null;
+  /** A wreck or ruin chosen: its name and metal left (whole numbers), and how many Salvagers are on it. */
+  salvage: { name: string; metal: number; full: number; salvagers: number } | null;
   /** The mouse is over a slime tile (with no building on it). */
   hoverSlime: boolean;
   /** While placing a building whose output depends on the ground: how the spot under the mouse changes it. */
@@ -234,6 +238,8 @@ export class Game {
   private shiftHeld = false;
   private labOpen = false;
   private selected: Building | null = null;
+  /** A wreck or ruin chosen, to see its metal. */
+  private selectedSalvage: Salvage | null = null;
   /** Mouse is over the map itself (not over a menu or outside the window). */
   private mouseOnMap = false;
   /** Fingers (or the mouse button) down on the map: where each is now, in CSS pixels on the canvas. */
@@ -419,6 +425,26 @@ export class Game {
     this.openRunLog();
   }
 
+  /**
+   * The Command Center was lost: the run is recorded in the run log, the colony's buildings
+   * become ruins, and a new Command Center is set down on the same planet (newLife).
+   */
+  private loseCommand() {
+    if (this.starting) return;
+    this.justEnded = recordRun(this.world, 'lost');
+    newLife(this.world);
+    forgetSlime();
+    this.selected = null;
+    this.selectedSalvage = null;
+    this.placing = null;
+    this.labOpen = false;
+    this.fastForward = false;
+    const ts = CONFIG.map.tileSize;
+    this.setView({ camX: (this.world.home.tx + 0.5) * ts, camY: (this.world.home.ty + 0.5) * ts, zoomIndex: CONFIG.camera.startZoom });
+    this.save();
+    this.openRunLog();
+  }
+
   openRunLog() {
     this.hudAt = 0;
     this.runs = loadRuns();
@@ -460,6 +486,7 @@ export class Game {
   private replaceWorld(w: World) {
     this.world = w;
     this.selected = null;
+    this.selectedSalvage = null;
     this.placing = null;
     this.labOpen = false;
     this.saveNotice = '';
@@ -522,11 +549,12 @@ export class Game {
     if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
     const steps = this.runLogOpen ? 0 : this.fastForward ? CONFIG.devFastForward : 1;
     for (let n = 0; n < steps; n++) updateWorld(this.world, dt);
-    // A destroyed building can't stay selected.
+    // The Command Center is lost: a new one on the same planet (see newLife in world.ts).
+    if (!this.world.buildings.some((b) => b.type === CONFIG.startBuilding)) this.loseCommand();
+    // A destroyed building, or a stripped wreck, can't stay selected.
     if (this.selected && !this.world.buildings.includes(this.selected)) this.selected = null;
+    if (this.selectedSalvage && !this.world.salvage.includes(this.selectedSalvage)) this.selectedSalvage = null;
     if (!labOf(this.world)) this.labOpen = false;
-    // The run is over when slime has destroyed every building.
-    if (this.world.buildings.length === 0) this.endRun('overrun');
     for (const name of this.world.sounds) this.sounds.play(name);
     this.world.sounds.length = 0;
   }
@@ -684,12 +712,14 @@ export class Game {
     const tile = this.tileAt(at.x, at.y);
     if (!tile) return;
     const there = buildingAt(this.world, tile.tx, tile.ty);
+    const wreck = there ? undefined : salvageAt(this.world, tile.tx, tile.ty);
     // While building, tapping an empty tile builds; tapping a building stops building and selects it
     // (phones have no Esc key or right-click to stop building).
-    if (this.placing && !there) tryBuild(this.world, this.placing, tile.tx, tile.ty);
+    if (this.placing && !there && !wreck) tryBuild(this.world, this.placing, tile.tx, tile.ty);
     else {
       this.placing = null;
       this.selected = there ?? null;
+      this.selectedSalvage = wreck ?? null;
       // Zoomed far out, choosing a building zooms in on it.
       if (there && this.overview) this.lookAt(tile.tx, tile.ty, this.zoomForTilePx(CONFIG.camera.selectTilePx));
       // Clicking the lab opens its window.
@@ -1037,6 +1067,7 @@ export class Game {
       placing: this.placing,
       placeOk: !!hover && !!this.placing && canPlace(w, this.placing, hover.tx, hover.ty) && canAfford(w, buildCost(w, this.placing)),
       selected: this.selected,
+      selectedSalvage: this.selectedSalvage,
     };
     // Only draw when something on screen has changed (an idle colony is mostly still).
     const frame = this.frameSignature(pointer);
@@ -1080,6 +1111,9 @@ export class Game {
       p.placing,
       p.placeOk,
       p.selected ? w.buildings.indexOf(p.selected) : -1,
+      p.selectedSalvage ? w.salvage.indexOf(p.selectedSalvage) : -1,
+      // (The metal bars over wrecks and ruins go down as they're stripped.)
+      w.cache.salvaging.size ? Math.floor(w.salvage.reduce((n, s) => n + s.metal, 0) / 5) : 0,
       w.version,
       w.buildings.length,
       nightSignature(r, w),
@@ -1096,7 +1130,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.labOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -1143,7 +1177,7 @@ export class Game {
           affordable: canAfford(w, cost),
           active: this.placing === type,
           limitReached: atLimit(w, type),
-          hint: defOf(type).onVent ? 'Build on a steaming geothermal vent' : '',
+          hint: defOf(type).onVent ? 'Build on a steaming geothermal vent' : defOf(type).salvageRange ? `Build within ${defOf(type).salvageRange} tiles of a wreck or ruin: it strips metal from it` : '',
         };
       }),
       selected: s && {
@@ -1159,9 +1193,22 @@ export class Game {
         output: list(outputOf(w, s)),
         stores: list(storedBy({ ...s, buildLeft: 0, status: 'ok' })),
         terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
+        salvaging: !defOf(s.type).salvageRange
+          ? ''
+          : w.cache.salvaging.get(s)
+            ? `Stripping: ${salvageName(w.cache.salvaging.get(s)!)}`
+            : working(s)
+              ? `No wreck or ruin within ${defOf(s.type).salvageRange} tiles`
+              : '',
         upgrade: up
-          ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 })), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok' })) }
+          ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 }, true)), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok' })) }
           : null,
+      },
+      salvage: this.selectedSalvage && {
+        name: salvageName(this.selectedSalvage),
+        metal: Math.ceil(this.selectedSalvage.metal),
+        full: this.selectedSalvage.full,
+        salvagers: [...w.cache.salvaging.values()].filter((x) => x === this.selectedSalvage).length,
       },
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       placeTerrain:

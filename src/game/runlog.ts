@@ -10,7 +10,8 @@ export interface RunRecord {
   /** When it ended (Date.now() style). */
   endedAt: number;
   /** 'overrun': slime destroyed every building. 'ended': the player ended it. 'update': a new version of the game needed a new planet. */
-  how: 'overrun' | 'ended' | 'update';
+  /** lost: the Command Center was lost (a new one carried on on the same planet). */
+  how: 'overrun' | 'ended' | 'update' | 'lost';
   /** Seconds of play. */
   time: number;
   built: number;

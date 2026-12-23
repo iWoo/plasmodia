@@ -62,6 +62,11 @@ export interface BuildingDef {
   light?: { height: number; pole?: boolean; highlights?: [number, number, number][]; glints?: [number, number][] };
   /** Can only be built on a steaming geothermal vent. */
   onVent?: boolean;
+  /**
+   * A Salvager: strips metal (its `produces`) from the nearest wreck or ruin within this many
+   * tiles, until that one is empty. Makes nothing with none in range.
+   */
+  salvageRange?: number;
   /** A storage building: how much more of each resource the colony can hold, at tier 1 (each tier holds outputGrowth times more). */
   stores?: Amounts;
   /** Each further one costs this much times the last (instead of buildCostGrowth). */
@@ -471,6 +476,36 @@ export const CONFIG = {
   },
 
   /**
+   * Wrecks and ruins: what's left of old industry and wars, and of a lost colony's buildings.
+   * Salvagers strip metal from them; once empty they're gone and the ground is free again.
+   */
+  salvage: {
+    /** The kinds of wreck scattered over each planet. */
+    wrecks: {
+      ship: { name: 'Crashed Ship', sprite: 'wreck.ship', tilesWide: 3, tilesHigh: 2, metal: 600, count: 25 },
+      mech: { name: 'Wrecked Battle Mech', sprite: 'wreck.mech', tilesWide: 2, tilesHigh: 2, metal: 300, count: 35 },
+      factory: { name: 'Ruined Factory', sprite: 'wreck.factory', tilesWide: 3, tilesHigh: 3, metal: 1200, count: 15 },
+    },
+    /** At least this many wrecks lie close to where the colony starts (within nearStartTiles, but not closer than minFromStart). */
+    nearStart: 4,
+    nearStartTiles: 14,
+    minFromStart: 3,
+    /** Wrecks are at least this many tiles apart. */
+    minSpacing: 6,
+    /** Metal in a ruined building: this much per tile it covers, times ruinTierGrowth for each tier above 1. */
+    ruinMetal: 40,
+    ruinTierGrowth: 1.3,
+  },
+
+  /** When the Command Center is lost, a new one is set down on a random safe spot on the same planet. */
+  newCommand: {
+    /** Within this many tiles of a wreck or ruin with metal left (so there's salvage to start with). */
+    nearSalvage: 20,
+    /** Not in the top or bottom share of the map (the cold slime there). */
+    edgeShare: 0.2,
+  },
+
+  /**
    * Geothermal vents: hot springs on the map. Steaming (awake) ones are food for the slime: it
    * senses their heat and grows toward them (slime.seek). Dormant ones are quiet until they
    * wake: as the noon line passes over one, it may wake (wakeChance), at most wakesPerDay a day.
@@ -772,7 +807,7 @@ export const CONFIG = {
       sprite: 'building.mine',
       tilesWide: 1,
       tilesHigh: 1,
-      produces: { metal: 0.5 },
+      produces: { metal: 0.15 },
       terrain: { perMountain: 0.15, maxMountains: 4 },
       cost: { energy: 10 },
       upgradeCost: { energy: 25, metal: 10 },
@@ -807,6 +842,20 @@ export const CONFIG = {
       hitPoints: 100,
       light: { height: 9, highlights: [[16, 16, 13]], glints: [[11, 11]] },
       buildTime: 12,
+    },
+    salvager: {
+      name: 'Salvager',
+      sprite: 'building.salvager',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: { metal: 1 },
+      salvageRange: 4,
+      cost: { energy: 15 },
+      upgradeCost: { energy: 30, metal: 10 },
+      maxTier: 10,
+      hitPoints: 100,
+      light: { height: 7, glints: [[20, 10]] },
+      buildTime: 8,
     },
     lab: {
       name: 'Research Lab',
@@ -901,13 +950,16 @@ export const CONFIG = {
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'lab' | 'geo' | 'battery' | 'depot' | 'tank' | 'silo';
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'battery' | 'depot' | 'tank' | 'silo';
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
-export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'lab', 'geo'];
+export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = ['storage1', 'geothermal', 'storage2', 'storage3', 'storage4'];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];
+/** The kinds of wreck (see CONFIG.salvage.wrecks). */
+export type WreckKind = keyof typeof CONFIG.salvage.wrecks;
+export const WRECK_KINDS = Object.keys(CONFIG.salvage.wrecks) as WreckKind[];
 /** Building types that have chip slots, in the order the lab window shows them. */
 export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio'];
 /** Chips the lab can research, in the order it shows them. */

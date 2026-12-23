@@ -17,7 +17,7 @@ const COLUMNS: { label: string; title: string; value: (r: RunRecord) => number; 
 ]
 
 /** How a run ended, as shown in the table. */
-const HOW: Record<RunRecord['how'], string> = { overrun: 'Overrun', ended: 'Ended', update: 'New version' }
+const HOW: Record<RunRecord['how'], string> = { overrun: 'Overrun', ended: 'Ended', update: 'New version', lost: 'Command Center lost' }
 
 export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null }) {
   const best = COLUMNS.map((c) => Math.max(0, ...log.runs.map(c.value)))
@@ -27,20 +27,27 @@ export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null })
     <div className="panel runlog">
       <div className="lab-head">
         <span className="title runlog-title">Run log</span>
-        <button onClick={() => game?.closeRunLog()}>{ended ? 'Start new colony' : 'Close (Esc)'}</button>
+        <button onClick={() => game?.closeRunLog()}>{ended ? (ended.how === 'lost' ? 'Carry on' : 'Start new colony') : 'Close (Esc)'}</button>
       </div>
       {ended && (
-        <div className={ended.how === 'overrun' ? 'problem' : 'dim'}>
-          {ended.how === 'overrun'
+        <div className={ended.how === 'overrun' || ended.how === 'lost' ? 'problem' : 'dim'}>
+          {ended.how === 'lost' ? (
+            <>
+              Your Command Center was lost, and the run is recorded below. A new Command Center has
+              landed elsewhere on this planet. The old colony's buildings are ruins now: Salvagers can
+              strip their metal. Resources start again, and so do the slime and the geothermal vents,
+              but everything the lab worked out is kept.
+            </>
+          ) : ended.how === 'overrun'
             ? 'Your colony was overrun: slime destroyed every building. The run is recorded below.'
             : ended.how === 'update'
               ? 'This new version of the game makes a different kind of planet, so your colony ended as a run (recorded below).'
-              : 'Run ended and recorded below.'}{' '}
-          A new colony is ready; the old game is kept as a backup.
+              : 'Run ended and recorded below.'}
+          {ended.how !== 'lost' && ' A new colony is ready; the old game is kept as a backup.'}
         </div>
       )}
       {log.runs.length === 0 ? (
-        <div className="dim">No finished runs yet. A run ends when slime destroys every building, or with Options, End run.</div>
+        <div className="dim">No finished runs yet. A run ends when the Command Center is lost, or with Options, End run.</div>
       ) : (
         <div className="runlog-scroll">
           <table>

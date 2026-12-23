@@ -2,7 +2,7 @@
 // little detail. Snow where it forms (on the peaks and toward the poles), bluer-grey glacier
 // ice where it has flowed down into the valleys, and meltwater pools where it melted, in pale
 // then deep blue. Edges are soft and a little ragged (like the slime's), slopes facing away
-// from the light are shaded, and glaciers get faint streaks.
+// from the light are shaded, in a few flat tones like pixel art.
 //
 // - Close up (8, 16 and 32 pixels per tile) it's painted into the terrain pictures
 //   (render.ts paintObjects -> paintIce), which are made again where it changes.
@@ -126,13 +126,15 @@ export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, t
       if (c > 0 && c < 1) c += (noise(gx, gy, 0.6, 5) - 0.5) * look.roughness + (noise(gx, gy, 0.2, 9) - 0.5) * look.roughness * 0.4;
       const k = y * N + x;
       if (c >= 0.5) {
-        const s = mix(snowy);
+        // (In flat tones: snow, glacier, and one between.)
+        const s = Math.round(mix(snowy) * 2) / 2;
         let r = glacier[0] + (snow[0] - glacier[0]) * s;
         let g = glacier[1] + (snow[1] - glacier[1]) * s;
         let b = glacier[2] + (snow[2] - glacier[2]) * s;
-        // Light and shade on the slopes, an uneven surface, streaks along the glaciers, a darker edge.
-        let l = 1 + Math.max(-1, Math.min(1, mix(slope))) * look.shade + (noise(gx, gy, 1.5, 3) - 0.5) * 2 * look.mottle;
-        if (s < 0.8 && noise(gx * 3, gy, 0.9, 17) > 0.78) l -= look.streaks * (1 - s);
+        // Light and shade on the slopes and an uneven surface (in flat tones), a darker edge.
+        let l = Math.max(-1, Math.min(1, mix(slope))) * look.shade + (noise(gx, gy, 1.5, 3) - 0.5) * 2 * look.mottle;
+        if (look.tones > 0) l = Math.round(l / look.tones) * look.tones;
+        l += 1;
         if (c < 0.5 + rimBand) l -= look.rim;
         r *= l;
         g *= l;

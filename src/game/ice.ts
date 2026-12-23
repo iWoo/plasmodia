@@ -3,14 +3,15 @@
 // Every tile has a coldness, in degrees: colder toward the poles (CONFIG.ice.poleCold) and
 // higher up (peakCold), with a little random unevenness. Ice wants to be wherever that is more
 // than `freezeAt` above the planet's temperature (World.temperature + ice.shift, plus any
-// Heater or Cooler close by): that's snow. From there it flows downhill as glaciers, onto ground
-// a little too warm to freeze (glacier.reach), further down slopes than along flat ground, so
-// glaciers fill the valleys below the snowy peaks.
+// Heater or Cooler close by): that's snow. From its edges it flows the steepest way down the
+// slopes as glaciers, onto ground a little too warm to freeze (glacier.reach), gathering in the
+// valleys below the snowy peaks like water draining.
 //
-// The ice doesn't jump to where it wants to be: every few seconds (ice.seconds) its edges move
-// a tile at most, melting back from ground that has got too warm (sometimes leaving a meltwater
-// pool in a hollow) or growing onto ground that has got cold enough. So warming the planet, or
-// putting up a Heater, makes the ice retreat bit by bit, and a Cooler makes it creep back.
+// The ice doesn't jump to where it wants to be: every few seconds (ice.seconds) its edges may
+// move a tile, melting back from ground that has got too warm (sometimes leaving a meltwater
+// pool in a hollow) or growing onto ground that has got cold enough. Just past freezing that's
+// a slow creep; only well past it (ice.fastAt: a Heater or Cooler close by, or a big change in
+// the planet's temperature) is it quick.
 
 import { fbm } from './cold';
 import { CONFIG } from './config';
@@ -37,6 +38,8 @@ interface Field {
   coldKey: string;
   /** Each tile's coldness (degrees). */
   cold: Float32Array;
+  /** The height levels blurred into smooth slopes, for the way glaciers flow down into the valleys. */
+  smooth: Float32Array;
   /** What the target was worked out for (temperature, settings, Heaters and Coolers). */
   wantKey: string;
   /** Degrees each tile is warmed (or cooled, below 0) by Heaters and Coolers. */
@@ -101,6 +104,7 @@ function fieldOf(w: World): Field {
       seed: w.coldSeed,
       coldKey: '',
       cold: new Float32Array(size),
+      smooth: smoothHeight(w.height),
       wantKey: '',
       warmth: new Float32Array(size),
       margin: new Float32Array(size),
@@ -109,6 +113,49 @@ function fieldOf(w: World): Field {
   }
   coldOf(w, field);
   return field;
+}
+
+/** The height levels blurred (a box blur, 3 tiles each way, twice) into smooth slopes and valleys. */
+function smoothHeight(height: Uint8Array): Float32Array {
+  const R = 3;
+  let a = Float32Array.from(height);
+  for (let pass = 0; pass < 2; pass++) {
+    const b = new Float32Array(a.length);
+    for (let ty = 0; ty < MAP_H; ty++)
+      for (let tx = 0; tx < MAP_W; tx++) {
+        let sum = 0;
+        for (let d = -R; d <= R; d++) sum += a[ty * MAP_W + wrapX(tx + d)];
+        b[ty * MAP_W + tx] = sum / (2 * R + 1);
+      }
+    const c = new Float32Array(a.length);
+    for (let ty = 0; ty < MAP_H; ty++)
+      for (let tx = 0; tx < MAP_W; tx++) {
+        let sum = 0;
+        let n = 0;
+        for (let d = -R; d <= R; d++) {
+          const y = ty + d;
+          if (y < 0 || y >= MAP_H) continue;
+          sum += b[y * MAP_W + tx];
+          n++;
+        }
+        c[ty * MAP_W + tx] = sum / n;
+      }
+    a = c;
+  }
+  return a;
+}
+
+/** The eight tiles round tile i (fewer at the top and bottom rows). */
+function around8(i: number, out: number[]) {
+  out.length = 0;
+  const tx = i % MAP_W;
+  const ty = (i - tx) / MAP_W;
+  for (let dy = -1; dy <= 1; dy++) {
+    const y = ty + dy;
+    if (y < 0 || y >= MAP_H) continue;
+    for (let dx = -1; dx <= 1; dx++) if (dx || dy) out.push(y * MAP_W + wrapX(tx + dx));
+  }
+  return out;
 }
 
 /** The four tiles next to tile i (the map wraps left-right; none off the top or bottom). */
@@ -128,7 +175,7 @@ function wantOf(w: World, sources: ClimateSource[]): Field {
   const f = fieldOf(w);
   const c = CONFIG.ice;
   const t = temperatureOf(w);
-  const key = [t, c.freezeAt, c.glacier.reach, c.glacier.flat, f.coldKey, ...sources.map((s) => `${s.tx},${s.ty},${s.degrees},${s.radius}`)].join('|');
+  const key = [t, c.freezeAt, c.glacier.length, c.glacier.reach, c.glacier.width, f.coldKey, ...sources.map((s) => `${s.tx},${s.ty},${s.degrees},${s.radius}`)].join('|');
   if (f.wantKey === key) return f;
   f.wantKey = key;
   // Heaters and Coolers: their warmth (or cold) fading out to their edge.
@@ -145,34 +192,34 @@ function wantOf(w: World, sources: ClimateSource[]): Field {
       }
     }
   }
-  // Snow where it's cold enough; glaciers flowing down from it (each step down uses up a
-  // degree of how much colder than freezing the snow it came from was, each step along flat
-  // ground `flat` degrees: it stops where that runs out, or where it gets too warm).
+  // Snow where it's cold enough.
   const size = MAP_W * MAP_H;
-  const supply = new Float32Array(size).fill(-1);
-  const queue: number[] = [];
   for (let i = 0; i < size; i++) {
     const m = f.cold[i] - (c.freezeAt + t + f.warmth[i]);
     f.margin[i] = m;
-    if (m > 0) {
-      f.want[i] = ICE_WANT.snow;
-      supply[i] = m;
-      queue.push(i);
-    } else f.want[i] = ICE_WANT.none;
+    f.want[i] = m > 0 ? ICE_WANT.snow : ICE_WANT.none;
   }
+  // Glaciers: from each tile along the snow's edge, ice flows the steepest way down the smooth
+  // slopes (so the flows from a whole snowfield gather in the valleys, like water), as many
+  // tiles as glacier.length for each degree the snow is colder than freezing, until the
+  // ground levels out or gets too warm (glacier.reach). Wider near the snow, narrowing to its tip.
   const next: number[] = [];
-  for (let q = 0; q < queue.length; q++) {
-    const i = queue[q];
-    const h = w.height[i];
-    for (const n of around(i, next)) {
-      if (f.want[n] === ICE_WANT.snow || f.margin[n] <= -c.glacier.reach) continue;
-      const hn = w.height[n];
-      if (hn > h) continue;
-      const s = supply[i] - (hn < h ? 1 : c.glacier.flat);
-      if (s <= supply[n] || s <= 0) continue;
-      supply[n] = s;
-      f.want[n] = ICE_WANT.glacier;
-      queue.push(n);
+  const side: number[] = [];
+  for (let i = 0; i < size; i++) {
+    if (f.want[i] !== ICE_WANT.snow || !around(i, next).some((n) => f.want[n] !== ICE_WANT.snow)) continue;
+    const full = f.margin[i] * c.glacier.length;
+    let left = full;
+    let at = i;
+    while (left > 0) {
+      let low = at;
+      for (const n of around8(at, next)) if (f.smooth[n] < f.smooth[low] - 1e-4) low = n;
+      if (low === at || f.margin[low] <= -c.glacier.reach) break;
+      at = low;
+      left -= 1;
+      if (f.want[at] !== ICE_WANT.snow) f.want[at] = ICE_WANT.glacier;
+      // Its width: tiles either side, fewer toward its tip.
+      if (Math.round(c.glacier.width * (left / full)) >= 1)
+        for (const n of around(at, side)) if (f.want[n] === ICE_WANT.none && f.margin[n] > -c.glacier.reach) f.want[n] = ICE_WANT.glacier;
     }
   }
   return f;
@@ -213,18 +260,23 @@ export function stepIce(w: World, sources: ClimateSource[]): number[] {
   const melt: number[] = [];
   const dry: number[] = [];
   const next: number[] = [];
+  // How quickly a tile changes: a crawl just past freezing, full speed `fastAt` degrees past it
+  // (a Heater or Cooler close by, or a big change in the planet's temperature).
+  const speed = (degrees: number) => Math.max(c.slowest, Math.min(1, degrees / Math.max(0.01, c.fastAt)));
   for (let i = 0; i < w.ice.length; i++) {
     const want = f.want[i];
     if (w.ice[i]) {
       if (want) continue;
       // Melting, from its edges only.
-      if (around(i, next).some((n) => !w.ice[n]) && Math.random() < c.meltChance) melt.push(i);
+      if (around(i, next).some((n) => !w.ice[n]) && Math.random() < c.meltChance * speed(-f.margin[i])) melt.push(i);
     } else {
       if (want) {
         if (kept(w, i)) continue;
         const touching = around(i, next).some((n) => w.ice[n]);
-        // Growing onto the ground next to it; new snow can also start on its own (a cold peak), less often.
-        if (Math.random() < (touching ? c.growChance : want === ICE_WANT.snow ? c.growChance * 0.1 : 0)) freeze.push(i);
+        // Growing onto the ground next to it (glaciers creep: only as fast as just past
+        // freezing); new snow can also start on its own (a cold peak), less often.
+        const rate = c.growChance * speed(want === ICE_WANT.snow ? f.margin[i] : 0);
+        if (Math.random() < (touching ? rate : want === ICE_WANT.snow ? rate * 0.1 : 0)) freeze.push(i);
       } else if (w.pools[i] && f.margin[i] < -c.pools.dryAt && Math.random() < c.pools.dryChance) dry.push(i);
     }
   }

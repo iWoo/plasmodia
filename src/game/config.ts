@@ -750,11 +750,16 @@ export const CONFIG = {
    * - peakCold: degrees colder on the highest mountain tops than at the shore.
    * - roughness: random unevenness in coldness (degrees either way), so edges aren't smooth bands.
    * - freezeAt: ice forms where the coldness is above temperature + freezeAt.
-   * - glacier: ice flows downhill from where it forms. `reach`: it can flow onto ground up to
-   *   this many degrees too warm to freeze; `flat`: going along flat ground uses up this many
-   *   times as much as going downhill (so glaciers fill valleys and go down slopes).
+   * - glacier: ice flows from the snow's edge the steepest way downhill (so the flows from a
+   *   snowfield gather in the valleys, like water), `length` tiles for each degree colder than
+   *   freezing the snow it came from is, until the ground levels out. `reach`: it can flow onto
+   *   ground up to this many degrees too warm to freeze. `width`: how wide it starts (tiles
+   *   either side of its middle; it narrows toward its tip).
    * - seconds: how often ice grows and melts a step (its edges move a tile at most each time);
-   *   growChance, meltChance: of each edge tile changing each time.
+   *   growChance, meltChance: of each edge tile changing each time, at full speed. Full speed
+   *   is for ground `fastAt` degrees or more past freezing (near a Heater or Cooler, or after
+   *   a big change in the planet's temperature); just past freezing it's only `slowest` of
+   *   that (a slow creep over minutes), and in between in proportion. Glaciers always creep.
    * - pools: chance a melting tile in a hollow leaves a meltwater pool; they dry up on land
    *   warmer than `dryAt` degrees above freezing (a few at a time: dryChance).
    */
@@ -766,16 +771,19 @@ export const CONFIG = {
     peakCold: 38,
     roughness: 5,
     freezeAt: 34,
-    glacier: { reach: 10, flat: 3 },
+    glacier: { length: 2.5, reach: 12, width: 1.5 },
     seconds: 2,
     growChance: 0.3,
     meltChance: 0.3,
+    fastAt: 15,
+    slowest: 0.01,
     pools: { chance: 0.6, dryAt: 18, dryChance: 0.02 },
     /**
      * How it looks: snow where it forms, glacier ice where it has flowed (bluer, greyer),
      * meltwater pools (edge, middle). shade: how much darker slopes facing away from the light
      * are (0 = flat); mottle: how uneven its colour is; rim: how much darker its very edge is
-     * (close up); roughness: how ragged its edges are; streaks: faint lines along glaciers.
+     * (close up); roughness: how ragged its edges are. tones: light and shade come in steps of
+     * this much (flat tones, like pixel art; 0 = smooth).
      */
     look: {
       snow: '#e9eff5',
@@ -786,7 +794,7 @@ export const CONFIG = {
       mottle: 0.06,
       rim: 0.18,
       roughness: 0.6,
-      streaks: 0.08,
+      tones: 0.05,
     },
   },
 

@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Ice and snow that come and go:** snow now caps the poles and the highest mountain peaks, and glaciers flow down from it into the valleys. Melting ice can leave meltwater pools in hollows. Instead of fixed patches, the ice grows and melts with the planet's temperature, a little at a time from its edges. Nothing can be built on ice or pools, and the slime can't cross them. Your saved game keeps going: its old snow and icy ground become the new ice.
+- **Ice and snow that come and go:** snow now caps the poles and the highest mountain peaks, and glaciers flow down from it into the valleys. Melting ice can leave meltwater pools in hollows. Instead of fixed patches, the ice grows and melts with the planet's temperature, creeping slowly at its edges, and only quickly near a Heater or Cooler or after a big change in temperature. Nothing can be built on ice or pools, and the slime can't cross them. Your saved game keeps going: its old snow and icy ground become the new ice.
 - **Heater and Cooler:** research Climate Engineering (after Geothermal Power) to build them. A Heater warms the land around it and melts the ice back, to clear room to build. A Cooler lets ice grow onto the land around it.
 - **Branching slime:** the slime's tubes now sprout smaller branches that fork again and again, like a tree or lightning.
 - **Pulsing slime:** up close, surges of fluid pulse out along the slime's tubes from each vent, like a heartbeat.

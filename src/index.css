@@ -169,9 +169,12 @@ canvas {
   transform: translateX(-50%);
   display: flex;
   gap: 0.5rem;
+  /* Its own width, not half the screen (which 'left: 50%' would allow before it scrolls). */
+  width: max-content;
   max-width: calc(100vw - 1rem);
-  overflow-x: auto;
 }
+/* The buttons, in a row that scrolls sideways when there are more than fit. */
+.build-row { display: flex; gap: var(--build-gap, 0.375rem); overflow-x: auto; min-width: 0; }
 button {
   white-space: nowrap;
   font: inherit;
@@ -194,17 +197,16 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 /* Resource icons: 16-pixel art, kept crisp. */
 .res-icon { width: 1rem; height: 1rem; image-rendering: pixelated; vertical-align: -0.1875rem; margin-right: 0.3125rem; }
 .price .res-icon { margin-right: 0; }
-/* Build buttons, compact: the number key, the building's picture, and its costs stacked down
-   the side (name, costs and upkeep in the tooltip). Every picture sits at the same place. */
+/* Build buttons, compact: the number key and the building's picture (name, costs and upkeep are in
+   the tooltip). Every picture sits at the same place. Dimmed when it can't be afforded. */
 .build { gap: var(--build-gap, 0.375rem); }
-.build-button { display: flex; align-items: flex-start; gap: 0.25rem; padding: var(--build-pad, 0.25rem); text-align: left; flex: none; }
+.build-button { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: var(--build-pad, 0.25rem); flex: none; }
 .build-button.poor { background: var(--build-poor-bg, #16181c); color: var(--build-poor-text, #6e7680); }
-.build-key { width: 0.625rem; font-size: var(--build-key-font, 0.6875rem); color: #8a96a2; line-height: 1; flex: none; }
+.build-key { font-size: var(--build-key-font, 0.6875rem); color: #8a96a2; line-height: 1; text-align: center; }
 .build-icon { width: var(--build-icon, 2rem); height: var(--build-icon, 2rem); image-rendering: pixelated; flex: none; }
-.build-costs { display: flex; flex-direction: column; justify-content: center; min-height: var(--build-icon, 2rem); }
-.build-costs .price { flex-direction: column; gap: var(--build-cost-gap, 0); font-size: var(--build-cost-font, 0.75rem); line-height: 1.15; }
-.build-costs .dim { font-size: var(--build-cost-font, 0.75rem); }
-.build-button.poor .price > span:not(.short) { color: var(--build-poor-text, #6e7680); }
+.build-button.poor .build-icon { opacity: 0.55; }
+/* The tooltip's costs: one per line (they can grow large). */
+.tip-costs .price { flex-direction: column; gap: var(--tip-cost-gap, 0.125rem); font-size: var(--tip-cost-font, 0.8125rem); line-height: 1.15; }
 .build-tip {
   position: fixed;
   transform: translate(-50%, calc(-100% - 0.375rem));
@@ -228,6 +230,14 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .build-tabs button { padding: 0.125rem 0.5rem; }
 .build-tabs button.active { border-color: #ffd24a; color: #ffd24a; }
 .build-tabs .dim { font-size: 0.6875rem; text-align: center; }
+/* Touch screens: no number keys or Shift hint; the categories are folder tabs across the top of the buttons. */
+@media (hover: none) {
+  .build-key, .build-switch-hint { display: none; }
+  .build { flex-direction: column; gap: 0; padding-top: 0.25rem; }
+  .build-tabs { flex-direction: row; justify-content: flex-start; gap: 0.25rem; margin-bottom: 0.375rem; }
+  .build-tabs button { border-radius: 0.375rem 0.375rem 0 0; border-color: transparent; border-bottom: none; padding: 0.375rem 0.875rem; background: transparent; color: #8a96a2; }
+  .build-tabs button.active { background: #ffffff0d; color: #ffd24a; border-color: #ffd24a; border-bottom: none; }
+}
 .res-amount .cap { color: #8a96a2; font-size: 0.75rem; }
 .res-amount.full { color: #ffb050; }
 /* Globe camera buttons: the name above the picture, both as wide as the wider one (equal grid columns). */
@@ -365,6 +375,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
     left: calc(0.375rem + env(safe-area-inset-left));
     right: calc(0.375rem + env(safe-area-inset-right));
     transform: none;
+    width: auto;
     max-width: none;
   }
   .tips { width: calc(100vw - 1rem); }

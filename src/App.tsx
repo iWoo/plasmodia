@@ -38,7 +38,12 @@ export default function App() {
   const [buildTip, setBuildTip] = useState<{ type: string; x: number; y: number; touch: boolean } | null>(null)
   const tipAt = (type: string, el: HTMLElement, touch: boolean) => {
     const r = el.getBoundingClientRect()
-    setBuildTip({ type, x: r.left + r.width / 2, y: r.top, touch })
+    // Above the whole bar (on phones the category tabs sit over the buttons).
+    const top = el.closest('.build')?.getBoundingClientRect().top ?? r.top
+    // Centred over the button, but kept on screen (the tooltip is at most 18rem wide).
+    const half = Math.min(9 * parseFloat(getComputedStyle(document.documentElement).fontSize) + 6, window.innerWidth / 2)
+    const x = Math.min(Math.max(r.left + r.width / 2, half), window.innerWidth - half)
+    setBuildTip({ type, x, y: top, touch })
   }
 
   // The boot console: opens once, when the planet first loads in on the globe; closes on leaving the globe.
@@ -351,9 +356,10 @@ export default function App() {
           <div className="build-tabs">
             <button className={hud?.buildTab === 'make' ? 'active' : ''} onClick={() => game.current?.setBuildTab('make')}>Generators</button>
             <button className={hud?.buildTab === 'store' ? 'active' : ''} onClick={() => game.current?.setBuildTab('store')}>Storage</button>
-            <span className="dim">hold <span className="key">Shift</span> to switch</span>
+            <span className="dim build-switch-hint">hold <span className="key">Shift</span> to switch</span>
           </div>
-          {/* Compact buttons: number key, picture, costs stacked; the rest in a tooltip. */}
+          {/* Compact buttons: the picture, its number key below (not on touch screens); the rest in a tooltip. */}
+          <div className="build-row">
           {hud?.build.map((b) => (
             <button
               key={b.type}
@@ -365,13 +371,11 @@ export default function App() {
               onPointerDown={(e) => e.pointerType !== 'mouse' && tipAt(b.type, e.currentTarget, true)}
               onClick={() => game.current?.choose(b.type)}
             >
-              <span className="build-key">{b.key}</span>
               <img className="build-icon" src={b.icon} alt="" />
-              <span className="build-costs">
-                {b.limitReached ? <span className="dim">Only one</span> : <Price price={b.price} />}
-              </span>
+              <span className="build-key">{b.key}</span>
             </button>
           ))}
+          </div>
         </div>
       )}
 
@@ -386,7 +390,7 @@ export default function App() {
               <span className="key">{b.key}. </span>
               {b.name}
             </div>
-            {b.limitReached ? <div className="dim">Only one allowed</div> : <Price price={b.price} />}
+            {b.limitReached ? <div className="dim">Only one allowed</div> : <div className="tip-costs"><Price price={b.price} /></div>}
             {b.upkeep && <div className="upkeep">Uses {b.upkeep} while working</div>}
             {b.hint && <div className="dim">{b.hint}</div>}
             {!b.affordable && !b.limitReached && <div className="problem">Not enough resources yet</div>}

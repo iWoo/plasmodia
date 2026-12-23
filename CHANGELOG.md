@@ -5,7 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Compact build bar:** build buttons now show just their number key, picture and costs (stacked). Point at one (or tap it) for its name, costs and upkeep. Buildings you can't afford yet have a dark gray button.
+- **Compact build bar:** build buttons now show just the building's picture, with its number key underneath. Point at one (or tap it) for its name, costs (one per line) and upkeep. Buildings you can't afford yet have a dark gray button. The bar no longer gets cut off on wide screens.
+- **Build bar on phones:** Generators and Storage are now folder tabs along the top of the bar, and the number keys are hidden, so many more buildings fit in a row.
 - **Tips stay visible:** tips about the ground under the pointer (slime, the cold, ground bonuses) now stack neatly just above the build bar instead of hiding behind it or each other.
 - **Interface look settings:** Look settings has a new Interface tab to tune the build bar and tooltips (sizes, gaps, text sizes, colours) live.
 

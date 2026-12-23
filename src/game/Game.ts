@@ -20,7 +20,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  droneRange, salvageRate, isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
+  droneRange, salvageRate, slotLock, isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord } from './runlog';
@@ -66,9 +66,15 @@ export interface LabHud {
   options: { kind: ChipKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
   /** Technologies not researched yet. */
   techs: { kind: TechKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
+}
+
+/** What the chips window shows: chips in store, and each building type's slots (open or not). */
+export interface ChipsHud {
+  open: boolean;
   /** Chips made and not in a slot. */
   store: ChipView[];
-  slots: { type: BuildingType; name: string; slots: (ChipView | null)[] }[];
+  /** Each slot: the chip in it (null: empty), or why it isn't open yet ('' when it's open). */
+  slots: { type: BuildingType; name: string; icon: string; slots: { chip: ChipView | null; locked: string }[] }[];
 }
 
 /** What the React screen shows. */
@@ -177,6 +183,7 @@ export interface Hud {
   /** The colony's sensors saw slime grow near a building: where ('' otherwise). */
   slimeAlert: string;
   lab: LabHud;
+  chips: ChipsHud;
   save: {
     /** Whole seconds since the last save, or null before the first. */
     savedAgo: number | null;
@@ -279,6 +286,7 @@ export class Game {
   private buildTab: 'make' | 'store' = 'make';
   private shiftHeld = false;
   private labOpen = false;
+  private chipsOpen = false;
   private selected: Building | null = null;
   /** A wreck or ruin chosen, to see its metal. */
   private selectedSalvage: Salvage | null = null;
@@ -382,6 +390,14 @@ export class Game {
   toggleLab(open = !this.labOpen) {
     this.hudAt = 0;
     this.labOpen = open && !!labOf(this.world);
+    if (this.labOpen) this.chipsOpen = false;
+  }
+
+  /** Open or close the chips window (fitting chips into building types' slots). */
+  toggleChips(open = !this.chipsOpen) {
+    this.hudAt = 0;
+    this.chipsOpen = open;
+    if (open) this.labOpen = false;
   }
 
   /** The build bar's tab shown now (Shift held: the other one). */
@@ -480,6 +496,7 @@ export class Game {
     this.selectedSalvage = null;
     this.placing = null;
     this.labOpen = false;
+    this.chipsOpen = false;
     this.fastForward = false;
     const ts = CONFIG.map.tileSize;
     this.setView({ camX: (this.world.home.tx + 0.5) * ts, camY: (this.world.home.ty + 0.5) * ts, zoomIndex: CONFIG.camera.startZoom });
@@ -532,6 +549,7 @@ export class Game {
     this.selectedSalvage = null;
     this.placing = null;
     this.labOpen = false;
+    this.chipsOpen = false;
     this.saveNotice = '';
     this.backups = listBackups();
   }
@@ -555,9 +573,11 @@ export class Game {
       if (i.wasPressed(`Digit${n + 1}`) && unlocked(this.world, type)) this.choose(type);
     });
     if (i.wasPressed('KeyL')) this.toggleLab();
+    if (i.wasPressed('KeyC')) this.toggleChips();
     if (i.wasPressed('Escape')) {
       if (this.runLogOpen) this.closeRunLog();
       else if (this.labOpen) this.labOpen = false;
+      else if (this.chipsOpen) this.chipsOpen = false;
       else if (this.placing) this.placing = null;
       else this.selected = null;
     }
@@ -765,8 +785,9 @@ export class Game {
       this.selectedSalvage = wreck ?? null;
       // Zoomed far out, choosing a building zooms in on it.
       if (there && this.overview) this.lookAt(tile.tx, tile.ty, this.zoomForTilePx(CONFIG.camera.selectTilePx));
-      // Clicking the lab opens its window.
-      if (this.selected?.type === 'lab') this.labOpen = true;
+      // Clicking the lab opens its window; the Command Center, the chips window.
+      if (this.selected?.type === 'lab') this.toggleLab(true);
+      if (this.selected?.type === CONFIG.startBuilding) this.toggleChips(true);
     }
   }
 
@@ -1274,7 +1295,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -1378,6 +1399,7 @@ export class Game {
         : null,
       boot: this.globe && revealPlaying(),
       lab: this.labHud(price),
+      chips: this.chipsHud(),
       save: {
         savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),
         failed: this.saveFailed,
@@ -1404,7 +1426,6 @@ export class Game {
   private labHud(price: (cost: Amounts) => PriceLine[]): LabHud {
     const w = this.world;
     const icon = (kind: ChipKind) => this.fileFor(chipDef(kind).sprite);
-    const view = (c: Chip): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: icon(c.kind), effect: chipEffect(c.kind, c.strength) });
     const r = w.research;
     const techIcon = (kind: TechKind) => this.fileFor(techDef(kind).sprite);
     return {
@@ -1427,8 +1448,24 @@ export class Game {
         const def = chipDef(kind);
         return { kind, name: def.name, icon: icon(kind), effect: chipEffect(kind, def.strength), time: def.researchTime, price: price(cost), affordable: canAfford(w, cost) };
       }),
+    };
+  }
+
+  private chipsHud(): ChipsHud {
+    const w = this.world;
+    const view = (c: Chip): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: this.fileFor(chipDef(c.kind).sprite), effect: chipEffect(c.kind, c.strength) });
+    return {
+      open: this.chipsOpen,
       store: w.chips.map(view),
-      slots: CHIP_TYPES.map((type) => ({ type, name: defOf(type).name, slots: (w.sockets[type] ?? []).map((c) => c && view(c)) })),
+      slots: CHIP_TYPES.map((type) => ({
+        type,
+        name: defOf(type).name,
+        icon: this.fileFor(defOf(type).sprite),
+        slots: Array.from({ length: CONFIG.chipSlots.shown }, (_, i) => {
+          const c = w.sockets[type]?.[i];
+          return { chip: c ? view(c) : null, locked: slotLock(w, type, i) };
+        }),
+      })),
     };
   }
 

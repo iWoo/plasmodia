@@ -3,6 +3,7 @@ import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
 import { clock, fmt, wait, whole } from './format'
 import { LabWindow } from './LabWindow'
+import { ChipsWindow } from './ChipsWindow'
 import { LookPanel } from './LookPanel'
 import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
@@ -297,6 +298,7 @@ export default function App() {
       {hud?.runLog.open && <RunLog log={hud.runLog} game={game.current} />}
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
+      {hud?.chips.open && <ChipsWindow chips={hud.chips} game={game.current} />}
       {lookOpen && <LookPanel game={game.current} onClose={() => setLookOpen(false)} />}
 
       {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}

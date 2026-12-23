@@ -76,6 +76,8 @@ interface SaveData {
     sockets: Partial<Record<string, (Chip | null)[]>>;
     research: World['research'];
     researched: Partial<Record<string, number>>;
+    /** Resources each building type has made (older saves: none). */
+    madeBy?: Partial<Record<string, number>>;
     /** Technologies researched (older saves: none). */
     techs?: string[];
     /** Geothermal vents (older saves: none, so they get new ones). */
@@ -163,6 +165,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       sockets: w.sockets,
       research: w.research,
       researched: w.researched,
+      madeBy: w.madeBy,
       techs: w.techs,
       heatVents: w.heatVents,
       wakeDay: w.wakeDay,
@@ -386,13 +389,19 @@ export function fromSaveText(text: string): Loaded | null {
     w.chips = (s.chips ?? []).filter(isChip);
     for (const type of CHIP_TYPES) {
       const saved = s.sockets?.[type] ?? [];
-      // Keep the game's current number of slots; a chip whose slot no longer exists goes back to the store.
+      // The slots it had open (at least the starting number; at most the most there can be); a
+      // chip whose slot no longer exists goes back to the store.
       const slots = w.sockets[type] as (Chip | null)[];
+      while (slots.length < Math.min(saved.length, CONFIG.chipSlots.shown)) slots.push(null);
       saved.forEach((c, i) => {
         if (!isChip(c)) return;
         if (i < slots.length) slots[i] = c;
         else w.chips.push(c);
       });
+    }
+    for (const type of CHIP_TYPES) {
+      const made = num(s.madeBy?.[type], 0) * units;
+      if (made > 0) w.madeBy[type] = made;
     }
     const known = (k: unknown): k is ChipKind | TechKind => CHIP_KINDS.includes(k as ChipKind) || TECH_KINDS.includes(k as TechKind);
     w.research = s.research && known(s.research.kind) ? { kind: s.research.kind, left: num(s.research.left, 0) } : null;

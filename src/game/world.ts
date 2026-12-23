@@ -164,6 +164,8 @@ export interface World {
   wakesToday: number;
   /** How many of each kind the lab has made (each makes the next one pricier). */
   researched: Record<ChipKind, number>;
+  /** Resources each building type has made in all on this planet (opens chip slots: CONFIG.chipSlots). Kept when a Command Center is lost. */
+  madeBy: Partial<Record<BuildingType, number>>;
   nextChipId: number;
   /** Numbers about this run, for the run log. */
   stats: RunStats;
@@ -245,6 +247,7 @@ export function createWorld(planet?: PlanetTerrain): World {
     sockets: Object.fromEntries(CHIP_TYPES.map((t) => [t, new Array(CONFIG.startChipSlots).fill(null)])),
     research: null,
     researched: { yield: 0, cost: 0, durability: 0 },
+    madeBy: {},
     techs: [],
     heatVents: [],
     wakeDay: 0,
@@ -312,6 +315,8 @@ export function updateWorld(w: World, dt: number) {
     updateSlime(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
     updateSalvage(w);
+    countMade(w, SLOW_STEP);
+    openChipSlots(w);
     updateDecay(w, SLOW_STEP);
   }
   // Salvage drones (every step, so they land and take off on time).
@@ -1085,7 +1090,8 @@ function addSalvage(w: World, s: Salvage) {
 export function addWrecks(w: World) {
   const cfg = CONFIG.salvage;
   const kinds: WreckKind[] = [];
-  for (const k of WRECK_KINDS) for (let n = 0; n < cfg.wrecks[k].count; n++) kinds.push(k);
+  const counts = wreckCounts();
+  for (const k of WRECK_KINDS) for (let n = 0; n < counts[k]; n++) kinds.push(k);
   // (Shuffled, so the ones near the start are a random mix.)
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -1122,6 +1128,33 @@ export function addWrecks(w: World) {
       return;
     }
   });
+}
+
+/**
+ * How many of each kind of wreck a planet gets: kinds with their own `count` keep it; the rest
+ * share what's left of `totalMetal`, each kind's count going as 1 / metal^skew (so small wrecks
+ * are common and big ones rare). A kind laid in runs (`chain`) counts a whole run's metal.
+ */
+export function wreckCounts(): Record<WreckKind, number> {
+  const cfg = CONFIG.salvage;
+  const runMetal = (k: WreckKind) => {
+    const d = cfg.wrecks[k];
+    return d.metal * (1 + (d.chain ? (d.chain[0] + d.chain[1]) / 2 : 0));
+  };
+  const counts = {} as Record<WreckKind, number>;
+  let left = cfg.totalMetal;
+  const free: WreckKind[] = [];
+  for (const k of WRECK_KINDS) {
+    const set = cfg.wrecks[k].count;
+    if (set !== undefined) {
+      counts[k] = set;
+      left -= set * runMetal(k);
+    } else free.push(k);
+  }
+  const weight = (k: WreckKind) => runMetal(k) ** -cfg.skew;
+  const per = free.reduce((sum, k) => sum + weight(k) * runMetal(k), 0);
+  for (const k of free) counts[k] = Math.max(1, Math.round((Math.max(0, left) * weight(k)) / Math.max(1, per)));
+  return counts;
 }
 
 /**
@@ -1205,11 +1238,11 @@ export function droneSpeed(w: World) {
   for (const t of w.techs) k += techDef(t).droneSpeed ?? 0;
   return CONFIG.drones.speed * k;
 }
-/** Metal a salvage drone brings back each trip, with research. */
+/** Metal a salvage drone brings back each trip, with research and the Salvagers' output chips. */
 export function droneCarry(w: World) {
   let k = 1;
   for (const t of w.techs) k += techDef(t).droneCarry ?? 0;
-  return Math.round(CONFIG.drones.carry * k);
+  return Math.round(CONFIG.drones.carry * k * (1 + chipBonus(w, 'salvager', 'yield')));
 }
 /** Seconds a drone takes to fly this far (game pixels): eased, so its average speed is below its top speed, plus lifting off and landing. */
 export function flightSeconds(w: World, dist: number) {
@@ -1226,13 +1259,51 @@ export function salvageRate(w: World, b: Building, s: Salvage) {
 }
 
 /** Drops a drone's load into metal storage, as much as there's room for. */
-function unload(w: World, d: Drone) {
+function unload(w: World, b: Building, d: Drone) {
   if (d.load <= 0) return;
   const room = Math.max(0, capsOf(w).metal - w.resources.metal);
   const got = Math.min(room, d.load);
   w.resources.metal += got;
   w.stats.gathered += got;
+  w.madeBy[b.type] = (w.madeBy[b.type] ?? 0) + got;
   d.load -= got;
+}
+
+/** Adds what each building with chip slots made this step to its type's total (Salvagers count as they unload). */
+function countMade(w: World, dt: number) {
+  for (const b of w.buildings) {
+    if (!w.sockets[b.type] || !working(b)) continue;
+    const out = outputOf(w, b);
+    let sum = 0;
+    for (const r of RESOURCES) sum += out[r] ?? 0;
+    if (sum > 0) w.madeBy[b.type] = (w.madeBy[b.type] ?? 0) + sum * dt;
+  }
+}
+
+/** Why a building type's chip slot `n` (0 = the first) isn't open yet, in words; '' if it is open. */
+export function slotLock(w: World, type: BuildingType, n: number): string {
+  if (n < (w.sockets[type]?.length ?? 0)) return '';
+  const cfg = CONFIG.chipSlots;
+  const name = defOf(type).name;
+  if (n === 1) return `Opens the first time a ${name} is upgraded to tier ${cfg.tierFor2nd}`;
+  if (n === 2) return `Opens once ${name}s have made ${cfg.resourcesFor3rd.toLocaleString('en-US')} resources (${Math.floor(w.madeBy[type] ?? 0).toLocaleString('en-US')} so far)`;
+  return 'Not open yet: a way to open it is still to come';
+}
+
+/** Opens building types' next chip slots once they've earned them (see CONFIG.chipSlots). */
+function openChipSlots(w: World) {
+  const cfg = CONFIG.chipSlots;
+  for (const type of Object.keys(w.sockets) as BuildingType[]) {
+    const slots = w.sockets[type]!;
+    if (slots.length >= cfg.shown) continue;
+    const ready =
+      slots.length === 1
+        ? w.buildings.some((b) => b.type === type && b.tier >= cfg.tierFor2nd)
+        : slots.length === 2 && (w.madeBy[type] ?? 0) >= cfg.resourcesFor3rd;
+    if (!ready) continue;
+    slots.push(null);
+    w.sounds.push('sfx.build');
+  }
 }
 
 /**
@@ -1255,7 +1326,7 @@ function updateDrones(w: World) {
       for (let n = 0; n < 4 && t >= d.start + d.dur; n++) {
         const end = d.start + d.dur;
         if (d.phase === 'home') {
-          unload(w, d);
+          unload(w, b, d);
           const s = w.cache.salvaging.get(b);
           if (d.load > 0 || !s || w.cache.salvageFull) break;
           // Out to a random spot on it (not right at its edge).
@@ -1289,7 +1360,7 @@ function updateDrones(w: World) {
           d.dur = flightSeconds(w, Math.hypot(d.toX, d.toY));
           d.bend = -d.bend;
         } else {
-          unload(w, d);
+          unload(w, b, d);
           d.phase = 'home';
           d.start = end;
           d.dur = cfg.restSeconds;

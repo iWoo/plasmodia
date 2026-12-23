@@ -569,27 +569,36 @@ export const CONFIG = {
    */
   salvage: {
     /**
-     * The kinds of wreck scattered over each planet: size in tiles (before turning), metal,
-     * and how many. Metal is 3 per visible pixel of its picture, rounded to 100.
+     * The kinds of wreck scattered over each planet: size in tiles (before turning) and metal.
+     * Metal is 3 per visible pixel of its picture, rounded to 100. How many of each there are
+     * comes from `totalMetal` and `skew` below, unless a kind sets its own `count`.
      * jitter: it's laid at a random quarter turn, plus up to this many degrees either way
      * (default `jitter` below). chain: this many more laid end to end in line with it (a
      * random number between the two), a tile apart.
      */
     wrecks: {
-      ship: { name: 'Crashed Ship', sprite: 'wreck.ship', tilesWide: 3, tilesHigh: 2, metal: 4600, count: 12 },
-      mech: { name: 'Wrecked Battle Mech', sprite: 'wreck.mech', tilesWide: 2, tilesHigh: 2, metal: 3100, count: 13 },
-      factory: { name: 'Ruined Factory', sprite: 'wreck.factory', tilesWide: 3, tilesHigh: 3, metal: 21300, count: 8 },
-      dropship: { name: 'Downed Dropship', sprite: 'wreck.dropship', tilesWide: 3, tilesHigh: 2, metal: 6100, count: 12 },
-      satellite: { name: 'Fallen Satellite', sprite: 'wreck.satellite', tilesWide: 2, tilesHigh: 2, metal: 2500, count: 13 },
-      fighter: { name: 'Crashed Fighter', sprite: 'wreck.fighter', tilesWide: 2, tilesHigh: 2, metal: 1900, count: 13 },
-      reactor: { name: 'Cracked Reactor', sprite: 'wreck.reactor', tilesWide: 3, tilesHigh: 3, metal: 14400, count: 8 },
-      containers: { name: 'Container Spill', sprite: 'wreck.containers', tilesWide: 2, tilesHigh: 2, metal: 2900, count: 13 },
-      pod: { name: 'Escape Pod', sprite: 'wreck.pod', tilesWide: 2, tilesHigh: 2, metal: 4600, count: 13 },
-      gun: { name: 'Gun Emplacement', sprite: 'wreck.gun', tilesWide: 2, tilesHigh: 2, metal: 6600, count: 13 },
-      excavator: { name: 'Bucket-wheel Excavator', sprite: 'wreck.excavator', tilesWide: 3, tilesHigh: 3, metal: 5200, count: 8 },
-      radar: { name: 'Toppled Radar Mast', sprite: 'wreck.radar', tilesWide: 2, tilesHigh: 2, metal: 2600, count: 13 },
-      pipeline: { name: 'Ruptured Pipeline', sprite: 'wreck.pipeline', tilesWide: 3, tilesHigh: 1, metal: 3600, count: 9, jitter: 0, chain: [1, 2] },
+      ship: { name: 'Crashed Ship', sprite: 'wreck.ship', tilesWide: 3, tilesHigh: 2, metal: 4600 },
+      mech: { name: 'Wrecked Battle Mech', sprite: 'wreck.mech', tilesWide: 2, tilesHigh: 2, metal: 3100 },
+      factory: { name: 'Ruined Factory', sprite: 'wreck.factory', tilesWide: 3, tilesHigh: 3, metal: 21300 },
+      dropship: { name: 'Downed Dropship', sprite: 'wreck.dropship', tilesWide: 3, tilesHigh: 2, metal: 6100 },
+      satellite: { name: 'Fallen Satellite', sprite: 'wreck.satellite', tilesWide: 2, tilesHigh: 2, metal: 2500 },
+      fighter: { name: 'Crashed Fighter', sprite: 'wreck.fighter', tilesWide: 2, tilesHigh: 2, metal: 1900 },
+      reactor: { name: 'Cracked Reactor', sprite: 'wreck.reactor', tilesWide: 3, tilesHigh: 3, metal: 14400 },
+      containers: { name: 'Container Spill', sprite: 'wreck.containers', tilesWide: 2, tilesHigh: 2, metal: 2900 },
+      pod: { name: 'Escape Pod', sprite: 'wreck.pod', tilesWide: 2, tilesHigh: 2, metal: 4600 },
+      gun: { name: 'Gun Emplacement', sprite: 'wreck.gun', tilesWide: 2, tilesHigh: 2, metal: 6600 },
+      excavator: { name: 'Bucket-wheel Excavator', sprite: 'wreck.excavator', tilesWide: 3, tilesHigh: 3, metal: 5200 },
+      radar: { name: 'Toppled Radar Mast', sprite: 'wreck.radar', tilesWide: 2, tilesHigh: 2, metal: 2600 },
+      pipeline: { name: 'Ruptured Pipeline', sprite: 'wreck.pipeline', tilesWide: 3, tilesHigh: 1, metal: 3600, jitter: 0, chain: [1, 2] },
     } satisfies Record<WreckKind, WreckDef> as Record<WreckKind, WreckDef>,
+    /** All the metal in a planet's wrecks together (near enough: counts are whole numbers). */
+    totalMetal: 850000,
+    /**
+     * How much more common small wrecks are than big ones: each kind's count goes as
+     * 1 / metal^skew (0 = every kind holds the same count; 1 = every kind holds the same metal
+     * in all). A kind with its own `count` keeps it, and the rest share what metal is left.
+     */
+    skew: 0.75,
     /** Wrecks lie turned at random: a quarter turn plus up to this many degrees either way. */
     jitter: 25,
     /** Wrecks are low and half buried: their shadows are this many art pixels tall (buildings: 6-14). */
@@ -999,8 +1008,16 @@ export const CONFIG = {
 
   /** Each chip researched makes the next one of the same kind cost this much times more. */
   researchCostGrowth: 1.5,
-  /** Chip slots each building type starts with. (More will come from achievements.) */
+  /** Chip slots each building type starts with. */
   startChipSlots: 1,
+  /**
+   * More chip slots for a building type (kept when a Command Center is lost, like chips):
+   * shown: how many slots each type shows in the chips window (those not open yet are dark).
+   * tierFor2nd: the 2nd opens the first time one of that type is upgraded to this tier.
+   * resourcesFor3rd: the 3rd opens once that type has made this many resources in all (any kind
+   * together, on this planet). The rest have no way to open yet.
+   */
+  chipSlots: { shown: 5, tierFor2nd: 5, resourcesFor3rd: 100000 },
   /** Cost chips can never make something cheaper than this fraction of its price. */
   minCostFraction: 0.1,
 
@@ -1290,12 +1307,13 @@ export interface WreckDef {
   tilesWide: number;
   tilesHigh: number;
   metal: number;
-  count: number;
+  /** How many on each planet, set by hand (otherwise worked out: CONFIG.salvage.skew). */
+  count?: number;
   jitter?: number;
   chain?: [number, number];
 }
 export const WRECK_KINDS = Object.keys(CONFIG.salvage.wrecks) as WreckKind[];
 /** Building types that have chip slots, in the order the lab window shows them. */
-export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio'];
+export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'geo'];
 /** Chips the lab can research, in the order it shows them. */
 export const CHIP_KINDS: ChipKind[] = ['yield', 'cost', 'durability'];

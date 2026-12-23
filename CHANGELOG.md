@@ -12,6 +12,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Sharpness option for phones:** on very sharp screens, Options now has a Sharpness choice: Full (as before) or Lighter, which is a little softer but uses much less memory and battery. Worth trying on older phones.
 - **CRT screen effect off by default:** the old-TV look now starts switched off for everyone. Turn it back on any time in Options.
 - **Look settings:** Options has a new Look settings window with tabs for the nebula, the CRT screen, and the sun and lens effects. Move the sliders and see the result straight away, then copy your changes to share them. The nebula's shapes can now be changed too, not just its colours.
+- **Chips window:** fitting chips has its own window. Open it by selecting the Command Center, with C, or from the lab's new "Install or modify chips" button. Slots are square, and pointing at one (or tapping it) shows what's in it.
+- **More chip slots:** each building type shows 5 slots. The 2nd opens the first time you upgrade one of that type to tier 5, the 3rd once that type has made 100,000 resources. Opened slots stay when you lose a Command Center. Salvagers and Geothermal Generators now take chips too.
+- **Lab:** making chips is now called Chip Fabrication.
+- **Wreck variety:** small wrecks are now common and big ones rare, with the same metal on the planet overall.
 - **Ten new wrecks:** downed dropships, fallen satellites, crashed fighters, cracked reactors, container spills, escape pods, gun emplacements, bucket-wheel excavators, toppled radar masts and ruptured pipelines (in broken runs). Each wreck now holds metal by its size. There are twice as many wrecks, each holding about half as much.
 - **Wrecks lie at angles:** every wreck is turned at random and casts a short shadow in the sun.
 - **Salvage drones do the work:** each Salvager's two drones really fetch the metal. They fly to the nearest wreck in range, cut away in showers of bouncing sparks, and drop their load into storage when they land. Nearer wrecks pay more, and Salvagers now reach 10 tiles. At night the sparks briefly light up the ground.

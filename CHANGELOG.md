@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v77 (2026-12-22)
 
 - **Build next to your colony:** new buildings must go right next to a finished, working building (corners count), or up to 3 tiles from the Command Center, so your colony grows outward from it. While placing, the tiles around the pointer glow faintly green where you can build and red where you can't. Research will let you build further out later.
 - **Power wires:** a wire along the ground now links your buildings together, curving gently from one to the next. When a building is lost, its wire fades away.
@@ -14,6 +14,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Biomass:** Food is now Biomass, made by Bioreactors (was Bio-Generators) and kept in Biomass Silos. It's for restoring the planet's native life.
 - **A lost Command Center isn't the end:** when slime destroys it, a new Command Center lands somewhere else on the same planet. Your other buildings become burnt-out ruins, your resources start again, and the slime and geothermal vents go back to how they started, but everything your lab worked out is kept. The run log records each Command Center lost.
 - **Wrecks to salvage:** crashed ships, wrecked battle mechs and ruined factories lie across the planet, with a few near your start. The new **Salvager** strips metal from the nearest wreck or ruin in range until it's gone. A ruin holds half the metal spent on the building. Click a wreck to see how much metal is left.
+- **Build keys:** the Salvager is key 5, so the Research Lab is now 6 and the Geothermal Generator 7.
 - **Mines are weaker:** they make less than a third as much metal as before, so salvage is your main source of metal early on.
 - **Command Center:** the Command Module is now called the Command Center.
 - **Fast time for testers:** press F to make time run 20 times faster, and F again to go back to normal. Handy for watching slow things like slime growth.

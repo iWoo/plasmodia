@@ -153,8 +153,9 @@ function glowPicture() {
 
 /**
  * Sunlight over the picture (drawn after the planet): its edge lit on the sun's side (`rim`:
- * how much, 0 to 1, e.g. while the planet is still forming in the zoom), and light coming in
- * from the edge of the screen when the sun is just out of view.
+ * how much, 0 to 1, e.g. while the planet is still forming in the zoom), the sun's glow over the
+ * planet once the sun's middle is clear of its edge (glowOverFade), and light coming in from the
+ * edge of the screen when the sun is just out of view.
  */
 export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, rim: number, alpha: number) {
   const s = sunInCamera(turn);
@@ -192,6 +193,30 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: numb
       ctx.beginPath();
       ctx.arc(globe.cx, globe.cy, r, 0, Math.PI * 2);
       ctx.stroke();
+    }
+  }
+
+  // The sun's glow over the planet, once its middle is clear of the edge (only over the planet:
+  // past the edge, the glow drawn behind it already shows).
+  if (s.Z > 0.05) {
+    const P = skyPixel();
+    const f0 = focalLength(fw, fh);
+    const gx = Math.floor((fw / 2 + (f0 * s.X) / s.Z) / P);
+    const gy = Math.floor((fh / 2 - (f0 * s.Y) / s.Z) / P);
+    const past = (Math.hypot(gx * P - globe.cx, gy * P - globe.cy) - globe.r) / (fh / 1080);
+    const t = Math.min(1, Math.max(0, past / Math.max(1, sun.glowOverFade)));
+    const k = t * t * (3 - 2 * t) * alpha;
+    if (k > 0.005) {
+      const glow = glowPicture();
+      const half = Math.floor(glow.width / 2);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(globe.cx, globe.cy, globe.r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = k;
+      ctx.drawImage(glow, (gx - half) * P, (gy - half) * P, glow.width * P, glow.height * P);
+      ctx.restore();
     }
   }
 

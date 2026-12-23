@@ -428,6 +428,12 @@ export const CONFIG = {
     hue: 0,
     /** The glow round it: radius in sky pixels, strength at the middle (0 to 1), how quickly it fades (higher = tighter), how many bands it's drawn in (pixel art), and its colour. */
     glow: { radius: 90, strength: 0.9, falloff: 2.2, bands: 7, color: '#ffcf78' },
+    /**
+     * Once the sun's middle is out past the planet's edge, its glow also shines over the planet
+     * (the sun no longer hidden, its light spills over the edge): fading in over this many pixels
+     * (of a 1080-pixel-tall screen) past the edge.
+     */
+    glowOverFade: 12,
     /** Small flares rising off its surface: how many start each second, most at once, how long each lasts (seconds), how fast it rises (sky pixels a second), how much it curls (radians a second), and their colours (hottest first). */
     flares: {
       perSecond: 4,

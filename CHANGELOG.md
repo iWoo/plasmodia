@@ -9,6 +9,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Zoom list you can use:** click a zoom level to go there, or press and drag up and down the list to sweep through them. It now waits until the start-up console has closed before appearing.
 - **Compact resources on the globe:** click the resources on the globe to show just their icons and amounts (orange when full), with no box. Click again for the full view.
 - The temperature readout's label is now "Planet avg temp".
+- **Cleaner start-up:** the on-screen panels stay hidden while the planet loads in and the start-up console runs, then fade in, so the console text no longer overlaps them (especially on phones).
 
 ## v112 (2026-12-23)
 

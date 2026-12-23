@@ -61,6 +61,12 @@ export default function App() {
   const bootSeen = useRef(false)
   const closeBoot = useCallback(() => setBootOpen(false), [])
   const bootReport = useCallback(() => game.current?.bootReport() ?? null, [])
+  // While the planet loads in and the boot console runs, the other panels are hidden (body.booting
+  // in index.css), then fade in. (The Command Center's icon stays: clicking it skips the boot.)
+  const booting = !hud || (!!hud.globeCamera && (hud.boot || bootOpen))
+  useEffect(() => {
+    document.body.classList.toggle('booting', booting)
+  }, [booting])
   const onHud = useCallback((h: Hud) => {
     setHud(h)
     if (h.boot && !bootSeen.current) {

@@ -11,7 +11,7 @@ import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
-import { canPlace, defOf, deployRadius, salvageInRange, salvageSize, salvageSprite, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, defOf, deployRadius, droneRange, salvageInRange, salvageSize, salvageSprite, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeSpills, drawSlimeStandIn, paintSlime, slimeFront } from './slimeRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawDrones } from './droneRender';
@@ -209,7 +209,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
       outline(r, p.selectedSalvage.tx, p.selectedSalvage.ty, size.w, size.h, COLORS.selected, off);
     }
     // Placing a Salvager: frame the wreck or ruin it would strip from there.
-    const range = p.placing && defOf(p.placing).salvageRange;
+    const range = p.placing && defOf(p.placing).salvageRange ? droneRange(w, p.placing) : 0;
     if (range && p.hover) {
       const s = salvageInRange(w, p.hover.tx, p.hover.ty, range);
       if (s) {

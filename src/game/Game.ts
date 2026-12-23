@@ -20,7 +20,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
+  droneRange, salvageRate, isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord } from './runlog';
@@ -1324,7 +1324,7 @@ export class Game {
           affordable: canAfford(w, cost),
           active: this.placing === type,
           limitReached: atLimit(w, type),
-          hint: defOf(type).onVent ? 'Build on a steaming geothermal vent' : defOf(type).salvageRange ? `Build within ${defOf(type).salvageRange} tiles of a wreck or ruin: it strips metal from it` : '',
+          hint: defOf(type).onVent ? 'Build on a steaming geothermal vent' : defOf(type).salvageRange ? `Its drones strip metal from wrecks and ruins within ${Math.floor(droneRange(w, type))} tiles (nearer is faster)` : '',
           upkeep: upkeepWords(defOf(type).upkeep ?? {}, cycle),
         };
       }),
@@ -1347,11 +1347,11 @@ export class Game {
         salvaging: !defOf(s.type).salvageRange
           ? ''
           : w.cache.salvaging.get(s)
-            ? `Stripping: ${salvageName(w.cache.salvaging.get(s)!)}`
+            ? `Stripping: ${salvageName(w.cache.salvaging.get(s)!)} (about ${Math.round(salvageRate(w, s, w.cache.salvaging.get(s)!) * cycle)} metal per cycle)`
             : working(s) && w.cache.salvageFull
               ? 'Paused: metal storage is full'
               : working(s)
-              ? `No wreck or ruin within ${defOf(s.type).salvageRange} tiles`
+              ? `No wreck or ruin within ${Math.floor(droneRange(w, s))} tiles`
               : '',
         upgrade: up
           ? { price: price(up), affordable: canAfford(w, up), nextOutput: perCycle(outputOf(w, { ...s, tier: s.tier + 1 }, true)), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok', unpaid: false })) }

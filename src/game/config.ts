@@ -70,12 +70,16 @@ export interface BuildingDef {
   /** Can only be built on a steaming geothermal vent. */
   onVent?: boolean;
   /**
-   * A Salvager: strips metal (its `produces`) from the nearest wreck or ruin within this many
-   * tiles, until that one is empty. Makes nothing with none in range.
+   * A Salvager: its drones strip metal from the nearest wreck or ruin within this many tiles
+   * (before range research; see CONFIG.drones), until that one is empty.
    */
   salvageRange?: number;
   /** A storage building: how much more of each resource the colony can hold, at tier 1 (each tier holds outputGrowth times more). */
   stores?: Amounts;
+  /** Each tier above 1 adds this much storage (a Salvager's upgrades). */
+  storesPerTier?: Amounts;
+  /** Each tier above 1 adds this share of its hit points (0.25 = 25% more each). */
+  hitPointsPerTier?: number;
   /** Each further one costs this much times the last (instead of buildCostGrowth). */
   costGrowth?: number;
   /** Has to be researched in the lab before it can be built (a key of CONFIG.techs). */
@@ -83,7 +87,9 @@ export interface BuildingDef {
 }
 
 /** One-off research in the lab that unlocks something (CONFIG.techs). */
-export type TechKind = 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2';
+export type TechKind =
+  | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
+  | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2';
 
 export interface TechDef {
   name: string;
@@ -102,6 +108,12 @@ export interface TechDef {
   deployBonus?: number;
   /** Building may reach this much further into the cold (added to cold.reach; see cold.ts for the scale). */
   coldBonus?: number;
+  /** A step of salvage drone range for every Salvager (see drones.rangeGrowth). */
+  droneRange?: boolean;
+  /** Salvage drones fly this much faster (0.3 = 30% faster; added to other such research). */
+  droneSpeed?: number;
+  /** Salvage drones carry this much more each trip (0.5 = 50% more; added to other such research). */
+  droneCarry?: number;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -573,13 +585,14 @@ export const CONFIG = {
   },
 
   /**
-   * Salvage drones (looks only: droneRender.ts; art fx.drone). Each working Salvager sends
-   * `perSalvager` little quadcopters on round trips to what it's stripping: a gently curved path
-   * (`curve`: how far it bows sideways, a share of the distance), speeding up and slowing down
-   * (`speed`: top speed, game pixels a second), lifting to `height` game pixels and landing.
-   * At the wreck each lingers for `linger` seconds (a random time between the two), throwing
-   * sparks; back home it rests `rest` seconds. Hidden when zoomed out past `minTilePx` (screen
-   * pixels per tile).
+   * Salvage drones (rules in world.ts updateDrones; drawn by droneRender.ts; art fx.drone).
+   * Each working Salvager has `perSalvager` little quadcopters that fly round trips to the
+   * nearest wreck or ruin in range: a gently curved path (`curve`: how far it bows sideways, a
+   * share of the distance), speeding up and slowing down (`speed`: top speed, game pixels a
+   * second; research raises it), lifting to `height` game pixels and landing. Each cuts for
+   * workSeconds (throwing sparks), flies home and drops its load straight into metal storage, so
+   * far wrecks give less metal over time. While metal is full they wait at home. Hidden when
+   * zoomed out past `minTilePx` (screen pixels per tile).
    * sparks: bursts per second per drone, sparks per burst, speed out (game px/s), how fast they
    * fly up, gravity, how much of their bounce they keep, life in seconds, and their colours from
    * hot to cold (they dim through these, then fade).
@@ -587,10 +600,18 @@ export const CONFIG = {
   drones: {
     perSalvager: 2,
     speed: 40,
+    /** Metal each drone brings back from a trip (research raises it), seconds it spends cutting, and seconds it rests at home between trips. */
+    carry: 120,
+    workSeconds: 2.5,
+    restSeconds: 1,
+    /**
+     * Range research (TechDef.droneRange): the first step adds rangeGrowth (0.8 = 80%) to the
+     * Salvager's salvageRange; each step after adds rangeFalloff times what the one before added.
+     */
+    rangeGrowth: 0.8,
+    rangeFalloff: 0.8,
     curve: 0.25,
     height: 10,
-    linger: [1.5, 3.5] as [number, number],
-    rest: [0.4, 1.5] as [number, number],
     minTilePx: 8,
     sparks: {
       perSecond: 1.2,
@@ -894,6 +915,66 @@ export const CONFIG = {
       needs: 'storage3',
       storageBonus: 1.5,
     },
+    droneRange1: {
+      name: 'Drone Range I',
+      sprite: 'building.salvager',
+      effect: 'Salvage drones reach 80% further',
+      researchCost: { metal: 900, energy: 700 },
+      researchTime: 60,
+      droneRange: true,
+    },
+    droneRange2: {
+      name: 'Drone Range II',
+      sprite: 'building.salvager',
+      effect: 'Salvage drones reach further again',
+      researchCost: { metal: 3000, energy: 2400, water: 600 },
+      researchTime: 150,
+      needs: 'droneRange1',
+      droneRange: true,
+    },
+    droneRange3: {
+      name: 'Drone Range III',
+      sprite: 'building.salvager',
+      effect: 'Salvage drones reach further still',
+      researchCost: { metal: 9000, energy: 7000, water: 2000, food: 1500 },
+      researchTime: 300,
+      needs: 'droneRange2',
+      droneRange: true,
+    },
+    droneSpeed1: {
+      name: 'Drone Speed I',
+      sprite: 'building.salvager',
+      effect: 'Salvage drones fly 30% faster',
+      researchCost: { metal: 1400, energy: 1400 },
+      researchTime: 90,
+      droneSpeed: 0.3,
+    },
+    droneSpeed2: {
+      name: 'Drone Speed II',
+      sprite: 'building.salvager',
+      effect: 'Salvage drones fly another 30% faster',
+      researchCost: { metal: 6000, energy: 6000, water: 1500 },
+      researchTime: 240,
+      needs: 'droneSpeed1',
+      droneSpeed: 0.3,
+    },
+    droneCarry1: {
+      name: 'Drone Cargo I',
+      sprite: 'building.salvager',
+      effect: 'Salvage drones carry 50% more metal',
+      researchCost: { metal: 1000, energy: 900 },
+      researchTime: 75,
+      droneCarry: 0.5,
+    },
+    droneCarry2: {
+      name: 'Drone Cargo II',
+      sprite: 'building.salvager',
+      effect: 'Salvage drones carry another 50% more',
+      researchCost: { metal: 4500, energy: 4000, water: 1000 },
+      researchTime: 210,
+      needs: 'droneCarry1',
+      droneCarry: 0.5,
+    },
   } satisfies Record<TechKind, TechDef>,
 
   /** Each chip researched makes the next one of the same kind cost this much times more. */
@@ -1058,9 +1139,11 @@ export const CONFIG = {
       sprite: 'building.salvager',
       tilesWide: 1,
       tilesHigh: 1,
-      produces: { metal: 100 },
+      produces: {},
       upkeep: { energy: 10 },
-      salvageRange: 4,
+      salvageRange: 10,
+      storesPerTier: { metal: 400 },
+      hitPointsPerTier: 0.25,
       cost: { energy: 300 },
       upgradeCost: { energy: 600, metal: 200 },
       maxTier: 10,
@@ -1171,7 +1254,10 @@ export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'sal
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo'];
 /** Technologies the lab can research, in the order it shows them. */
-export const TECH_KINDS: TechKind[] = ['storage1', 'geothermal', 'storage2', 'polar1', 'storage3', 'polar2', 'storage4'];
+export const TECH_KINDS: TechKind[] = [
+  'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
+  'storage3', 'droneSpeed2', 'droneRange3', 'polar2', 'storage4',
+];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];
 /** The kinds of wreck (see CONFIG.salvage.wrecks). */

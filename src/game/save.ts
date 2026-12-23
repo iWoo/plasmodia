@@ -8,9 +8,16 @@
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
-import { addHeatVents, addWrecks, createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type Salvage, type World } from './world';
+import { addHeatVents, addWrecks, createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type World } from './world';
 import { TERRAIN, isObstacle, makeTerrain } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
+
+/** Whether something read from a save looks like a drone (see world.ts Drone). */
+function isDrone(d: unknown): d is Drone {
+  const x = d as Drone;
+  return !!x && typeof x === 'object' && ['home', 'out', 'work', 'back'].includes(x.phase) &&
+    [x.start, x.dur, x.toX, x.toY, x.bend, x.load].every((v) => typeof v === 'number' && Number.isFinite(v));
+}
 
 /** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
 const SAVE_VERSION = 1;
@@ -294,6 +301,8 @@ export function fromSaveText(text: string): Loaded | null {
         unpaid: !!b.unpaid,
         // (Older saves didn't count the metal spent: at least what the first one costs.)
         spent: b.spent === undefined ? def.cost.metal ?? 0 : Math.max(0, num(b.spent, 0) * units),
+        // A Salvager's drones mid-trip (older saves: none, so they start at home).
+        drones: def.salvageRange && Array.isArray(b.drones) ? b.drones.filter(isDrone).map((d) => ({ ...d, target: d.target ? { tx: num(d.target.tx, 0), ty: num(d.target.ty, 0) } : null })) : undefined,
       };
       w.buildings.push(building);
       for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[tileIndex(x, y)] = building;

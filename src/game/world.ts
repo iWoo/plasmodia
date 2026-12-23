@@ -5,7 +5,7 @@ import {
   type Resource, type TechDef, type TechKind, type WreckKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
-import { MAP_H, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
+import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
@@ -26,6 +26,25 @@ export interface Building {
   unpaid: boolean;
   /** Metal spent building and upgrading it (its ruin holds a share of this). */
   spent: number;
+  /** A Salvager's drones (made when first needed; see updateDrones). */
+  drones?: Drone[];
+}
+
+/**
+ * A Salvager's drone. phase: resting at home, flying out, cutting at the wreck, flying back.
+ * start/dur: when this phase began (w.time) and how long it lasts. toX/toY: where it lands on
+ * the wreck, in game pixels from the Salvager's middle (the short way round the map). target:
+ * the wreck's top-left tile. bend: how its path bows. load: metal it's carrying.
+ */
+export interface Drone {
+  phase: 'home' | 'out' | 'work' | 'back';
+  start: number;
+  dur: number;
+  toX: number;
+  toY: number;
+  target: { tx: number; ty: number } | null;
+  bend: number;
+  load: number;
 }
 
 /** One resource's income cycle: what's been made so far this cycle is paid out at its end. */
@@ -290,9 +309,11 @@ export function updateWorld(w: World, dt: number) {
     w.cache.rates = null;
     updateSlime(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
-    updateSalvage(w, SLOW_STEP);
+    updateSalvage(w);
     updateDecay(w, SLOW_STEP);
   }
+  // Salvage drones (every step, so they land and take off on time).
+  updateDrones(w);
   // Building work (every step, so the construction timers move smoothly; only the few being built are looked at).
   for (const b of w.cache.constructing) {
     b.buildLeft = Math.max(0, b.buildLeft - dt);
@@ -400,11 +421,13 @@ export function working(b: Building) {
   return b.status === 'ok' && b.buildLeft <= 0 && !b.unpaid;
 }
 
-/** How much more of each resource one storage building holds, at its tier (nothing while it's being built or overgrown). */
+/** How much more of each resource one building holds, at its tier (nothing while it's being built or overgrown). */
 export function storedBy(b: Building): Amounts {
   const def = defOf(b.type);
-  if (!def.stores || !working(b)) return {};
-  return scale(def.stores, CONFIG.outputGrowth ** (b.tier - 1));
+  if ((!def.stores && !def.storesPerTier) || !working(b)) return {};
+  const out: Amounts = def.stores ? scale(def.stores, CONFIG.outputGrowth ** (b.tier - 1)) : {};
+  for (const [r, v] of Object.entries(def.storesPerTier ?? {}) as [Resource, number][]) out[r] = (out[r] ?? 0) + v * (b.tier - 1);
+  return out;
 }
 
 /** How much of each resource the colony can hold: the base, plus storage, times storage research. */
@@ -480,7 +503,8 @@ export function terrainEffect(w: World, type: BuildingType, tx: number, ty: numb
 
 /** Most hit points this building can have (its type's durability chips add more). */
 export function maxHp(w: World, b: Building) {
-  return defOf(b.type).hitPoints * (1 + chipBonus(w, b.type, 'durability'));
+  const def = defOf(b.type);
+  return def.hitPoints * (1 + (def.hitPointsPerTier ?? 0) * (b.tier - 1)) * (1 + chipBonus(w, b.type, 'durability'));
 }
 
 /** What the whole colony makes per second (remembered until a building or chip changes). */
@@ -626,7 +650,10 @@ export function tryUpgrade(w: World, b: Building) {
   if (!cost || !canAfford(w, cost) || !working(b)) return false;
   pay(w, cost);
   b.spent += cost.metal ?? 0;
+  // (Upgrades that add hit points add them to its current hit points too.)
+  const before = maxHp(w, b);
   b.tier++;
+  b.hp += maxHp(w, b) - before;
   buildingChanged(w, b);
   w.stats.highestTier = Math.max(w.stats.highestTier, b.tier);
   w.sounds.push('sfx.build');
@@ -1106,27 +1133,132 @@ export function salvageInRange(w: World, tx: number, ty: number, range: number):
   return best;
 }
 
-/** Salvagers pick what to strip and strip it; an empty wreck or ruin is gone. While metal storage is full they wait, taking nothing. */
-function updateSalvage(w: World, dt: number) {
+/** What each working Salvager would send its drones to (for the panels and drawing). Metal full: they wait. */
+function updateSalvage(w: World) {
   const c = w.cache;
   c.salvaging.clear();
-  // (Counting what's on its way this income cycle: past the cap it would only be lost.)
-  c.salvageFull = w.resources.metal + Math.max(0, w.income.metal.pending) >= capsOf(w).metal;
+  c.salvageFull = w.resources.metal >= capsOf(w).metal;
+  if (c.salvageFull) return;
   for (const b of w.buildings) {
-    if (c.salvageFull) break;
-    const range = defOf(b.type).salvageRange;
-    if (!range || !working(b)) continue;
-    const s = salvageInRange(w, b.tx, b.ty, range);
+    if (!defOf(b.type).salvageRange || !working(b)) continue;
+    const s = salvageInRange(w, b.tx, b.ty, droneRange(w, b));
     if (s) c.salvaging.set(b, s);
   }
-  for (const [b, s] of c.salvaging) {
-    s.metal -= (outputOf(w, b).metal ?? 0) * dt;
-    if (s.metal > 0) continue;
-    s.metal = 0;
-    // (Others stripping the same one find something else next time.)
-    removeSalvage(w, s);
+}
+
+// ---------- Salvage drones ----------
+
+/** How far a Salvager's drones reach, in tiles: its salvageRange, plus range research (each step adding less). */
+export function droneRange(w: World, b: Building | BuildingType) {
+  const base = defOf(typeof b === 'string' ? b : b.type).salvageRange ?? 0;
+  const cfg = CONFIG.drones;
+  let k = 1;
+  let step = cfg.rangeGrowth;
+  for (const t of w.techs)
+    if (techDef(t).droneRange) {
+      k += step;
+      step *= cfg.rangeFalloff;
+    }
+  return base * k;
+}
+/** Salvage drones' top speed (game pixels a second), with research. */
+export function droneSpeed(w: World) {
+  let k = 1;
+  for (const t of w.techs) k += techDef(t).droneSpeed ?? 0;
+  return CONFIG.drones.speed * k;
+}
+/** Metal a salvage drone brings back each trip, with research. */
+export function droneCarry(w: World) {
+  let k = 1;
+  for (const t of w.techs) k += techDef(t).droneCarry ?? 0;
+  return Math.round(CONFIG.drones.carry * k);
+}
+/** Seconds a drone takes to fly this far (game pixels): eased, so its average speed is below its top speed, plus lifting off and landing. */
+export function flightSeconds(w: World, dist: number) {
+  return (dist / Math.max(1, droneSpeed(w))) * 1.5 + 0.6;
+}
+/** About how much metal a Salvager's drones bring in per second, stripping this wreck or ruin. */
+export function salvageRate(w: World, b: Building, s: Salvage) {
+  const ts = CONFIG.map.tileSize;
+  const size = salvageSize(s);
+  const dist = Math.hypot(deltaX((b.tx + 0.5) * ts, (s.tx + size.w / 2) * ts, MAP_PX_W), (s.ty + size.h / 2 - b.ty - 0.5) * ts);
+  const cfg = CONFIG.drones;
+  const trip = 2 * flightSeconds(w, dist) + cfg.workSeconds + cfg.restSeconds;
+  return (cfg.perSalvager * droneCarry(w)) / trip;
+}
+
+/** Drops a drone's load into metal storage, as much as there's room for. */
+function unload(w: World, d: Drone) {
+  if (d.load <= 0) return;
+  const room = Math.max(0, capsOf(w).metal - w.resources.metal);
+  const got = Math.min(room, d.load);
+  w.resources.metal += got;
+  w.stats.gathered += got;
+  d.load -= got;
+}
+
+/**
+ * Salvage drones fly their trips: from home to a spot on the nearest wreck or ruin in range,
+ * cut there, fly back and unload. A drone only sets out when its Salvager works, has something
+ * in range, metal isn't full and it has unloaded everything; the rest of a trip always finishes.
+ */
+function updateDrones(w: World) {
+  const cfg = CONFIG.drones;
+  const ts = CONFIG.map.tileSize;
+  const t = w.time;
+  for (const b of w.buildings) {
+    if (!defOf(b.type).salvageRange) continue;
+    if (!b.drones) {
+      b.drones = [];
+      for (let i = 0; i < cfg.perSalvager; i++) b.drones.push({ phase: 'home', start: t, dur: cfg.restSeconds * (i + 1), toX: 0, toY: 0, target: null, bend: 0, load: 0 });
+    }
+    for (const d of b.drones) {
+      // (A few steps at most each time: a long one could finish more than one phase.)
+      for (let n = 0; n < 4 && t >= d.start + d.dur; n++) {
+        const end = d.start + d.dur;
+        if (d.phase === 'home') {
+          unload(w, d);
+          const s = w.cache.salvaging.get(b);
+          if (d.load > 0 || !s || w.cache.salvageFull) break;
+          // Out to a random spot on it (not right at its edge).
+          const size = salvageSize(s);
+          const hx = (b.tx + 0.5) * ts;
+          const hy = (b.ty + 0.5) * ts;
+          d.toX = deltaX(hx, (s.tx + 0.15 + Math.random() * (size.w - 0.3)) * ts, MAP_PX_W);
+          d.toY = (s.ty + 0.15 + Math.random() * (size.h - 0.3)) * ts - hy;
+          d.target = { tx: s.tx, ty: s.ty };
+          d.bend = cfg.curve * (0.4 + Math.random() * 0.6) * (Math.random() < 0.5 ? -1 : 1);
+          d.phase = 'out';
+          d.start = Math.max(end, t - 0.1);
+          d.dur = flightSeconds(w, Math.hypot(d.toX, d.toY));
+        } else if (d.phase === 'out') {
+          d.phase = 'work';
+          d.start = end;
+          d.dur = cfg.workSeconds;
+        } else if (d.phase === 'work') {
+          // Takes what it can carry (the last of it, if that's less); an empty one is gone.
+          const s = d.target && salvageAt(w, d.target.tx, d.target.ty);
+          if (s && s.tx === d.target!.tx && s.ty === d.target!.ty && s.metal > 0) {
+            d.load = Math.min(droneCarry(w), s.metal);
+            s.metal -= d.load;
+            if (s.metal <= 0) {
+              s.metal = 0;
+              removeSalvage(w, s);
+            }
+          }
+          d.phase = 'back';
+          d.start = end;
+          d.dur = flightSeconds(w, Math.hypot(d.toX, d.toY));
+          d.bend = -d.bend;
+        } else {
+          unload(w, d);
+          d.phase = 'home';
+          d.start = end;
+          d.dur = cfg.restSeconds;
+        }
+      }
+    }
   }
-  c.rates = null;
 }
 
 /** What's left of a building, if it had metal in it: a ruin holding ruinShare of the metal spent on it. */

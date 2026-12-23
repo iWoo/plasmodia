@@ -442,6 +442,12 @@ export const CONFIG = {
       range: 200,
       /** Overall strength (0 to 1). */
       strength: 0.8,
+      /**
+       * It grows as the sun clears the planet's edge: to `grow` times its size (rays and ghosts)
+       * once the sun is `growOver` pixels (of a 1080-pixel-tall screen) out past the edge.
+       */
+      grow: 2,
+      growOver: 60,
       /** The star: its four long points and four short ones (diagonals), in sky pixels; colour. */
       longRay: 70,
       shortRay: 32,

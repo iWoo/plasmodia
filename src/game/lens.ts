@@ -74,7 +74,10 @@ function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn
   const clear = Math.min(1, Math.max(0, edge / sunR));
   if (clear > 0 && edge < flare.range) {
     const k = flare.strength * (1 - edge / flare.range) * clear * clear * (3 - 2 * clear);
-    if (k > 0.005) drawFlare(ctx, fw, fh, sun, k, P);
+    // Bigger as the sun clears the edge: from its usual size to `grow` times it, smoothly.
+    const g = Math.min(1, Math.max(0, edge / Math.max(1, flare.growOver)));
+    const size = 1 + (flare.grow - 1) * g * g * (3 - 2 * g);
+    if (k > 0.005) drawFlare(ctx, fw, fh, sun, k, P, size);
   }
 
   const lf = CONFIG.sun.lensFrost;
@@ -239,8 +242,8 @@ function drawGlints(ctx: CanvasRenderingContext2D, lit: Lit[], sparkle: Sprite) 
   ctx.restore();
 }
 
-/** The eight-point star and the ghosts, drawn in sky pixels on a small layer, then enlarged as light. */
-function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, k: number, P: number) {
+/** The eight-point star and the ghosts, drawn in sky pixels on a small layer, then enlarged as light. `size`: how much bigger than set (rays and ghosts). */
+function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: { x: number; y: number }, k: number, P: number, size: number) {
   const flare = CONFIG.sun.lensFlare;
   const bw = Math.ceil(fw / P);
   const bh = Math.ceil(fh / P);
@@ -259,8 +262,8 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
   // The star: four long points straight out, four short ones on the diagonals, fading to their tips.
   c.fillStyle = flare.rayColor;
   const rays: [number, number, number][] = [
-    [1, 0, flare.longRay], [-1, 0, flare.longRay], [0, 1, flare.longRay], [0, -1, flare.longRay],
-    [1, 1, flare.shortRay], [1, -1, flare.shortRay], [-1, 1, flare.shortRay], [-1, -1, flare.shortRay],
+    [1, 0, flare.longRay * size], [-1, 0, flare.longRay * size], [0, 1, flare.longRay * size], [0, -1, flare.longRay * size],
+    [1, 1, flare.shortRay * size], [1, -1, flare.shortRay * size], [-1, 1, flare.shortRay * size], [-1, -1, flare.shortRay * size],
   ];
   for (const [ux, uy, len] of rays)
     for (let i = 1; i <= len; i++) {
@@ -279,8 +282,8 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
     c.beginPath();
     for (let j = 0; j < 8; j++) {
       const a = Math.PI / 8 + (j * Math.PI) / 4;
-      const x = gx + Math.cos(a) * g.size;
-      const y = gy + Math.sin(a) * g.size;
+      const x = gx + Math.cos(a) * g.size * size;
+      const y = gy + Math.sin(a) * g.size * size;
       if (j === 0) c.moveTo(x, y);
       else c.lineTo(x, y);
     }

@@ -3,7 +3,7 @@
 //   - Bio-Generators: a bright round light in the middle that lights up the tiles around
 //     it. Each comes on at its own moment as it gets dark, so they don't all switch on at once.
 //   - Solar Panels: one small red light that slowly pulses, once the dusk band reaches them.
-//   - The Command Module: lights up the ground around it (a circle, lights.command.glowTiles), all night.
+//   - The Command Center: lights up the ground around it (a circle, lights.command.glowTiles), all night.
 // Where day and night are comes from sun.ts (rules); this only draws.
 //
 // Speed: the night is one ready-made strip (one pixel per map column) stretched over the
@@ -108,7 +108,7 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
       d.drawImage(night, 1, 0, MAP_W, 1, at.x, top, MAP_PX_W * ws, bottom - top);
     }
 
-    // Lamps (Bio-Generators, the Command Module) light up the tiles around them: holes in the night.
+    // Lamps (Bio-Generators, the Command Center) light up the tiles around them: holes in the night.
     d.globalCompositeOperation = 'destination-out';
     for (const l of lamps) {
       const def = defOf(l.b.type);

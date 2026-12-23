@@ -229,7 +229,7 @@ export function fromSaveText(text: string): Loaded | null {
     const s = data.world;
     const count = MAP_W * MAP_H;
     // A save from a map of another size: everything moves so the middle of its map lands on the
-    // middle of this one (where the Command Module starts), and anything that falls off is dropped.
+    // middle of this one (where the Command Center starts), and anything that falls off is dropped.
     const oldW = num(s.mapWidth, 255);
     const oldH = num(s.mapHeight, 255);
     const sameMap = oldW === MAP_W && oldH === MAP_H;

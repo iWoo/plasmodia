@@ -303,7 +303,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .crash-screen { padding: 1.5rem; }
 .crash-screen textarea { width: 100%; height: 15rem; }
 
-/* ---------- Arrow to the Command Module (when it's off screen) ---------- */
+/* ---------- Arrow to the Command Center (when it's off screen) ---------- */
 .cc-pointer {
   position: fixed;
   transform: translate(-50%, -50%);
@@ -320,7 +320,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 }
 .cc-arrow { width: 1.5rem; height: 1.5rem; fill: #ffd24a; stroke: #3a2a08; stroke-width: 1; }
 .cc-tiles { color: #e8eef4; font-variant-numeric: tabular-nums; }
-/* Zoomed far out: the Command Module's icon on the map. */
+/* Zoomed far out: the Command Center's icon on the map. */
 .cc-icon {
   position: fixed;
   transform: translate(-50%, -50%);

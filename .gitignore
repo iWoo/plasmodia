@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 screenshots
 
+
+# Windows folder files
+Thumbs.db
+desktop.ini

@@ -140,7 +140,7 @@ export const CONFIG = {
     coldSnowAt: 0.2,
     /** Roughly how many tiles across a mountain range or lake is. */
     featureSize: 36,
-    /** Tiles around the Command Module kept free of mountains, lakes and riverbeds. */
+    /** Tiles around the Command Center kept free of mountains, lakes and riverbeds. */
     clearRadius: 7,
     /** Small craters (just looks), scattered anywhere off the grid: chance of one in each 4x4-tile area (tried twice per area). */
     craterChance: 0.45,
@@ -180,7 +180,7 @@ export const CONFIG = {
     zoomSteps: [0.03125, 0.125, 0.25, 0.5, 1, 1.5, 2, 3],
     /** Which of zoomSteps the game starts at (counting from 0). */
     startZoom: 6,
-    /** Zoomed out this far or more (screen pixels per tile, on a 1080-pixel-tall monitor), the Command Module shows as a clickable icon. */
+    /** Zoomed out this far or more (screen pixels per tile, on a 1080-pixel-tall monitor), the Command Center shows as a clickable icon. */
     overviewTilePx: 4,
     /** Selecting a building while zoomed out that far zooms in to this many pixels per tile. */
     selectTilePx: 8,
@@ -190,7 +190,7 @@ export const CONFIG = {
     orbitSeconds: 1.6,
     /** How much touchpad pinching zooms one step (higher = pinch further for each step). */
     pinchStep: 40,
-    /** Seconds the quick zoom in on the Command Module takes (clicking its icon when zoomed far out). */
+    /** Seconds the quick zoom in on the Command Center takes (clicking its icon when zoomed far out). */
     flySeconds: 0.6,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */
     panSpeed: 700,
@@ -257,7 +257,7 @@ export const CONFIG = {
 
   /** Building lights at night. */
   lights: {
-    /** The Command Module lights up the ground around it all night. */
+    /** The Command Center lights up the ground around it all night. */
     command: {
       /** How many tiles around it are lit up. */
       glowTiles: 2,
@@ -480,7 +480,7 @@ export const CONFIG = {
     /** Awake at the start, and dormant (can wake later). */
     startAwake: 10,
     dormant: 20,
-    /** Never closer than this many tiles to the Command Module, nor to each other. */
+    /** Never closer than this many tiles to the Command Center, nor to each other. */
     minTilesFromStart: 15,
     minSpacing: 18,
     wakeChance: 0.2,
@@ -514,7 +514,7 @@ export const CONFIG = {
     startVents: 4,
     /** A new vent appears this often, in seconds. */
     newVentEvery: 600,
-    /** Vents never appear closer than this many tiles to the Command Module. */
+    /** Vents never appear closer than this many tiles to the Command Center. */
     minTilesFromStart: 20,
     /** Each vent's patch spreads by one tile this often, in seconds. Only into tiles in the dark: sunlight stops it spreading. */
     secondsPerTile: 1,
@@ -582,7 +582,7 @@ export const CONFIG = {
      *   mountains and lakes, the way slime has to go).
      * - pull: how strongly growth is drawn toward that heat (0 = not at all).
      * - generatorBonus: a Geothermal Generator smells this many tiles closer than a bare vent.
-     * - commandPull: a weak, map-wide pull toward the Command Module.
+     * - commandPull: a weak, map-wide pull toward the Command Center.
      * - feedBoost: a slime vent's patch grows this much faster for each geothermal vent it has
      *   covered (0.5 = 50%). A covered vent stops drawing other slime but keeps feeding its patch.
      * - feedFlow: how much thicker the tubes on the way to a covered vent are drawn.
@@ -741,7 +741,7 @@ export const CONFIG = {
 
   buildings: {
     command: {
-      name: 'Command Module',
+      name: 'Command Center',
       sprite: 'building.command',
       tilesWide: 1,
       tilesHigh: 1,

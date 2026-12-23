@@ -846,7 +846,7 @@ function building(file, draw) {
   save(file, img);
 }
 
-// Command Module: a round hub with four docking arms, a dome on top and warm window lights.
+// Command Center: a round hub with four docking arms, a dome on top and warm window lights.
 building('buildings/command-module.png', (img) => {
   for (const [x, y, w, h] of [[13, 2, 6, 28], [2, 13, 28, 6]]) {
     rect(img, x, y, w, h, C('#4a4e5a'));

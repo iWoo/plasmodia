@@ -139,7 +139,7 @@ export interface World {
     /** How far each tile is from the heat the slime senses (see heatField), and what it was worked out from. */
     heat: Float32Array | null;
     heatKey: string;
-    /** How far each tile is from the Command Module (for the slime's pull toward it). */
+    /** How far each tile is from the Command Center (for the slime's pull toward it). */
     toCommand: Float32Array | null;
     /** The noon column at the last slow update (for vents waking as noon passes). */
     lastNoon: number;
@@ -555,7 +555,7 @@ function addColdSlime(w: World) {
     }
 }
 
-/** Puts a new vent on a random empty tile far enough from the Command Module. Gives up quietly if it can't find one. */
+/** Puts a new vent on a random empty tile far enough from the Command Center. Gives up quietly if it can't find one. */
 function addVent(w: World) {
   const min = CONFIG.slime.minTilesFromStart;
   for (let tries = 0; tries < 200; tries++) {
@@ -602,7 +602,7 @@ function grow(w: World, v: Vent): number {
     // Sunlight stops it spreading.
     if (w.cache.light[wrapX(to.tx)] > 0.5) continue;
     const cost = slimeMoveCost(w, fi, i);
-    // Easier moves much more often; and toward heat it senses, and a little toward the Command Module.
+    // Easier moves much more often; and toward heat it senses, and a little toward the Command Center.
     let weight = 1 / (cost * cost);
     if (heat) weight *= Math.exp(seek.pull * (1 - Math.min(reach, heat[i]) / reach));
     if (home) weight *= Math.exp(seek.commandPull * (1 - Math.min(far, home[i]) / far));
@@ -683,7 +683,7 @@ function wakeHeatVents(w: World) {
  * How far each tile is from the heat the slime senses, going round mountains and lakes:
  * steaming geothermal vents not yet covered by slime, and Geothermal Generators (which smell
  * closer: generatorBonus). Worked out again only when those change. Also, once, how far each
- * tile is from the Command Module.
+ * tile is from the Command Center.
  */
 function heatField(w: World) {
   const c = w.cache;

@@ -77,9 +77,9 @@ export interface LabHud {
 export type GlobeCamera = 'colony' | 'space';
 
 export interface Hud {
-  /** The arrow toward the Command Module when it's off screen (see Game.commandPointer). */
+  /** The arrow toward the Command Center when it's off screen (see Game.commandPointer). */
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
-  /** Zoomed far out: the Command Module's clickable icon, where it is on screen. */
+  /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
   resources: {
     id: Resource;
@@ -186,7 +186,7 @@ export class Game {
   private sounds: Sounds;
   private onHud: (hud: Hud) => void;
 
-  /** Camera centre, in game pixels. Starts on the Command Module. */
+  /** Camera centre, in game pixels. Starts on the Command Center. */
   private camX = (START_TILE.tx + 0.5) * CONFIG.map.tileSize;
   private camY = (START_TILE.ty + 0.5) * CONFIG.map.tileSize;
   private zoomIndex = CONFIG.camera.startZoom;
@@ -636,7 +636,7 @@ export class Game {
 
   /**
    * Chooses the globe's camera (the buttons on the globe view). Choosing 'colony' (even again)
-   * flies it over the Command Module, unless `fly` is false (setting it at the start).
+   * flies it over the Command Center, unless `fly` is false (setting it at the start).
    */
   setGlobeCamera(mode: GlobeCamera, fly = true) {
     this.globeCamera = mode;
@@ -644,7 +644,7 @@ export class Game {
     this.drawAgain = true;
   }
 
-  /** Flies the globe camera round to look straight down on the Command Module. */
+  /** Flies the globe camera round to look straight down on the Command Center. */
   private flyOverColony() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc) return;
@@ -903,7 +903,7 @@ export class Game {
     return { fps: ((loopStats.frames - last.frames) * 1000) / elapsed, cpu: ((ms - last.ms) / elapsed) * 100 };
   }
 
-  /** The mouse wheel turned (or a touchpad pinch, `pinch`) over something on top of the map (the Command Module's icon or arrow): zoom as if over the map. `x`, `y`: where, in CSS pixels on the page. */
+  /** The mouse wheel turned (or a touchpad pinch, `pinch`) over something on top of the map (the Command Center's icon or arrow): zoom as if over the map. `x`, `y`: where, in CSS pixels on the page. */
   wheelOver(deltaY: number, x: number, y: number, pinch = false) {
     const turn = this.input.wheelTurn(deltaY, pinch);
     if (turn === 0) return;
@@ -911,7 +911,7 @@ export class Game {
     this.zoom(turn > 0 ? -1 : 1, { x: x - rect.left, y: y - rect.top });
   }
 
-  /** Moves the camera to the Command Module (when it still stands). Zoomed far out, it also zooms back in. */
+  /** Moves the camera to the Command Center (when it still stands). Zoomed far out, it also zooms back in. */
   centerOnCommand() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc || this.animating) return;
@@ -925,7 +925,7 @@ export class Game {
     else this.lookAt(cc.tx, cc.ty);
   }
 
-  /** Zoomed far out: where the Command Module is on screen (CSS pixels, its nearest copy), for its clickable icon. */
+  /** Zoomed far out: where the Command Center is on screen (CSS pixels, its nearest copy), for its clickable icon. */
   private commandIcon(): Hud['commandIcon'] {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc || !this.overview || this.animating) return null;
@@ -947,9 +947,9 @@ export class Game {
   }
 
   /**
-   * Where the arrow to the Command Module goes (CSS pixels, at the screen edge in its direction),
+   * Where the arrow to the Command Center goes (CSS pixels, at the screen edge in its direction),
    * which way it points (degrees), and how many tiles away it is from the middle of the view.
-   * Null while the Command Module is on screen, or gone.
+   * Null while the Command Center is on screen, or gone.
    */
   private commandPointer(): Hud['commandPointer'] {
     if (this.globe || this.animating) return null;

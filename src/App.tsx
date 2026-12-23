@@ -83,27 +83,27 @@ export default function App() {
     <>
       <canvas ref={canvas} />
 
-      {/* Zoomed far out: the Command Module as a clickable icon where it is. Click to zoom back in on it. */}
+      {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}
       {hud?.commandIcon && (
         <button
           className="cc-icon"
           onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.commandIcon.x, top: hud.commandIcon.y }}
           onClick={() => game.current?.centerOnCommand()}
-          title="Command Module (click to zoom in)"
+          title="Command Center (click to zoom in)"
         >
-          <img src={hud.commandIcon.icon} alt="Command Module" />
+          <img src={hud.commandIcon.icon} alt="Command Center" />
         </button>
       )}
 
-      {/* When the Command Module is off screen: an arrow at the screen edge pointing to it, with how many tiles away it is. Click to go there. */}
+      {/* When the Command Center is off screen: an arrow at the screen edge pointing to it, with how many tiles away it is. Click to go there. */}
       {hud?.commandPointer && (
         <button
           className="cc-pointer"
           onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.commandPointer.x, top: hud.commandPointer.y }}
           onClick={() => game.current?.centerOnCommand()}
-          title="Command Module (click to go there)"
+          title="Command Center (click to go there)"
         >
           <svg className="cc-arrow" viewBox="0 0 16 16" style={{ transform: `rotate(${hud.commandPointer.angle}deg)` }}>
             <path d="M15 8 L5 2 L7 8 L5 14 Z" />

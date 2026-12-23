@@ -5,6 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Command Center:** the Command Module is now called the Command Center.
 - **Fast time for testers:** press F to make time run 20 times faster, and F again to go back to normal. Handy for watching slow things like slime growth.
 
 ## v67 (2026-12-22)

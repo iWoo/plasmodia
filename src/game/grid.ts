@@ -27,7 +27,7 @@ export const MAP_PX_H = MAP_H * CONFIG.map.tileSize;
 export const GLOBE_H = Math.round(MAP_W / 2);
 export const POLE_ROWS = Math.floor((GLOBE_H - MAP_H) / 2);
 
-/** The tile the Command Module starts on: the middle of the map. */
+/** The tile the Command Center starts on: the middle of the map. */
 export const START_TILE = { tx: MAP_W / 2, ty: MAP_H / 2 };
 
 /** An x position brought back onto the map (0 up to, not including, `width`). */

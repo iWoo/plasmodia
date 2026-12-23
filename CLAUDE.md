@@ -1,17 +1,23 @@
 # Project notes for Claude
 
-## About
-- The game: sci-fi idle/incremental colony builder on a grid: colonize and terraform an alien planet. Many resources and progression layers feed a deep tech tree of choices,
-  starting with human-grounded tech and ending in exotic alien tech. Short tower-defense interludes. Progress does not continue offline until upgrades unlock it.
+## Design Brief
+- **Pitch:** Industry and wars have left a number of ravaged, inhospitable planets. Your job in this hybrid idle-incremental and tower defense game is to recover and restore the worlds. Manage a base, clean up the environment, survive planetary hazards, and automate resource chains to terraform and undo the damage.
+- **Core Loop:** Extract & refine resources from environment and wrecks -> Build/upgrade defenses & terraforming rigs -> Survive periodic enemy waves & environmental hazards -> Advance Recovery Index (0% -> 100%) to unlock new tiers of upgrades -> Prestige/expand when scaling walls hit.
+- **Win / Milestone Condition:** Reaching 100% Recovery Index (Atmosphere, Temperature, Water, Biomass) stabilizes the world and unlocks progress to a new planet.
+- **Run end/Failure State:** Losing your Command Center to enemies or hazards restarts with a new CC on the same planet, wiping out your resources and resetting enemy hazards, but never planet recovery progress.
+
+- **Progression:** many resources and layers feed a deep tech tree of choices, from human-grounded tech to exotic alien tech. Progress does not continue offline until upgrades unlock it.
 - The user is new to coding. Explain in plain language. Keep changes small.
 
 ## Stack
-TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game engine library.
+TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game engine library. Never introduce deprecated syntax or unapproved external libraries.
 
-## Where things are
+## Architecture & file structure
+- Keep simulation logic completely decoupled from rendering and UI so idle ticks and combat run deterministically.
 - `src/engine/`: reusable engine. It works; only read the file you need. Never import from `src/game/` here.
   `crt.ts` (old-TV effect) and `glow.ts` are optional and not set up.
-- `src/game/config.ts`: every tuning number. `world.ts`: rules, no drawing. `render.ts`: drawing. `Game.ts`: connects them.
+- `src/game/config.ts`: **Single source of truth** for all balance numbers (costs, scaling exponents, wave formulas, hazard timers, terraforming thresholds)
+- `world.ts`: rules, no drawing. `render.ts`: drawing. `Game.ts`: connects them.
 - `src/App.tsx`: the canvas and on-screen text.
 - `public/assets/manifest.json`: names -> art and sound files. Code uses names only.
 
@@ -19,6 +25,8 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - Art must be easy to swap: image files and the manifest, no shapes hard-coded in game logic, collision sizes separate from image sizes.
   Exception: effects drawn in code (slime, steam, sun, sky) are fine when they look or run better, if the pixel-art style stays consistent and their numbers are in `config.ts`.
 - `npm run dev` -> http://localhost:5173. Keep polling in `vite.config.ts` (Windows folder shared into Docker).
+- **Plan First:** Before editing code, output a 3-to-5 bullet plan naming the exact files you will touch and any balance values affected.
+- **Respect Untouchables:** When adding new buildings, hazards, or UI polish, **do not alter** core tick rates, wave escalation curves, camera/input controls, or existing layout unless explicitly asked.
 - Never run the game to test it (screenshot tool, rule simulations) unless the user says yes. When a test would help, suggest it and ask.
   The tool, when allowed: `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` for an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`). `--profile <dir>` keeps the save between runs (end with `reload`).
 - Before finishing: `npm run build`. Commit when it works. Push or publish only when asked.

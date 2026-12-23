@@ -8,7 +8,7 @@
 import { CONFIG } from './config';
 import { MAP_W, START_TILE, deltaX, wrapX } from './grid';
 
-/** The dayPhase a new colony starts at: mid-morning at the Command Module. */
+/** The dayPhase a new colony starts at: mid-morning at the Command Center. */
 export const START_PHASE = phaseForNoonAt(START_TILE.tx + MAP_W * 0.15);
 
 function phaseForNoonAt(x: number) {

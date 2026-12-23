@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v107 (2026-12-23)
 
 - **Compact build bar:** build buttons now show just the building's picture, with its number key underneath. Point at one (or tap it) for its name, costs (one per line) and upkeep. Buildings you can't afford yet have a dark gray button. The bar no longer gets cut off on wide screens.
 - **Build bar on phones:** Generators and Storage are now folder tabs along the top of the bar, and the number keys are hidden, so many more buildings fit in a row.

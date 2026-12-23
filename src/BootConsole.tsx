@@ -1,0 +1,142 @@
+// The boot console: while the planet loads in on the globe, cyan text types itself out like a
+// computer console (connecting to the satellite, telemetry, the colony's buildings, real stats).
+// When the load-in is done it folds to one line, greets the commander, and closes.
+// Timings: CONFIG.bootConsole. Words: src/game/bootText.ts. It never takes clicks.
+
+import { useEffect, useRef, useState } from 'react'
+import type { BootReport } from './game/Game'
+import { CONFIG } from './game/config'
+import { BUILDING_NOTES, WELCOME_MESSAGES } from './game/bootText'
+import { fmt } from './format'
+
+/** One line: its text, and for some a number that spins up to `to` (shown after the text). */
+interface Line {
+  text: string
+  spin?: { to: number; decimals: number; unit: string }
+}
+
+/** Long times as 2H 05M, short ones as 4M 05S. */
+function duration(seconds: number) {
+  const s = Math.floor(seconds)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h > 0 ? `${h}H ${String(m).padStart(2, '0')}M` : `${m}M ${String(s % 60).padStart(2, '0')}S`
+}
+
+const HOW: Record<string, string> = { overrun: 'OVERRUN', ended: 'ENDED', update: 'UPDATED', lost: 'CC LOST' }
+
+function pick<T>(list: T[]): T {
+  return list[Math.floor(Math.random() * list.length)]
+}
+
+/** The lines to type out, from the real numbers. */
+function script(r: BootReport): Line[] {
+  const notes = [...r.kinds]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 3)
+    .map((k) => ({ text: `${pick(BUILDING_NOTES[k])} ... OK` }))
+  const last = r.lastRun
+  return [
+    { text: `Recovery OS ${r.version} - cold boot` },
+    { text: 'Core memory check', spin: { to: 100, decimals: 0, unit: '%' } },
+    { text: 'Loading orbital drivers ... OK' },
+    { text: 'Acquiring satellite carrier ... locked' },
+    { text: 'Handshake with recovery sat ... OK' },
+    { text: 'Receiving telemetry', spin: { to: 100, decimals: 0, unit: '%' } },
+    { text: 'Orbit stable / attitude nominal' },
+    { text: `Surface scan: ${r.structures} structures online` },
+    ...notes,
+    { text: 'Downloading xenocontamination report', spin: { to: 100, decimals: 0, unit: '%' } },
+    { text: 'Xenocontamination of surface:', spin: { to: r.slime * 100, decimals: 1, unit: '%' } },
+    {
+      text: last
+        ? `Last run: ${duration(last.time)} / ${fmt(last.built)} built / ${fmt(last.gathered)} gathered / ${HOW[last.how] ?? 'ENDED'}`
+        : 'Last run: no record',
+    },
+    {
+      text: `All-time: ${r.total.runs} runs / ${duration(r.total.time)} played / ${fmt(r.total.built)} built / ${fmt(r.total.gathered)} gathered`,
+    },
+    { text: 'All systems nominal' },
+  ]
+}
+
+/** A jumpy number on its way to `to`, at `p` (0 to 1) of its spin; `seed` keeps each frame's jitter steady. */
+function spinning(to: number, p: number, seed: number) {
+  if (p >= 1) return to
+  const noise = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1
+  return Math.min(to, Math.max(0, to * (p + (noise - 0.5) * 0.3)))
+}
+
+export function BootConsole({ report, done, onClose }: { report: () => BootReport | null; done: boolean; onClose: () => void }) {
+  const cfg = CONFIG.bootConsole
+  const [t, setT] = useState(0)
+  const [lines, setLines] = useState<Line[] | null>(null)
+  // When it started folding (seconds since it opened), and the welcome it shows.
+  const [fold, setFold] = useState<{ at: number; text: string } | null>(null)
+  const doneNow = useRef(done)
+  const closeNow = useRef(onClose)
+  useEffect(() => {
+    doneNow.current = done
+    closeNow.current = onClose
+  }, [done, onClose])
+
+  useEffect(() => {
+    const start = performance.now()
+    let made = false
+    let foldAt: number | null = null
+    const id = setInterval(() => {
+      const now = (performance.now() - start) / 1000
+      setT(now)
+      if (!made) {
+        const r = report()
+        if (r) {
+          made = true
+          setLines(script(r))
+        }
+      }
+      if (foldAt === null && doneNow.current) {
+        foldAt = now
+        setFold({ at: now, text: pick(WELCOME_MESSAGES) })
+      }
+      if (foldAt !== null && now - foldAt > cfg.fold + cfg.welcome) closeNow.current()
+    }, 50)
+    return () => clearInterval(id)
+  }, [report, cfg])
+
+  if (!lines) return null
+  // The lines are spread over the planet's load-in.
+  const rv = CONFIG.globe.reveal
+  const span = Math.max(1, rv.blackSeconds + rv.paintSeconds + rv.clearSeconds - cfg.endEarly)
+  const gap = span / lines.length
+  const shown = lines.map((l, i) => ({ l, at: i * gap })).filter((x) => x.at <= t)
+  const text = (l: Line, at: number, i: number) => {
+    if (!l.spin) return l.text
+    const p = Math.min(1, (t - at) / Math.min(1.2, gap * 0.9))
+    const v = spinning(l.spin.to, p, Math.floor(t * 20) + i)
+    return `${l.text} ${v.toFixed(l.spin.decimals)}${l.spin.unit}`
+  }
+  const folding = fold !== null
+  const fading = fold !== null && t - fold.at > cfg.fold + cfg.welcome - 0.4
+
+  return (
+    <div
+      className={`boot-console${folding ? ' folded' : ''}${fading ? ' fading' : ''}`}
+      style={{ ['--boot-lines' as string]: cfg.shown, ['--boot-fold' as string]: `${cfg.fold}s` }}
+      aria-live="polite"
+    >
+      {folding ? (
+        <div className="boot-line">
+          {fold.text}
+          <span className="boot-cursor" />
+        </div>
+      ) : (
+        shown.slice(-cfg.shown).map(({ l, at }, i, list) => (
+          <div className="boot-line" key={at}>
+            {text(l, at, i)}
+            {i === list.length - 1 && <span className="boot-cursor" />}
+          </div>
+        ))
+      )}
+    </div>
+  )
+}

@@ -375,3 +375,53 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   line-height: 0;
 }
 .cc-icon img { width: 1.5rem; height: 1.5rem; image-rendering: pixelated; }
+/* The boot console while the planet loads in on the globe: cyan console text, no background,
+   on the left (clear of the middle, where the Command Center button is). It never takes clicks. */
+.boot-console {
+  position: fixed;
+  left: calc(1.5rem + env(safe-area-inset-left));
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(30rem, 36vw);
+  max-height: calc(var(--boot-lines) * 1.35em);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #5ff4ff;
+  text-shadow: 0 0 2px #000, 0 0 6px rgba(60, 230, 255, 0.55);
+  pointer-events: none;
+  transition: max-height var(--boot-fold) ease-in-out, opacity 0.4s;
+  z-index: 5;
+}
+.boot-console.folded { max-height: 1.35em; }
+.boot-console.fading { opacity: 0; }
+.boot-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boot-console.folded .boot-line { white-space: normal; }
+.boot-cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  margin-left: 0.25em;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: alert-blink 0.8s steps(2, jump-none) infinite;
+}
+@media (prefers-reduced-motion: reduce) { .boot-cursor { animation: none; } .boot-console { transition: none; } }
+/* Narrow screens: across the top instead, still clear of the middle. */
+@media (max-width: 700px) {
+  .boot-console {
+    left: 50%;
+    top: calc(5.5rem + env(safe-area-inset-top));
+    transform: translateX(-50%);
+    width: 92vw;
+    max-height: min(calc(var(--boot-lines) * 1.35em), 28vh);
+    font-size: 0.6875rem;
+  }
+  .boot-console.folded { max-height: 2.7em; }
+}

@@ -454,6 +454,11 @@ let revealDecided = false;
 /** When the game drew its first frame. */
 let firstFrame = -1;
 
+/** Whether the reveal is playing now. */
+export function revealPlaying() {
+  return reveal !== null;
+}
+
 /** Call each frame (whatever is drawn): the reveal plays if the globe shows right after the game loads. */
 export function noteFrame() {
   if (firstFrame < 0) firstFrame = performance.now();

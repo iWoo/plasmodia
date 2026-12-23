@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
 import { clock, fmt, whole } from './format'
@@ -9,11 +9,25 @@ import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
 import { RunLog } from './RunLog'
+import { BootConsole } from './BootConsole'
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
   const [hud, setHud] = useState<Hud | null>(null)
+  // The boot console: opens once, when the planet first loads in on the globe; closes on leaving the globe.
+  const [bootOpen, setBootOpen] = useState(false)
+  const bootSeen = useRef(false)
+  const closeBoot = useCallback(() => setBootOpen(false), [])
+  const bootReport = useCallback(() => game.current?.bootReport() ?? null, [])
+  const onHud = useCallback((h: Hud) => {
+    setHud(h)
+    if (h.boot && !bootSeen.current) {
+      bootSeen.current = true
+      setBootOpen(true)
+    }
+    if (!h.globeCamera) setBootOpen(false)
+  }, [])
   const [error, setError] = useState('')
   // The globe's camera (buttons on the globe view): over the colony, unless the player chose otherwise.
   const globeCameraNow = useRef<GlobeCamera>(loadSetting('globeCamera') === 'space' ? 'space' : 'colony')
@@ -69,7 +83,7 @@ export default function App() {
 
   useEffect(() => {
     let closed = false
-    Game.create(canvas.current!, setHud).then(
+    Game.create(canvas.current!, onHud).then(
       (g) => {
         if (closed) g.destroy()
         else {
@@ -87,7 +101,7 @@ export default function App() {
       game.current?.destroy()
       game.current = null
     }
-  }, [])
+  }, [onHud])
 
   const sel = hud?.selected
 
@@ -95,13 +109,18 @@ export default function App() {
     <>
       <canvas ref={canvas} />
 
+      {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
+
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}
       {hud?.commandIcon && (
         <button
           className="cc-icon"
           onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.commandIcon.x, top: hud.commandIcon.y }}
-          onClick={() => game.current?.centerOnCommand()}
+          onClick={() => {
+            setBootOpen(false)
+            game.current?.centerOnCommand()
+          }}
           title="Command Center (click to zoom in)"
         >
           <img src={hud.commandIcon.icon} alt="Command Center" />

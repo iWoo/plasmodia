@@ -12,6 +12,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Sharpness option for phones:** on very sharp screens, Options now has a Sharpness choice: Full (as before) or Lighter, which is a little softer but uses much less memory and battery. Worth trying on older phones.
 - **CRT screen effect off by default:** the old-TV look now starts switched off for everyone. Turn it back on any time in Options.
 - **Look settings:** Options has a new Look settings window with tabs for the nebula, the CRT screen, and the sun and lens effects. Move the sliders and see the result straight away, then copy your changes to share them. The nebula's shapes can now be changed too, not just its colours.
+- **Boot console:** when the game opens on the globe, a cyan console types out its start-up beside the planet as it loads in: linking to the satellite, telemetry, checks on your buildings, a xenocontamination reading, and your last-run and all-time stats. It then folds away with a welcome, Commander. Click the Command Center or zoom in to skip it.
 - **Frost glints:** the glints in the lens frost are now tiny star-shaped flares that flash and fade, like little versions of the sun's flare.
 - **Dazzled camera:** when the sun comes out from behind the planet, its lens flare flashes big and settles back, and the whole scene briefly gets punchier, as if the camera is adjusting to the glare.
 - **Sun size and colour:** Look settings → Sun & lens can now make the sun bigger and shift its colour (with its glow and flares), for stranger suns.

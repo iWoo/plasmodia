@@ -929,6 +929,16 @@ export const CONFIG = {
     rollBand: 0.05,
   },
 
+  /**
+   * The boot console: cyan text that types itself out while the planet loads in on the globe
+   * (globe.reveal), then folds to one line with a welcome for the commander, then closes.
+   * Its words are in bootText.ts. Times in seconds.
+   * lines: the boot lines are spread over the reveal, minus this much at the end.
+   * shown: most lines on screen at once (older ones scroll away).
+   * fold: how long it takes to fold to one line; welcome: how long the welcome stays.
+   */
+  bootConsole: { endEarly: 1.5, shown: 12, fold: 0.5, welcome: 3 },
+
   /** F switches time to this many times faster (and back), for testing. Works in published builds too, so testers can use it. */
   devFastForward: 20,
 

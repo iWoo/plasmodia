@@ -22,13 +22,13 @@ import {
   isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
-import { loadRuns, recordRun, type RunRecord } from './runlog';
+import { VERSION, loadRuns, recordRun, type RunRecord } from './runlog';
 import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
 import { prepareSky, remakeNebula } from './sky';
-import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
+import { globeFramePos, globeGeometry, globeSignature, globeTileAt, latitudeAt, revealPlaying, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from './idle';
 
@@ -77,6 +77,20 @@ export interface LabHud {
  * still in space, so the sun and sky stay put and the planet spins (its turning makes day and night).
  */
 export type GlobeCamera = 'colony' | 'space';
+
+/** Real numbers for the boot console (see bootReport). */
+export interface BootReport {
+  version: string;
+  /** Buildings standing now, and which kinds. */
+  structures: number;
+  kinds: BuildingType[];
+  /** Share of the planet's tiles covered in slime (0 to 1). */
+  slime: number;
+  /** The last finished run (null: none yet). */
+  lastRun: RunRecord | null;
+  /** All runs together, this one included: how many, seconds played, buildings built, resources gathered. */
+  total: { runs: number; time: number; built: number; gathered: number };
+}
 
 export interface Hud {
   /** The arrow toward the Command Center when it's off screen (see Game.commandPointer). */
@@ -179,6 +193,8 @@ export interface Hud {
   problems: string[];
   /** On the globe: which camera it uses, and the buttons' pictures (they replace the build buttons). Null when not on the globe. */
   globeCamera: { mode: GlobeCamera; icons: Record<GlobeCamera, string> } | null;
+  /** The planet's load-in (reveal) is playing on the globe: the boot console shows meanwhile. */
+  boot: boolean;
 }
 
 export class Game {
@@ -978,6 +994,26 @@ export class Game {
   }
 
   /** Moves the camera to the Command Center (when it still stands). Zoomed far out, it also zooms back in. */
+  /** Real numbers for the boot console: the colony now, the last run, and all runs. */
+  bootReport(): BootReport {
+    const w = this.world;
+    const runs = loadRuns();
+    let slime = 0;
+    for (let i = 0; i < w.slime.length; i++) if (w.slime[i]) slime++;
+    const total = runs.reduce(
+      (t, r) => ({ runs: t.runs + 1, time: t.time + r.time, built: t.built + r.built, gathered: t.gathered + r.gathered }),
+      { runs: 1, time: w.time, built: w.stats.built, gathered: w.stats.gathered },
+    );
+    return {
+      version: VERSION,
+      structures: w.buildings.length,
+      kinds: [...new Set(w.buildings.map((b) => b.type))],
+      slime: slime / Math.max(1, w.slime.length),
+      lastRun: runs[0] ?? null,
+      total,
+    };
+  }
+
   centerOnCommand() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc || this.animating) return;
@@ -1304,6 +1340,7 @@ export class Game {
       globeCamera: this.globe
         ? { mode: this.globeCamera, icons: { colony: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
+      boot: this.globe && revealPlaying(),
       lab: this.labHud(price),
       save: {
         savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),

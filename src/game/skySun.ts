@@ -168,7 +168,8 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: numb
   const behind = Math.max(0, s.Z);
   const width = Math.max(1, sun.rim.width) * skyPixel();
   const r = globe.r + width / 2;
-  const colour = rgbOf(sun.rim.color);
+  // (The sun's light: shifted with it, sun.hue.)
+  const colour = rgbOf(shiftHex(sun.rim.color, sun.hue));
   const lit = sun.rim.strength * rim * alpha;
   if (lit > 0.005) {
     ctx.lineWidth = width;
@@ -211,7 +212,7 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: numb
       const ey = fh / 2 + dy * toEdge;
       const radius = 0.7 * Math.max(fw, fh);
       const glow = ctx.createRadialGradient(ex, ey, 0, ex, ey, radius);
-      const ec = rgbOf(edge.color);
+      const ec = rgbOf(shiftHex(edge.color, sun.hue));
       // In bands, like the sun's own glow (two stops at each step make a sharp edge).
       const bands = Math.max(1, Math.round(sun.glow.bands));
       for (let i = 0; i < bands; i++) {

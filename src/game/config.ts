@@ -419,9 +419,10 @@ export const CONFIG = {
   sun: {
     /**
      * size: how many times bigger the sun's picture (sky.sun) is drawn; its glow and flares
-     * grow with it. Whole numbers keep its pixels even. hue: a colour shift for the sun, its glow
-     * and flares, in degrees round the colour wheel (0 = as painted; 180 = the opposite colour),
-     * for stranger suns on other planets.
+     * grow with it. Whole numbers keep its pixels even. hue: a colour shift for the sun and its
+     * light (glow, flares, the planet's lit rim, the light from the screen's edge), in degrees
+     * round the colour wheel (0 = as painted; 180 = the opposite colour), for stranger suns on
+     * other planets.
      */
     size: 1,
     hue: 0,

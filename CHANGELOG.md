@@ -3,14 +3,15 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v117 (2026-12-23)
 
+- **Much lighter on phones:** the globe view now uses a fraction of the processor it did (on an iPhone-sized screen in testing: about 11% of one core when still, was 64%; about 40% while turning, was 90%). A still globe redraws 10 times a second instead of 30, its picture is drawn at half resolution (it's chunky pixels anyway), the sky's background is painted in the background on another core, and the camera frost does far less work. "Lighter" sharpness also draws the planet in less detail.
 - **Thermal View:** click the temperature readout to colour every tile by its temperature, from white (extreme cold) through blues, navy at freezing, greens where it's comfortable, then yellows, oranges and reds as it gets dangerously hot. It updates every second, zoomed in or on the globe.
 - **Zoom list you can use:** click a zoom level to go there, or press and drag up and down the list to sweep through them. It now waits until the start-up console has closed before appearing.
 - **Compact resources on the globe:** click the resources on the globe to show just their icons and amounts (orange when full), with no box. Click again for the full view.
 - The temperature readout's label is now "Planet avg temp".
-- **Much lighter on phones:** the globe view now uses a fraction of the processor it did (on an iPhone-sized screen in testing: about 11% of one core when still, was 64%; about 40% while turning, was 90%). A still globe redraws 10 times a second instead of 30, its picture is drawn at half resolution (it's chunky pixels anyway), the sky's background is painted in the background on another core, and the camera frost does far less work. "Lighter" sharpness also draws the planet in less detail.
 - **Cleaner start-up:** the on-screen panels stay hidden while the planet loads in and the start-up console runs, then fade in, so the console text no longer overlaps them (especially on phones).
+- The FPS meter's CPU reading now says "(1 core)": it's how busy the one core the game runs on is, so it reads higher than Task Manager, which counts all cores.
 
 ## v112 (2026-12-23)
 

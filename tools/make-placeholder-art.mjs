@@ -1299,18 +1299,22 @@ cameraIcon('icons/camera-geostationary.png', false);
 cameraIcon('icons/camera-orbit.png', true);
 
 // ---------- Ice crystals on the camera's lens (fx.lensfrost) ----------
-// A whole screen (1920 x 1080), clear except for scattered white octagons, each fading out
-// toward a random side. The game only ever shows a narrow band of it, briefly, when the sun is
-// at the planet's edge (see lensFrost in config.ts).
+// A 256 x 256 tile that repeats seamlessly (crystals over an edge carry on at the other side),
+// clear except for scattered white octagons, each fading out toward a random side. The game
+// tiles it over the screen twice, at two sizes and turned, so the repeat doesn't show (see
+// lensFrost in config.ts), and only ever shows a narrow band of it, briefly, when the sun is
+// at the planet's edge. Each layer has about half as many crystals for its area as the old
+// full-screen picture had, so together they're about as thick as before.
 {
-  const W = 1920;
-  const H = 1080;
+  const W = 256;
+  const H = 256;
   const frost = new Img(W, H);
   const rand = rng(1234);
-  const crystals = 900;
+  // Spread evenly: one crystal somewhere in each square of a 4 x 4 grid (clumps would make the repeat easy to spot).
+  const crystals = 16;
   for (let n = 0; n < crystals; n++) {
-    const cx = rand() * W;
-    const cy = rand() * H;
+    const cx = ((n % 4) + rand()) * (W / 4);
+    const cy = (Math.floor(n / 4) + rand()) * (H / 4);
     // Mostly small; a few bigger.
     const size = 1.5 + rand() ** 3 * 9;
     const dir = rand() * Math.PI * 2;
@@ -1327,9 +1331,10 @@ cameraIcon('icons/camera-orbit.png', true);
         // Faded toward one side: solid on the other.
         const t = ((px * dx + py * dy) / size + 1) / 2;
         const a = Math.round(255 * strength * Math.max(0, 1 - t) ** 1.5);
-        const X = Math.floor(cx) + x;
-        const Y = Math.floor(cy) + y;
-        if (!frost.inside(X, Y) || a <= frost.data[(Y * W + X) * 4 + 3]) continue;
+        // (Wrapped round the edges, so the tile repeats with no seam.)
+        const X = (((Math.floor(cx) + x) % W) + W) % W;
+        const Y = (((Math.floor(cy) + y) % H) + H) % H;
+        if (a <= frost.data[(Y * W + X) * 4 + 3]) continue;
         frost.set(X, Y, [255, 255, 255, a]);
       }
   }

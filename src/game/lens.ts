@@ -308,11 +308,31 @@ function frostPicture(fw: number, fh: number, frost: Frame) {
   const c = frostLayer.ctx;
   c.globalCompositeOperation = 'source-over';
   c.clearRect(0, 0, fw, fh);
-  const cover = Math.max(fw / frost.w, fh / frost.h);
-  const pw = frost.w * cover;
-  const ph = frost.h * cover;
-  c.drawImage(frost.image, frost.sx, frost.sy, frost.w, frost.h, (fw - pw) / 2, (fh - ph) / 2, pw, ph);
+  // The tile repeated over the screen, twice: the second layer bigger and turned a quarter, so
+  // between them the pattern only repeats over a far larger distance than either one.
+  const lf = CONFIG.sun.lensFrost;
+  const pattern = c.createPattern(frostTile(frost), 'repeat');
+  if (pattern) {
+    const s = (fh / 1080) * lf.tileScale;
+    c.fillStyle = pattern;
+    pattern.setTransform(new DOMMatrix().translate(fw / 2, fh / 2).scale(s));
+    c.fillRect(0, 0, fw, fh);
+    pattern.setTransform(new DOMMatrix().translate(fw / 2 + 97 * s, fh / 2 + 41 * s).rotate(90).scale(s * lf.secondScale));
+    c.fillRect(0, 0, fw, fh);
+  }
   return c;
+}
+
+/** The frost tile on a canvas of its own (it's on the shared art sheet, and a repeating fill needs it alone). */
+let tileOf: { frame: Frame; canvas: HTMLCanvasElement } | null = null;
+function frostTile(frost: Frame) {
+  if (tileOf?.frame === frost) return tileOf.canvas;
+  const canvas = document.createElement('canvas');
+  canvas.width = frost.w;
+  canvas.height = frost.h;
+  canvas.getContext('2d')!.drawImage(frost.image, frost.sx, frost.sy, frost.w, frost.h, 0, 0, frost.w, frost.h);
+  tileOf = { frame: frost, canvas };
+  return canvas;
 }
 
 /** Adds what's left on the frost layer to the picture, as light (`k`: how much). */

@@ -34,6 +34,8 @@ export function OptionsPanel({
   setShowFps,
   crt,
   setCrt,
+  sharp,
+  setSharp,
   soundOn,
 }: {
   save: Hud['save']
@@ -46,6 +48,8 @@ export function OptionsPanel({
   setShowFps: (on: boolean) => void
   crt: boolean
   setCrt: (on: boolean) => void
+  sharp: boolean
+  setSharp: (full: boolean) => void
   soundOn: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -110,6 +114,21 @@ export function OptionsPanel({
           <div className="dim small">
             Lower uses less battery. The screen's own refresh rate is the most it can show (often 60).
           </div>
+          {/* Only on very sharp screens (most phones), where drawing every pixel costs a lot. */}
+          {window.devicePixelRatio > CONFIG.lighterSharpness && (
+            <>
+              <div className="title options-head">Sharpness</div>
+              <div className="save-line">
+                <button className={sharp ? 'active' : ''} onClick={() => setSharp(true)}>
+                  Full ({Math.round(window.devicePixelRatio * 10) / 10}x)
+                </button>
+                <button className={!sharp ? 'active' : ''} onClick={() => setSharp(false)}>
+                  Lighter ({CONFIG.lighterSharpness}x)
+                </button>
+              </div>
+              <div className="dim small">Lighter is a little softer but uses much less memory and battery: try it on older phones.</div>
+            </>
+          )}
           <div className="title options-head">Controls</div>
           <dl className="keys help-mouse-block">
             {KEYS.map(([key, what]) => (

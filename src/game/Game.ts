@@ -934,6 +934,13 @@ export class Game {
     return !!this.renderer.crt?.filter.supported;
   }
 
+  /** Options → Sharpness: full (the screen's own) or lighter (CONFIG.lighterSharpness), for older phones. */
+  setSharpness(full: boolean) {
+    this.renderer.maxCanvasDpr = full ? Infinity : CONFIG.lighterSharpness;
+    this.renderer.resize();
+    this.drawAgain = true;
+  }
+
   /** Sets the most frames drawn per second. */
   setFrameCap(fps: number) {
     this.frameCap = fps;

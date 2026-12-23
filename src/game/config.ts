@@ -201,6 +201,11 @@ export const CONFIG = {
    *   tall, only for the bands on screen; stripIdleSeconds: a band unseen this long is let go.
    */
   memory: { idleSeconds: 5, stripRows: 50, stripIdleSeconds: 10 },
+  /**
+   * Options → Sharpness, on very sharp screens (most phones are 3x): "Lighter" draws at most
+   * this many canvas pixels per screen point, which uses much less memory and battery.
+   */
+  lighterSharpness: 2,
 
   camera: {
     /** Zoom levels the mouse wheel steps through (screen pixels per art pixel on a 1080-pixel-tall monitor). */
@@ -443,6 +448,14 @@ export const CONFIG = {
      * edge where the sun is, shimmering. Sizes in pixels of a 1080-pixel-tall screen.
      */
     lensFrost: {
+      /**
+       * The frost picture is a small tile, repeated over the screen in two layers so the
+       * repeat doesn't show: tileScale is how big a tile is drawn (1 = 256 pixels on a
+       * 1080-pixel-tall screen, bigger on taller ones); the second layer is drawn secondScale
+       * times bigger and turned a quarter.
+       */
+      tileScale: 1,
+      secondScale: 1.37,
       /** Shows while the sun is this close to the planet's edge; strongest right at it. */
       range: 40,
       /** Overall strength: 1 = the crystals as painted; above 1 shines them extra bright (up to 3). */

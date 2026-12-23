@@ -55,6 +55,14 @@ export default function App() {
     game.current?.setCrt(crt)
     saveSetting('crt', crt ? '1' : '0')
   }, [crt])
+  // Sharpness (Options, on very sharp screens): full unless the player chose lighter.
+  const [sharp, setSharp] = useState(() => loadSetting('sharp') !== '0')
+  const sharpNow = useRef(sharp)
+  useEffect(() => {
+    sharpNow.current = sharp
+    game.current?.setSharpness(sharp)
+    saveSetting('sharp', sharp ? '1' : '0')
+  }, [sharp])
 
   useEffect(() => {
     let closed = false
@@ -65,6 +73,7 @@ export default function App() {
           game.current = g
           g.setFrameCap(frameCapNow.current)
           g.setCrt(crtNow.current)
+          g.setSharpness(sharpNow.current)
           g.setGlobeCamera(globeCameraNow.current, false)
         }
       },
@@ -140,6 +149,8 @@ export default function App() {
           setShowFps={setShowFps}
           crt={crt}
           setCrt={setCrt}
+          sharp={sharp}
+          setSharp={setSharp}
           soundOn={hud.soundOn}
         />
       )}

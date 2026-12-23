@@ -18,6 +18,11 @@ import { freeWhenIdle } from './idle';
 /** The sun's art is this many sky pixels across, near enough (for how much of it peeks past the planet). */
 const SUN_SIZE = 23;
 
+/** Where the sun's middle was last frame (see lensEffects' `edge`; NaN: unknown), when, and when the last burst began. */
+let lastEdge = NaN;
+let lastSeen = 0;
+let burstStart = -Infinity;
+
 /** A part of the frost that's lit this frame: how much (k), how much of that reaches a spot (0 to 1), and a random spot in it. */
 interface Lit {
   k: number;
@@ -55,7 +60,11 @@ function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn
     const l = offScreenFrost(ctx, fw, fh, turn, frost);
     if (l) lit.push(l);
   }
-  if (!sun) return;
+  const now = performance.now() / 1000;
+  if (!sun) {
+    lastEdge = NaN;
+    return;
+  }
   const scale = fh / 1080;
   const P = skyPixel();
   // How far the sun's middle is outside the planet's edge (below 0: behind the planet), in 1080-screen pixels.
@@ -63,26 +72,34 @@ function lensEffects(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn
   const dy = sun.y - globe.cy;
   const away = Math.hypot(dx, dy);
   const edge = (away - globe.r) / scale;
+  // A burst when the sun's middle comes out from behind the planet (not when it comes in from
+  // off screen, nor when the globe view has only just opened).
+  if (now - lastSeen > 0.5) lastEdge = NaN;
+  if (lastEdge <= 0 && edge > 0) burstStart = now;
+  lastEdge = edge;
+  lastSeen = now;
+  const flare = CONFIG.sun.lensFlare;
+  // How much of the burst is left: 1 as it begins, easing to 0 over burstSeconds.
+  const u = (now - burstStart) / Math.max(0.05, flare.burstSeconds);
+  const burst = u < 1 ? (1 - u) * (1 - u) : 0;
+  if (burst > 0 && flare.contrast > 0) boostContrast(ctx, flare.contrast * burst);
   // How much of the sun shows past the edge: 0 hidden ... 1 all of it.
   const sunR = (SUN_SIZE * Math.max(0.1, CONFIG.sun.size) * P) / 2 / scale;
   const showing = Math.min(1, Math.max(0, (edge + sunR) / (2 * sunR)));
   if (showing <= 0) return;
 
-  const flare = CONFIG.sun.lensFlare;
   // The flare only once the sun's middle is clear of the planet (fading in as the rest of it
   // clears); none at all while it's behind.
   const clear = Math.min(1, Math.max(0, edge / sunR));
   if (clear > 0 && edge < flare.range) {
     const k = flare.strength * (1 - edge / flare.range) * clear * clear * (3 - 2 * clear);
-    // Bigger as the sun clears the edge: from its usual size to `grow` times it, smoothly.
-    const g = Math.min(1, Math.max(0, edge / Math.max(1, flare.growOver)));
-    const size = 1 + (flare.grow - 1) * g * g * (3 - 2 * g);
+    // The burst: `grow` times its size as the sun comes out, shrinking back to its usual size.
+    const size = 1 + (flare.grow - 1) * burst;
     if (k > 0.005) drawFlare(ctx, fw, fh, sun, k, P, size);
   }
 
   const lf = CONFIG.sun.lensFrost;
   if (frost && Math.abs(edge) < lf.range && away > 0) {
-    const now = performance.now() / 1000;
     // Shimmer: two waves and a random sparkle each frame.
     const wave = 0.5 + 0.25 * Math.sin(now * lf.shimmerSpeed) + 0.25 * Math.sin(now * lf.shimmerSpeed * 2.37 + 1.3);
     const sparkle = (Math.random() - 0.5) * lf.sparkle;
@@ -378,4 +395,18 @@ function frostBand(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
   c.fillRect(-length, -width / 2, length * 2, width);
   c.restore();
   addFrost(ctx, k);
+}
+
+/**
+ * The camera "overwhelmed" by the sun: more contrast across the whole picture so far (darks
+ * darker, lights lighter), by laying the picture over itself in 'overlay' mode. `k`: 0 none ... 1 full.
+ * (Drawn before the flare and frost, so they aren't boosted.)
+ */
+function boostContrast(ctx: CanvasRenderingContext2D, k: number) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = Math.min(1, k);
+  ctx.drawImage(ctx.canvas, 0, 0);
+  ctx.restore();
 }

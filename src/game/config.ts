@@ -458,11 +458,14 @@ export const CONFIG = {
       /** Overall strength (0 to 1). */
       strength: 0.8,
       /**
-       * It grows as the sun clears the planet's edge: to `grow` times its size (rays and ghosts)
-       * once the sun is `growOver` pixels (of a 1080-pixel-tall screen) out past the edge.
+       * A burst as the sun's middle comes out from behind the planet: the flare jumps to `grow`
+       * times its size (rays and ghosts) and shrinks back over `burstSeconds`, while the whole
+       * scene's contrast is boosted by `contrast` (0 none ... 1 strong), fading at the same rate,
+       * like a camera adjusting after being dazzled.
        */
       grow: 2,
-      growOver: 60,
+      burstSeconds: 1.5,
+      contrast: 0.3,
       /** The star: its four long points and four short ones (diagonals), in sky pixels; colour. */
       longRay: 70,
       shortRay: 32,

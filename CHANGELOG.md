@@ -12,6 +12,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Sharpness option for phones:** on very sharp screens, Options now has a Sharpness choice: Full (as before) or Lighter, which is a little softer but uses much less memory and battery. Worth trying on older phones.
 - **CRT screen effect off by default:** the old-TV look now starts switched off for everyone. Turn it back on any time in Options.
 - **Look settings:** Options has a new Look settings window with tabs for the nebula, the CRT screen, and the sun and lens effects. Move the sliders and see the result straight away, then copy your changes to share them. The nebula's shapes can now be changed too, not just its colours.
+- **Dazzled camera:** when the sun comes out from behind the planet, its lens flare flashes big and settles back, and the whole scene briefly gets punchier, as if the camera is adjusting to the glare.
 - **Sun size and colour:** Look settings → Sun & lens can now make the sun bigger and shift its colour (with its glow and flares), for stranger suns.
 - **Slime warning:** when slime grows close to one of your buildings, a warning at the top of the screen says how far away it is and which way.
 

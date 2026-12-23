@@ -125,7 +125,10 @@ export interface Hud {
     statusLeft: number;
     /** Whole seconds of building work left (0 = finished). */
     buildLeft: number;
+    /** What it makes per income cycle (whole numbers). */
     output: { resource: Resource; amount: number }[];
+    /** Seconds per income cycle. */
+    cycle: number;
     /** A storage building: how much more it lets the colony hold (empty: not storage). */
     stores: { resource: Resource; amount: number }[];
     /** How the ground it stands on changes what it makes, in words (empty: it doesn't). */
@@ -1151,7 +1154,10 @@ export class Game {
         overCap: cost[r]! > caps[r],
         icon: this.fileFor(RESOURCE_ICONS[r]),
       }));
-    const list = (a: Amounts) => RESOURCES.filter((r) => a[r]).map((r) => ({ resource: r, amount: round(a[r]!, 2) }));
+    const list = (a: Amounts) => RESOURCES.filter((r) => a[r]).map((r) => ({ resource: r, amount: Math.round(a[r]!) }));
+    // (Rates are worked out per second; the screen shows them per income cycle, as whole numbers.)
+    const cycle = cycleSeconds();
+    const perCycle = (a: Amounts) => list(Object.fromEntries(RESOURCES.filter((r) => a[r]).map((r) => [r, a[r]! * cycle])));
     const s = this.selected;
     const up = s && upgradeCost(w, s);
     const hud: Hud = {
@@ -1162,8 +1168,8 @@ export class Game {
           id: r,
           name: RESOURCE_NAMES[r],
           icon: this.fileFor(RESOURCE_ICONS[r]),
-          amount: round(w.resources[r], 1),
-          perCycle: round(rates[r] * cycle, 2),
+          amount: Math.floor(w.resources[r]),
+          perCycle: Math.round(rates[r] * cycle),
           cycle,
           progress: Math.floor((w.income[r].elapsed / cycle) * 100),
           cap: caps[r],
@@ -1184,7 +1190,7 @@ export class Game {
           active: this.placing === type,
           limitReached: atLimit(w, type),
           hint: defOf(type).onVent ? 'Build on a steaming geothermal vent' : defOf(type).salvageRange ? `Build within ${defOf(type).salvageRange} tiles of a wreck or ruin: it strips metal from it` : '',
-          upkeep: upkeepWords(defOf(type).upkeep ?? {}),
+          upkeep: upkeepWords(defOf(type).upkeep ?? {}, cycle),
         };
       }),
       selected: s && {
@@ -1197,10 +1203,11 @@ export class Game {
         status: s.status,
         statusLeft: Math.ceil(s.statusLeft),
         buildLeft: Math.ceil(s.buildLeft),
-        output: list(outputOf(w, s)),
+        output: perCycle(outputOf(w, s)),
+        cycle,
         stores: list(storedBy({ ...s, buildLeft: 0, status: 'ok', unpaid: false })),
         terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
-        upkeep: upkeepWords(upkeepOf(s, true)),
+        upkeep: upkeepWords(Object.fromEntries(Object.entries(upkeepOf(s, true)).map(([r, v]) => [r, v * cycle])), cycle),
         unpaid: s.unpaid,
         salvaging: !defOf(s.type).salvageRange
           ? ''
@@ -1210,7 +1217,7 @@ export class Game {
               ? `No wreck or ruin within ${defOf(s.type).salvageRange} tiles`
               : '',
         upgrade: up
-          ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 }, true)), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok', unpaid: false })) }
+          ? { price: price(up), affordable: canAfford(w, up), nextOutput: perCycle(outputOf(w, { ...s, tier: s.tier + 1 }, true)), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok', unpaid: false })) }
           : null,
       },
       salvage: this.selectedSalvage && {
@@ -1302,14 +1309,13 @@ function chipEffect(kind: ChipKind, strength: number) {
   return `+${pct}% hit points`;
 }
 
-const round = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places;
-
 /** Smooth start and end: 0 -> 1 as t goes 0 -> 1. */
 function ease(t: number) {
   return t * t * (3 - 2 * t);
 }
 
-/** Upkeep in words, e.g. "0.1 Water/s, 0.03 Energy/s" ('' if nothing). */
-function upkeepWords(up: Amounts): string {
-  return RESOURCES.filter((r) => up[r]).map((r) => `${Math.round(up[r]! * 1000) / 1000} ${RESOURCE_NAMES[r]}/s`).join(', ');
+/** Upkeep per income cycle in words, e.g. "10 Water, 3 Energy /5s" ('' if nothing). */
+function upkeepWords(up: Amounts, cycle: number): string {
+  const parts = RESOURCES.filter((r) => up[r]).map((r) => `${Math.max(1, Math.round(up[r]!))} ${RESOURCE_NAMES[r]}`);
+  return parts.length ? `${parts.join(', ')} /${cycle}s` : '';
 }

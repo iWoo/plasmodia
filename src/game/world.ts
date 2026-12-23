@@ -334,7 +334,7 @@ export function updateWorld(w: World, dt: number) {
 export function upkeepOf(b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
   if (!def.upkeep || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
-  return scale(def.upkeep, CONFIG.upkeep.growth ** (b.tier - 1));
+  return perSecond(def.upkeep, CONFIG.upkeep.growth ** (b.tier - 1));
 }
 
 /** Not enough of a resource for the upkeep: switches off the newest buildings using it until income covers the rest. */
@@ -365,10 +365,18 @@ function switchOnOne(w: World) {
   buildingChanged(w, b);
 }
 
-/** Switched-off buildings decay; one that falls apart is left as a ruin. */
+/**
+ * Switched-off buildings decay; one that falls apart is left as a ruin. Working ones with no
+ * slime touching them slowly mend.
+ */
 function updateDecay(w: World, dt: number) {
   for (const b of [...w.buildings]) {
-    if (!b.unpaid || b.status !== 'ok') continue;
+    if (b.status !== 'ok') continue;
+    if (!b.unpaid) {
+      const full = maxHp(w, b);
+      if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0) b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * dt);
+      continue;
+    }
     b.hp -= CONFIG.upkeep.decayPerSecond * dt;
     if (b.hp > 0) continue;
     destroy(w, b);
@@ -409,6 +417,9 @@ export function capsOf(w: World): Record<Resource, number> {
   return caps;
 }
 
+/** Turns an amount per income cycle (how the settings give what's made and used) into one per second. */
+const perSecond = (a: Amounts, k = 1) => scale(a, k / CONFIG.income.cycleSeconds);
+
 /**
  * What one building makes per second at its current tier, with its type's chips.
  * `idleToo`: a Salvager's rate even with nothing in range (for the upgrade preview).
@@ -421,7 +432,7 @@ export function outputOf(w: World, b: Building, idleToo = false): Amounts {
   // Solar power: full in daylight, fading through dusk, nothing at night.
   if (def.needsSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
   k *= terrainEffect(w, b.type, b.tx, b.ty).factor;
-  return scale(def.produces, k);
+  return perSecond(def.produces, k);
 }
 
 /**

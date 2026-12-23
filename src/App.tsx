@@ -192,7 +192,7 @@ export default function App() {
             {sel.status !== 'ok'
               ? 'nothing (switched off)'
               : sel.output.length
-                ? sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')
+                ? `${sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')} /${sel.cycle}s`
                 : 'nothing'}
           </div>}
           {sel.terrain.map((t) => <div key={t} className="dim">{t}</div>)}
@@ -207,7 +207,7 @@ export default function App() {
                 Tier {sel.tier + 1}:{' '}
                 {sel.stores.length > 0
                   ? sel.upgrade.nextStores.map((o) => `holds +${whole(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')
-                  : sel.upgrade.nextOutput.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}/s`).join(', ')}
+                  : `${sel.upgrade.nextOutput.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')} /${sel.cycle}s`}
               </div>
               <button disabled={!sel.upgrade.affordable} onClick={() => game.current?.upgradeSelected()}>
                 Upgrade<span className="key"> (U)</span> <Price price={sel.upgrade.price} />

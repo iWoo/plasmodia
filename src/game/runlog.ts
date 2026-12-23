@@ -9,8 +9,11 @@ export interface RunRecord {
   version: string;
   /** When it ended (Date.now() style). */
   endedAt: number;
-  /** 'overrun': slime destroyed every building. 'ended': the player ended it. 'update': a new version of the game needed a new planet. */
-  /** lost: the Command Center was lost (a new one carried on on the same planet). */
+  /**
+   * 'overrun': slime destroyed every building (older versions). 'ended': the player ended it.
+   * 'update': a new version of the game needed a new planet. 'lost': the Command Center was
+   * lost (a new one carried on on the same planet).
+   */
   how: 'overrun' | 'ended' | 'update' | 'lost';
   /** Seconds of play. */
   time: number;
@@ -20,7 +23,12 @@ export interface RunRecord {
   peakRate: number;
   gathered: number;
   chips: number;
+  /** How big a unit of resource was (older records: 1; see RESOURCE_UNITS). */
+  units?: number;
 }
+
+/** Resource amounts were scaled up this many times (to whole numbers): older records are scaled to match. */
+const RESOURCE_UNITS = 20;
 
 /** At most this many runs are kept (the oldest are dropped). */
 const MAX_RUNS = 500;
@@ -32,7 +40,11 @@ export const VERSION = `v${__BUILD__}`;
 export function loadRuns(): RunRecord[] {
   try {
     const runs = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(runs) ? runs : [];
+    if (!Array.isArray(runs)) return [];
+    return runs.map((r: RunRecord) => {
+      const k = RESOURCE_UNITS / (r.units ?? 1);
+      return k === 1 ? r : { ...r, peakRate: r.peakRate * k, gathered: r.gathered * k, units: RESOURCE_UNITS };
+    });
   } catch {
     return [];
   }
@@ -44,6 +56,7 @@ export function recordRun(w: World, how: RunRecord['how']): RunRecord {
   const run: RunRecord = {
     version: VERSION,
     endedAt: Date.now(),
+    units: RESOURCE_UNITS,
     how,
     time: w.time,
     built: s.built,

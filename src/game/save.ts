@@ -83,6 +83,8 @@ interface SaveData {
     home?: { tx: number; ty: number };
     /** Command Centers this planet has had (older saves: 1). */
     lives?: number;
+    /** How big a unit of resource is (older saves: 1; since amounts were made whole numbers, RESOURCE_UNITS). */
+    units?: number;
     /** Each resource's income cycle. Older saves don't have it. */
     income?: Partial<Record<string, { elapsed: number; pending: number }>>;
   };
@@ -122,6 +124,12 @@ function write(name: string, text: string): boolean {
 // ---------- Writing ----------
 
 /** Turns the world into save text. */
+/**
+ * Resource amounts were scaled up 20 times so prices, caps and rates are whole numbers. Saves
+ * note the unit, so older ones (unit 1) are scaled up on loading.
+ */
+const RESOURCE_UNITS = 20;
+
 export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: number): string {
   const data: SaveData = {
     version: SAVE_VERSION,
@@ -157,6 +165,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       salvage: w.salvage,
       home: w.home,
       lives: w.lives,
+      units: RESOURCE_UNITS,
       income: w.income,
     },
   };
@@ -237,6 +246,8 @@ export function fromSaveText(text: string): Loaded | null {
     if (typeof data !== 'object' || !data || typeof data.version !== 'number' || data.version > SAVE_VERSION) return null;
     const s = data.world;
     const count = MAP_W * MAP_H;
+    // Saves from before resource amounts were made whole numbers: everything held is scaled up to match.
+    const units = RESOURCE_UNITS / num(s.units, 1);
     // A save from a map of another size: everything moves so the middle of its map lands on the
     // middle of this one (where the Command Center starts), and anything that falls off is dropped.
     const oldW = num(s.mapWidth, 255);
@@ -262,7 +273,7 @@ export function fromSaveText(text: string): Loaded | null {
 
     w.time = num(s.time, 0);
     w.dayPhase = Math.min(1, Math.max(0, num(s.dayPhase, START_PHASE))) % 1;
-    for (const r of RESOURCES) w.resources[r] = num(s.resources?.[r], w.resources[r]);
+    for (const r of RESOURCES) w.resources[r] = s.resources?.[r] === undefined ? w.resources[r] : num(s.resources[r], 0) * units;
 
     for (const b of s.buildings ?? []) {
       if (!(b.type in CONFIG.buildings)) continue; // A building type that no longer exists.
@@ -282,7 +293,7 @@ export function fromSaveText(text: string): Loaded | null {
         buildLeft: Math.max(0, num(b.buildLeft, 0)),
         unpaid: !!b.unpaid,
         // (Older saves didn't count the metal spent: at least what the first one costs.)
-        spent: Math.max(0, num(b.spent, def.cost.metal ?? 0)),
+        spent: b.spent === undefined ? def.cost.metal ?? 0 : Math.max(0, num(b.spent, 0) * units),
       };
       w.buildings.push(building);
       for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[tileIndex(x, y)] = building;
@@ -353,7 +364,7 @@ export function fromSaveText(text: string): Loaded | null {
       const kinds = ['ruin', ...Object.keys(CONFIG.salvage.wrecks)];
       w.salvage = s.salvage
         .filter((x) => kinds.includes(x.kind) && (x.kind !== 'ruin' || (x.ruinOf ?? '') in CONFIG.buildings))
-        .map((x) => ({ ...x, tx: num(x.tx, -1), ty: num(x.ty, -1), metal: num(x.metal, 0), full: num(x.full, 1) }))
+        .map((x) => ({ ...x, tx: num(x.tx, -1), ty: num(x.ty, -1), metal: num(x.metal, 0) * units, full: num(x.full, 1) * units }))
         .filter((x) => x.metal > 0 && tileIndex(x.tx, x.ty) >= 0);
     } else {
       rebuildCaches(w);
@@ -385,13 +396,13 @@ export function fromSaveText(text: string): Loaded | null {
       built: num(st?.built, 0),
       lost: num(st?.lost, 0),
       highestTier: num(st?.highestTier, Math.max(1, ...w.buildings.map((b) => b.tier))),
-      peakRate: num(st?.peakRate, 0),
-      gathered: num(st?.gathered, 0),
+      peakRate: num(st?.peakRate, 0) * units,
+      gathered: num(st?.gathered, 0) * units,
     };
 
     for (const r of RESOURCES) {
       const c = s.income?.[r];
-      w.income[r] = { elapsed: Math.max(0, num(c?.elapsed, 0)), pending: Math.max(0, num(c?.pending, 0)) };
+      w.income[r] = { elapsed: Math.max(0, num(c?.elapsed, 0)), pending: num(c?.pending, 0) * units };
     }
 
     const v = data.view;

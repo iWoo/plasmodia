@@ -5,12 +5,14 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Whole numbers:** all resource amounts are now whole numbers, scaled up 20 times (a Mine costs 200 energy instead of 10). What buildings make and use is shown per 5-second income cycle, like the resource bar. The game plays the same, and your save is scaled up to match.
+- **Repairs:** buildings mend slowly while they're working and no slime is touching them.
 - **Upkeep:** every building except the Command Center now uses up a little energy, water or metal while it works, shown on the build buttons and in the building's panel. Resources going down show their rate in red.
 - **Shortages:** if the colony can't pay, the newest buildings switch off (dimmed, with a red mark) until it can. Switched-off buildings slowly decay and fall to ruin if left too long, then switch back on once they can be paid for.
 - **Biomass:** Food is now Biomass, made by Bioreactors (was Bio-Generators) and kept in Biomass Silos. It's for restoring the planet's native life.
 - **A lost Command Center isn't the end:** when slime destroys it, a new Command Center lands somewhere else on the same planet. Your other buildings become burnt-out ruins, your resources start again, and the slime and geothermal vents go back to how they started, but everything your lab worked out is kept. The run log records each Command Center lost.
 - **Wrecks to salvage:** crashed ships, wrecked battle mechs and ruined factories lie across the planet, with a few near your start. The new **Salvager** strips metal from the nearest wreck or ruin in range until it's gone. A ruin holds half the metal spent on the building. Click a wreck to see how much metal is left.
-- **Mines are weaker:** they now make 0.15 metal a second (was 0.5), so salvage is your main source of metal early on.
+- **Mines are weaker:** they make less than a third as much metal as before, so salvage is your main source of metal early on.
 - **Command Center:** the Command Module is now called the Command Center.
 - **Fast time for testers:** press F to make time run 20 times faster, and F again to go back to normal. Handy for watching slow things like slime growth.
 

@@ -5,7 +5,7 @@ export function clock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-/** Short number: 12.3, 456, 7.8K, 1.2M ... */
+/** Short number: whole numbers below 1000 (12, 456), then 7.8K, 1.2M ... */
 export function fmt(n: number): string {
   const units = ['', 'K', 'M', 'B', 'T']
   let i = 0
@@ -13,7 +13,7 @@ export function fmt(n: number): string {
     n /= 1000
     i++
   }
-  const text = Math.abs(n) >= 100 || (i === 0 && Number.isInteger(n)) ? Math.round(n).toString() : n.toFixed(Math.abs(n) >= 10 ? 1 : 2).replace(/\.?0+$/, '')
+  const text = i === 0 || Math.abs(n) >= 100 ? Math.round(n).toString() : n.toFixed(1).replace(/\.0$/, '')
   return text + units[i]
 }
 

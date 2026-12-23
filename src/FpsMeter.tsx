@@ -1,5 +1,8 @@
 // Top left (when switched on in Options): frames per second, and a small graph of the last
 // 30 seconds: frames per second (green) and how busy the game's code keeps the processor (CPU, orange).
+// CPU is a share of one core: the game's own code runs on one thread, and if that thread is
+// busy all the time, frames drop however many cores the computer has. (Task Manager shows a
+// share of all the cores together, so its number is much lower.)
 // (Web pages can't read the graphics card's usage, so there's no GPU line.)
 
 import { useEffect, useRef, useState } from 'react'
@@ -33,7 +36,12 @@ export function FpsMeter({ game, cap }: { game: Game | null; cap: number }) {
     <div className="panel fps-meter">
       <div className="fps-numbers">
         <span className="fps-value">{Math.round(now.fps)} FPS</span>
-        <span className="cpu-value">CPU {Math.round(now.cpu)}%</span>
+        <span
+          className="cpu-value"
+          title={"How busy the game's own code keeps one processor core. The game runs on one thread, so near 100% here means dropped frames, however many cores the computer has.\nTask Manager shows a share of all the cores together, so it reads much lower."}
+        >
+          CPU {Math.round(now.cpu)}% (1 core)
+        </span>
       </div>
       <canvas ref={canvas} width={W} height={H} />
     </div>

@@ -4,12 +4,12 @@
 //   the sun through the middle of the screen (where real lens flares line up);
 // - frost: ice crystals on the lens (the picture fx.lensfrost), lit for a moment in a band
 //   along the planet's edge where the sun is, shimmering, with a glint sweeping along it; and
-//   while the sun is just out of view, lit steadily on the far side of the screen. Glints (the
-//   water's sparkle animation) play once each at random spots in whatever frost is lit.
+//   while the sun is just out of view, lit steadily on the far side of the screen. Glints (tiny
+//   eight-point flare bursts) flash once each at random spots in whatever frost is lit.
 // Sizes in config are pixels of a 1080-pixel-tall screen, and scale with it. The flare is pixel
 // art (in sky pixels, like the sun); the frost is the picture as painted.
 
-import type { Frame, Sprite } from '../engine/assets';
+import type { Frame } from '../engine/assets';
 import { CONFIG } from './config';
 import { focalLength, skyPixel, type SkyTurn } from './sky';
 import { sunInCamera, sunOnScreen } from './skySun';
@@ -30,6 +30,12 @@ interface Lit {
   pick(): { x: number; y: number };
 }
 
+/** A glint's eight points: direction and length (share of the long points). */
+const GLINT_RAYS: [number, number, number][] = [
+  [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+  [1, 1, 0.5], [1, -1, 0.5], [-1, 1, 0.5], [-1, -1, 0.5],
+];
+
 /** Glints playing: where (frame pixels) and when they started (seconds). */
 const glints: { x: number; y: number; born: number }[] = [];
 let glintDue = 0;
@@ -46,11 +52,11 @@ const usedFrost = freeWhenIdle(() => {
   frostLayer = null;
 });
 
-/** Draws the lens effects, if the sun is near the planet's edge or just out of view. `frost`: the frost picture's frame; `sparkle`: the glint animation. */
-export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null, sparkle: Sprite | null) {
+/** Draws the lens effects, if the sun is near the planet's edge or just out of view. `frost`: the frost picture's frame. */
+export function drawLens(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, globe: { cx: number; cy: number; r: number }, frost: Frame | null) {
   const lit: Lit[] = [];
   lensEffects(ctx, fw, fh, turn, globe, frost, lit);
-  if (sparkle) drawGlints(ctx, lit, sparkle);
+  drawGlints(ctx, lit);
 }
 
 /** The flare and frost; the frost lit this frame is added to `lit`. */
@@ -219,10 +225,11 @@ function bandLit(sun: { x: number; y: number }, out: { x: number; y: number }, k
 }
 
 /**
- * Starts glints in the lit frost and plays them: each plays its animation once where it
- * started, then goes. Each frame it's as bright as the frost at its spot (so it fades with it).
+ * Starts glints in the lit frost and plays them: each is a tiny eight-point flare burst that
+ * shrinks and fades out where it started, then goes. It's also only as bright as the frost at
+ * its spot (so it fades with it).
  */
-function drawGlints(ctx: CanvasRenderingContext2D, lit: Lit[], sparkle: Sprite) {
+function drawGlints(ctx: CanvasRenderingContext2D, lit: Lit[]) {
   const cfg = CONFIG.sun.lensFrost.glints;
   const now = performance.now() / 1000;
   const dt = Math.min(0.25, Math.max(0, now - lastGlintTime));
@@ -238,23 +245,33 @@ function drawGlints(ctx: CanvasRenderingContext2D, lit: Lit[], sparkle: Sprite) 
     const from = lit.find((l) => (r -= Math.min(1, l.k)) <= 0) ?? lit[0];
     glints.push({ ...from.pick(), born: now });
   }
-  const fps = sparkle.fps || 8;
-  const px = Math.max(1, Math.round(skyPixel() * cfg.size));
+  const P = skyPixel();
+  const color = CONFIG.sun.lensFlare.rayColor;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = color;
   for (let i = glints.length - 1; i >= 0; i--) {
     const g = glints[i];
-    const n = Math.floor((now - g.born) * fps);
-    if (n >= sparkle.frames.length) {
+    const t = (now - g.born) / Math.max(0.01, cfg.seconds);
+    if (t >= 1) {
       glints.splice(i, 1);
       continue;
     }
-    const alpha = Math.min(1, lit.reduce((best, l) => Math.max(best, l.k * l.weight(g.x, g.y)), 0));
+    const alpha = Math.min(1, lit.reduce((best, l) => Math.max(best, l.k * l.weight(g.x, g.y)), 0)) * (1 - t);
     if (alpha <= 0.005) continue;
-    const f = sparkle.frames[n];
+    // Points shrink from `from` to `to` sky pixels long; the diagonals are half as long, like the sun's star.
+    const len = Math.round(cfg.from + (cfg.to - cfg.from) * t);
+    const gx = Math.floor(g.x / P) * P;
+    const gy = Math.floor(g.y / P) * P;
     ctx.globalAlpha = alpha;
-    ctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, Math.round(g.x - (f.w * px) / 2), Math.round(g.y - (f.h * px) / 2), f.w * px, f.h * px);
+    ctx.fillRect(gx, gy, P, P);
+    for (const [ux, uy, l] of GLINT_RAYS) {
+      const n = Math.round(len * l);
+      for (let j = 1; j <= n; j++) {
+        ctx.globalAlpha = alpha * (1 - j / (n + 1)) ** 2;
+        ctx.fillRect(gx + ux * j * P, gy + uy * j * P, P, P);
+      }
+    }
   }
   ctx.restore();
 }

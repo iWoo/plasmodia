@@ -179,7 +179,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
       drawGlitch(ctx, fw, fh, rv.glitch * gl.strength, Math.floor((performance.now() / 1000) * gl.rate), gl);
     }
     // On the camera's lens, over everything: flare and frost when the sun is at the planet's edge.
-    drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null, assets.get('terrain.sparkle'));
+    drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null);
   });
 }
 

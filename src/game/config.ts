@@ -524,13 +524,14 @@ export const CONFIG = {
        *   (share of the screen across).
        * - fadeOut: once the sun is on screen, it fades out over this many degrees.
        */
-      offScreen: { strength: 2.12, reach: 30, width: 445, fade: 2, travel: 0.25, fadeOut: 4 },
+      offScreen: { strength: 2.12, reach: 30, width: 445, fade: 0.5, travel: 0.25, fadeOut: 4 },
       /**
-       * Glints in the lit frost (the water's sparkle animation, terrain.sparkle): each plays once
+       * Glints in the lit frost: tiny eight-point flare bursts (like the sun's star), each once
        * at a random spot, as bright as the frost there. How many start each second (at full
-       * strength), most at once, and size (sky pixels per pixel of the art).
+       * strength), most at once; each starts with points `from` sky pixels long, shrinking to
+       * `to` while fading out over `seconds`.
        */
-      glints: { perSecond: 7, most: 30, size: 3 },
+      glints: { perSecond: 7, most: 30, from: 15, to: 3, seconds: 0.3 },
     },
   },
 

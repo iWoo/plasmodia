@@ -36,6 +36,13 @@ interface Spark {
 }
 
 const fleets = new Map<Building, { drones: Drone[]; sparks: Spark[] }>();
+/** Hot sparks drawn this frame (game pixels, with the map copy's offset; heat 1 = just thrown ... 0 = cold), for the night to light up. */
+let glowing: { x: number; y: number; heat: number; color: string }[] = [];
+
+/** The hot sparks drawn this frame (see nightRender.ts). */
+export function sparkGlow() {
+  return glowing;
+}
 let lastTime = -1;
 let shown = false;
 
@@ -90,6 +97,7 @@ export function drawDrones(r: PixelRenderer, assets: Assets, w: World, copies: n
   const dt = lastTime < 0 ? 0 : t - lastTime;
   lastTime = t;
   shown = false;
+  glowing = [];
   // After a long gap (zoomed out, or time sped up a lot), start again from home.
   if (!on || dt > 5) {
     fleets.clear();
@@ -183,7 +191,10 @@ export function drawDrones(r: PixelRenderer, assets: Assets, w: World, copies: n
       const age = (t - s.born) / s.life;
       const colour = sc.colors[Math.min(sc.colors.length - 1, Math.floor((Math.min(1, age / 0.7)) * (sc.colors.length - 1)))];
       const alpha = age < 0.7 ? 1 : 1 - (age - 0.7) / 0.3;
-      for (const off of copies) r.fillRect(Math.round(s.x + off), Math.round(s.y - s.z), 1, 1, colour, alpha);
+      for (const off of copies) {
+        r.fillRect(Math.round(s.x + off), Math.round(s.y - s.z), 1, 1, colour, alpha);
+        if (age < 0.7) glowing.push({ x: Math.round(s.x + off) + 0.5, y: Math.round(s.y - s.z) + 0.5, heat: 1 - age / 0.7, color: colour });
+      }
       shown = true;
     }
     for (const d of fleet.drones) {

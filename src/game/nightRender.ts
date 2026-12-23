@@ -4,6 +4,7 @@
 //     it. Each comes on at its own moment as it gets dark, so they don't all switch on at once.
 //   - Solar Panels: one small red light that slowly pulses, once the dusk band reaches them.
 //   - The Command Center: lights up the ground around it (a circle, lights.command.glowTiles), all night.
+//   - Hot sparks from salvage drones: each lights a tiny patch for a moment (drones.sparks.light).
 // Where day and night are comes from sun.ts (rules); this only draws.
 //
 // Speed: the night is one ready-made strip (one pixel per map column) stretched over the
@@ -16,6 +17,7 @@ import { MAP_PX_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './gri
 import { daylight, lightFromHeight, noonX } from './sun';
 import { defOf, working, type Building, type World } from './world';
 import { freeWhenIdle } from './idle';
+import { sparkGlow } from './droneRender';
 
 /** The night strip: column x = how dark it is x columns east of noon. Made again when the day settings change. */
 let strip: { canvas: HTMLCanvasElement; key: string } | null = null;
@@ -92,6 +94,8 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
     }
   }
 
+  const sparks = lights ? sparkGlow().filter((s) => s.x > v.x - 8 && s.x < v.x + v.w + 8 && s.y > v.y - 8 && s.y < v.y + v.h + 8) : [];
+
   r.drawRaw((ctx, fw, fh) => {
     usedDark();
     if (dark.width !== fw || dark.height !== fh) {
@@ -127,6 +131,17 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
       d.fillStyle = g;
       d.fillRect(at.x - radius, at.y - radius, radius * 2, radius * 2);
     }
+    // Hot sparks: a tiny, brief patch of light each.
+    const sl = CONFIG.drones.sparks.light;
+    const sparkR = Math.max(1, sl.radius * ws);
+    for (const s of sparks) {
+      const at = r.toFrame(s.x, s.y);
+      const g = d.createRadialGradient(at.x, at.y, 0, at.x, at.y, sparkR);
+      g.addColorStop(0, `rgba(0,0,0,${sl.strength * s.heat})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      d.fillStyle = g;
+      d.fillRect(at.x - sparkR, at.y - sparkR, sparkR * 2, sparkR * 2);
+    }
     d.globalCompositeOperation = 'source-over';
     ctx.drawImage(dark, 0, 0);
 
@@ -145,6 +160,21 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
       ctx.globalAlpha = l.on;
       ctx.fillStyle = g;
       ctx.fillRect(at.x - radius * 1.6, at.y - radius * 1.6, radius * 3.2, radius * 3.2);
+    }
+    // The hot sparks themselves stay bright, with a faint warm glow round each.
+    for (const s of sparks) {
+      const at = r.toFrame(s.x, s.y);
+      const glow = Math.max(1.5, sparkR * 0.6);
+      const g = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, glow);
+      g.addColorStop(0, s.color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.5 * s.heat * sl.strength;
+      ctx.fillStyle = g;
+      ctx.fillRect(at.x - glow, at.y - glow, glow * 2, glow * 2);
+      const px = Math.max(1, ws);
+      ctx.globalAlpha = s.heat;
+      ctx.fillStyle = s.color;
+      ctx.fillRect(Math.round(at.x - px / 2), Math.round(at.y - px / 2), Math.ceil(px), Math.ceil(px));
     }
     for (const s of beacons) {
       // A slow pulse, each panel a little out of step with the others.

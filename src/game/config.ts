@@ -601,6 +601,8 @@ export const CONFIG = {
       bounce: 0.45,
       life: [0.5, 1.1] as [number, number],
       colors: ['#fffbe0', '#ffd36a', '#ff8a2a', '#a8321a', '#000000'],
+      /** At night, a hot spark lights a tiny patch of ground: radius (game pixels) and strength (0 to 1), fading as it cools. */
+      light: { radius: 5, strength: 0.35 },
     },
   },
 

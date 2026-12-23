@@ -358,17 +358,20 @@ export const CONFIG = {
     /**
      * The nebula on the furthest ball, after the Flame Nebula: glowing violet gas, dark lanes
      * of brown dust in front of it, and orange-gold glow inside the dust. A few flat colours,
-     * no blur. Each list goes from dark to bright.
+     * no blur.
      */
     nebula: {
       /** How bright it all is (1 = the colours as given, 0 = black). */
       brightness: 1,
       /** Empty space. */
       space: '#05030c',
-      /** The glowing gas: faintest to brightest. */
-      gas: ['#0c0718', '#160c2c', '#231343', '#331b5e', '#47267e', '#6136a3'],
-      /** Dust: thickest (darkest) to thinnest, where the gas behind shows through. */
-      dust: ['#080405', '#1a0b0a', '#36160e', '#5a2814'],
+      /**
+       * The glowing gas: its brightest colour, how many shades it's drawn in (from faint to that
+       * colour), and how dark the faintest shade is (0.13 = 13% as bright as the colour).
+       */
+      gas: { color: '#6136a3', shades: 6, darkest: 0.13 },
+      /** Dust: its thinnest colour (where the gas behind shows through), how many shades down to the thickest, and how dark that is. */
+      dust: { color: '#5a2814', shades: 4, darkest: 0.09 },
       /** The glow inside the dust: orange, then gold. */
       hot: ['#9a4a1c', '#d48636'],
       /** How much gas there is: below the first, empty space; from the second up, the brightest gas. */

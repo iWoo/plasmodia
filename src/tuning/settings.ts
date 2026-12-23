@@ -25,6 +25,12 @@ export const DECIMALS = list(
 );
 /** Can go below 0. */
 export const SIGNED = list('offsetX offsetY perStepUp');
+/** Hand-picked slider ranges, where the usual guess is too wide or too coarse (whole paths, * for any one word). */
+export const RANGES: Record<string, { min: number; max: number; step: number }> = {
+  'sky.nebula.brightness': { min: 0, max: 2, step: 0.1 },
+  'sky.nebula.*.shades': { min: 1, max: 12, step: 1 },
+  'sky.nebula.*.darkest': { min: 0, max: 1, step: 0.01 },
+};
 /** A colour written as #rrggbb (the colour picker only takes those). */
 export function isColor(v: unknown): v is string {
   return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -68,6 +74,12 @@ export function inList(entries: string[], path: string): boolean {
  * - SIGNED ones (and anything below 0 now) go as far below 0 as above.
  */
 export function sliderRange(row: { path: string; prev: number }): { min: number; max: number; step: number } {
+  const picked = Object.entries(RANGES).find(([pattern]) => {
+    const want = pattern.split('.');
+    const parts = row.path.split('.');
+    return want.length === parts.length && want.every((w, i) => w === '*' || w === parts[i]);
+  });
+  if (picked) return picked[1];
   const p = Math.abs(row.prev);
   const fraction = inList(FRACTIONS, row.path) && !inList(ABOVE_ONE, row.path);
   const whole = !fraction && Number.isInteger(row.prev) && !inList(DECIMALS, row.path);

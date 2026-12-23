@@ -355,8 +355,10 @@ function paintNebula(img: ImageData, us: Float32Array, vs: Float32Array, shift: 
   const out = new Uint32Array(img.data.buffer);
   const neb = CONFIG.sky.nebula;
   const [g0, g1] = neb.gasRange;
-  const gasN = neb.gas.length;
-  const dustN = neb.dust.length;
+  const gasN = Math.max(1, Math.round(neb.gas.shades));
+  const dustN = Math.max(1, Math.round(neb.dust.shades));
+  /** The dust shade for a thickness level, 0 (thickest) to 3 (thinnest), however many shades there are. */
+  const dustShade = (level: number) => DUST + Math.round((level * (dustN - 1)) / 3);
   const GAS = 1;
   const DUST = 1 + gasN;
   const HOT = DUST + dustN;
@@ -387,24 +389,44 @@ function paintNebula(img: ImageData, us: Float32Array, vs: Float32Array, shift: 
     const g = (gas - g0) / (g1 - g0);
     const lit = g >= 0;
     let idx: number;
-    if (dust > 0.85) idx = DUST;
+    if (dust > 0.85) idx = dustShade(0);
     else if (lit && dust > 0.25 && hot >= hotA) idx = HOT + (hot >= hotB ? 1 : 0);
-    else if (dust > 0.6) idx = DUST + 1;
-    else if (dust > 0.4) idx = DUST + (lit ? 2 : 1);
-    else if (dust > 0.25 && lit) idx = DUST + 3;
+    else if (dust > 0.6) idx = dustShade(1);
+    else if (dust > 0.4) idx = dustShade(lit ? 2 : 1);
+    else if (dust > 0.25 && lit) idx = dustShade(3);
     else if (!lit) idx = 0;
     else idx = GAS + Math.min(gasN - 1, Math.floor(g * gasN));
     out[i] = colours[idx];
   }
 }
 
+/**
+ * A colour's shades, darkest first and the colour itself last: `darkest` is how bright the
+ * first is (a share of the colour), and they brighten slowly at first, then faster (like the
+ * hand-picked shades they replaced).
+ */
+function shadesOf(hex: string, shades: number, darkest: number): string[] {
+  const n = Math.max(1, Math.round(shades));
+  const c = parseInt(hex.replace('#', ''), 16);
+  const rgb = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  const out: string[] = [];
+  for (let k = 0; k < n; k++) {
+    const t = n === 1 ? 1 : k / (n - 1);
+    const f = darkest + (1 - darkest) * t ** 1.5;
+    out.push('#' + rgb.map((v) => Math.round(v * f).toString(16).padStart(2, '0')).join(''));
+  }
+  return out;
+}
+
 let paletteCache: { key: string; colours: Uint32Array } | null = null;
 /** The nebula's colours, ready to write as pixels: space, the gas, the dust, the glow (at CONFIG.sky.nebula.brightness). */
 function nebulaPalette() {
   const neb = CONFIG.sky.nebula;
-  const list = [neb.space, ...neb.gas, ...neb.dust, ...neb.hot];
+  const gas = shadesOf(neb.gas.color, neb.gas.shades, neb.gas.darkest);
+  const dust = shadesOf(neb.dust.color, neb.dust.shades, neb.dust.darkest);
+  const list = [neb.space, ...gas, ...dust, ...neb.hot];
   // (The two glow colours must be there for the lookup in paintNebula.)
-  while (list.length < 1 + neb.gas.length + neb.dust.length + 2) list.push(neb.space);
+  while (list.length < 1 + gas.length + dust.length + 2) list.push(neb.space);
   const key = `${list.join(',')}|${neb.brightness}`;
   if (paletteCache?.key === key) return paletteCache;
   const colours = new Uint32Array(list.length);

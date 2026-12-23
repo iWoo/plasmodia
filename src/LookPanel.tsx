@@ -174,13 +174,14 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
 }
 
 /** A box to type a number in: what's typed is kept as it is while typing (so "0." isn't tidied away), and follows the slider otherwise. */
-function NumberBox({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+function NumberBox({ value, step, onChange }: { value: number; step: number; onChange: (n: number) => void }) {
   const [text, setText] = useState<string | null>(null)
   return (
     <input
       type="number"
       className="look-value"
-      step="any"
+      // (Its up and down arrows move by the slider's step.)
+      step={step}
       value={text ?? fmt(value)}
       onFocus={() => setText(fmt(value))}
       onBlur={() => setText(null)}
@@ -223,7 +224,7 @@ function SettingRow({ s, value, change }: { s: Setting; value: number | string; 
         value={v}
         onChange={(e) => change(s.path, snap(Number(e.target.value), range.step))}
       />
-      <NumberBox value={v} onChange={(n) => change(s.path, n)} />
+      <NumberBox value={v} step={range.step} onChange={(n) => change(s.path, n)} />
       <button className="look-reset" disabled={!differs} onClick={() => change(s.path, s.prev)} title={`Back to ${fmt(s.prev)}`}>↺</button>
       {s.doc && <div className="dim small look-doc">{s.doc}</div>}
     </div>

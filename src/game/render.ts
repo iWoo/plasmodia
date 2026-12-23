@@ -12,7 +12,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
 import { canPlace, defOf, deployRadius, salvageInRange, salvageSize, salvageSprite, tilesApart, working, type Building, type Salvage, type World } from './world';
-import { drawSlimeTips, paintSlime, slimeFront, slimeStandIn } from './slimeRender';
+import { drawSlimeSpills, paintSlime, slimeFront, slimeStandIn } from './slimeRender';
 import { drawSteam, type SteamSource } from './steamRender';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
@@ -104,8 +104,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const scale = ts / (picture.frames[0].w / MAP_W);
     for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, scale);
   } else {
-    // Close up: the pulsing twigs at the slime's growing edge.
-    drawSlimeTips(r, w, copies);
+    // Close up: tiles the slime has just grown onto, spilling in.
+    drawSlimeSpills(r, w, copies);
   }
   drawWater(r, assets, w, copies);
   if (drawn.objects) drawFadingWires(r, copies);

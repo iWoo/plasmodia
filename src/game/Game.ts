@@ -13,7 +13,7 @@ import {
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
-import { forgetSlime, slimeTipSignature } from './slimeRender';
+import { forgetSlime, slimeSpillSignature } from './slimeRender';
 import { steamSignature } from './steamRender';
 import { forgetWires, wireSignature } from './wireRender';
 import {
@@ -151,6 +151,8 @@ export interface Hud {
   placeTerrain: { name: string; notes: string[] } | null;
   /** While placing: why it can't go under the mouse, when the player should be told ('' otherwise). */
   placeWarning: string;
+  /** The colony's sensors saw slime grow near a building: where ('' otherwise). */
+  slimeAlert: string;
   lab: LabHud;
   save: {
     /** Whole seconds since the last save, or null before the first. */
@@ -238,6 +240,9 @@ export class Game {
 
   /** Time running devFastForward times faster (F, only while developing). */
   private fastForward = false;
+  /** Slime tiles of each vent's patch already checked for the warning, and the warning shown (until, in ms). */
+  private alertSeen: number[] = [];
+  private alert = { text: '', until: 0 };
 
   /** The run log window. The colony waits (no time passes) while it's open. */
   private runLogOpen = false;
@@ -994,6 +999,43 @@ export class Game {
    * which way it points (degrees), and how many tiles away it is from the middle of the view.
    * Null while the Command Center is on screen, or gone.
    */
+  /**
+   * The warning when slime grows within CONFIG.slime.alert.range tiles of a building: looks at
+   * the tiles each patch grew since last time, and keeps the latest warning up for a while.
+   */
+  private slimeAlert(): string {
+    const w = this.world;
+    const { range, seconds } = CONFIG.slime.alert;
+    const now = performance.now();
+    w.vents.forEach((v, n) => {
+      let from = this.alertSeen[n] ?? v.patch.length;
+      if (from > v.patch.length) from = v.patch.length;
+      for (; from < v.patch.length; from++) {
+        const i = v.patch[from];
+        const tx = i % MAP_W;
+        const ty = Math.floor(i / MAP_W);
+        let near: (typeof w.buildings)[number] | null = null;
+        let best = range;
+        for (const b of w.buildings) {
+          const d = distance(b.tx, b.ty, tx, ty);
+          if (d <= best) {
+            best = d;
+            near = b;
+          }
+        }
+        if (!near) continue;
+        const dx = deltaX(near.tx, tx);
+        const dy = ty - near.ty;
+        const way = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][(Math.round((Math.atan2(dy, dx) / (Math.PI * 2)) * 8) + 8) % 8];
+        const tiles = Math.max(1, Math.round(best));
+        this.alert = { text: `${tiles} tile${tiles === 1 ? '' : 's'} ${way} of the ${CONFIG.buildings[near.type].name}`, until: now + seconds * 1000 };
+      }
+      this.alertSeen[n] = from;
+    });
+    this.alertSeen.length = w.vents.length;
+    return now < this.alert.until ? this.alert.text : '';
+  }
+
   private commandPointer(): Hud['commandPointer'] {
     if (this.globe || this.animating) return null;
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
@@ -1132,7 +1174,7 @@ export class Game {
       nightSignature(r, w),
       sunlightSignature(r, w, buildingsOnScreen(r, w), this.assets),
       waterSignature(w),
-      slimeTipSignature(w),
+      slimeSpillSignature(w),
       steamSignature(w),
       wireSignature(),
       tick,
@@ -1237,6 +1279,7 @@ export class Game {
           ? { name: defOf(this.placing).name, notes: terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
           : null,
       placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : '',
+      slimeAlert: this.slimeAlert(),
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),
       globeCamera: this.globe

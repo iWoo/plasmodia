@@ -676,11 +676,21 @@ export const CONFIG = {
       twigLength: [0.3, 0.9],
     },
     /**
-     * The twigs at the slime's growing edge pulse: growHz times a second where it can grow,
-     * sunHz where sunlight stops it. dim: how faint they get between pulses (0 to 1); length
-     * (tiles) and colour.
+     * A tile the slime has just grown onto: it spills in from the side it came from, like
+     * liquid settling (over look.creepSeconds). lobes: how wobbly its front is (0 = straight);
+     * spread: how much it fans out sideways from where it came in (0 = straight across, 1 = a
+     * round puddle); rim: the colour of its bright front edge.
+     *
+     * The lace near the front points the way the slime is advancing: laceTurn is how many
+     * degrees its threads wander from that way; laceStrands how many threads (per 4 tiles
+     * square, close up); laceFork the chance a thread forks at each step (lightning-like).
      */
-    tips: { growHz: 3, sunHz: 0.5, dim: 0.15, length: 0.55, color: '#fbffb0' },
+    spill: { lobes: 0.35, spread: 0.45, rim: '#eef39a', laceTurn: 12, laceStrands: 22, laceFork: 0.025 },
+    /**
+     * The on-screen warning when slime grows within `range` tiles of a building (the colony's
+     * sensors): shown for `seconds` after the last time it was seen.
+     */
+    alert: { range: 8, seconds: 8 },
     /**
      * Slime senses heat and grows toward it (world.ts):
      * - reach: tiles out from a steaming geothermal vent that its heat can be sensed (around

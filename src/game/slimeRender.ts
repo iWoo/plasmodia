@@ -10,10 +10,10 @@
 //   every few tiles a patch grows. The slime reaching in from the cold poles gets roughly
 //   parallel tubes coming in from the map's edge instead.
 // - A solid band runs along the growing edge, joining it all up. A tile the slime has just
-//   grown onto fills in slowly from the side it came from (drawn each frame until it's done).
-// - Behind the edge: a fine lace between the tubes, fading away in the older parts.
-// - The growing edge has small twigs that pulse, quickly where it can grow, slowly where
-//   sunlight stops it (CONFIG.slime.tips).
+//   grown onto spills in from the side it came from, with a wobbly front that slows as it
+//   settles, like liquid on a surface (drawn each frame until it's done; CONFIG.slime.spill).
+// - Behind the edge: a fine lace between the tubes, its threads pointing the way the slime is
+//   advancing (a few degrees either way, forking like lightning), fading in the older parts.
 // - Close up, the slime is painted into the terrain pictures (terrainRender.ts chunks). At 8
 //   and 16 pixels per tile it's one simpler picture of the whole map instead (4 pixels per
 //   tile, no lace), changed only where the slime changed, so the terrain pictures never need
@@ -378,39 +378,96 @@ function noise(x: number, y: number, cell: number, seed: number) {
   return top + (bot - top) * sy;
 }
 
-/** The fine lace between the veins: a picture that repeats every 4 tiles (at 32 pixels per tile), 1 where a thread is. */
+/**
+ * The fine lace between the veins: pictures that repeat every 4 tiles (at 32 pixels per tile),
+ * 1 where a thread is. One per direction (LACE_DIRS round the circle): threads mostly pointing
+ * that way, wandering a few degrees and forking now and then, like lightning.
+ */
 const MESH = 128;
-let mesh: Uint8Array | null = null;
-function meshPicture() {
-  if (mesh) return mesh;
-  mesh = new Uint8Array(MESH * MESH);
-  const cells = 10;
-  const cs = MESH / cells;
-  const rand = rng(12345);
-  const pts: [number, number][] = [];
-  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) pts.push([(i + 0.15 + rand() * 0.7) * cs, (j + 0.15 + rand() * 0.7) * cs]);
-  for (let y = 0; y < MESH; y++)
-    for (let x = 0; x < MESH; x++) {
-      let d1 = Infinity;
-      let d2 = Infinity;
-      const ci = Math.floor(x / cs);
-      const cj = Math.floor(y / cs);
-      for (let dj = -1; dj <= 1; dj++)
-        for (let di = -1; di <= 1; di++) {
-          const i = (ci + di + cells) % cells;
-          const j = (cj + dj + cells) % cells;
-          const [px, py] = pts[j * cells + i];
-          const ox = px + (ci + di - i) * cs - x;
-          const oy = py + (cj + dj - j) * cs - y;
-          const d = Math.hypot(ox, oy);
-          if (d < d1) {
-            d2 = d1;
-            d1 = d;
-          } else if (d < d2) d2 = d;
-        }
-      mesh[y * MESH + x] = d2 - d1 < 1.1 ? 1 : 0;
+const LACE_DIRS = 24;
+const lacePics: (Uint8Array | undefined)[] = [];
+function lacePicture(dir: number) {
+  const have = lacePics[dir];
+  if (have) return have;
+  const spill = CONFIG.slime.spill;
+  const pic = new Uint8Array(MESH * MESH);
+  const rand = rng(4321 + dir * 17);
+  const a = (dir / LACE_DIRS) * Math.PI * 2;
+  const turn = (spill.laceTurn * Math.PI) / 180;
+  const walkers: { x: number; y: number; h: number; left: number; forks: number }[] = [];
+  for (let n = 0; n < spill.laceStrands; n++)
+    walkers.push({ x: rand() * MESH, y: rand() * MESH, h: a + (rand() - 0.5) * turn * 2, left: 25 + rand() * 50, forks: 2 });
+  while (walkers.length) {
+    const t = walkers.pop()!;
+    for (; t.left > 0; t.left -= 0.7) {
+      // Wander a little, pulled back toward the way it's pointing.
+      t.h += (rand() - 0.5) * turn * 0.5 + (a - t.h) * 0.08;
+      t.x += Math.cos(t.h) * 0.7;
+      t.y += Math.sin(t.h) * 0.7;
+      const ix = ((Math.floor(t.x) % MESH) + MESH) % MESH;
+      const iy = ((Math.floor(t.y) % MESH) + MESH) % MESH;
+      pic[iy * MESH + ix] = 1;
+      if (t.forks > 0 && rand() < spill.laceFork) {
+        t.forks--;
+        const side = rand() < 0.5 ? -1 : 1;
+        walkers.push({ x: t.x, y: t.y, h: t.h + side * turn * (1.5 + rand()), left: t.left * 0.6, forks: t.forks });
+      }
     }
-  return mesh;
+  }
+  lacePics[dir] = pic;
+  return pic;
+}
+
+/** The lace picture pointing the way (ax, ay) points (y down). */
+function laceDir(ax: number, ay: number) {
+  return ((Math.round((Math.atan2(ay, ax) / (Math.PI * 2)) * LACE_DIRS) % LACE_DIRS) + LACE_DIRS) % LACE_DIRS;
+}
+
+/** Steps back along the way it grew (SLIME_FROM) for the direction the slime is advancing. */
+const BACK_STEPS = 8;
+const BACK = [
+  [0, 0],
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+];
+
+/**
+ * The way the slime is advancing at a tile (a lace picture number): from the tile it grew
+ * from a few steps back, mixed with straight out from its vent (the cold's: away from its pole).
+ */
+function advanceDir(w: World, owner: number, tx: number, ty: number) {
+  let x = tx;
+  let y = ty;
+  for (let n = 0; n < BACK_STEPS; n++) {
+    const [dx, dy] = BACK[w.slimeFrom[y * MAP_W + wrapX(x)]] ?? BACK[0];
+    if (!dx && !dy) break;
+    x += dx;
+    y += dy;
+    if (y < 0 || y >= MAP_H) break;
+  }
+  let ax = 0;
+  let ay = 0;
+  const bx = tx - x;
+  const by = ty - y;
+  const bl = Math.hypot(bx, by);
+  if (bl) {
+    ax += bx / bl;
+    ay += by / bl;
+  }
+  const v = owner >= 0 ? w.vents[owner] : undefined;
+  if (v) {
+    const ox = deltaX(v.tx, tx);
+    const oy = ty - v.ty;
+    const ol = Math.hypot(ox, oy);
+    if (ol) {
+      ax += (ox / ol) * 0.6;
+      ay += (oy / ol) * 0.6;
+    }
+  }
+  if (!ax && !ay) ay = ty < MAP_H / 2 ? 1 : -1;
+  return laceDir(ax, ay);
 }
 
 const scratch = document.createElement('canvas');
@@ -507,7 +564,14 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
   const standIn = p < 8;
   const meshC = pack(rgbOf(look.mesh), look.meshAlpha);
   const fillC = pack(rgbOf(look.fill), standIn ? look.standInFill : look.fillAlpha);
-  const lace = standIn ? null : meshPicture();
+  // The lace: which way it points on each tile (none in the stand-in).
+  const laceOf = new Int8Array(G * G).fill(-1);
+  if (!standIn)
+    for (let j = 0; j < G; j++)
+      for (let i = 0; i < G; i++) {
+        const k = j * G + i;
+        if (has[k]) laceOf[k] = advanceDir(w, own[k], tx0 + i - 1, ty0 + j - 1);
+      }
   const meshScale = 32 / p;
   for (let y = 0; y < N; y++) {
     const v = (y + 0.5) / p;
@@ -537,7 +601,7 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
       }
       if (vein[k] === 2) out[k] = coreC;
       else if (vein[k] === 1) out[k] = veinC;
-      else if (lace && lace[(Math.floor((ty0 * 32 + y * meshScale) % MESH) * MESH) + Math.floor(((tx0 * 32 + x * meshScale) % MESH))]) {
+      else if (laceOf[(Math.floor(v) + 1) * G + Math.floor(u) + 1] >= 0 && lacePicture(laceOf[(Math.floor(v) + 1) * G + Math.floor(u) + 1])[(Math.floor((ty0 * 32 + y * meshScale) % MESH) * MESH) + Math.floor(((tx0 * 32 + x * meshScale) % MESH))]) {
         // Fading away in the older slime.
         const old = age[(Math.floor(v) + 1) * G + Math.floor(u) + 1];
         const fade = old <= look.laceAge ? 1 : Math.max(look.laceMin, 1 - (old - look.laceAge) / look.laceAge);
@@ -586,141 +650,99 @@ export function slimeStandIn(w: World): Sprite {
   return s.sprite;
 }
 
-// ---------- The pulsing tips at the growing edge ----------
+// ---------- New tiles spilling in ----------
 
-/** Tip pictures, one per direction (pointing outward), made once. */
-let tipPics: Sprite[] | null = null;
-const TIP_DIRS = 32;
-const TIP_SIZE = 64;
-function tipSprites(): Sprite[] {
-  if (tipPics) return tipPics;
-  const tips = CONFIG.slime.tips;
-  const c = rgbOf(tips.color);
-  tipPics = [];
-  for (let d = 0; d < TIP_DIRS; d++) {
-    const canvas = document.createElement('canvas');
-    canvas.width = TIP_SIZE;
-    canvas.height = TIP_SIZE;
-    const ctx = canvas.getContext('2d')!;
-    const img = ctx.createImageData(TIP_SIZE, TIP_SIZE);
-    const a = (d / TIP_DIRS) * Math.PI * 2;
-    const rand = rng(d + 99);
-    const ts = CONFIG.map.tileSize;
-    // A little fan of fine twigs from near the tile's middle, out past its edge.
-    for (let k = 0; k < 3; k++) {
-      let h = a + (k - 1) * 0.45 + (rand() - 0.5) * 0.2;
-      let x = TIP_SIZE / 2 + Math.cos(a) * ts * 0.15 + (rand() - 0.5) * ts * 0.3 * Math.sin(a);
-      let y = TIP_SIZE / 2 + Math.sin(a) * ts * 0.15 - (rand() - 0.5) * ts * 0.3 * Math.cos(a);
-      const len = ts * tips.length * (0.7 + rand() * 0.5);
-      for (let s = 0; s < len; s += 0.5) {
-        h += (a - h) * 0.03;
-        x += Math.cos(h) * 0.5;
-        y += Math.sin(h) * 0.5;
-        const ix = Math.floor(x);
-        const iy = Math.floor(y);
-        if (ix < 0 || iy < 0 || ix >= TIP_SIZE || iy >= TIP_SIZE) break;
-        const o = (iy * TIP_SIZE + ix) * 4;
-        // Brightest at the end.
-        const alpha = 0.45 + 0.55 * (s / len);
-        img.data[o] = c[0];
-        img.data[o + 1] = c[1];
-        img.data[o + 2] = c[2];
-        img.data[o + 3] = Math.max(img.data[o + 3], Math.round(alpha * 255));
+/** Steps a spill is drawn in, and how many different shapes each way. */
+const SPILL_STEPS = 16;
+const SPILL_SHAPES = 3;
+/** Spill pictures: [from (SLIME_FROM)][shape][step], made once. */
+let spillPics: Sprite[][][] | null = null;
+
+function spillSprites(): Sprite[][][] {
+  if (spillPics) return spillPics;
+  const spill = CONFIG.slime.spill;
+  const look = CONFIG.slime.look;
+  const ts = CONFIG.map.tileSize;
+  const band = rgbOf(look.band);
+  const rim = rgbOf(spill.rim);
+  spillPics = [];
+  for (let from = 0; from <= 4; from++) {
+    const shapes: Sprite[][] = [];
+    for (let shape = 0; shape < SPILL_SHAPES; shape++) {
+      // When each pixel gets covered (0 to 1): further from where it came in is later, with
+      // a wobble so the front comes in lobes.
+      const when = new Float32Array(ts * ts);
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let y = 0; y < ts; y++)
+        for (let x = 0; x < ts; x++) {
+          const u = (x + 0.5) / ts;
+          const v = (y + 0.5) / ts;
+          // Turned so it always comes in from the top: `along` is how far in, `side` how far off the middle.
+          const [along, side] = from === SLIME_FROM.north ? [v, u - 0.5] : from === SLIME_FROM.south ? [1 - v, u - 0.5] : from === SLIME_FROM.west ? [u, v - 0.5] : from === SLIME_FROM.east ? [1 - u, v - 0.5] : [0, 0];
+          const base = from === SLIME_FROM.none ? Math.hypot(u - 0.5, v - 0.5) * 1.4 : (1 - spill.spread) * along + spill.spread * Math.hypot(along, side);
+          const t = base + (noise(x / ts + shape * 7, y / ts, 0.3, 50 + from) - 0.5) * spill.lobes + (noise(x / ts + shape * 7, y / ts, 0.12, 90 + from) - 0.5) * spill.lobes * 0.4;
+          when[y * ts + x] = t;
+          lo = Math.min(lo, t);
+          hi = Math.max(hi, t);
+        }
+      const steps: Sprite[] = [];
+      for (let step = 1; step <= SPILL_STEPS; step++) {
+        const reach = lo + ((hi - lo) * step) / SPILL_STEPS;
+        const edge = ((hi - lo) / SPILL_STEPS) * 0.9;
+        const canvas = document.createElement('canvas');
+        canvas.width = ts;
+        canvas.height = ts;
+        const ctx = canvas.getContext('2d')!;
+        const img = ctx.createImageData(ts, ts);
+        for (let k = 0; k < ts * ts; k++) {
+          const t = when[k];
+          if (t > reach) continue;
+          // The front: a bright rim (none once it has settled).
+          const c = step < SPILL_STEPS && reach - t < edge ? rim : band;
+          img.data[k * 4] = c[0];
+          img.data[k * 4 + 1] = c[1];
+          img.data[k * 4 + 2] = c[2];
+          img.data[k * 4 + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        steps.push({ frames: [{ image: canvas, sx: 0, sy: 0, w: ts, h: ts }], fps: 0, loop: true, anchorX: 0, anchorY: 0 });
       }
+      shapes.push(steps);
     }
-    ctx.putImageData(img, 0, 0);
-    tipPics.push({ frames: [{ image: canvas, sx: 0, sy: 0, w: TIP_SIZE, h: TIP_SIZE }], fps: 0, loop: true, anchorX: TIP_SIZE / 2, anchorY: TIP_SIZE / 2 });
+    spillPics.push(shapes);
   }
-  return tipPics;
+  return spillPics;
 }
 
-/** Whether tips were on screen last frame (so the frame must be drawn again for the pulse). */
-let tipsShown = false;
-export function slimeTipSignature(w: World): number {
-  if (tipsShown) return Math.floor(w.time * 24);
-  // (Tiles filling in are painted into the pictures once done: check a few times a second.)
-  return owners?.young.length ? Math.floor(w.time * 4) : 0;
+/** Changes while tiles are spilling in (so the frame is drawn again for each step). */
+export function slimeSpillSignature(w: World): number {
+  if (!owners?.young.length) return 0;
+  return Math.floor((w.time * SPILL_STEPS) / CONFIG.slime.look.creepSeconds);
 }
 
-/** Tiles still filling in: a solid patch of the band's colour growing across from the side the slime came from. */
-function drawCreeping(r: PixelRenderer, w: World, o: NonNullable<typeof owners>, copies: number[]) {
+/** Close up: tiles the slime has just grown onto, spilling in from the side they came from (each copy of the map on screen). */
+export function drawSlimeSpills(r: PixelRenderer, w: World, copies: number[]) {
+  const o = ownersOf(w);
+  if (!o.young.length) return;
   const ts = CONFIG.map.tileSize;
   const v = r.view;
-  const colour = CONFIG.slime.look.band;
+  const pics = spillSprites();
   for (const i of o.young) {
-    const f = Math.min(1, (w.time - o.grown[i]) / CONFIG.slime.look.creepSeconds);
-    if (f <= 0) continue;
+    const t = Math.min(1, (w.time - o.grown[i]) / CONFIG.slime.look.creepSeconds);
+    if (t <= 0) continue;
+    // Quick at first, slowing as it settles.
+    const f = 1 - Math.pow(1 - t, 2.5);
+    const step = Math.min(SPILL_STEPS - 1, Math.floor(f * SPILL_STEPS));
     const tx = i % MAP_W;
     const ty = Math.floor(i / MAP_W);
-    const d = w.slimeFrom[i];
-    const along = Math.max(1, Math.round(ts * f));
+    const pic = pics[w.slimeFrom[i]]?.[hash2(i, 5) % SPILL_SHAPES]?.[step];
+    if (!pic) continue;
     for (const off of copies) {
       const x = tx * ts + off;
       const y = ty * ts;
       if (x + ts < v.x || y + ts < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-      if (d === SLIME_FROM.north) r.fillRect(x, y, ts, along, colour);
-      else if (d === SLIME_FROM.south) r.fillRect(x, y + ts - along, ts, along, colour);
-      else if (d === SLIME_FROM.west) r.fillRect(x, y, along, ts, colour);
-      else if (d === SLIME_FROM.east) r.fillRect(x + ts - along, y, along, ts, colour);
-      else r.fillRect(x + (ts - along) / 2, y + (ts - along) / 2, along, along, colour);
-      tipsShown = true;
+      r.drawSprite(pic, x, y);
     }
-  }
-}
-
-/** The pulsing twigs at the slime's growing edge (on screen, each copy of the map). */
-export function drawSlimeTips(r: PixelRenderer, w: World, copies: number[]) {
-  tipsShown = false;
-  const ts = CONFIG.map.tileSize;
-  const tips = CONFIG.slime.tips;
-  const o = ownersOf(w);
-  const pics = tipSprites();
-  const v = r.view;
-  const light = w.cache.light;
-  drawCreeping(r, w, o, copies);
-  for (const off of copies) {
-    const tx0 = Math.floor((v.x - off) / ts) - 1;
-    const tx1 = Math.floor((v.x + v.w - off) / ts) + 1;
-    const ty0 = Math.max(0, Math.floor(v.y / ts) - 1);
-    const ty1 = Math.min(MAP_H - 1, Math.floor((v.y + v.h) / ts) + 1);
-    for (let ty = ty0; ty <= ty1; ty++)
-      for (let tx = tx0; tx <= tx1; tx++) {
-        if (tx < 0 || tx >= MAP_W) continue;
-        const i = ty * MAP_W + tx;
-        if (!w.slime[i] || w.tiles[i] || young(o, w, i)) continue;
-        // At the edge: next to a tile it could still grow onto.
-        let edge = false;
-        for (const [dx, dy] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]) {
-          const y = ty + dy;
-          if (y < 0 || y >= MAP_H) continue;
-          const j = y * MAP_W + wrapX(tx + dx);
-          if (!w.slime[j] && !w.tiles[j] && !isObstacle(w.terrain[j])) edge = true;
-        }
-        if (!edge) continue;
-        // Pointing away from its vent (the cold's: away from its pole).
-        const who = o.owner[i];
-        let ax: number;
-        let ay: number;
-        if (who >= 0 && w.vents[who]) {
-          ax = deltaX(w.vents[who].tx, tx);
-          ay = ty - w.vents[who].ty;
-          if (!ax && !ay) continue;
-        } else {
-          ax = 0;
-          ay = ty < MAP_H / 2 ? 1 : -1;
-        }
-        const dir = Math.round((Math.atan2(ay, ax) / (Math.PI * 2)) * TIP_DIRS + TIP_DIRS) % TIP_DIRS;
-        // Quick while it can grow, slow where sunlight stops it.
-        const hz = light[tx] > 0.5 ? tips.sunHz : tips.growHz;
-        const phase = ((i * 2654435761) >>> 0) / 4294967296;
-        const pulse = 0.5 + 0.5 * Math.sin(Math.PI * 2 * (w.time * hz + phase * 0.3));
-        r.drawSprite(pics[dir], tx * ts + ts / 2 + off, ty * ts + ts / 2, 0, 0, tips.dim + (1 - tips.dim) * pulse);
-        tipsShown = true;
-      }
   }
 }

@@ -129,6 +129,21 @@ canvas {
   font-size: 0.8125rem;
   pointer-events: none;
 }
+/* The colony's sensors: slime growing near a building (top middle, like a computer readout). */
+.slime-alert {
+  top: calc(2.75rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.75rem;
+  text-align: center;
+  color: #d8f070;
+  border: 1px solid #b6c944;
+  pointer-events: none;
+}
+.slime-alert-title { text-transform: uppercase; letter-spacing: 0.08em; color: #ffd24a; animation: alert-blink 1s steps(2, jump-none) infinite; }
+@keyframes alert-blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .slime-alert-title { animation: none; } }
 /* Testing only: shows while time is fast-forwarded (F). */
 .fast-forward {
   top: calc(0.5rem + env(safe-area-inset-top));

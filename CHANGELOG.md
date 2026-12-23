@@ -7,6 +7,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 - **The whole planet:** the map now reaches all the way to the poles (400 tiles from top to bottom, was 128), drawn in the same detail as everywhere else. Frost and ice caps grow toward the poles, and the polar slime is real slime now, with patches that grow. Your current game ends as a run and a new planet starts.
 - **Polar regions are locked:** building in the cold needs research first. Cold-Weather Engineering lets you build further toward the poles, and Polar Engineering lets you build anywhere.
+- **Slime spills forward:** each tile the slime grows onto now spills in like liquid, its wobbly front quick at first and slowing as it settles. The fine threads near its edge point the way it's advancing, forking like lightning, instead of a random web. The pulsing twigs at its edge are gone.
+- **Slime warning:** when slime grows close to one of your buildings, a warning at the top of the screen says how far away it is and which way.
 
 ## v77 (2026-12-22)
 

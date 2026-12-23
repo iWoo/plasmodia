@@ -155,6 +155,14 @@ export default function App() {
 
       {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
 
+      {/* The colony's sensors: slime growing near a building. */}
+      {hud?.slimeAlert && (
+        <div className="panel slime-alert" role="status">
+          <div className="slime-alert-title">⚠ Slime advancement detected</div>
+          <div>{hud.slimeAlert}</div>
+        </div>
+      )}
+
       {hud?.hoverSlime && (
         <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>
       )}

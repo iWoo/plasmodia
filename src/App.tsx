@@ -44,16 +44,17 @@ export default function App() {
   }, [frameCap])
   const [showFps, setShowFps] = useState(() => loadSetting('showFps') === '1')
   useEffect(() => saveSetting('showFps', showFps ? '1' : '0'), [showFps])
-  // The CRT screen effect (Options): on unless the player switched it off.
+  // The CRT screen effect (Options): off unless the player switched it on. (Saved as 'crt2':
+  // the old 'crt' was saved for everyone when it started on, so the new default reaches them all.)
   const [crt, setCrt] = useState(() => {
-    const saved = loadSetting('crt')
+    const saved = loadSetting('crt2')
     return saved === null ? CONFIG.crt.enabled : saved === '1'
   })
   const crtNow = useRef(crt)
   useEffect(() => {
     crtNow.current = crt
     game.current?.setCrt(crt)
-    saveSetting('crt', crt ? '1' : '0')
+    saveSetting('crt2', crt ? '1' : '0')
   }, [crt])
   // Sharpness (Options, on very sharp screens): full unless the player chose lighter.
   const [sharp, setSharp] = useState(() => loadSetting('sharp') !== '0')

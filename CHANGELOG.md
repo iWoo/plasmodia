@@ -10,6 +10,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Slime spills forward:** each tile the slime grows onto now spills in like liquid, its wobbly front quick at first and slowing as it settles. The fine threads near its edge point the way it's advancing, forking like lightning, instead of a random web. The pulsing twigs at its edge are gone.
 - **Uses less memory:** the zoomed-out map and the far-away slime are now kept only where they're needed, and big screen layers used now and then (night, the globe and its lens effects) are let go when not in use. On a phone this cuts memory use by about a fifth to a third, depending on where you are.
 - **Sharpness option for phones:** on very sharp screens, Options now has a Sharpness choice: Full (as before) or Lighter, which is a little softer but uses much less memory and battery. Worth trying on older phones.
+- **CRT screen effect off by default:** the old-TV look now starts switched off for everyone. Turn it back on any time in Options.
 - **Slime warning:** when slime grows close to one of your buildings, a warning at the top of the screen says how far away it is and which way.
 
 ## v77 (2026-12-22)

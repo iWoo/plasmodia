@@ -850,8 +850,8 @@ export const CONFIG = {
    * every frame: they start at 0.)
    */
   crt: {
-    /** Starts on (the player's choice in Options is remembered). */
-    enabled: true,
+    /** Starts off (the player's choice in Options is remembered). */
+    enabled: false,
     /** Stripes and dark corners over the menus too, from a page overlay (not set up: keep false). */
     hud: false,
     /** How much the glass bulges (0 = flat). */

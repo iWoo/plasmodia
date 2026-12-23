@@ -14,6 +14,8 @@
 //   rclick             right-click (ability)
 //   wheel:down         one mouse-wheel step (down or up)
 //   reload             reload the page (saved games in browser storage are kept)
+//   setting:sharp=0    set one of the game's Options (as saved in browser storage), then reload
+//                      so the game starts with it. E.g. sharp=0 is Sharpness: Lighter.
 //   tap:200,400        tap with a finger (needs --mobile)
 //   touchdrag:200,400,250,300   drag one finger from x1,y1 to x2,y2 (needs --mobile)
 //   pinch:195,400,out  pinch two fingers apart (out = zoom in) or together (in) around x,y (needs --mobile)
@@ -156,6 +158,12 @@ try {
       await slide(from, to);
       await touch('touchEnd', []);
       await page.waitForTimeout(100);
+    } else if (cmd === 'setting') {
+      const [key, value] = arg.split('=');
+      // (Same names as src/engine/settings.ts: GAME_ID, a dot, then the setting.)
+      await page.evaluate(([k, v]) => localStorage.setItem(`my-game.${k}`, v), [key, value]);
+      await page.reload({ waitUntil: 'networkidle' });
+      if (!mobile) await page.mouse.move(mouseX, mouseY);
     } else if (cmd === 'reload') {
       await page.reload({ waitUntil: 'networkidle' });
       if (!mobile) await page.mouse.move(mouseX, mouseY);

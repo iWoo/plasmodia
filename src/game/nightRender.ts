@@ -1,6 +1,6 @@
 // Draws night on the flat map: the dark side of the planet covered in the night colour,
 // fading through the dusk band, and the colony's lights:
-//   - Bio-Generators: a bright round light in the middle that lights up the tiles around
+//   - Bioreactors: a bright round light in the middle that lights up the tiles around
 //     it. Each comes on at its own moment as it gets dark, so they don't all switch on at once.
 //   - Solar Panels: one small red light that slowly pulses, once the dusk band reaches them.
 //   - The Command Center: lights up the ground around it (a circle, lights.command.glowTiles), all night.
@@ -108,7 +108,7 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
       d.drawImage(night, 1, 0, MAP_W, 1, at.x, top, MAP_PX_W * ws, bottom - top);
     }
 
-    // Lamps (Bio-Generators, the Command Center) light up the tiles around them: holes in the night.
+    // Lamps (Bioreactors, the Command Center) light up the tiles around them: holes in the night.
     d.globalCompositeOperation = 'destination-out';
     for (const l of lamps) {
       const def = defOf(l.b.type);
@@ -128,7 +128,7 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
     ctx.globalCompositeOperation = 'lighter';
     const cfg = CONFIG.lights;
     for (const l of lamps) {
-      // (Only Bio-Generators have a bulb to show.)
+      // (Only Bioreactors have a bulb to show.)
       if (l.b.type !== 'bio') continue;
       const at = r.toFrame(l.x, l.y);
       const radius = Math.max(1, (cfg.bio.size / 2) * ws);
@@ -161,7 +161,7 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
   });
 }
 
-/** How many tiles around a Bio-Generator its lamp lights up. The tech tree will raise this (it will need the world and building then). */
+/** How many tiles around a Bioreactor its lamp lights up. The tech tree will raise this (it will need the world and building then). */
 export function lampTiles(): number {
   return CONFIG.lights.bio.glowTiles;
 }

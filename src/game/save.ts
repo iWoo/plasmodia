@@ -280,6 +280,9 @@ export function fromSaveText(text: string): Loaded | null {
         statusLeft: num(b.statusLeft, 0),
         // (Older saves didn't have building work: their buildings are finished.)
         buildLeft: Math.max(0, num(b.buildLeft, 0)),
+        unpaid: !!b.unpaid,
+        // (Older saves didn't count the metal spent: at least what the first one costs.)
+        spent: Math.max(0, num(b.spent, def.cost.metal ?? 0)),
       };
       w.buildings.push(building);
       for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[tileIndex(x, y)] = building;

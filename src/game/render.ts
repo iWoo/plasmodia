@@ -146,7 +146,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const x = b.tx * ts + off;
     const y = b.ty * ts;
     if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-    r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time);
+    // (Switched off for want of upkeep: dimmed, with a red mark in its top-right corner.)
+    r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time, b.unpaid ? 0.55 : 1);
+    if (b.unpaid) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
     // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
     for (let i = 0; i < b.tier - 1; i++) r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
   }

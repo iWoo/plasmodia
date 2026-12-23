@@ -38,7 +38,7 @@ const ABOVE_ONE = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength'
 const DECIMALS = list(
   'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.* aberration bloomRadius',
   'maskSize overviewTilePx selectTilePx minTilePx pulseSeconds rippleFps basinDepth buildCostGrowth upgradeCostGrowth outputGrowth researchCostGrowth',
-  'produces perMountain nextToWater perStepUp damagePerSecond downhillCost creepSeconds pull paintSeconds clearSeconds blackSeconds pulseSeconds ruinTierGrowth',
+  'produces perMountain nextToWater perStepUp damagePerSecond downhillCost creepSeconds pull paintSeconds clearSeconds blackSeconds pulseSeconds decayPerSecond',
 );
 /** Can go below 0. */
 const SIGNED = list('offsetX offsetY perStepUp');

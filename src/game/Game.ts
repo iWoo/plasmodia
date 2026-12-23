@@ -18,7 +18,7 @@ import { steamSignature } from './steamRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  isTech, newLife, salvageAt, salvageName, working,
+  isTech, newLife, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { loadRuns, recordRun, type RunRecord } from './runlog';
@@ -110,6 +110,8 @@ export interface Hud {
     limitReached: boolean;
     /** Where it can go, if that's limited (a tooltip). */
     hint: string;
+    /** What it uses up while it works, in words ('' if nothing). */
+    upkeep: string;
   }[];
   selected: {
     name: string;
@@ -130,6 +132,10 @@ export interface Hud {
     terrain: string[];
     /** A Salvager: what it's stripping, in words ('' for other buildings). */
     salvaging: string;
+    /** What it uses up while it works, in words ('' if nothing). */
+    upkeep: string;
+    /** Switched off: the colony can't pay its upkeep (it's decaying). */
+    unpaid: boolean;
     /** Null at the top tier. */
     upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[]; nextStores: { resource: Resource; amount: number }[] } | null;
   } | null;
@@ -1178,6 +1184,7 @@ export class Game {
           active: this.placing === type,
           limitReached: atLimit(w, type),
           hint: defOf(type).onVent ? 'Build on a steaming geothermal vent' : defOf(type).salvageRange ? `Build within ${defOf(type).salvageRange} tiles of a wreck or ruin: it strips metal from it` : '',
+          upkeep: upkeepWords(defOf(type).upkeep ?? {}),
         };
       }),
       selected: s && {
@@ -1191,8 +1198,10 @@ export class Game {
         statusLeft: Math.ceil(s.statusLeft),
         buildLeft: Math.ceil(s.buildLeft),
         output: list(outputOf(w, s)),
-        stores: list(storedBy({ ...s, buildLeft: 0, status: 'ok' })),
+        stores: list(storedBy({ ...s, buildLeft: 0, status: 'ok', unpaid: false })),
         terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
+        upkeep: upkeepWords(upkeepOf(s, true)),
+        unpaid: s.unpaid,
         salvaging: !defOf(s.type).salvageRange
           ? ''
           : w.cache.salvaging.get(s)
@@ -1201,7 +1210,7 @@ export class Game {
               ? `No wreck or ruin within ${defOf(s.type).salvageRange} tiles`
               : '',
         upgrade: up
-          ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 }, true)), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok' })) }
+          ? { price: price(up), affordable: canAfford(w, up), nextOutput: list(outputOf(w, { ...s, tier: s.tier + 1 }, true)), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok', unpaid: false })) }
           : null,
       },
       salvage: this.selectedSalvage && {
@@ -1298,4 +1307,9 @@ const round = (v: number, places: number) => Math.round(v * 10 ** places) / 10 *
 /** Smooth start and end: 0 -> 1 as t goes 0 -> 1. */
 function ease(t: number) {
   return t * t * (3 - 2 * t);
+}
+
+/** Upkeep in words, e.g. "0.1 Water/s, 0.03 Energy/s" ('' if nothing). */
+function upkeepWords(up: Amounts): string {
+  return RESOURCES.filter((r) => up[r]).map((r) => `${Math.round(up[r]! * 1000) / 1000} ${RESOURCE_NAMES[r]}/s`).join(', ');
 }

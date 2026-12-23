@@ -7,7 +7,7 @@ export const RESOURCE_NAMES: Record<Resource, string> = {
   energy: 'Energy',
   metal: 'Metal',
   water: 'Water',
-  food: 'Food',
+  food: 'Biomass',
 };
 
 /** Each resource's icon, by manifest name. */
@@ -60,6 +60,11 @@ export interface BuildingDef {
    * glints: spots of metal or glass ([x, y]) that glint for a few seconds around noon.
    */
   light?: { height: number; pole?: boolean; highlights?: [number, number, number][]; glints?: [number, number][] };
+  /**
+   * What it uses up per second while it works, at tier 1 (each tier uses upkeepGrowth times more).
+   * When the colony can't pay, the newest buildings switch off (see CONFIG.upkeep).
+   */
+  upkeep?: Amounts;
   /** Can only be built on a steaming geothermal vent. */
   onVent?: boolean;
   /**
@@ -267,7 +272,7 @@ export const CONFIG = {
       /** How many tiles around it are lit up. */
       glowTiles: 2,
     },
-    /** Bio-Generators: a bright round light in the middle that lights up the tiles around it. */
+    /** Bioreactors: a bright round light in the middle that lights up the tiles around it. */
     bio: {
       /** Width of the light, in art pixels. */
       size: 6,
@@ -492,9 +497,21 @@ export const CONFIG = {
     minFromStart: 3,
     /** Wrecks are at least this many tiles apart. */
     minSpacing: 6,
-    /** Metal in a ruined building: this much per tile it covers, times ruinTierGrowth for each tier above 1. */
-    ruinMetal: 40,
-    ruinTierGrowth: 1.3,
+    /** A ruined building holds this share of the metal spent building and upgrading it (so failing on purpose never pays). */
+    ruinShare: 0.5,
+  },
+
+  /**
+   * Upkeep (each building's `upkeep`): what buildings use up while they work. When a resource
+   * would run out, the newest buildings using it switch off until income covers the rest.
+   */
+  upkeep: {
+    /** Each tier uses this much times the tier below (lower than outputGrowth, so upgrades still pay). */
+    growth: 1.3,
+    /** A switched-off building loses this many hit points a second (it rots and corrodes); at 0 it's a ruin. */
+    decayPerSecond: 1,
+    /** A switched-off building switches back on when the colony makes enough to pay it, or has this many seconds of its upkeep saved up. */
+    restartReserve: 30,
   },
 
   /** When the Command Center is lost, a new one is set down on a random safe spot on the same planet. */
@@ -794,6 +811,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: { energy: 0.5 },
+      upkeep: { water: 0.03 },
       needsSun: true,
       cost: { metal: 10 },
       upgradeCost: { metal: 25, energy: 10 },
@@ -808,6 +826,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: { metal: 0.15 },
+      upkeep: { energy: 0.05 },
       terrain: { perMountain: 0.15, maxMountains: 4 },
       cost: { energy: 10 },
       upgradeCost: { energy: 25, metal: 10 },
@@ -822,6 +841,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: { water: 0.5 },
+      upkeep: { energy: 0.08 },
       terrain: { perStepUp: -0.08, nextToWater: 0.4 },
       cost: { energy: 8, metal: 5 },
       upgradeCost: { energy: 20, metal: 15 },
@@ -831,11 +851,12 @@ export const CONFIG = {
       buildTime: 12,
     },
     bio: {
-      name: 'Bio-Generator',
+      name: 'Bioreactor',
       sprite: 'building.bio',
       tilesWide: 1,
       tilesHigh: 1,
       produces: { food: 0.5 },
+      upkeep: { water: 0.1, energy: 0.03 },
       cost: { water: 8, energy: 5 },
       upgradeCost: { water: 20, energy: 15 },
       maxTier: 10,
@@ -849,6 +870,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: { metal: 1 },
+      upkeep: { energy: 0.1 },
       salvageRange: 4,
       cost: { energy: 15 },
       upgradeCost: { energy: 30, metal: 10 },
@@ -863,6 +885,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
+      upkeep: { energy: 0.15, water: 0.05 },
       cost: { metal: 40, energy: 30 },
       upgradeCost: {},
       maxTier: 1,
@@ -877,6 +900,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: { energy: 1.5 },
+      upkeep: { water: 0.1 },
       cost: { metal: 40, energy: 20 },
       upgradeCost: { metal: 60, energy: 30 },
       maxTier: 10,
@@ -893,6 +917,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
+      upkeep: { metal: 0.01 },
       stores: { energy: 60 },
       cost: { metal: 20 },
       costGrowth: 1.6,
@@ -908,6 +933,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
+      upkeep: { energy: 0.02 },
       stores: { metal: 60 },
       cost: { energy: 20 },
       costGrowth: 1.6,
@@ -923,6 +949,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
+      upkeep: { energy: 0.02 },
       stores: { water: 50 },
       cost: { metal: 15, energy: 10 },
       costGrowth: 1.6,
@@ -933,11 +960,12 @@ export const CONFIG = {
       buildTime: 15,
     },
     silo: {
-      name: 'Food Silo',
+      name: 'Biomass Silo',
       sprite: 'building.silo',
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
+      upkeep: { energy: 0.04 },
       stores: { food: 50 },
       cost: { metal: 15, water: 10 },
       costGrowth: 1.6,

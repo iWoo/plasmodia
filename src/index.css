@@ -87,6 +87,10 @@ canvas {
 .res-water .res-name { color: #4ad0e0; }
 .res-food .res-name { color: #5ac85a; }
 .rate { color: #8a96a2; font-size: 0.8125rem; }
+/* Upkeep is more than what's made: the resource is going down. */
+.rate.falling { color: #ff8a7a; }
+/* What a building on the build bar uses up while it works. */
+.build-button .upkeep { color: #8a96a2; font-size: 0.75rem; }
 /* Touch screens get the touch controls instead of the keyboard ones, and no keyboard shortcut hints. */
 .help-touch-block { display: none; }
 @media (hover: none) {

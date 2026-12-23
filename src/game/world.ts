@@ -22,6 +22,10 @@ export interface Building {
   statusLeft: number;
   /** Seconds of building work left (0 = finished). It makes nothing and can't be upgraded until then. */
   buildLeft: number;
+  /** Switched off: the colony couldn't pay its upkeep. It makes nothing and slowly decays until it can be paid again. */
+  unpaid: boolean;
+  /** Metal spent building and upgrading it (its ruin holds a share of this). */
+  spent: number;
 }
 
 /** One resource's income cycle: what's been made so far this cycle is paid out at its end. */
@@ -284,6 +288,7 @@ export function updateWorld(w: World, dt: number) {
     updateSlime(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
     updateSalvage(w, SLOW_STEP);
+    updateDecay(w, SLOW_STEP);
   }
   // Building work (every step, so the construction timers move smoothly; only the few being built are looked at).
   for (const b of w.cache.constructing) {
@@ -304,17 +309,71 @@ export function updateWorld(w: World, dt: number) {
     total += rates[r];
     const length = cycleSeconds();
     if (c.elapsed >= length) {
-      // Only as much as the colony can hold (anything past that is lost).
-      caps ??= capsOf(w);
-      const room = Math.max(0, caps[r] - w.resources[r]);
-      const got = Math.min(room, c.pending);
-      w.resources[r] += got;
-      w.stats.gathered += got;
+      // (What's made, less upkeep: it can come out below zero.)
+      if (w.resources[r] + c.pending < 0) {
+        // Not enough to pay the upkeep: the newest buildings using it switch off.
+        w.resources[r] = 0;
+        switchOff(w, r);
+      } else {
+        // Only as much as the colony can hold (anything past that is lost).
+        caps ??= capsOf(w);
+        const room = Math.max(0, caps[r] - w.resources[r]);
+        const got = Math.min(room, c.pending);
+        w.resources[r] += got;
+        if (got > 0) w.stats.gathered += got;
+      }
       c.pending = 0;
       c.elapsed = Math.min(c.elapsed - length, length);
+      switchOnOne(w);
     }
   }
   w.stats.peakRate = Math.max(w.stats.peakRate, total);
+}
+
+/** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. */
+export function upkeepOf(b: Building, evenIfOff = false): Amounts {
+  const def = defOf(b.type);
+  if (!def.upkeep || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
+  return scale(def.upkeep, CONFIG.upkeep.growth ** (b.tier - 1));
+}
+
+/** Not enough of a resource for the upkeep: switches off the newest buildings using it until income covers the rest. */
+function switchOff(w: World, r: Resource) {
+  for (let n = w.buildings.length - 1; n >= 0 && productionRates(w)[r] < 0; n--) {
+    const b = w.buildings[n];
+    if (!(upkeepOf(b)[r] ?? 0)) continue;
+    b.unpaid = true;
+    buildingChanged(w, b);
+  }
+}
+
+/**
+ * The oldest switched-off building switches back on if the colony can pay for it now: its
+ * income still covers the upkeep with it on, or there's restartReserve seconds of it saved up.
+ */
+function switchOnOne(w: World) {
+  const b = w.buildings.find((x) => x.unpaid);
+  if (!b) return;
+  const up = upkeepOf(b, true);
+  const rates = productionRates(w);
+  const ok = RESOURCES.every((r) => {
+    const need = up[r] ?? 0;
+    return !need || rates[r] - need >= 0 || w.resources[r] >= need * CONFIG.upkeep.restartReserve;
+  });
+  if (!ok) return;
+  b.unpaid = false;
+  buildingChanged(w, b);
+}
+
+/** Switched-off buildings decay; one that falls apart is left as a ruin. */
+function updateDecay(w: World, dt: number) {
+  for (const b of [...w.buildings]) {
+    if (!b.unpaid || b.status !== 'ok') continue;
+    b.hp -= CONFIG.upkeep.decayPerSecond * dt;
+    if (b.hp > 0) continue;
+    destroy(w, b);
+    ruinOf(w, b);
+  }
 }
 
 /**
@@ -325,9 +384,9 @@ export function cycleSeconds(): number {
   return CONFIG.income.cycleSeconds;
 }
 
-/** Whether a building is finished and working (not being built, not overgrown). */
+/** Whether a building is finished and working (not being built, not overgrown, not switched off for want of upkeep). */
 export function working(b: Building) {
-  return b.status === 'ok' && b.buildLeft <= 0;
+  return b.status === 'ok' && b.buildLeft <= 0 && !b.unpaid;
 }
 
 /** How much more of each resource one storage building holds, at its tier (nothing while it's being built or overgrown). */
@@ -415,6 +474,9 @@ export function productionRates(w: World): Record<Resource, number> {
   if (w.cache.rates) return w.cache.rates;
   const total = { energy: 0, metal: 0, water: 0, food: 0 };
   for (const b of w.buildings) {
+    // (Upkeep comes off what's made: buildings switched off don't pay it.)
+    const up = upkeepOf(b);
+    for (const r of RESOURCES) total[r] -= up[r] ?? 0;
     if (!working(b)) continue;
     const out = outputOf(w, b);
     for (const r of RESOURCES) total[r] += out[r] ?? 0;
@@ -507,7 +569,8 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
   const cost = buildCost(w, type);
   if (!unlocked(w, type) || atLimit(w, type) || !canPlace(w, type, tx, ty) || !canAfford(w, cost)) return false;
   pay(w, cost);
-  place(w, type, tx, ty, true);
+  const b = place(w, type, tx, ty, true);
+  b.spent = cost.metal ?? 0;
   w.stats.built++;
   w.sounds.push('sfx.build');
   return true;
@@ -518,6 +581,7 @@ export function tryUpgrade(w: World, b: Building) {
   const cost = upgradeCost(w, b);
   if (!cost || !canAfford(w, cost) || !working(b)) return false;
   pay(w, cost);
+  b.spent += cost.metal ?? 0;
   b.tier++;
   buildingChanged(w, b);
   w.stats.highestTier = Math.max(w.stats.highestTier, b.tier);
@@ -528,11 +592,12 @@ export function tryUpgrade(w: World, b: Building) {
 /** Puts a building on the map: `construct`: it has to be built first (the starting building comes ready). */
 function place(w: World, type: BuildingType, tx: number, ty: number, construct = false) {
   const def = defOf(type);
-  const b: Building = { type, tx, ty, tier: 1, hp: def.hitPoints, status: 'ok', statusLeft: 0, buildLeft: construct ? def.buildTime : 0 };
+  const b: Building = { type, tx, ty, tier: 1, hp: def.hitPoints, status: 'ok', statusLeft: 0, buildLeft: construct ? def.buildTime : 0, unpaid: false, spent: 0 };
   w.buildings.push(b);
   forTiles(b, (i) => (w.tiles[i] = b));
   if (b.buildLeft > 0) w.cache.constructing.add(b);
   buildingChanged(w, b);
+  return b;
 }
 
 function pay(w: World, cost: Amounts) {
@@ -984,6 +1049,15 @@ function updateSalvage(w: World, dt: number) {
   c.rates = null;
 }
 
+/** What's left of a building, if it had metal in it: a ruin holding ruinShare of the metal spent on it. */
+function ruinOf(w: World, b: Building, lookups = true) {
+  const metal = Math.round(CONFIG.salvage.ruinShare * b.spent);
+  if (metal <= 0) return;
+  const s: Salvage = { kind: 'ruin', ruinOf: b.type, tier: b.tier, tx: b.tx, ty: b.ty, metal, full: metal };
+  if (lookups) addSalvage(w, s);
+  else w.salvage.push(s);
+}
+
 function removeSalvage(w: World, s: Salvage) {
   const n = w.salvage.indexOf(s);
   if (n < 0) return;
@@ -1003,16 +1077,12 @@ function removeSalvage(w: World, s: Salvage) {
  * worked out (technologies, chips) is kept: it's knowledge, not things.
  */
 export function newLife(w: World) {
-  const cfg = CONFIG.salvage;
   for (const b of w.buildings) {
-    const def = defOf(b.type);
     forTiles(b, (i) => {
       w.tiles[i] = undefined;
       touch(w, i);
     });
-    if (b.type === CONFIG.startBuilding) continue;
-    const metal = Math.round(cfg.ruinMetal * def.tilesWide * def.tilesHigh * cfg.ruinTierGrowth ** (b.tier - 1));
-    w.salvage.push({ kind: 'ruin', ruinOf: b.type, tier: b.tier, tx: b.tx, ty: b.ty, metal, full: metal });
+    if (b.type !== CONFIG.startBuilding) ruinOf(w, b, false);
   }
   w.buildings = [];
   // The slime starts again.

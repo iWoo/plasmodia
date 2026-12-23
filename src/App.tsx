@@ -122,7 +122,9 @@ export default function App() {
             <span className={`res-amount${r.amount >= r.cap ? ' full' : ''}`} title={r.amount >= r.cap ? 'Full: build storage to hold more' : `Holds up to ${whole(r.cap)}`}>
               {whole(r.amount)}<span className="cap">/{whole(r.cap)}</span>
             </span>
-            <span className="rate" title={`Paid every ${r.cycle} seconds`}>+{fmt(r.perCycle)} /{r.cycle}s</span>
+            <span className={`rate${r.perCycle < 0 ? ' falling' : ''}`} title={`Paid every ${r.cycle} seconds, after upkeep`}>
+              {r.perCycle < 0 ? '−' : '+'}{fmt(Math.abs(r.perCycle))} /{r.cycle}s
+            </span>
           </div>
         ))}
       </div>
@@ -195,6 +197,10 @@ export default function App() {
           </div>}
           {sel.terrain.map((t) => <div key={t} className="dim">{t}</div>)}
           {sel.salvaging && <div className="dim">{sel.salvaging}</div>}
+          {sel.upkeep && <div className="dim">Upkeep: {sel.upkeep}</div>}
+          {sel.unpaid && (
+            <div className="problem">Switched off: the colony can't pay its upkeep. Decaying until it can.</div>
+          )}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>
               <div className="dim">
@@ -261,13 +267,14 @@ export default function App() {
               key={b.type}
               className={`build-button${b.active ? ' active' : ''}`}
               disabled={b.limitReached}
-              title={b.hint || undefined}
+              title={[b.hint, b.upkeep && `Upkeep while working: ${b.upkeep}`].filter(Boolean).join('. ') || undefined}
               onClick={() => game.current?.choose(b.type)}
             >
               <img className="build-icon" src={b.icon} alt="" />
               <div>
                 <div className="title"><span className="key">{b.key}. </span>{b.name}</div>
                 {b.limitReached ? <span className="price">Only one allowed</span> : <Price price={b.price} />}
+                {b.upkeep && <div className="upkeep">uses {b.upkeep}</div>}
               </div>
             </button>
           ))}

@@ -1389,9 +1389,9 @@ export const CONFIG = {
       pulseSeconds: 1,
     },
     /**
-     * Far orbit: the runs' statistics round the planet: curved above it, level at its
+     * Far orbit: the runs' statistics round the planet, in level text: above it and at its
      * sides (or, on upright phones, below it). Text size, space between the lines (times the text size), and between the planet and
-     * the curved text (gap) or the level text (sideGap); the colours of the labels, the numbers
+     * the text above and below it (gap) or at its sides (sideGap); the colours of the labels, the numbers
      * and the headings. (The text shrinks if it wouldn't fit the screen.)
      */
     orbitStats: { font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffffff' },

@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Far orbit:** the current run's statistics above the planet are now level instead of curved.
+
 ## v126 (2026-12-23)
 
 - **Far orbit:** zoom out once more to see the whole planet, your statistics around it, and the ship your Command Centers come from.

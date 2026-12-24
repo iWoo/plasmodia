@@ -1,5 +1,5 @@
 // Far orbit: the current run's, the last run's and all runs' statistics, written round the
-// planet: the current run curved above it, the others level at its sides, following its edge. Look: CONFIG.ui.orbitStats (Look settings, Interface).
+// planet in level text: the current run above it, the others at its sides. Look: CONFIG.ui.orbitStats (Look settings, Interface).
 
 import type { Hud } from './game/Game'
 import { CONFIG } from './game/config'
@@ -33,11 +33,6 @@ function allLines(r: Orbit['all']): Line[] {
 }
 
 const lettersIn = (l: Line) => (typeof l === 'string' ? l.length : l.reduce((n, [a, b]) => n + a.length + b.length + 1, 0) + (l.length - 1) * 3)
-
-/** An arc over the top of the planet, for a line of text to follow. */
-function arc(x: number, y: number, r: number) {
-  return `M ${x - r} ${y} A ${r} ${r} 0 0 1 ${x + r} ${y}`
-}
 
 /** A line's words: headings and values bold, labels in the zoom list's blue. */
 function LineText({ line }: { line: Line }) {
@@ -77,23 +72,18 @@ export function OrbitStats({ orbit, uiScale }: { orbit: Orbit; uiScale: number }
   const short = !tall && orbit.y < 250
   const start = orbit.r + cfg.gap * uiScale
   const widest = (lines: Line[]) => Math.max(...lines.map(lettersIn)) * LETTER
-  // As big as asked for, but no more of the circle than this (radians), nor of half an upright phone.
-  const font = Math.min(cfg.font * uiScale, (start * 2.6) / widest(current), tall ? (orbit.x - 16) / widest([...last, ...all]) : Infinity)
+  // As big as asked for, but no wider than the screen, nor (side by side) than half an upright phone.
+  const font = Math.min(cfg.font * uiScale, (orbit.x * 2 - 32) / widest(current), tall ? (orbit.x - 16) / widest([...last, ...all]) : Infinity)
   const step = font * cfg.lineHeight
   const side = { orbit, font, step, reach: orbit.r + cfg.sideGap * uiScale, down: short ? step * 1.5 : 0 }
 
   return (
     <svg className="orbit-stats" style={{ fontSize: `${font}px` }}>
-      {/* Above: on curves, from the planet outward (so the last line first). */}
-      {[...current].reverse().map((line, i) => (
-        <g key={i}>
-          <path id={`orbit-line-${i}`} d={arc(orbit.x, orbit.y, start + i * step + font * 0.2)} fill="none" />
-          <text textAnchor="middle">
-            <textPath href={`#orbit-line-${i}`} startOffset="50%">
-              <LineText line={line} />
-            </textPath>
-          </text>
-        </g>
+      {/* Above, centred: the last line is nearest the planet. */}
+      {current.map((line, i) => (
+        <text key={i} x={orbit.x} y={orbit.y - start - font * 0.2 - (current.length - 1 - i) * step} textAnchor="middle">
+          <LineText line={line} />
+        </text>
       ))}
       {tall ? (
         [last, all].map((lines, side) =>

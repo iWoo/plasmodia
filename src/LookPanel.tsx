@@ -20,7 +20,6 @@ interface Setting {
   /** Its value in config.ts (when the game started). */
   prev: number | string
   label: string
-  doc: string
 }
 interface Group {
   title: string
@@ -80,12 +79,10 @@ function groupsUnder(root: string): Group[] {
   const groups: Group[] = [top]
   const walk = (key: string, path: string, value: unknown, into: Group) => {
     if (typeof value === 'number' || isColor(value)) {
-      into.settings.push({ path, prev: typeof value === 'string' ? value.toLowerCase() : value, label: humanize(key), doc: docOf(path) })
+      into.settings.push({ path, prev: typeof value === 'string' ? value.toLowerCase() : value, label: humanize(key) })
     } else if (Array.isArray(value)) {
       // A list of numbers or colours: one setting each.
       value.forEach((v, i) => walk(`${humanize(key)} #${i + 1}`, `${path}.${i}`, v, into))
-      const first = into.settings.find((s) => s.path === `${path}.0`)
-      if (first && !first.doc) first.doc = docOf(path)
     } else if (isObject(value)) {
       const group: Group = { title: humanize(key), doc: docs.get(path) ?? '', settings: [] }
       groups.push(group)
@@ -305,7 +302,6 @@ function SettingRow({ s, value, change }: { s: Setting; value: number | string; 
         <input type="color" value={String(value)} onChange={(e) => change(s.path, e.target.value.toLowerCase())} />
         <span className="look-value">{String(value)}</span>
         <button className="look-reset" disabled={!differs} onClick={() => change(s.path, s.prev)} title={`Back to ${s.prev}`}>↺</button>
-        {s.doc && <div className="dim small look-doc">{s.doc}</div>}
       </div>
     )
   }
@@ -328,7 +324,6 @@ function SettingRow({ s, value, change }: { s: Setting; value: number | string; 
       />
       <NumberBox value={v} step={range.step} onChange={(n) => change(s.path, n)} />
       <button className="look-reset" disabled={!differs} onClick={() => change(s.path, s.prev)} title={`Back to ${fmt(s.prev)}`}>↺</button>
-      {s.doc && <div className="dim small look-doc">{s.doc}</div>}
     </div>
   )
 }

@@ -1584,7 +1584,7 @@ export const CONFIG = {
      * and the headings. (The text shrinks if it wouldn't fit the screen.) The current run's are
      * brought up to date every updateSeconds.
      */
-    orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffffff' },
+    orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffb050' },
     /**
      * The orbiter's window: the size of each upgrade on the wheel, and from one to the next along
      * a spoke; the colours of the spokes, of upgrades you have, and of ones you can buy; and how

@@ -13,26 +13,31 @@ type Line = string | [label: string, value: string][]
 const LETTER = 0.6
 const SPACE = '\u00a0'
 
-// (The same order in each, so they can be compared line by line.)
-function runLines(title: string, r: Orbit['last']): Line[] {
-  if (!r) return [title, [['None yet', '']]]
+/** What every section starts with, in the same order, so they can be compared line by line. */
+function commonLines(r: { time: number; built: number; lost: number; gathered: number }): Line[] {
   return [
-    title,
     [['Time', longTime(r.time)]],
     [['Built', String(r.built)], ['Lost', String(r.lost)]],
     [['Gathered', fmt(r.gathered)]],
-    [['Chips', String(r.chips)]],
   ]
 }
 
+/** Telemetry paid (a dash for runs from before it was recorded). */
+const telemetryLine = (paid: number | null | undefined): Line => [[CONFIG.orbiter.currency, paid == null ? '-' : fmt(paid)]]
+
+/** Between runs (r: null) there's nothing to count: it says so instead. */
+function currentLines(r: Orbit['current'], runs: number): Line[] {
+  if (!r) return ['CURRENT RUN', [['No active colony', '']], [[`Awaiting the ${runs ? 'next' : 'first'} Command Center`, '']]]
+  return ['CURRENT RUN', ...commonLines(r), [['Chips', String(r.chips)]]]
+}
+
+function lastLines(r: Orbit['last']): Line[] {
+  if (!r) return ['LAST RUN', [['None yet', '']]]
+  return ['LAST RUN', ...commonLines(r), telemetryLine(r.telemetry)]
+}
+
 function allLines(r: Orbit['all']): Line[] {
-  return [
-    'All runs',
-    [['Time', longTime(r.time)]],
-    [['Built', String(r.built)], ['Lost', String(r.lost)]],
-    [['Gathered', fmt(r.gathered)]],
-    [['Runs', String(r.runs)]],
-  ]
+  return ['ALL RUNS', ...commonLines(r), telemetryLine(r.telemetry), [['Runs', String(r.runs)]]]
 }
 
 const lettersIn = (l: Line) => (typeof l === 'string' ? l.length : l.reduce((n, [a, b]) => n + a.length + b.length + 1, 0) + (l.length - 1) * 3)
@@ -65,8 +70,8 @@ function SideLines({ orbit, lines, left, reach, down, font, step }: { orbit: Orb
 
 export function OrbitStats({ orbit, uiScale }: { orbit: Orbit; uiScale: number }) {
   const cfg = CONFIG.ui.orbitStats
-  const current = runLines('Current run', orbit.current)
-  const last = runLines('Last run', orbit.last)
+  const current = currentLines(orbit.current, orbit.all.runs)
+  const last = lastLines(orbit.last)
   const all = allLines(orbit.all)
 
   // Upright phones have no room beside the planet: the last run and all runs go side by side below it.

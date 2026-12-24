@@ -36,6 +36,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 ## Decisions
 (Short, one line each. This file is read in every session, so keep it small; put long plans in `docs/`.)
 - Game design (what's built, what's decided, open questions): `docs/design.md`. Keep it up to date.
+- Ideas for later: `docs/journal.md` (its top says how to add and review notes). "Journal" or "note this for later" means that file; when work finishes a note or reaches its "Bring up when", tell the user.
 - To test slow things (slime), press F to toggle 20x time (dev and published builds).
 - Tuning page: http://localhost:5173/tuning.html (dev only); in-game, Options → Look settings tunes the nebula, CRT, sun & lens live (`src/LookPanel.tsx`; describe new settings in `src/tuning/descriptions.ts`). An attached `plasmodia-tuning-*.json`, or a pasted "Apply these tuning changes" list, means: apply the changes to `config.ts` (check `from`/`was` still matches).
 - Map wraps left-right (800 across x 128 down). Positions, neighbours, ranges, projectile aim and enemy paths must use `src/game/grid.ts` (wrapX, deltaX, distance, neighbours), never plain subtraction.

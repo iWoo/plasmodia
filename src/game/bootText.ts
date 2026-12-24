@@ -13,11 +13,16 @@ export const WELCOME_MESSAGES = [
   'Uplink green. The world is waiting, Commander.',
 ];
 
+/** The boot console's surface scan when there's no colony (between runs). */
+export const NO_COLONY_SCAN = 'Surface scan: no active colony';
+
 /** The boot console's last line: how the colony is doing (the first that's true; warnings are orange). */
 export const STATUS_LINES = {
   offline: (n: number) => `Warning: ${n} structure${n === 1 ? '' : 's'} offline`,
   slime: 'Warning: xenocontamination near colony',
   well: 'All systems nominal',
+  /** Between runs: no Command Center is down there. */
+  noColony: 'Command Center drop on standby',
 };
 
 /** What the satellite checks for each kind of building in the colony (one is picked at random). */

@@ -115,6 +115,8 @@ export type GlobeCamera = 'colony' | 'space';
 /** Real numbers for the boot console (see bootReport). */
 export interface BootReport {
   version: string;
+  /** Whether a run is going on (if not, there's no colony: the next Command Center is still on the ship). */
+  running: boolean;
   /** Buildings standing now, and which kinds. */
   structures: number;
   kinds: BuildingType[];
@@ -129,7 +131,7 @@ export interface BootReport {
   slimeNear: boolean;
   /** The last finished run (null: none yet). */
   lastRun: RunRecord | null;
-  /** All runs together, this one included: how many, seconds played, buildings built, resources gathered. */
+  /** All runs together, the current one included: how many, seconds played, buildings built, resources gathered. */
   total: { runs: number; time: number; built: number; gathered: number };
 }
 
@@ -140,8 +142,8 @@ export interface Hud {
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
-  /** Far orbit: where the planet is on screen (CSS pixels), and the runs' statistics to write round it (last: null before any run has ended). Null at any other zoom. */
-  orbit: { x: number; y: number; r: number; current: RunStats; last: RunStats | null; all: RunStats & { runs: number } } | null;
+  /** Far orbit: where the planet is on screen (CSS pixels), and the runs' statistics to write round it (current: null between runs; last: null before any run has ended; telemetry: null when no record has it). Null at any other zoom. */
+  orbit: { x: number; y: number; r: number; current: RunStats | null; last: RunRecord | null; all: RunStats & { runs: number; telemetry: number | null } } | null;
   /**
    * Between runs (null: a run is going on). signal: the console tells how the last one ended;
    * leaving: pulling out to the ship; waiting: for the player to restart; dropping: the new
@@ -307,7 +309,7 @@ export class Game {
   /** A new Command Center on its way: where the ship and the camera were, the seconds since it set off, and which slot it's from. */
   private drop: { fromTx: number; fromTy: number; fromCamX: number; fromTilt: number; t: number; slot: number } | null = null;
   /** The finished runs' statistics, for far orbit (null: to be worked out again). */
-  private finished: { runs: number; last: RunStats | null; all: RunStats } | null = null;
+  private finished: { runs: number; last: RunRecord | null; all: RunStats; telemetry: number | null } | null = null;
   /** The current run's statistics as last shown in far orbit, for which life, and when. */
   private current: { stats: RunStats; lives: number; at: number } | null = null;
 
@@ -797,6 +799,11 @@ export class Game {
   private get landed() {
     const c = CONFIG.globe.far.drop;
     return !!this.drop && this.drop.t >= c.moveSeconds + c.fallSeconds;
+  }
+
+  /** Whether a run is going on (from the moment its Command Center is sent down). */
+  private get running() {
+    return !this.stage || this.stage === 'dropping';
   }
 
   private landingHud(): Hud['landing'] {
@@ -1342,16 +1349,18 @@ export class Game {
       const runs = loadRuns();
       const all: RunStats = { time: 0, built: 0, lost: 0, highestTier: 0, peakRate: 0, gathered: 0, chips: 0 };
       for (const r of runs) addRun(all, r);
-      this.finished = { runs: runs.length, last: runs[0] ?? null, all };
+      const paid = runs.flatMap((r) => r.telemetry ?? []);
+      this.finished = { runs: runs.length, last: runs[0] ?? null, all, telemetry: paid.length ? paid.reduce((a, b) => a + b, 0) : null };
     }
     // (Only now and then, or at once for a new run: nothing in it needs to be to the second.)
     const now = performance.now();
-    if (!this.current || this.current.lives !== this.world.lives || now - this.current.at >= CONFIG.ui.orbitStats.updateSeconds * 1000) {
+    if (!this.running) this.current = null;
+    else if (!this.current || this.current.lives !== this.world.lives || now - this.current.at >= CONFIG.ui.orbitStats.updateSeconds * 1000) {
       this.current = { stats: runStats(this.world), lives: this.world.lives, at: now };
     }
-    const current = this.current.stats;
-    const all = { ...this.finished.all, runs: this.finished.runs + 1 };
-    addRun(all, current);
+    const current = this.current?.stats ?? null;
+    const all = { ...this.finished.all, runs: this.finished.runs + (current ? 1 : 0), telemetry: this.finished.telemetry };
+    if (current) addRun(all, current);
     const rect = this.canvas.getBoundingClientRect();
     const g = globeGeometry(rect.width, rect.height);
     return { x: g.cx, y: g.cy, r: g.r, current, last: this.finished.last, all };
@@ -1514,12 +1523,15 @@ export class Game {
       if (w.ice[i]) ice++;
       else if (w.pools[i] || isWater(w.terrain[i])) water++;
     }
+    const running = this.running;
+    const now = running ? { runs: 1, time: runStats(w).time, built: w.stats.built, gathered: w.stats.gathered } : { runs: 0, time: 0, built: 0, gathered: 0 };
     const total = runs.reduce(
       (t, r) => ({ runs: t.runs + 1, time: t.time + r.time, built: t.built + r.built, gathered: t.gathered + r.gathered }),
-      { runs: 1, time: runStats(w).time, built: w.stats.built, gathered: w.stats.gathered },
+      now,
     );
     return {
       version: VERSION,
+      running,
       structures: w.buildings.length,
       kinds: [...new Set(w.buildings.map((b) => b.type))],
       slime: slime / size,

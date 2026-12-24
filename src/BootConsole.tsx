@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BootReport } from './game/Game'
 import { CONFIG } from './game/config'
-import { BUILDING_NOTES, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
+import { BUILDING_NOTES, NO_COLONY_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
 import { fmt } from './format'
 
 /** One line: its text, and for some a number that spins up to `to` (shown after the text). */
@@ -33,7 +33,7 @@ function pick<T>(list: T[]): T {
 
 /** The lines to type out, from the real numbers. */
 function script(r: BootReport): Line[] {
-  const notes = [...r.kinds]
+  const notes = (r.running ? [...r.kinds] : [])
     .sort(() => Math.random() - 0.5)
     .slice(0, 3)
     .map((k) => ({ text: `${pick(BUILDING_NOTES[k])} ... OK` }))
@@ -46,7 +46,7 @@ function script(r: BootReport): Line[] {
     { text: 'Handshake with Recovery Orbiter ... OK' },
     { text: 'Receiving sensor data', spin: { to: 100, decimals: 0, unit: '%' } },
     { text: 'Orbit stable / attitude nominal' },
-    { text: `Surface scan: ${r.structures} structures online` },
+    { text: r.running ? `Surface scan: ${r.structures} structure${r.structures === 1 ? '' : 's'} online` : NO_COLONY_SCAN },
     ...notes,
     { text: 'Ice coverage:', spin: { to: r.ice * 100, decimals: 1, unit: '%' } },
     { text: 'Land coverage:', spin: { to: r.land * 100, decimals: 1, unit: '%' } },
@@ -61,11 +61,13 @@ function script(r: BootReport): Line[] {
     {
       text: `All-time: ${r.total.runs} runs / ${duration(r.total.time)} played / ${fmt(r.total.built)} built / ${fmt(r.total.gathered)} gathered`,
     },
-    r.offline > 0
-      ? { text: STATUS_LINES.offline(r.offline), warn: true }
-      : r.slimeNear
-        ? { text: STATUS_LINES.slime, warn: true }
-        : { text: STATUS_LINES.well },
+    !r.running
+      ? { text: STATUS_LINES.noColony }
+      : r.offline > 0
+        ? { text: STATUS_LINES.offline(r.offline), warn: true }
+        : r.slimeNear
+          ? { text: STATUS_LINES.slime, warn: true }
+          : { text: STATUS_LINES.well },
   ]
 }
 

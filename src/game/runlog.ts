@@ -2,7 +2,7 @@
 
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS } from './config';
-import { runSeconds } from './orbiter';
+import { awardFor, runSeconds } from './orbiter';
 import type { World } from './world';
 
 export interface RunRecord {
@@ -24,6 +24,8 @@ export interface RunRecord {
   peakRate: number;
   gathered: number;
   chips: number;
+  /** Telemetry it paid (missing in older records). */
+  telemetry?: number;
   /** How big a unit of resource was (older records: 1; see RESOURCE_UNITS). */
   units?: number;
 }
@@ -75,7 +77,7 @@ export function runStats(w: World) {
 }
 export type RunStats = ReturnType<typeof runStats>;
 
-/** Makes the record for a run that just ended, and stores it. */
+/** Makes the record for a run that just ended, and stores it. Call before payAward (which marks its firsts as paid). */
 export function recordRun(w: World, how: RunRecord['how']): RunRecord {
   const run: RunRecord = {
     version: VERSION,
@@ -83,6 +85,8 @@ export function recordRun(w: World, how: RunRecord['how']): RunRecord {
     units: RESOURCE_UNITS,
     how,
     ...runStats(w),
+    // (Between runs, the last one has been paid already.)
+    telemetry: w.landing ? 0 : awardFor(w).total,
   };
   const runs = [run, ...loadRuns()].slice(0, MAX_RUNS);
   try {

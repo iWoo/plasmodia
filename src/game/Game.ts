@@ -27,9 +27,9 @@ import {
   buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
-import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
+import { VERSION, loadRuns, eraseRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
 import { drawShip, type ShipView } from './shipRender';
-import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
+import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, eraseSaves, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import { isWater, type PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
@@ -610,6 +610,7 @@ export class Game {
 
   /** Saves now, first making a backup of the previous save if one is due. */
   save() {
+    if (this.erased) return;
     // (The player ended the run and the next planet is still being made: nothing to save yet.)
     if ((this.stage === 'signal' || this.stage === 'leaving') && this.stageHow === 'ended' && !this.nextWorld) return;
     const now = Date.now();
@@ -620,6 +621,23 @@ export class Game {
     if (backupDue) this.backups = listBackups();
     this.saveIn = CONFIG.save.autosaveEvery;
   }
+
+  /**
+   * Erases everything played so far (the save, its backups, the orbiter's upgrades and Telemetry
+   * in them, and the run log) and loads the game again as for a new player. Display and sound
+   * settings stay.
+   */
+  eraseData() {
+    if (!eraseSaves()) {
+      this.saveNotice = "Could not erase: the browser's storage is blocked.";
+      return;
+    }
+    eraseRuns();
+    // (The page saves as it closes: that would bring it all back.)
+    this.erased = true;
+    window.location.reload();
+  }
+  private erased = false;
 
   /**
    * The player ends the run: it's recorded in the run log and the game is kept as the newest

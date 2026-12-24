@@ -1,5 +1,5 @@
 // Top right, under the resources: the Options button and its menu
-// (saving, run log, ending the run, interface size, frame rate, FPS meter, controls, backups).
+// (saving, run log, ending the run, erasing everything, interface size, frame rate, FPS meter, controls, backups).
 
 import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
@@ -87,6 +87,17 @@ export function OptionsPanel({
               }}
             >
               End run
+            </button>
+            <button
+              className="danger"
+              onClick={() => {
+                const sure = window.confirm(
+                  "Erase all data and start from the very beginning? This deletes your planet, chips, orbiter upgrades, Telemetry, run log and every backup. It can't be undone. (Display and sound settings are kept.)",
+                )
+                if (sure) game?.eraseData()
+              }}
+            >
+              Erase Data
             </button>
           </div>
           <div className="title options-head">Interface size</div>

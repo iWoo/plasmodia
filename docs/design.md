@@ -130,7 +130,8 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
   - Time doesn't pass while the game is closed.
 
 - **Runs and the run log:**
-  - A run ends when slime destroys every building, or with Options → End run.
+  - A run ends when the Command Center is lost, or with Options → End run.
+  - **Erase Data** (Options, asks first): deletes the save, backups, orbiter upgrades, Telemetry and run log, and starts as a new player. Display and sound settings stay.
   - The run is recorded (build version, end time, how it ended, play time, built, lost, top tier, peak output/s, gathered, chips) and a new colony starts. The old game is kept as a backup.
   - The run log shows each value with a red bar compared with its column's best, and the best in yellow.
   - The build version is the number of commits.

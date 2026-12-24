@@ -239,6 +239,20 @@ export function backupStored(name: string) {
   if (text) pushBackup(text);
 }
 
+/** Erases the save, every backup and any copies of damaged ones. Returns false if storage is blocked. */
+export function eraseSaves(): boolean {
+  const names = [key('save'), ...Array.from({ length: CONFIG.save.backupsKept }, (_, i) => backupKey(i + 1))];
+  try {
+    for (const name of names) {
+      localStorage.removeItem(name);
+      localStorage.removeItem(`${name}.damaged`);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Puts save text into backup.1, moving the others down one and dropping the oldest. */
 export function pushBackup(text: string) {
   const kept = CONFIG.save.backupsKept;

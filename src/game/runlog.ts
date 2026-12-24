@@ -51,6 +51,15 @@ export function loadRuns(): RunRecord[] {
   }
 }
 
+/** Erases every recorded run. */
+export function eraseRuns() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage blocked: there was nothing kept.
+  }
+}
+
 /** A world's statistics so far, as a run's record keeps them. */
 export function runStats(w: World) {
   const s = w.stats;

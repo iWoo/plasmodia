@@ -174,6 +174,39 @@ const DESCRIPTIONS: Record<string, string> = {
   'ui.tips.opacity': "How solid tooltips' background is (0 = see-through, 1 = solid).",
 };
 
+/** One sentence on each section of the Look window, shown at its top (config.ts has the long version). */
+export const SECTIONS: Record<string, string> = {
+  'sky.nebula': 'The glowing gas and dust clouds far behind the planet.',
+  'sky.nebula.gas': 'The glowing gas.',
+  'sky.nebula.dust': 'The dark dust in front of the gas.',
+  'sky.nebula.shape': 'The shapes of the clouds, dust lanes and wisps.',
+  crt: 'The old tube-screen look over the whole picture.',
+  sun: 'The sun, seen from space.',
+  'sun.glow': 'The soft glow round the sun.',
+  'sun.flares': "Small flares rising off the sun's surface.",
+  'sun.rim': "The planet's edge, lit by the sun.",
+  'sun.edgeGlow': 'Light from the edge of the screen when the sun is just out of view.',
+  'sun.lensFlare': "The camera's lens flare while the sun is near the planet's edge: a star, and a line of faint spots called ghosts.",
+  'sun.lensFlare.ghosts': 'The faint spots in a line from the sun through the middle of the screen.',
+  'sun.lensFrost': "Ice crystals on the camera's lens, lit up as the sun passes the planet's edge.",
+  'sun.lensFrost.offScreen': 'A column of frost that sweeps in from the far side while the sun is just out of view.',
+  'sun.lensFrost.glints': 'Tiny star-shaped glints in the lit frost.',
+  'slime.twigs': "Smaller tubes branching off the slime's main tubes, like a tree.",
+  'slime.surge': 'Bulges of brighter fluid running out from each vent along the tubes.',
+  ice: 'Where ice and snow form, and how they grow and melt.',
+  'ice.glacier': 'Ice flowing downhill from the snow into the valleys.',
+  'ice.pools': 'Pools of meltwater left behind as ice melts.',
+  'ice.look': 'The colours and shading of ice, snow and pools.',
+  thermal: 'The colours of Thermal View.',
+  'ui.temperature': "The planet's average temperature, and the one beside the cursor in Thermal View.",
+  'ui.resourceBar': 'The bar behind each amount in the compact resources.',
+  'ui.orbitStats': "The runs' statistics round the planet in far orbit.",
+  'ui.orbiter': "The orbiter's upgrade window.",
+  'ui.idleHide': 'The interface fading out on the globe when nothing is touched.',
+  'ui.buildBar': 'The build buttons along the bottom.',
+  'ui.tips': 'Tooltips, and the tips above the build bar.',
+};
+
 /** A setting's description here, if it has one. */
 export function describe(path: string): string | undefined {
   // (A list's settings end in their number: "slime.twigs.length.0".)

@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { CONFIG } from './game/config'
 import type { Game } from './game/Game'
 import configSource from './game/config.ts?raw'
-import { describe } from './tuning/descriptions'
+import { SECTIONS, describe } from './tuning/descriptions'
 import { readDocs } from './tuning/docs'
 import { applyUiLook } from './uiLook'
 import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap } from './tuning/settings'
@@ -75,7 +75,7 @@ const TABS: Tab[] = [
 
 /** The settings under one part of CONFIG, in groups: one per object inside it (its loose settings first). */
 function groupsUnder(root: string): Group[] {
-  const top: Group = { title: humanize(root.split('.').pop()!), doc: docs.get(root) ?? '', settings: [] }
+  const top: Group = { title: humanize(root.split('.').pop()!), doc: SECTIONS[root] ?? '', settings: [] }
   const groups: Group[] = [top]
   const walk = (key: string, path: string, value: unknown, into: Group) => {
     if (typeof value === 'number' || isColor(value)) {
@@ -84,7 +84,7 @@ function groupsUnder(root: string): Group[] {
       // A list of numbers or colours: one setting each.
       value.forEach((v, i) => walk(`${humanize(key)} #${i + 1}`, `${path}.${i}`, v, into))
     } else if (isObject(value)) {
-      const group: Group = { title: humanize(key), doc: docs.get(path) ?? '', settings: [] }
+      const group: Group = { title: humanize(key), doc: SECTIONS[path] ?? '', settings: [] }
       groups.push(group)
       for (const [k, v] of Object.entries(value)) walk(k, `${path}.${k}`, v, group)
     }

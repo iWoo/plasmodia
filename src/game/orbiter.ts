@@ -1,8 +1,8 @@
 // The orbiter's upgrades and what they're bought with (Telemetry). Numbers: CONFIG.orbiter.
 //
 // Both belong to the player, not to a planet: they're kept when a Command Center is lost and
-// when a new planet starts. Telemetry is worked out from what a run did, and paid when it ends.
-// Upgrades are bought between runs (see buyUpgrade in world.ts, and OrbiterWindow.tsx).
+// when a new planet starts. Telemetry is worked out from what an expedition did, and paid when it ends.
+// Upgrades are bought between expeditions (see buyUpgrade in world.ts, and OrbiterWindow.tsx).
 
 import { CONFIG } from './config';
 import type { World } from './world';
@@ -48,34 +48,34 @@ export function nextLevel(o: Orbiter, spoke: Spoke): SpokeLevel | null {
   return levelsOf(spoke)[o.levels[spoke]] ?? null;
 }
 
-/** What a run's Telemetry is made of. */
+/** What an expedition's Telemetry is made of. */
 export interface Award {
   total: number;
-  /** Things done for the first time ever in this run. */
+  /** Things done for the first time ever in this expedition. */
   firsts: First[];
 }
 
-/** Seconds since this run began (World.time counts from when the planet was made). */
-export const runSeconds = (w: World) => Math.max(0, w.time - w.stats.startedAt);
+/** Seconds since this expedition began (World.time counts from when the planet was made). */
+export const expeditionSeconds = (w: World) => Math.max(0, w.time - w.stats.startedAt);
 
-/** The Telemetry this run would pay if it ended now. */
+/** The Telemetry this expedition would pay if it ended now. */
 export function awardFor(w: World): Award {
   const a = CONFIG.orbiter.award;
-  // (Each grows more slowly the more there is: late runs pay far more, but not hundreds of times more.)
+  // (Each grows more slowly the more there is: late expeditions pay far more, but not hundreds of times more.)
   const curve = (amount: number, c: { per: number; power: number }) => (Math.max(0, amount) / c.per) ** c.power;
-  const earned = curve(w.stats.gathered, a.gathered) + curve(runSeconds(w), a.seconds) + curve(w.stats.cleared, a.cleared);
+  const earned = curve(w.stats.gathered, a.gathered) + curve(expeditionSeconds(w), a.seconds) + curve(w.stats.cleared, a.cleared);
   const done: Record<First, boolean> = {
     chip: Object.values(w.researched).some((n) => n > 0),
     tech: w.techs.length > 0,
     tier5: w.stats.highestTier >= 5,
     tier10: w.stats.highestTier >= 10,
-    hour: runSeconds(w) >= 3600,
+    hour: expeditionSeconds(w) >= 3600,
   };
   const firsts = FIRSTS.filter((f) => done[f] && !w.orbiter.firsts.includes(f));
   return { total: Math.floor(earned) + firsts.reduce((n, f) => n + CONFIG.orbiter.firsts[f].pays, 0), firsts };
 }
 
-/** The run is over: pays its Telemetry. Call once per run. */
+/** The expedition is over: pays its Telemetry. Call once per expedition. */
 export function payAward(w: World): Award {
   const award = awardFor(w);
   w.orbiter.telemetry += award.total;

@@ -1,5 +1,5 @@
 // Enemy routes as a "flow field": one map of how far every tile is from the nearest target
-// (e.g. the colony's buildings). Every enemy, however many, just steps to its lowest
+// (e.g. the field station's buildings). Every enemy, however many, just steps to its lowest
 // neighbour, so routes are worked out once for all of them, not once per enemy.
 // Work it out again only when something that blocks movement changes (a building, a wall).
 //

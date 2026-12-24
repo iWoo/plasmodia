@@ -1,12 +1,12 @@
 // The boot console: while the planet loads in on the globe, cyan text types itself out like a
-// computer console (connecting to the satellite, telemetry, the colony's buildings, real stats).
+// computer console (connecting to the satellite, telemetry, the field station's buildings, real stats).
 // When the load-in is done it folds to one line, greets the commander, and closes.
 // Timings: CONFIG.bootConsole. Words: src/game/bootText.ts. It never takes clicks.
 
 import { useEffect, useRef, useState } from 'react'
 import type { BootReport } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
-import { BUILDING_NOTES, NO_COLONY_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
+import { BUILDING_NOTES, NO_STATION_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
 import { fmt } from './format'
 
 /** One line: its text, and for some a number that spins up to `to` (shown after the text). */
@@ -33,11 +33,11 @@ function pick<T>(list: T[]): T {
 
 /** The lines to type out, from the real numbers. */
 function script(r: BootReport): Line[] {
-  const notes = (r.running ? [...r.kinds] : [])
+  const notes = (r.underway ? [...r.kinds] : [])
     .sort(() => Math.random() - 0.5)
     .slice(0, 3)
     .map((k) => ({ text: `${pick(BUILDING_NOTES[k])} ... OK` }))
-  const last = r.lastRun
+  const last = r.lastExpedition
   return [
     { text: `Recovery OS ${r.version} - cold boot` },
     { text: 'Core memory check', spin: { to: 100, decimals: 0, unit: '%' } },
@@ -46,7 +46,7 @@ function script(r: BootReport): Line[] {
     { text: 'Handshake with Recovery Orbiter ... OK' },
     { text: 'Receiving sensor data', spin: { to: 100, decimals: 0, unit: '%' } },
     { text: 'Orbit stable / attitude nominal' },
-    { text: r.running ? `Surface scan: ${r.structures} structure${r.structures === 1 ? '' : 's'} online` : NO_COLONY_SCAN },
+    { text: r.underway ? `Surface scan: ${r.structures} structure${r.structures === 1 ? '' : 's'} online` : NO_STATION_SCAN },
     ...notes,
     { text: 'Ice coverage:', spin: { to: r.ice * 100, decimals: 1, unit: '%' } },
     { text: 'Land coverage:', spin: { to: r.land * 100, decimals: 1, unit: '%' } },
@@ -58,12 +58,12 @@ function script(r: BootReport): Line[] {
         ? `Last expedition: ${duration(last.time)} / ${fmt(last.built)} built / ${fmt(last.gathered)} gathered / ${HOW[last.how] ?? 'ENDED'}`
         : 'Last expedition: no record',
     },
-    { text: `Restoration Program: ${PLANET_NAME} / ${r.total.runs} expedition${r.total.runs === 1 ? '' : 's'}` },
+    { text: `Restoration Program: ${PLANET_NAME} / ${r.total.expeditions} expedition${r.total.expeditions === 1 ? '' : 's'}` },
     {
       text: `Program total: ${duration(r.total.time)} played / ${fmt(r.total.built)} built / ${fmt(r.total.gathered)} gathered`,
     },
-    !r.running
-      ? { text: STATUS_LINES.noColony }
+    !r.underway
+      ? { text: STATUS_LINES.noStation }
       : r.offline > 0
         ? { text: STATUS_LINES.offline(r.offline), warn: true }
         : r.slimeNear

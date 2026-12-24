@@ -1,4 +1,4 @@
-// The console when a run ends, in the boot console's looks: how the Command Center was lost, the
+// The console when an expedition ends, in the boot console's looks: how the Command Center was lost, the
 // research uploading and the Telemetry it pays, the request for a new one, and (after a pause) the orbiter's answer. Then
 // the view pulls out to the ship. Words: src/game/bootText.ts. Times: CONFIG.signalConsole.
 

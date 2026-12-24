@@ -1,5 +1,5 @@
 // Early pressure: for a planet's first few Command Centers, one extra slime vent starts close by,
-// so early runs end soon and each lasts a little longer than the one before (CONFIG.pressure).
+// so early expeditions end soon and each lasts a little longer than the one before (CONFIG.pressure).
 // It's a stand-in until enemy waves and other hazards do that job.
 //
 // To switch it off: CONFIG.pressure.enabled = false. To remove it: delete this file,
@@ -8,10 +8,10 @@
 
 import { CONFIG } from './config';
 
-/** How far from the Command Center this run's extra vent goes, in tiles the slime must cross (null: none). `run`: 1 = the planet's first. */
-export function pressureDistance(run: number): number | null {
+/** How far from the Command Center this expedition's extra vent goes, in tiles the slime must cross (null: none). `expedition`: 1 = the planet's first. */
+export function pressureDistance(expedition: number): number | null {
   const p = CONFIG.pressure;
-  return p.enabled ? (p.distances[run - 1] ?? null) : null;
+  return p.enabled ? (p.distances[expedition - 1] ?? null) : null;
 }
 
 /**

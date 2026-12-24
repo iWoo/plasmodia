@@ -27,7 +27,7 @@ export interface Building {
   statusLeft: number;
   /** Seconds of building work left (0 = finished). It makes nothing and can't be upgraded until then. */
   buildLeft: number;
-  /** Switched off: the colony couldn't pay its upkeep. It makes nothing and slowly decays until it can be paid again. */
+  /** Switched off: the field station couldn't pay its upkeep. It makes nothing and slowly decays until it can be paid again. */
   unpaid: boolean;
   /** Metal spent building and upgrading it (its ruin holds a share of this). */
   spent: number;
@@ -83,7 +83,7 @@ export interface HeatVent {
 
 /**
  * Something Salvagers can strip metal from: a wreck from the planet's past (crashed ships,
- * battle mechs, old factories), or the ruin of a building from a lost Command Center's colony.
+ * battle mechs, old factories), or the ruin of a building from a lost Command Center's field station.
  * It covers tiles like a building (nothing can be built there) until its metal runs out.
  */
 export interface Salvage {
@@ -101,7 +101,7 @@ export interface Salvage {
   angle?: number;
 }
 
-/** A computer chip: in the colony's store, or in a building type's slot. */
+/** A computer chip: in the field station's store, or in a building type's slot. */
 export interface Chip {
   id: number;
   kind: ChipKind;
@@ -111,8 +111,8 @@ export interface Chip {
   learned?: number;
 }
 
-/** Numbers about a run, kept as it goes (shown in the run log when it ends). */
-export interface RunStats {
+/** Numbers about an expedition, kept as it goes (shown in the expedition log when it ends). */
+export interface ExpeditionTally {
   /** Buildings placed by the player. */
   built: number;
   /** Buildings destroyed by slime. */
@@ -125,7 +125,7 @@ export interface RunStats {
   gathered: number;
   /** Slime tiles burned away by the Command Center's laser. */
   cleared: number;
-  /** World.time when this run began. */
+  /** World.time when this expedition began. */
   startedAt: number;
 }
 
@@ -186,22 +186,22 @@ export interface World {
   /** Resources each building type has made in all on this planet (opens chip slots: CONFIG.chipSlots). Kept when a Command Center is lost. */
   madeBy: Partial<Record<BuildingType, number>>;
   nextChipId: number;
-  /** Numbers about this run, for the run log. */
-  stats: RunStats;
+  /** Numbers about this expedition, for the expedition log. */
+  stats: ExpeditionTally;
   /** Wrecks and ruins with metal left. */
   salvage: Salvage[];
   /** Where this Command Center was set down (the slime keeps its distance from here at the start). */
   home: { tx: number; ty: number };
   /** Command Centers this planet has had (1 = the first). */
-  lives: number;
+  expeditionCount: number;
   /** The ship's Command Centers: how far each is printed (0 to 1 = ready). */
   rack: number[];
   /**
-   * Between runs: the old Command Center is gone and the new one hasn't been sent down yet.
-   * Where the ship waits meanwhile (null: a run is going on).
+   * Between expeditions: the old Command Center is gone and the new one hasn't been sent down yet.
+   * Where the ship waits meanwhile (null: an expedition is going on).
    */
   landing: { tx: number; ty: number } | null;
-  /** Between runs: the landing sites to choose from (home is the one chosen). Empty during a run. */
+  /** Between expeditions: the landing sites to choose from (home is the one chosen). Empty during an expedition. */
   sites: { tx: number; ty: number }[];
   /** The orbiter's upgrades: the player's, carried over to every new planet (orbiter.ts). */
   orbiter: Orbiter;
@@ -209,7 +209,7 @@ export interface World {
   income: Record<Resource, IncomeCycle>;
   /**
    * Worked out from the rest and kept until something changes (not saved):
-   * `rates` = what the colony makes per second (null = work it out again);
+   * `rates` = what the field station makes per second (null = work it out again);
    * `constructing` = buildings still being built;
    * `light` = daylight on each tile column (see sun.ts), updated with the slow systems.
    */
@@ -259,7 +259,7 @@ export function mapHeight(planetHeight: Uint8Array): Uint8Array {
 }
 
 /**
- * A new colony. `planet`: the surface, if it's already made (e.g. in the background by
+ * A new field station. `planet`: the surface, if it's already made (e.g. in the background by
  * jobs.ts); otherwise one is made now. `orbiter`: the player's upgrades from before.
  */
 export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbiter()): World {
@@ -298,7 +298,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     stats: newStats(),
     salvage: [],
     home: { ...START_TILE },
-    lives: 1,
+    expeditionCount: 1,
     rack: startRack(),
     landing: null,
     sites: [],
@@ -387,7 +387,7 @@ export function takeFromRack(w: World): number {
   return -1;
 }
 
-export function newStats(startedAt = 0): RunStats {
+export function newStats(startedAt = 0): ExpeditionTally {
   return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, startedAt };
 }
 
@@ -420,7 +420,7 @@ export function newIncome(): Record<Resource, IncomeCycle> {
  */
 export const SLOW_STEP = 0.25;
 
-/** Runs the colony for `dt` seconds. */
+/** Runs the field station for `dt` seconds. */
 export function updateWorld(w: World, dt: number) {
   w.time += dt;
   printRack(w, dt);
@@ -471,7 +471,7 @@ export function updateWorld(w: World, dt: number) {
         w.resources[r] = 0;
         switchOff(w, r);
       } else {
-        // Only as much as the colony can hold (anything past that is lost).
+        // Only as much as the field station can hold (anything past that is lost).
         caps ??= capsOf(w);
         const room = Math.max(0, caps[r] - w.resources[r]);
         const got = Math.min(room, c.pending);
@@ -504,8 +504,8 @@ function switchOff(w: World, r: Resource) {
 }
 
 /**
- * The oldest switched-off building switches back on if the colony can pay for it now: its
- * income still covers the upkeep with it on, or there's restartReserve seconds of it saved up.
+ * The oldest switched-off building switches back on if the field station can pay for it now: its
+ * income still covers the upkeep with it on, or there's switchOnReserve seconds of it saved up.
  */
 function switchOnOne(w: World) {
   const b = w.buildings.find((x) => x.unpaid);
@@ -514,7 +514,7 @@ function switchOnOne(w: World) {
   const rates = productionRates(w);
   const ok = RESOURCES.every((r) => {
     const need = up[r] ?? 0;
-    return !need || rates[r] - need >= 0 || w.resources[r] >= need * CONFIG.upkeep.restartReserve;
+    return !need || rates[r] - need >= 0 || w.resources[r] >= need * CONFIG.upkeep.switchOnReserve;
   });
   if (!ok) return;
   b.unpaid = false;
@@ -569,7 +569,7 @@ export function storedBy(b: Building): Amounts {
   return out;
 }
 
-/** How much of each resource the colony can hold: the base, plus storage, times storage research. */
+/** How much of each resource the field station can hold: the base, plus storage, times storage research. */
 export function capsOf(w: World): Record<Resource, number> {
   const caps = { ...CONFIG.baseCaps };
   for (const b of w.buildings) {
@@ -649,7 +649,7 @@ export function maxHp(w: World, b: Building) {
   return base * (1 + (def.hitPointsPerTier ?? 0) * (b.tier - 1)) * (1 + bestChip(w, b.type, 'armoured'));
 }
 
-/** What the whole colony makes per second (remembered until a building or chip changes). */
+/** What the whole field station makes per second (remembered until a building or chip changes). */
 export function productionRates(w: World): Record<Resource, number> {
   if (w.cache.rates) return w.cache.rates;
   const total = { energy: 0, metal: 0, water: 0, food: 0 };
@@ -671,7 +671,7 @@ function touch(w: World, i: number) {
   w.version++;
 }
 
-/** Notes that a building looks different, and the colony's output needs working out again. */
+/** Notes that a building looks different, and the field station's output needs working out again. */
 function buildingChanged(w: World, b: Building) {
   forTiles(b, (i) => touch(w, i));
   w.cache.rates = null;
@@ -709,7 +709,7 @@ export function countOf(w: World, type: BuildingType) {
   return w.buildings.filter((b) => b.type === type).length;
 }
 
-/** Whether the colony already has as many of this kind as it may. */
+/** Whether the field station already has as many of this kind as it may. */
 export function atLimit(w: World, type: BuildingType) {
   const max = defOf(type).maxCount;
   return max !== undefined && countOf(w, type) >= max;
@@ -736,14 +736,14 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
       if (def.onVent ? !vent?.awake : vent) return false;
     }
   // Near enough to a working building (the Command Center is set down on its own).
-  return type === CONFIG.startBuilding || inDeployRange(w, type, tx, ty);
+  return type === CONFIG.startBuilding || inBuildRange(w, type, tx, ty);
 }
 
-/** How many tiles from this building new ones may go (its deployRange, or deploy.radius; plus research, and the orbiter's reach upgrades for the Command Center). */
-export function deployRadius(w: World, b: Building): number {
-  let r = defOf(b.type).deployRange ?? CONFIG.deploy.radius;
+/** How many tiles from this building new ones may go (its buildRange, or buildRange.radius; plus research, and the orbiter's reach upgrades for the Command Center). */
+export function buildRadius(w: World, b: Building): number {
+  let r = defOf(b.type).buildRange ?? CONFIG.buildRange.radius;
   if (b.type === CONFIG.startBuilding) r += fitted(w, 'reach');
-  for (const t of w.techs) r += techDef(t).deployBonus ?? 0;
+  for (const t of w.techs) r += techDef(t).buildRangeBonus ?? 0;
   return r;
 }
 
@@ -759,13 +759,13 @@ export function tilesApart(ax: number, ay: number, aw: number, ah: number, bx: n
   return Math.max(gx, gy);
 }
 
-/** Whether a building of this kind at (tx, ty) would be within deploy range of a working building. */
-export function inDeployRange(w: World, type: BuildingType, tx: number, ty: number): boolean {
+/** Whether a building of this kind at (tx, ty) would be within build range of a working building. */
+export function inBuildRange(w: World, type: BuildingType, tx: number, ty: number): boolean {
   const def = defOf(type);
   return w.buildings.some((b) => {
     if (!working(b)) return false;
     const bd = defOf(b.type);
-    return tilesApart(tx, ty, def.tilesWide, def.tilesHigh, b.tx, b.ty, bd.tilesWide, bd.tilesHigh) <= deployRadius(w, b);
+    return tilesApart(tx, ty, def.tilesWide, def.tilesHigh, b.tx, b.ty, bd.tilesWide, bd.tilesHigh) <= buildRadius(w, b);
   });
 }
 
@@ -934,7 +934,7 @@ function updateSlime(w: World, dt: number) {
   }
   for (const b of [...w.buildings]) {
     if (b.type === CONFIG.startBuilding) {
-      // The colony's hub can't be overgrown and wait: out of hit points, it's gone, and the run ends.
+      // The field station's hub can't be overgrown and wait: out of hit points, it's gone, and the expedition ends.
       b.hp -= slimeTouching(w, b) * cfg.damagePerSecond * dt;
       if (b.hp > 0 && b.status === 'ok') continue;
       forTiles(b, (i) => (w.slime[i] = 1));
@@ -1102,7 +1102,7 @@ function startPatch(w: World, i: number) {
 
 /** Early pressure: an extra vent close to an early Command Center (pressure.ts). */
 function addPressureVent(w: World) {
-  const far = pressureDistance(w.lives);
+  const far = pressureDistance(w.expeditionCount);
   if (far === null) return;
   const route = distances(w, [{ i: w.home.ty * MAP_W + w.home.tx, start: 0 }]);
   const i = pressureSpot(far, route, (t) => !w.tiles[t] && !w.slime[t] && !w.ice[t] && !w.pools[t] && !w.cache.salvageAt.has(t));
@@ -1170,7 +1170,7 @@ function grow(w: World, v: Vent): number {
 
 // ---------- Geothermal vents ----------
 
-/** Puts the geothermal vents on a new map: some awake, the rest dormant, spread apart and away from the colony. */
+/** Puts the geothermal vents on a new map: some awake, the rest dormant, spread apart and away from the field station. */
 export function addHeatVents(w: World) {
   const g = CONFIG.geothermal;
   w.heatVents = [];
@@ -1735,7 +1735,7 @@ function removeSalvage(w: World, s: Salvage) {
  * Resources start again, and so do the slime and the geothermal vents. What the lab has
  * worked out (technologies, chips) is kept: it's knowledge, not things.
  */
-export function newLife(w: World) {
+export function newExpedition(w: World) {
   for (const b of w.buildings) {
     forTiles(b, (i) => {
       w.tiles[i] = undefined;
@@ -1749,7 +1749,7 @@ export function newLife(w: World) {
   w.research = null;
   w.income = newIncome();
   w.stats = newStats(w.time);
-  w.lives++;
+  w.expeditionCount++;
   w.sites = [];
   w.home = newHomeSpot(w);
   land(w);
@@ -1793,7 +1793,7 @@ export function loadCargo(w: World) {
   for (const r of RESOURCES) w.resources[r] = Math.min(caps[r], Math.floor(CONFIG.startResources[r] + caps[r] * extra));
 }
 
-// ---------- Landing sites (between runs) ----------
+// ---------- Landing sites (between expeditions) ----------
 
 /** Finds as many landing sites as the orbiter's survey upgrade gives a choice of (the first is where it would land anyway). */
 export function findSites(w: World) {
@@ -1871,7 +1871,7 @@ function newHomeSpot(w: World): { tx: number; ty: number } {
 
 export const chipDef = (kind: ChipKind): ChipDef => CONFIG.chips[kind];
 
-/** The colony's lab, if it has one. */
+/** The field station's lab, if it has one. */
 export function labOf(w: World) {
   return w.buildings.find((b) => b.type === 'lab');
 }

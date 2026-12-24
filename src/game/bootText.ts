@@ -13,19 +13,19 @@ export const WELCOME_MESSAGES = [
   'Uplink green. The world is waiting, Commander.',
 ];
 
-/** The boot console's surface scan when there's no colony (between runs). */
-export const NO_COLONY_SCAN = 'Surface scan: no active field station';
+/** The boot console's surface scan when there's no field station (between expeditions). */
+export const NO_STATION_SCAN = 'Surface scan: no active field station';
 
-/** The boot console's last line: how the colony is doing (the first that's true; warnings are orange). */
+/** The boot console's last line: how the field station is doing (the first that's true; warnings are orange). */
 export const STATUS_LINES = {
   offline: (n: number) => `Warning: ${n} structure${n === 1 ? '' : 's'} offline`,
   slime: 'Warning: xenocontamination near field station',
   well: 'All systems nominal',
-  /** Between runs: no Command Center is down there. */
-  noColony: 'Command Center drop on standby',
+  /** Between expeditions: no Command Center is down there. */
+  noStation: 'Command Center drop on standby',
 };
 
-/** What the satellite checks for each kind of building in the colony (one is picked at random). */
+/** What the satellite checks for each kind of building in the field station (one is picked at random). */
 export const BUILDING_NOTES: Record<BuildingType, string[]> = {
   command: ['Syncing Command Center core logs', 'Verifying Command Center reactor seal'],
   solar: ['Calibrating solar array tracking motors', 'Measuring panel dust occlusion'],
@@ -44,7 +44,7 @@ export const BUILDING_NOTES: Record<BuildingType, string[]> = {
 };
 
 /**
- * The console when a run ends (src/SignalConsole.tsx). Each line, in order: `upload` counts up from
+ * The console when an expedition ends (src/SignalConsole.tsx). Each line, in order: `upload` counts up from
  * 0 to 100%. The orbiter's answer comes after a pause.
  */
 export const SIGNAL_LINES: Record<'lost' | 'ended', { text: string; upload?: boolean }[]> = {

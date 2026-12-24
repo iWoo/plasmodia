@@ -1,5 +1,5 @@
 // Draws night on the flat map: the dark side of the planet covered in the night colour,
-// fading through the dusk band, and the colony's lights:
+// fading through the dusk band, and the field station's lights:
 //   - Bioreactors: a bright round light in the middle that lights up the tiles around
 //     it. Each comes on at its own moment as it gets dark, so they don't all switch on at once.
 //   - Solar Panels: one small red light that slowly pulses, once the dusk band reaches them.
@@ -52,7 +52,7 @@ export function nightSignature(r: PixelRenderer, w: World): string {
   return `${Math.round(noonX(w.dayPhase) * ts * r.worldScale)}|${Math.floor(w.time * 12)}`;
 }
 
-/** Night and the colony's lights, over everything drawn so far. `lights`: false when zoomed too far out to see them. */
+/** Night and the field station's lights, over everything drawn so far. `lights`: false when zoomed too far out to see them. */
 export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
   if (allDay(r, w)) return;
   const ts = CONFIG.map.tileSize;

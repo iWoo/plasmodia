@@ -2,7 +2,7 @@ import type { PriceLine } from './game/Game'
 import { RESOURCE_NAMES } from './game/config'
 import { whole } from './format'
 
-/** A price as resource icons and whole numbers, with the resources the colony is short of in red. */
+/** A price as resource icons and whole numbers, with the resources the field station is short of in red. */
 export function Price({ price }: { price: PriceLine[] }) {
   return (
     <span className="price">

@@ -1,6 +1,6 @@
 // The ship in orbit, seen at the furthest zoom (far orbit): a rack of Command Centers waiting to be
 // dropped, parked over the newest one. Missing ones are printed back, a pixel at a time. When a
-// run ends, the ship moves over the new spot and drops the next (Game.ts times it;
+// expedition ends, the ship moves over the new spot and drops the next (Game.ts times it;
 // CONFIG.globe.far). Only drawing: how many are ready is a rule (world.ts: rack).
 
 import type { Assets, Sprite } from '../engine/assets';

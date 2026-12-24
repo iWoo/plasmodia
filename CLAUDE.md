@@ -4,7 +4,7 @@
 - **Pitch:** Industry and wars have left a number of ravaged, inhospitable planets. Your job in this hybrid idle-incremental and tower defense game is to recover and restore the worlds. Manage a base, clean up the environment, survive planetary hazards, and automate resource chains to terraform and undo the damage.
 - **Core Loop:** Extract & refine resources from environment and wrecks -> Build/upgrade defenses & terraforming rigs -> Survive periodic enemy waves & environmental hazards -> Advance Recovery Index (0% -> 100%) to unlock new tiers of upgrades -> Prestige/expand when scaling walls hit.
 - **Win / Milestone Condition:** Reaching 100% Recovery Index (Atmosphere, Temperature, Water, Biomass) stabilizes the world and unlocks progress to a new planet.
-- **Run end/Failure State:** Losing your Command Center to enemies or hazards restarts with a new CC on the same planet, wiping out your resources and resetting enemy hazards, but never planet recovery progress.
+- **Expedition end/Failure State:** Losing your Command Center to enemies or hazards restarts with a new CC on the same planet, wiping out your resources and resetting enemy hazards, but never planet recovery progress.
 
 - **Progression:** many resources and layers feed a deep tech tree of choices, from human-grounded tech to exotic alien tech. Progress does not continue offline until upgrades unlock it.
 - The user is new to coding. Explain in plain language. Keep changes small.
@@ -36,7 +36,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 ## Decisions
 (Short, one line each. This file is read in every session, so keep it small; put long plans in `docs/`.)
 - Game design (what's built, what's decided, open questions): `docs/design.md`. Keep it up to date.
-- Words players see: expedition (not run), field station (not colony), Restoration Program (all of a planet's expeditions), Deploy (not restart), Plasmodia (the first planet). Scientific, not military. Code names stay `run`, `colony`.
+- Words, in the game, the code and when talking about it: expedition (not run), field station (not colony; `station` in code), Restoration Program (all of a planet's expeditions), Deploy (not restart), Plasmodia (the first planet). Scientific, not military.
 - Ideas for later: `docs/journal.md` (its top says how to add and review notes). "Journal" or "note this for later" means that file; when work finishes a note or reaches its "Bring up when", tell the user.
 - To test slow things (slime), press F to toggle 20x time (dev and published builds).
 - Tuning page: http://localhost:5173/tuning.html (dev only); in-game, Options → Look settings tunes the nebula, CRT, sun & lens live (`src/LookPanel.tsx`; describe new settings in `src/tuning/descriptions.ts`). An attached `plasmodia-tuning-*.json`, or a pasted "Apply these tuning changes" list, means: apply the changes to `config.ts` (check `from`/`was` still matches).

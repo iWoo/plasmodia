@@ -140,7 +140,7 @@ canvas {
   z-index: 3;
 }
 .tips .tip { position: static; font-size: var(--tip-font, 0.8125rem); background: var(--tip-bg, #10141cf0); }
-/* The colony's sensors: slime growing near a building (top middle, like a computer readout). */
+/* The field station's sensors: slime growing near a building (top middle, like a computer readout). */
 .alerts {
   position: fixed;
   top: calc(2.75rem + env(safe-area-inset-top));
@@ -154,7 +154,7 @@ canvas {
 }
 /* Narrow screens: under the resources, temperature and Options, not over them. */
 @media (max-width: 700px) { .alerts { top: calc(12.5rem + env(safe-area-inset-top)); } }
-/* Far orbit: above the bottom bar, clear of the run statistics round the planet. */
+/* Far orbit: above the bottom bar, clear of the expedition statistics round the planet. */
 .alerts.far { top: auto; bottom: calc(var(--build-clear, 5rem) + 0.5rem); }
 .slime-alert.heat { color: #ffc09a; border-color: #d8603a; }
 .slime-alert.rain { color: #cfeaff; border-color: #4a7a9c; }
@@ -320,8 +320,8 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .options-line { margin-top: 0; justify-content: flex-end; }
 .save-panel.closed { padding: 0; border: none; background: none; align-self: flex-end; flex: none; }
 
-/* ---------- Run log ---------- */
-.runlog {
+/* ---------- Expedition log ---------- */
+.expedition-log {
   top: calc(3.75rem + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
@@ -334,13 +334,13 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   z-index: 2;
   font-size: 0.875rem;
 }
-.runlog-title { color: #ff8080; font-size: 1.125rem; }
-.runlog-scroll { overflow: auto; }
-.runlog table { border-collapse: separate; border-spacing: 0.375rem 0.1875rem; width: 100%; }
-.runlog th { text-align: left; font-weight: normal; color: #8a96a2; vertical-align: bottom; position: sticky; top: 0; background: #10141c; }
-.runlog td { white-space: nowrap; }
-.runlog .overrun { color: #ff8080; }
-.runlog tr.latest td { border-bottom: 2px solid #ff6060; }
+.expedition-log-title { color: #ff8080; font-size: 1.125rem; }
+.expedition-log-scroll { overflow: auto; }
+.expedition-log table { border-collapse: separate; border-spacing: 0.375rem 0.1875rem; width: 100%; }
+.expedition-log th { text-align: left; font-weight: normal; color: #8a96a2; vertical-align: bottom; position: sticky; top: 0; background: #10141c; }
+.expedition-log td { white-space: nowrap; }
+.expedition-log .overrun { color: #ff8080; }
+.expedition-log tr.latest td { border-bottom: 2px solid #ff6060; }
 .cell { position: relative; min-width: 3.75rem; padding: 1px 0.375rem; }
 .cell-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #7a1c1c; }
 .cell.best .cell-bar { background: #a08010; }
@@ -396,7 +396,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 /* ---------- Small screens (phones) ---------- */
 /* Phone held sideways, or any short screen: windows use the full height. */
 @media (max-height: 500px) {
-  .lab, .runlog {
+  .lab, .expedition-log {
     top: calc(0.375rem + env(safe-area-inset-top));
     max-height: calc(100dvh - 0.75rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
@@ -422,7 +422,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
     max-width: none;
   }
   .tips { width: calc(100vw - 1rem); }
-  .lab, .runlog {
+  .lab, .expedition-log {
     top: calc(0.375rem + env(safe-area-inset-top));
     max-height: calc(100dvh - 6.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
@@ -513,7 +513,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   }
   .boot-console.folded { max-height: 2.7em; }
 }
-/* While placing something the colony can't afford: what's missing, just right of the pointed tile. */
+/* While placing something the field station can't afford: what's missing, just right of the pointed tile. */
 .place-short {
   position: fixed;
   transform: translate(0.5rem, -50%);
@@ -583,14 +583,14 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 @keyframes zoom-list-in { from { opacity: 0; } }
 .zoom-list .current { color: #fff; font-weight: bold; }
 
-/* Far orbit: the runs' statistics round the planet, in the zoom list's style (OrbitStats.tsx). */
+/* Far orbit: the expeditions' statistics round the planet, in the zoom list's style (OrbitStats.tsx). */
 .orbit-stats { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: zoom-list-in 0.4s ease-out; }
 /* (A dark outline instead of a shadow: it's drawn as SVG text.) */
 .orbit-stats text { fill: var(--orbit-label, #4ad0e0); paint-order: stroke; stroke: #000a; stroke-width: 3px; stroke-linejoin: round; }
 .orbit-title, .orbit-value { font-weight: bold; fill: var(--orbit-value, #fff); }
 .orbit-title { fill: var(--orbit-title, #fff); }
 
-/* Between runs, under the ship in far orbit: sends down a new Command Center. */
+/* Between expeditions, under the ship in far orbit: sends down a new Command Center. */
 .landing-panel { position: fixed; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.5rem; animation: zoom-list-in 0.4s ease-out; }
 .landing-sites { display: flex; gap: 0.375rem; font-size: 0.75rem; }
 .landing-sites button { background: #10141ce0; font-size: 0.75rem; }
@@ -640,9 +640,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .orbiter-detail { position: absolute; left: 50%; bottom: calc(0.625rem + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(26rem, calc(100vw - 1rem)); min-height: 5.75rem; display: flex; flex-direction: column; gap: 0.375rem; align-items: flex-start; font-size: 0.8125rem; background: #10141ce0; }
 .orbiter-have { color: var(--orbiter-owned); }
 
-.restart { text-align: center; border-color: #ffb050; background: #10141ce0; }
-.restart .title { color: #ffb050; font-size: 1rem; }
-.restart-note { font-size: 0.75rem; color: #c8d0d8; font-variant-numeric: tabular-nums; }
+.deploy { text-align: center; border-color: #ffb050; background: #10141ce0; }
+.deploy .title { color: #ffb050; font-size: 1rem; }
+.deploy-note { font-size: 0.75rem; color: #c8d0d8; font-variant-numeric: tabular-nums; }
 
 /* The planet's temperature, under the resources: a thermometer lined up with their icons, degrees on the right. */
 .temperature { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; font-variant-numeric: tabular-nums; }

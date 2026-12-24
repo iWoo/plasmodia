@@ -71,7 +71,7 @@ export function drawRain(r: PixelRenderer, w: World, copies: number[]) {
   const ts = CONFIG.map.tileSize;
   const tilePx = ts * r.worldScale;
   const v = r.view;
-  // The cloud from far away, clearing on the way down so it never hides the colony.
+  // The cloud from far away, clearing on the way down so it never hides the field station.
   const cloudy = Math.max(0, Math.min(1, (24 - tilePx) / 16));
   let near = false;
   for (const s of w.weather.storms) {

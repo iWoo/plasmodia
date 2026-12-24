@@ -1,5 +1,5 @@
 // Top right, under the resources: the Options button and its menu
-// (saving, run log, ending the run, erasing everything, interface size, frame rate, FPS meter, controls, backups).
+// (saving, expedition log, ending the expedition, erasing everything, interface size, frame rate, FPS meter, controls, backups).
 
 import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
@@ -52,7 +52,7 @@ export function OptionsPanel({
   setSharp: (full: boolean) => void
   openLook: () => void
   soundOn: boolean
-  /** A run is going on (not between runs). */
+  /** An expedition is going on (not between expeditions). */
   canEnd: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -72,7 +72,7 @@ export function OptionsPanel({
             <button onClick={() => game?.save()}>Save now</button>
           </div>
           <div className="save-line">
-            <button onClick={() => game?.openRunLog()}>Expedition log</button>
+            <button onClick={() => game?.openExpeditionLog()}>Expedition log</button>
             <button
               className="danger"
               disabled={!canEnd}
@@ -81,7 +81,7 @@ export function OptionsPanel({
                   `End this expedition? It will be recorded in the expedition log, and the next one will deploy to a new region of ${PLANET_NAME} with a new map. (This game is kept as the newest backup.)`,
                 )
                 if (sure) {
-                  game?.endRun()
+                  game?.endExpedition()
                   setOpen(false)
                 }
               }}

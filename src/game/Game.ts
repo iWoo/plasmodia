@@ -24,12 +24,12 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
+  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
-import { VERSION, loadRuns, eraseRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
+import { VERSION, loadExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
-import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, eraseSaves, pushBackup, readBackup, toSaveText, writeSave } from './save';
+import { PLANET_VERSION, backupStored, fromSaveText, listBackups, loadLatest, eraseSaves, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import { isWater, type PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
@@ -43,12 +43,12 @@ import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
 
 type Loaded = ReturnType<typeof loadLatest>;
 
-/** One resource in a price, and whether the colony has enough of it. */
+/** One resource in a price, and whether the field station has enough of it. */
 export interface PriceLine {
   resource: Resource;
   amount: number;
   enough: boolean;
-  /** More than the colony can hold now: it needs more storage first. */
+  /** More than the field station can hold now: it needs more storage first. */
   overCap: boolean;
   /** The resource's icon (a file address). */
   icon: string;
@@ -82,9 +82,9 @@ export interface OrbiterHud {
   ship: { x: number; y: number; w: number; h: number } | null;
   open: boolean;
   telemetry: number;
-  /** Between runs, waiting for the player: upgrades can be bought. */
+  /** Between expeditions, waiting for the player: upgrades can be bought. */
   canBuy: boolean;
-  /** Telemetry this run would pay if it ended now (null: no run is going on). */
+  /** Telemetry this expedition would pay if it ended now (null: none is going on). */
   earning: number | null;
   /** Upgrades bought on each spoke, and the spokes' pictures. */
   levels: Record<Spoke, number>;
@@ -106,17 +106,17 @@ export interface ChipsHud {
 
 /** What the React screen shows. */
 /**
- * The globe's camera (the furthest zoom). 'colony': it hovers over the ground, turning with the
- * planet, so the colony stays put and the sun and sky wheel round once a day. 'space': it stays
+ * The globe's camera (the furthest zoom). 'station': it hovers over the ground, turning with the
+ * planet, so the field station stays put and the sun and sky wheel round once a day. 'space': it stays
  * still in space, so the sun and sky stay put and the planet spins (its turning makes day and night).
  */
-export type GlobeCamera = 'colony' | 'space';
+export type GlobeCamera = 'station' | 'space';
 
 /** Real numbers for the boot console (see bootReport). */
 export interface BootReport {
   version: string;
-  /** Whether a run is going on (if not, there's no colony: the next Command Center is still on the ship). */
-  running: boolean;
+  /** Whether an expedition is going on (if not, there's no field station: the next Command Center is still on the ship). */
+  underway: boolean;
   /** Buildings standing now, and which kinds. */
   structures: number;
   kinds: BuildingType[];
@@ -129,10 +129,10 @@ export interface BootReport {
   /** Buildings not working (overgrown, or switched off for want of upkeep), and whether slime is close enough to a building to set off the warning. */
   offline: number;
   slimeNear: boolean;
-  /** The last finished run (null: none yet). */
-  lastRun: RunRecord | null;
-  /** All runs together, the current one included: how many, seconds played, buildings built, resources gathered. */
-  total: { runs: number; time: number; built: number; gathered: number };
+  /** The last finished expedition (null: none yet). */
+  lastExpedition: ExpeditionRecord | null;
+  /** All expeditions together, the current one included: how many, seconds played, buildings built, resources gathered. */
+  total: { expeditions: number; time: number; built: number; gathered: number };
 }
 
 export interface Hud {
@@ -142,14 +142,14 @@ export interface Hud {
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
-  /** Far orbit: where the planet is on screen (CSS pixels), and the runs' statistics to write round it (current: null between runs; last: null before any run has ended; telemetry: null when no record has it). Null at any other zoom. */
-  orbit: { x: number; y: number; r: number; current: RunStats | null; last: RunRecord | null; all: RunStats & { runs: number; telemetry: number | null } } | null;
+  /** Far orbit: where the planet is on screen (CSS pixels), and the expeditions' statistics to write round it (current: null between expeditions; last: null before any expedition has ended; telemetry: null when no record has it). Null at any other zoom. */
+  orbit: { x: number; y: number; r: number; current: ExpeditionStats | null; last: ExpeditionRecord | null; all: ExpeditionStats & { expeditions: number; telemetry: number | null } } | null;
   /**
-   * Between runs (null: a run is going on). signal: the console tells how the last one ended;
-   * leaving: pulling out to the ship; waiting: for the player to restart; dropping: the new
+   * Between expeditions (null: an expedition is going on). signal: the console tells how the last one ended;
+   * leaving: pulling out to the ship; waiting: for the player to deploy; dropping: the new
    * Command Center is on its way. ready: how many the ship has; nextIn: seconds until the one
    * being printed is ready; below: from the ship's middle to the edge of its hull, above or below (CSS pixels).
-   * award: the Telemetry the run paid. sites: what's around each landing site there is to choose
+   * award: the Telemetry the expedition paid. sites: what's around each landing site there is to choose
    * from, in words (empty: no choice).
    */
   landing: { stage: Stage; how: 'lost' | 'ended'; ready: number; nextIn: number | null; below: number; award: Award | null; sites: { notes: string[]; chosen: boolean }[] } | null;
@@ -167,7 +167,7 @@ export interface Hud {
     cycle: number;
     /** How far through the current cycle, 0-100 (whole numbers, so the screen updates about 20 times per 5 s cycle). */
     progress: number;
-    /** The most the colony can hold. */
+    /** The most the field station can hold. */
     cap: number;
   }[];
   /** Which set of buildings the build bar shows: producers, or storage (while Shift is held, the other one). */
@@ -181,7 +181,7 @@ export interface Hud {
     price: PriceLine[];
     affordable: boolean;
     active: boolean;
-    /** The colony already has as many as it may. */
+    /** The field station already has as many as it may. */
     limitReached: boolean;
     /** Where it can go, if that's limited (a tooltip). */
     hint: string;
@@ -204,7 +204,7 @@ export interface Hud {
     output: { resource: Resource; amount: number }[];
     /** Seconds per income cycle. */
     cycle: number;
-    /** A storage building: how much more it lets the colony hold (empty: not storage). */
+    /** A storage building: how much more it lets the field station hold (empty: not storage). */
     stores: { resource: Resource; amount: number }[];
     /** How the ground it stands on changes what it makes, in words (empty: it doesn't). */
     terrain: string[];
@@ -212,7 +212,7 @@ export interface Hud {
     salvaging: string;
     /** What it uses up while it works, in words ('' if nothing). */
     upkeep: string;
-    /** Switched off: the colony can't pay its upkeep (it's decaying). */
+    /** Switched off: the field station can't pay its upkeep (it's decaying). */
     unpaid: boolean;
     /** Too hot (losing hit points) or too cold (working slower) for it, or making more in the rain. */
     weather: 'hot' | 'cold' | 'rain' | '';
@@ -228,15 +228,15 @@ export interface Hud {
   /** While placing: why it can't go under the mouse, when the player should be told ('' otherwise). */
   placeWarning: string;
   /**
-   * While placing a building the colony can't afford yet: next to the pointed tile (x, y in CSS
+   * While placing a building the field station can't afford yet: next to the pointed tile (x, y in CSS
    * pixels: its right edge, middle), each resource it's short of: how much it has and needs, and
    * about how many seconds until income covers it (null: never at this income; overCap: it needs
    * more storage first). Null when it can be afforded (or nothing is being placed).
    */
   placeShort: { x: number; y: number; lines: { resource: Resource; icon: string; have: number; need: number; seconds: number | null; overCap: boolean }[] } | null;
-  /** The colony's sensors saw slime grow near a building: where ('' otherwise). */
+  /** The field station's sensors saw slime grow near a building: where ('' otherwise). */
   slimeAlert: string;
-  /** A heatwave or cold snap about to harm the colony, or harming it now (null: neither). */
+  /** A heatwave or cold snap about to harm the field station, or harming it now (null: neither). */
   weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain' } | null;
   lab: LabHud;
   chips: ChipsHud;
@@ -250,12 +250,12 @@ export interface Hud {
     /** Backups, newest first: which one and when it was saved (Date.now() style). */
     backups: { n: number; savedAt: number }[];
   };
-  runLog: {
+  expeditionLog: {
     open: boolean;
     /** Only filled while open, newest first. */
-    runs: RunRecord[];
-    /** The run that just ended (marked in the list), if the log opened because a run ended. */
-    justEnded: RunRecord | null;
+    expeditions: ExpeditionRecord[];
+    /** The expedition that just ended (marked in the list), if the log opened because an expedition ended. */
+    justEnded: ExpeditionRecord | null;
   };
   soundOn: boolean;
   /** Time is fast-forwarded (F, only while developing). */
@@ -285,12 +285,12 @@ export class Game {
   /** What the last drawn frame showed (see frameSignature): when nothing changed, drawing is skipped. */
   private lastFrame = '';
   private drawAgain = true;
-  /** Between runs: see Hud.landing (null: a run is going on). No time passes in the colony meanwhile. */
+  /** Between expeditions: see Hud.landing (null: an expedition is going on). No time passes in the field station meanwhile. */
   private stage: Stage | null = null;
   private stageHow: 'lost' | 'ended' = 'lost';
-  /** The run was ended by the player: the next planet, once it's made in the background. */
+  /** The expedition was ended by the player: the next planet, once it's made in the background. */
   private nextWorld: World | null = null;
-  /** How far below its spot the ship is drawn now (a share of globe.far.ship.offset): it waits in the middle of the view between runs. */
+  /** How far below its spot the ship is drawn now (a share of globe.far.ship.offset): it waits in the middle of the view between expeditions. */
   private shipOffset = 1;
   private onResize = () => this.renderer.resize();
   private assets: Assets;
@@ -308,10 +308,10 @@ export class Game {
   private farT = 0;
   /** A new Command Center on its way: where the ship and the camera were, the seconds since it set off, and which slot it's from. */
   private drop: { fromTx: number; fromTy: number; fromCamX: number; fromTilt: number; t: number; slot: number } | null = null;
-  /** The finished runs' statistics, for far orbit (null: to be worked out again). */
-  private finished: { runs: number; last: RunRecord | null; all: RunStats; telemetry: number | null } | null = null;
-  /** The current run's statistics as last shown in far orbit, for which life, and when. */
-  private current: { stats: RunStats; lives: number; at: number } | null = null;
+  /** The finished expeditions' statistics, for far orbit (null: to be worked out again). */
+  private finished: { expeditions: number; last: ExpeditionRecord | null; all: ExpeditionStats; telemetry: number | null } | null = null;
+  /** The current expedition's statistics as last shown in far orbit, for which one, and when. */
+  private current: { stats: ExpeditionStats; expeditionCount: number; at: number } | null = null;
 
   /** Real seconds until the next autosave. */
   private saveIn = CONFIG.save.autosaveEvery;
@@ -328,14 +328,14 @@ export class Game {
   private turnX = 0;
   private shownX = 0;
   /** The globe's camera (see GlobeCamera). */
-  private globeCamera: GlobeCamera = 'colony';
+  private globeCamera: GlobeCamera = 'station';
   /** The planet's turning so far: the noon column as a running total (not wrapped; null until first seen), and as last seen. */
   private noonTurn = 0;
   private lastNoon: number | null = null;
   /** How far the player has turned the globe by hand, as running totals (game pixels round, radians of tip). Only that part turns the further sky balls slower. */
   private dragX = 0;
   private dragTilt = 0;
-  /** Flying the globe camera over the colony (switching to 'colony'), like a satellite moving into a new orbit: t 0 -> 1, from where, how far round (game pixels) and to what tip. */
+  /** Flying the globe camera over the field station (switching to 'station'), like a satellite moving into a new orbit: t 0 -> 1, from where, how far round (game pixels) and to what tip. */
   private orbitFly: { t: number; fromX: number; dx: number; fromTilt: number; toTilt: number } | null = null;
   /** Zooming between the flat map and the globe (t: 0 -> 1 as it plays). `fromCamX`/`fromTilt`: where the view started round the planet and how far it was tipped. `then`: what to do once it's over. */
   private morph: { toGlobe: boolean; t: number; fromCamX: number; fromTilt: number; then: (() => void) | null } | null = null;
@@ -348,10 +348,10 @@ export class Game {
   private alertSeen: number[] = [];
   private alert = { text: '', until: 0 };
 
-  /** The run log window. The colony waits (no time passes) while it's open. */
-  private runLogOpen = false;
-  private runs: RunRecord[] = [];
-  private justEnded: RunRecord | null = null;
+  /** The expedition log window. The field station waits (no time passes) while it's open. */
+  private expeditionLogOpen = false;
+  private expeditions: ExpeditionRecord[] = [];
+  private justEnded: ExpeditionRecord | null = null;
 
   private placing: BuildingType | null = null;
   /** The build bar's chosen tab (holding Shift shows the other one). */
@@ -360,7 +360,7 @@ export class Game {
   private labOpen = false;
   private chipsOpen = false;
   private orbiterOpen = false;
-  /** The Telemetry the run that just ended paid. */
+  /** The Telemetry the expedition that just ended paid. */
   private award: Award | null = null;
   /** The landing sites as shown, and which ones they were worked out for. */
   private siteNotes: { key: string; notes: string[][] } = { key: '', notes: [] };
@@ -383,14 +383,14 @@ export class Game {
 
   static async create(canvas: HTMLCanvasElement, onHud: (hud: Hud) => void) {
     let loaded = loadLatest();
-    // A save from an older run of the game (e.g. before a new kind of terrain): it's ended as a run
-    // (recorded in the run log, and kept as a backup), and a new colony starts.
-    let ended: RunRecord | null = null;
+    // A save from an older version of the game (e.g. before a new kind of terrain): its expedition is ended
+    // (recorded in the expedition log, and kept as a backup), and a new one starts.
+    let ended: ExpeditionRecord | null = null;
     let orbiter: Orbiter | undefined;
-    if (loaded && loaded.run !== RUN_VERSION) {
-      ended = recordRun(loaded.world, 'update');
+    if (loaded && loaded.planetVersion !== PLANET_VERSION) {
+      ended = recordExpedition(loaded.world, 'update');
       backupStored(loaded.from);
-      // (The orbiter's upgrades are kept, and the run pays its Telemetry unless it already had.)
+      // (The orbiter's upgrades are kept, and the expedition pays its Telemetry unless it already had.)
       if (!loaded.world.landing) payAward(loaded.world);
       orbiter = loaded.world.orbiter;
       loaded = null;
@@ -402,7 +402,7 @@ export class Game {
     const game = new Game(canvas, assets, sounds, onHud, loaded, terrain, orbiter);
     if (ended) {
       game.justEnded = ended;
-      game.openRunLog();
+      game.openExpeditionLog();
     }
     return game;
   }
@@ -420,7 +420,7 @@ export class Game {
     // The sky's nebula is made in the background, ready for the first zoom out.
     prepareSky();
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
-    if (this.world.landing) this.waitForRestart();
+    if (this.world.landing) this.waitToDeploy();
     window.addEventListener('resize', this.onResize);
     const enter = () => (this.mouseOnMap = true);
     const leave = () => (this.mouseOnMap = false);
@@ -477,7 +477,7 @@ export class Game {
     if (this.selected) tryUpgrade(this.world, this.selected);
   }
 
-  /** Open or close the lab window (it only opens if the colony has a lab). */
+  /** Open or close the lab window (it only opens if the field station has a lab). */
   toggleLab(open = !this.labOpen) {
     if (this.stage) return;
     this.hudAt = 0;
@@ -501,7 +501,7 @@ export class Game {
     this.orbiterOpen = open;
   }
 
-  /** Buy a spoke's next upgrade for the orbiter (only between runs). */
+  /** Buy a spoke's next upgrade for the orbiter (only between expeditions). */
   buyUpgrade(spoke: Spoke) {
     if (this.stage !== 'waiting' || !buyUpgrade(this.world, spoke)) return;
     this.hudAt = 0;
@@ -510,7 +510,7 @@ export class Game {
     this.save();
   }
 
-  /** Between runs: choose where the next Command Center lands. */
+  /** Between expeditions: choose where the next Command Center lands. */
   chooseSite(n: number) {
     if (this.stage !== 'waiting' || !chooseSite(this.world, n)) return;
     this.hudAt = 0;
@@ -613,7 +613,7 @@ export class Game {
   /** Saves now, first making a backup of the previous save if one is due. */
   save() {
     if (this.erased) return;
-    // (The player ended the run and the next planet is still being made: nothing to save yet.)
+    // (The player ended the expedition and the next planet is still being made: nothing to save yet.)
     if ((this.stage === 'signal' || this.stage === 'leaving') && this.stageHow === 'ended' && !this.nextWorld) return;
     const now = Date.now();
     const backupDue = now - this.lastBackupAt >= CONFIG.save.backupEveryMinutes * 60_000;
@@ -626,7 +626,7 @@ export class Game {
 
   /**
    * Erases everything played so far (the save, its backups, the orbiter's upgrades and Telemetry
-   * in them, and the run log) and loads the game again as for a new player. Display and sound
+   * in them, and the expedition log) and loads the game again as for a new player. Display and sound
    * settings stay.
    */
   eraseData() {
@@ -634,7 +634,7 @@ export class Game {
       this.saveNotice = "Could not erase: the browser's storage is blocked.";
       return;
     }
-    eraseRuns();
+    eraseExpeditions();
     // (The page saves as it closes: that would bring it all back.)
     this.erased = true;
     window.location.reload();
@@ -642,14 +642,14 @@ export class Game {
   private erased = false;
 
   /**
-   * The player ends the run: it's recorded in the run log and the game is kept as the newest
+   * The player ends the expedition: it's recorded in the expedition log and the game is kept as the newest
    * backup. The next planet is made in the background while the console plays.
    */
-  endRun() {
+  endExpedition() {
     if (this.stage) return;
-    recordRun(this.world, 'ended');
+    recordExpedition(this.world, 'ended');
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
-    // (After the backup: going back to it and ending the run again mustn't pay twice.)
+    // (After the backup: going back to it and ending the expedition again mustn't pay twice.)
     this.award = payAward(this.world);
     this.beginLanding('ended');
     const { orbiter } = this.world;
@@ -667,19 +667,19 @@ export class Game {
   }
 
   /**
-   * The Command Center was lost: the run is recorded in the run log. After the console and the
-   * pull out to the ship, the colony's buildings become ruins, and a spot for a new Command
-   * Center is chosen on the same planet (newLife).
+   * The Command Center was lost: the expedition is recorded in the expedition log. After the console and the
+   * pull out to the ship, the field station's buildings become ruins, and a spot for a new Command
+   * Center is chosen on the same planet (newExpedition).
    */
   private loseCommand() {
-    recordRun(this.world, 'lost');
+    recordExpedition(this.world, 'lost');
     this.award = payAward(this.world);
     this.world.landing = { ...this.world.home };
     this.beginLanding('lost');
     this.save();
   }
 
-  // ---------- Between runs: the console, out to the ship, restart, and the drop ----------
+  // ---------- Between expeditions: the console, out to the ship, deploying, and the drop ----------
 
   private beginLanding(how: 'lost' | 'ended') {
     this.hudAt = 0;
@@ -707,17 +707,17 @@ export class Game {
     this.zoomWant = -1;
   }
 
-  /** The old colony is gone, and a spot for the new Command Center is chosen (unless that's done already). */
-  private clearOldColony() {
+  /** The old field station is gone, and a spot for the new Command Center is chosen (unless that's done already). */
+  private clearOldStation() {
     if (this.world.buildings.some((b) => b.type === CONFIG.startBuilding)) return;
-    newLife(this.world);
+    newExpedition(this.world);
     forgetSlime();
   }
 
-  /** A game that was saved between runs: straight to the ship, waiting for the player to restart. */
-  private waitForRestart() {
+  /** A game that was saved between expeditions: straight to the ship, waiting for the player to deploy. */
+  private waitToDeploy() {
     const at = this.world.landing!;
-    this.clearOldColony();
+    this.clearOldStation();
     const ts = CONFIG.map.tileSize;
     this.setView({ camX: (at.tx + 0.5) * ts, camY: (at.ty + 0.5) * ts, zoomIndex: 0 });
     this.far = true;
@@ -727,8 +727,8 @@ export class Game {
     findSites(this.world);
   }
 
-  /** The restart button: the ship moves over the new spot and drops a Command Center, if one is ready. */
-  restart() {
+  /** The Deploy button: the ship moves over the new spot and drops a Command Center, if one is ready. */
+  deploy() {
     if (this.stage !== 'waiting' || this.animating) return;
     const slot = takeFromRack(this.world);
     if (slot < 0) return;
@@ -744,29 +744,29 @@ export class Game {
     this.save();
   }
 
-  /** A game step between runs: only the ship's printing goes on. */
+  /** A game step between expeditions: only the ship's printing goes on. */
   private updateLanding(dt: number) {
     this.clicks.length = 0;
     const i = this.input;
     if (i.wasPressed('KeyM')) this.sounds.toggle();
     if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
     if (i.wasPressed('Escape')) {
-      if (this.runLogOpen) this.closeRunLog();
+      if (this.expeditionLogOpen) this.closeExpeditionLog();
       else this.toggleOrbiter(false);
     }
     i.clearPresses();
-    if (this.stage === 'waiting' || this.stage === 'dropping') printRack(this.world, this.runLogOpen ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1));
+    if (this.stage === 'waiting' || this.stage === 'dropping') printRack(this.world, this.expeditionLogOpen ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1));
     this.saveIn -= dt;
     if (this.saveIn <= 0) this.save();
   }
 
-  /** Plays the stages between runs along (each frame). */
+  /** Plays the stages between expeditions along (each frame). */
   private animateLanding(dt: number) {
     if (this.stage === 'leaving') {
       // Out at the ship (and the next planet is ready, if it's to be a new one).
       if (!this.far || this.animating || (this.stageHow === 'ended' && !this.nextWorld)) return;
       if (this.nextWorld) this.replaceWorld(this.nextWorld);
-      else this.clearOldColony();
+      else this.clearOldStation();
       this.stage = 'waiting';
       findSites(this.world);
       this.drawAgain = true;
@@ -801,8 +801,8 @@ export class Game {
     return !!this.drop && this.drop.t >= c.moveSeconds + c.fallSeconds;
   }
 
-  /** Whether a run is going on (from the moment its Command Center is sent down). */
-  private get running() {
+  /** Whether an expedition is going on (from the moment its Command Center is sent down). */
+  private get underway() {
     return !this.stage || this.stage === 'dropping';
   }
 
@@ -874,15 +874,15 @@ export class Game {
     return { x: Math.round(at.x), y: Math.round(at.y), w: art.w * scale, h: art.h * scale };
   }
 
-  openRunLog() {
+  openExpeditionLog() {
     this.hudAt = 0;
-    this.runs = loadRuns();
-    this.runLogOpen = true;
+    this.expeditions = loadExpeditions();
+    this.expeditionLogOpen = true;
   }
 
-  closeRunLog() {
+  closeExpeditionLog() {
     this.hudAt = 0;
-    this.runLogOpen = false;
+    this.expeditionLogOpen = false;
     this.justEnded = null;
   }
 
@@ -895,7 +895,7 @@ export class Game {
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
     this.replaceWorld(loaded.world);
     if (loaded.view) this.setView({ ...loaded.view, zoomIndex: 0 });
-    if (loaded.world.landing) this.waitForRestart();
+    if (loaded.world.landing) this.waitToDeploy();
     this.save();
   }
 
@@ -931,7 +931,7 @@ export class Game {
     if (i.wasPressed('KeyL')) this.toggleLab();
     if (i.wasPressed('KeyC')) this.toggleChips();
     if (i.wasPressed('Escape')) {
-      if (this.runLogOpen) this.closeRunLog();
+      if (this.expeditionLogOpen) this.closeExpeditionLog();
       else if (this.orbiterOpen) this.orbiterOpen = false;
       else if (this.labOpen) this.labOpen = false;
       else if (this.chipsOpen) this.chipsOpen = false;
@@ -965,11 +965,11 @@ export class Game {
     if (this.saveIn <= 0) this.save();
 
     // While developing, F switches fast-forward on and off (to test slow things like slime).
-    // No time passes while the run log is open.
+    // No time passes while the expedition log is open.
     if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
-    const steps = this.runLogOpen ? 0 : this.fastForward ? CONFIG.devFastForward : 1;
+    const steps = this.expeditionLogOpen ? 0 : this.fastForward ? CONFIG.devFastForward : 1;
     for (let n = 0; n < steps; n++) updateWorld(this.world, dt);
-    // The Command Center is lost: a new one on the same planet (see newLife in world.ts).
+    // The Command Center is lost: a new one on the same planet (see newExpedition in world.ts).
     if (!this.world.buildings.some((b) => b.type === CONFIG.startBuilding)) this.loseCommand();
     // A destroyed building, or a stripped wreck, can't stay selected.
     if (this.selected && !this.world.buildings.includes(this.selected)) this.selected = null;
@@ -1083,17 +1083,17 @@ export class Game {
   }
 
   /**
-   * Chooses the globe's camera (the buttons on the globe view). Choosing 'colony' (even again)
+   * Chooses the globe's camera (the buttons on the globe view). Choosing 'station' (even again)
    * flies it over the Command Center, unless `fly` is false (setting it at the start).
    */
   setGlobeCamera(mode: GlobeCamera, fly = true) {
     this.globeCamera = mode;
-    if (mode === 'colony' && fly && this.globe && !this.animating && !this.stage) this.flyOverColony();
+    if (mode === 'station' && fly && this.globe && !this.animating && !this.stage) this.flyOverStation();
     this.drawAgain = true;
   }
 
   /** Flies the globe camera round to look straight down on the Command Center. */
-  private flyOverColony() {
+  private flyOverStation() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (cc) this.flyOver(cc.tx, cc.ty);
   }
@@ -1324,7 +1324,7 @@ export class Game {
     if (!d) return ship;
     const c = CONFIG.globe.far.drop;
     const share = (from: number, seconds: number) => clamp((d.t - from) / Math.max(0.01, seconds), 0, 1);
-    // Gliding from over the old colony to over the new spot, the short way round.
+    // Gliding from over the old field station to over the new spot, the short way round.
     const e = ease(share(0, c.moveSeconds));
     const released = d.t >= c.moveSeconds;
     return {
@@ -1346,21 +1346,21 @@ export class Game {
       return null;
     }
     if (!this.finished) {
-      const runs = loadRuns();
-      const all: RunStats = { time: 0, built: 0, lost: 0, highestTier: 0, peakRate: 0, gathered: 0, chips: 0 };
-      for (const r of runs) addRun(all, r);
-      const paid = runs.flatMap((r) => r.telemetry ?? []);
-      this.finished = { runs: runs.length, last: runs[0] ?? null, all, telemetry: paid.length ? paid.reduce((a, b) => a + b, 0) : null };
+      const expeditions = loadExpeditions();
+      const all: ExpeditionStats = { time: 0, built: 0, lost: 0, highestTier: 0, peakRate: 0, gathered: 0, chips: 0 };
+      for (const r of expeditions) addExpedition(all, r);
+      const paid = expeditions.flatMap((r) => r.telemetry ?? []);
+      this.finished = { expeditions: expeditions.length, last: expeditions[0] ?? null, all, telemetry: paid.length ? paid.reduce((a, b) => a + b, 0) : null };
     }
-    // (Only now and then, or at once for a new run: nothing in it needs to be to the second.)
+    // (Only now and then, or at once for a new expedition: nothing in it needs to be to the second.)
     const now = performance.now();
-    if (!this.running) this.current = null;
-    else if (!this.current || this.current.lives !== this.world.lives || now - this.current.at >= CONFIG.ui.orbitStats.updateSeconds * 1000) {
-      this.current = { stats: runStats(this.world), lives: this.world.lives, at: now };
+    if (!this.underway) this.current = null;
+    else if (!this.current || this.current.expeditionCount !== this.world.expeditionCount || now - this.current.at >= CONFIG.ui.orbitStats.updateSeconds * 1000) {
+      this.current = { stats: expeditionStats(this.world), expeditionCount: this.world.expeditionCount, at: now };
     }
     const current = this.current?.stats ?? null;
-    const all = { ...this.finished.all, runs: this.finished.runs + (current ? 1 : 0), telemetry: this.finished.telemetry };
-    if (current) addRun(all, current);
+    const all = { ...this.finished.all, expeditions: this.finished.expeditions + (current ? 1 : 0), telemetry: this.finished.telemetry };
+    if (current) addExpedition(all, current);
     const rect = this.canvas.getBoundingClientRect();
     const g = globeGeometry(rect.width, rect.height);
     return { x: g.cx, y: g.cy, r: g.r, current, last: this.finished.last, all };
@@ -1510,10 +1510,10 @@ export class Game {
   }
 
   /** Moves the camera to the Command Center (when it still stands). Zoomed far out, it also zooms back in. */
-  /** Real numbers for the boot console: the colony now, the last run, and all runs. */
+  /** Real numbers for the boot console: the field station now, the last expedition, and all expeditions. */
   bootReport(): BootReport {
     const w = this.world;
-    const runs = loadRuns();
+    const expeditions = loadExpeditions();
     let slime = 0;
     let ice = 0;
     let water = 0;
@@ -1523,15 +1523,15 @@ export class Game {
       if (w.ice[i]) ice++;
       else if (w.pools[i] || isWater(w.terrain[i])) water++;
     }
-    const running = this.running;
-    const now = running ? { runs: 1, time: runStats(w).time, built: w.stats.built, gathered: w.stats.gathered } : { runs: 0, time: 0, built: 0, gathered: 0 };
-    const total = runs.reduce(
-      (t, r) => ({ runs: t.runs + 1, time: t.time + r.time, built: t.built + r.built, gathered: t.gathered + r.gathered }),
+    const underway = this.underway;
+    const now = underway ? { expeditions: 1, time: expeditionStats(w).time, built: w.stats.built, gathered: w.stats.gathered } : { expeditions: 0, time: 0, built: 0, gathered: 0 };
+    const total = expeditions.reduce(
+      (t, r) => ({ expeditions: t.expeditions + 1, time: t.time + r.time, built: t.built + r.built, gathered: t.gathered + r.gathered }),
       now,
     );
     return {
       version: VERSION,
-      running,
+      underway,
       structures: w.buildings.length,
       kinds: [...new Set(w.buildings.map((b) => b.type))],
       slime: slime / size,
@@ -1540,7 +1540,7 @@ export class Game {
       land: (size - ice - water) / size,
       offline: w.buildings.filter((b) => b.status !== 'ok' || b.unpaid).length,
       slimeNear: slimeNear(w, this.alertRange()),
-      lastRun: runs[0] ?? null,
+      lastExpedition: expeditions[0] ?? null,
       total,
     };
   }
@@ -1819,7 +1819,7 @@ export class Game {
       selected: this.selected,
       selectedSalvage: this.selectedSalvage,
     };
-    // Only draw when something on screen has changed (an idle colony is mostly still).
+    // Only draw when something on screen has changed (an idle field station is mostly still).
     const frame = this.frameSignature(pointer);
     if (this.drawAgain || frame !== this.lastFrame) {
       const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt, sky: this.skyAngles(), ship: this.shipView() } : null;
@@ -1891,7 +1891,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.orbiterOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.orbiterOpen, this.expeditionLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -1998,7 +1998,7 @@ export class Game {
       landing: this.landingHud(),
       orbiter: this.orbiterHud(),
       globeCamera: this.globe
-        ? { mode: this.globeCamera, icons: { colony: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
+        ? { mode: this.globeCamera, icons: { station: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
       boot: this.globe && revealPlaying(),
       temperature: this.temperatureReading(),
@@ -2010,7 +2010,7 @@ export class Game {
         notice: this.saveNotice,
         backups: this.backups,
       },
-      runLog: { open: this.runLogOpen, runs: this.runLogOpen ? this.runs : [], justEnded: this.justEnded },
+      expeditionLog: { open: this.expeditionLogOpen, expeditions: this.expeditionLogOpen ? this.expeditions : [], justEnded: this.justEnded },
       soundOn: this.sounds.enabled,
       fastForward: this.fastForward,
       problems: [...this.assets.problems, ...this.sounds.problems],
@@ -2130,8 +2130,8 @@ type Stage = 'signal' | 'leaving' | 'waiting' | 'dropping';
 /** The zoom list's labels: far orbit, the globe, then pixels per tile (CONFIG.camera.zoomSteps). */
 const ZOOM_LABELS = ['Far orbit', ...CONFIG.camera.zoomSteps.map((s, i) => (i === 0 ? 'Orbit' : `${Math.round(s * CONFIG.map.tileSize)}px`))];
 
-/** Adds a run to a total (the highest tier and output: the best of them). */
-function addRun(total: RunStats, r: RunStats) {
+/** Adds an expedition to a total (the highest tier and output: the best of them). */
+function addExpedition(total: ExpeditionStats, r: ExpeditionStats) {
   total.time += r.time;
   total.built += r.built;
   total.lost += r.lost;

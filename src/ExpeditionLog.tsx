@@ -1,12 +1,12 @@
-// The run log: one row per finished run. Each number has a red bar showing how it compares
+// The expedition log: one row per finished expedition. Each number has a red bar showing how it compares
 // with the best in its column; the best in each column is highlighted in yellow.
 
 import type { Game, Hud } from './game/Game'
-import type { RunRecord } from './game/runlog'
+import type { ExpeditionRecord } from './game/expeditionLog'
 import { clock, fmt } from './format'
 
 /** The number columns: what they show and how to write the value. */
-const COLUMNS: { label: string; title: string; value: (r: RunRecord) => number; text: (v: number) => string }[] = [
+const COLUMNS: { label: string; title: string; value: (r: ExpeditionRecord) => number; text: (v: number) => string }[] = [
   { label: 'Time', title: 'How long the expedition was played', value: (r) => r.time, text: (v) => clock(Math.floor(v)) },
   { label: 'Built', title: 'Buildings placed', value: (r) => r.built, text: (v) => String(v) },
   { label: 'Lost', title: 'Buildings destroyed by slime', value: (r) => r.lost, text: (v) => String(v) },
@@ -16,30 +16,30 @@ const COLUMNS: { label: string; title: string; value: (r: RunRecord) => number; 
   { label: 'Chips', title: 'Chips the lab made', value: (r) => r.chips, text: (v) => String(v) },
 ]
 
-/** How a run ended, as shown in the table. */
-const HOW: Record<RunRecord['how'], string> = { overrun: 'Overrun', ended: 'Ended', update: 'New version', lost: 'Command Center lost' }
+/** How an expedition ended, as shown in the table. */
+const HOW: Record<ExpeditionRecord['how'], string> = { overrun: 'Overrun', ended: 'Ended', update: 'New version', lost: 'Command Center lost' }
 
-export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null }) {
-  const best = COLUMNS.map((c) => Math.max(0, ...log.runs.map(c.value)))
+export function ExpeditionLog({ log, game }: { log: Hud['expeditionLog']; game: Game | null }) {
+  const best = COLUMNS.map((c) => Math.max(0, ...log.expeditions.map(c.value)))
   const ended = log.justEnded
 
   return (
-    <div className="panel runlog">
+    <div className="panel expedition-log">
       <div className="lab-head">
-        <span className="title runlog-title">Expedition log</span>
-        <button onClick={() => game?.closeRunLog()}>{ended ? 'Start new expedition' : 'Close (Esc)'}</button>
+        <span className="title expedition-log-title">Expedition log</span>
+        <button onClick={() => game?.closeExpeditionLog()}>{ended ? 'Start new expedition' : 'Close (Esc)'}</button>
       </div>
-      {/* (Only a new version that needs a new planet opens this by itself; other runs end with the console.) */}
+      {/* (Only a new version that needs a new planet opens this by itself; other expeditions end with the console.) */}
       {ended && (
         <div className="dim">
           This new version of the game makes a different kind of planet, so your expedition has ended (it's recorded
           below). A new one is ready; the old game is kept as a backup.
         </div>
       )}
-      {log.runs.length === 0 ? (
+      {log.expeditions.length === 0 ? (
         <div className="dim">No finished expeditions yet. One ends when the Command Center is lost, or with Options, End expedition.</div>
       ) : (
-        <div className="runlog-scroll">
+        <div className="expedition-log-scroll">
           <table>
             <thead>
               <tr>
@@ -51,7 +51,7 @@ export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null })
               </tr>
             </thead>
             <tbody>
-              {log.runs.map((r) => (
+              {log.expeditions.map((r) => (
                 <tr key={r.endedAt} className={ended?.endedAt === r.endedAt ? 'latest' : ''}>
                   <td className="ended">
                     <span className="dim">{r.version}</span> · {date(r.endedAt)}

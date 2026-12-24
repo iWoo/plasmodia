@@ -13,7 +13,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
-import { canPlace, defOf, deployRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeSpills, drawSlimeStandIn, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { icePicture } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
@@ -210,7 +210,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   // Rainstorms, over everything on the ground.
   drawRain(r, w, copies);
 
-  // Night on the dark side, with the colony's lights (too small to see when zoomed far out).
+  // Night on the dark side, with the field station's lights (too small to see when zoomed far out).
   drawNight(r, w, drawn.objects);
   // (After the night, so the beam glows in the dark.)
   if (drawn.objects) drawLaser(r, w, copies);
@@ -294,18 +294,18 @@ function paintObjects(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0:
 }
 
 /**
- * While placing: each tile within deploy.hintTiles of the pointer, tinted green if the building
+ * While placing: each tile within buildRange.hintTiles of the pointer, tinted green if the building
  * could go there and red if not (too far from a working building, or ground it can't go on).
- * Tiles with a building on them are left alone. Only near the colony.
+ * Tiles with a building on them are left alone. Only near the field station.
  */
 function drawPlacingHint(r: PixelRenderer, w: World, type: BuildingType, hover: { tx: number; ty: number }, copies: number[]) {
-  const cfg = CONFIG.deploy;
+  const cfg = CONFIG.buildRange;
   const ts = CONFIG.map.tileSize;
   const reach = cfg.hintTiles;
   const near = w.buildings.some((b) => {
     if (!working(b)) return false;
     const def = defOf(b.type);
-    return tilesApart(hover.tx, hover.ty, 1, 1, b.tx, b.ty, def.tilesWide, def.tilesHigh) <= reach + deployRadius(w, b);
+    return tilesApart(hover.tx, hover.ty, 1, 1, b.tx, b.ty, def.tilesWide, def.tilesHigh) <= reach + buildRadius(w, b);
   });
   if (!near) return;
   for (let dy = -reach; dy <= reach; dy++)

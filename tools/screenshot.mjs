@@ -103,7 +103,7 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') console.log(`[browser ${m.type()}] ${m.text()}`);
   });
-  // Confirmation pop-ups ("Start a new colony?") are answered OK, and noted.
+  // Confirmation pop-ups ("End this expedition?") are answered OK, and noted.
   page.on('dialog', (d) => {
     console.log(`[pop-up answered OK] ${d.message()}`);
     d.accept();

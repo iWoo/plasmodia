@@ -1506,7 +1506,7 @@ chip('chips/heatshield.png', '#ff6a3a');
 // ---------- Globe camera buttons: 32x32 ----------
 // A satellite at the top and the planet's curved edge across the bottom (concentric circles,
 // worked out so the curves stay round). Geostationary: a dotted line straight down from the
-// satellite to the planet, with a small X on the ground below it (the colony). Orbit: a dashed
+// satellite to the planet, with a small X on the ground below it (the field station). Orbit: a dashed
 // arc behind the satellite, following the planet's curve (its path round the planet).
 function cameraIcon(file, orbit) {
   const S = 32;
@@ -1538,7 +1538,7 @@ function cameraIcon(file, orbit) {
       img.set(Math.floor(cx - dx), y, line);
     }
   } else {
-    // Straight down to the ground, dotted (2 on, 2 off), then the colony's X just inside the edge.
+    // Straight down to the ground, dotted (2 on, 2 off), then the field station's X just inside the edge.
     for (let y = 13; y < planetY - planetR - 1; y += 4) {
       img.set(16, y, line);
       img.set(16, y + 1, line);

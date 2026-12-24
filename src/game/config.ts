@@ -46,7 +46,7 @@ export interface BuildingDef {
   hitPoints: number;
   /** Seconds it takes to build. It makes nothing until it's finished. */
   buildTime: number;
-  /** At most this many in the colony (leave out for no limit). */
+  /** At most this many in the field station (leave out for no limit). */
   maxCount?: number;
   /** Makes this much more while rain falls on it (0.5 = 50%). */
   rainBonus?: number;
@@ -70,11 +70,11 @@ export interface BuildingDef {
   light?: { height: number; pole?: boolean; highlights?: [number, number, number][]; glints?: [number, number][] };
   /**
    * What it uses up per income cycle while it works, at tier 1 (each tier uses CONFIG.upkeep.growth times more).
-   * When the colony can't pay, the newest buildings switch off (see CONFIG.upkeep).
+   * When the field station can't pay, the newest buildings switch off (see CONFIG.upkeep).
    */
   upkeep?: Amounts;
-  /** New buildings may go this many tiles from this one (instead of deploy.radius; research adds to both). */
-  deployRange?: number;
+  /** New buildings may go this many tiles from this one (instead of buildRange.radius; research adds to both). */
+  buildRange?: number;
   /** Can only be built on a steaming geothermal vent. */
   onVent?: boolean;
   /**
@@ -82,7 +82,7 @@ export interface BuildingDef {
    * (before range research; see CONFIG.drones), until that one is empty.
    */
   salvageRange?: number;
-  /** A storage building: how much more of each resource the colony can hold, at tier 1 (each tier holds outputGrowth times more). */
+  /** A storage building: how much more of each resource the field station can hold, at tier 1 (each tier holds outputGrowth times more). */
   stores?: Amounts;
   /**
    * Bars in its picture that fill up with research progress, one after another ([x, y, width,
@@ -124,10 +124,10 @@ export interface TechDef {
   researchTime: number;
   /** Only offered once this one is done. */
   needs?: TechKind;
-  /** The colony holds this much more of every resource (0.5 = 50% more; added to other such research). */
+  /** The field station holds this much more of every resource (0.5 = 50% more; added to other such research). */
   storageBonus?: number;
-  /** New buildings may go this many tiles further from a working one (added to deploy.radius). */
-  deployBonus?: number;
+  /** New buildings may go this many tiles further from a working one (added to buildRange.radius). */
+  buildRangeBonus?: number;
   /** Building may reach this much further into the cold (added to cold.reach; see cold.ts for the scale). */
   coldBonus?: number;
   /** A step of salvage drone range for every Salvager (see drones.rangeGrowth). */
@@ -176,7 +176,7 @@ export const CONFIG = {
     tileSize: 32,
   },
 
-  /** The planet's surface, made new for each colony. */
+  /** The planet's surface, made new for each field station. */
   terrain: {
     /** Share of the map covered by mountains (0.1 = 10%). */
     mountainShare: 0.3,
@@ -260,7 +260,7 @@ export const CONFIG = {
     selectTilePx: 8,
     /** Seconds the zoom between the flat map and the globe takes (the map curls up into a ball, or unrolls). */
     globeSeconds: 0.7,
-    /** Seconds the globe camera takes to fly over the colony (switching to "Over colony"): it speeds up, then slows down. */
+    /** Seconds the globe camera takes to fly over the field station (switching to "Geostationary"): it speeds up, then slows down. */
     orbitSeconds: 1.6,
     /** How much touchpad pinching zooms one step (higher = pinch further for each step). */
     pinchStep: 40,
@@ -272,7 +272,7 @@ export const CONFIG = {
     dragThreshold: 5,
   },
 
-  /** What the colony starts with. */
+  /** What the field station starts with. */
   startResources: { energy: 300, metal: 300, water: 200, food: 200 } as Record<Resource, number>,
 
   /** Income: what buildings make is paid out once per cycle, not every moment. */
@@ -282,7 +282,7 @@ export const CONFIG = {
   },
 
   /**
-   * How much of each resource the colony can hold before any storage (income past that is
+   * How much of each resource the field station can hold before any storage (income past that is
    * lost). Storage buildings and storage research add to it.
    */
   baseCaps: { energy: 1000, metal: 1000, water: 800, food: 800 } as Record<Resource, number>,
@@ -417,7 +417,7 @@ export const CONFIG = {
         printShades: ['#20303c', '#3c5a6c', '#6f93a6'],
       },
       /**
-       * Restarting after a run: the ship moves over the new spot (moveSeconds), drops a new
+       * Deploying after an expedition: the ship moves over the new spot (moveSeconds), drops a new
        * one (fallSeconds), it lands with a flash (flashSeconds), and after holdSeconds the view
        * zooms in on it. colors: the falling pod's trail, hottest first (the first is also the flash).
        */
@@ -652,7 +652,7 @@ export const CONFIG = {
   },
 
   /**
-   * Wrecks and ruins: what's left of old industry and wars, and of a lost colony's buildings.
+   * Wrecks and ruins: what's left of old industry and wars, and of a lost field station's buildings.
    * Salvagers strip metal from them; once empty they're gone and the ground is free again.
    */
   salvage: {
@@ -691,7 +691,7 @@ export const CONFIG = {
     jitter: 25,
     /** Wrecks are low and half buried: their shadows are this many art pixels tall (buildings: 6-14). */
     shadowHeight: 2,
-    /** At least this many wrecks lie close to where the colony starts (within nearStartTiles, but not closer than minFromStart). */
+    /** At least this many wrecks lie close to where the field station starts (within nearStartTiles, but not closer than minFromStart). */
     nearStart: 4,
     nearStartTiles: 14,
     minFromStart: 3,
@@ -746,11 +746,11 @@ export const CONFIG = {
 
   /**
    * Where new buildings may go: within `radius` tiles of a working building (1 = right next
-   * to one, corners too; a building's own deployRange instead, if it has one: the Command
-   * Center's is 3). Research will raise it (TechDef.deployBonus). The Command Center is set
+   * to one, corners too; a building's own buildRange instead, if it has one: the Command
+   * Center's is 3). Research will raise it (TechDef.buildRangeBonus). The Command Center is set
    * down on its own.
    */
-  deploy: {
+  buildRange: {
     radius: 1,
     /** While placing, the tiles this many tiles round the pointer are tinted: green where the building can go, red where it can't. */
     hintTiles: 2,
@@ -762,7 +762,7 @@ export const CONFIG = {
 
   /**
    * Wires along the ground joining the buildings into one network (each to its nearest
-   * neighbour within deploy range), in gentle S curves (wireRender.ts).
+   * neighbour within build range), in gentle S curves (wireRender.ts).
    */
   wires: {
     color: '#5a7a8a',
@@ -787,8 +787,8 @@ export const CONFIG = {
     decayPerSecond: 1,
     /** A working building with no slime touching it mends this many hit points a second, up to full. */
     repairPerSecond: 0.5,
-    /** A switched-off building switches back on when the colony makes enough to pay it, or has this many seconds of its upkeep saved up. */
-    restartReserve: 30,
+    /** A switched-off building switches back on when the field station makes enough to pay it, or has this many seconds of its upkeep saved up. */
+    switchOnReserve: 30,
   },
 
   /** When the Command Center is lost, a new one is set down on a random safe spot on the same planet. */
@@ -826,7 +826,7 @@ export const CONFIG = {
    *   further along the valleys); ragged: random unevenness, in height levels.
    *   floor: everything lower than this many levels above the shore counts as this high, sea
    *   included (0 = most of it runs out to sea).
-   * - warnSeconds: how long before it arrives the colony is warned, if it will be hit; surveyWarn:
+   * - warnSeconds: how long before it arrives the field station is warned, if it will be hit; surveyWarn:
    *   this much longer with the orbiter's Survey upgrade.
    * - tilesPerStep: an event's shape is worked out this many tiles at a time (4 times a second),
    *   while it's on its way, so it never holds up a frame.
@@ -990,10 +990,10 @@ export const CONFIG = {
 
   /**
    * Early pressure (pressure.ts, easy to remove): each of a planet's first Command Centers gets
-   * one extra slime vent close by, so early runs end soon and each lasts longer.
+   * one extra slime vent close by, so early expeditions end soon and each lasts longer.
    * - enabled: false switches it off.
-   * - distances: tiles from the Command Center (as the slime has to go), first run first.
-   * Simulated with nothing built (30 to 46 runs each; half end sooner, half later): 7 tiles 4:50,
+   * - distances: tiles from the Command Center (as the slime has to go), first expedition first.
+   * Simulated with nothing built (30 to 46 tries each; half end sooner, half later): 7 tiles 4:50,
    * 9 6:40, 12 7:40, 16 10:10, 19 13:40, 21 15:10. The aim: 5:00, then 25% longer each time.
    * It varies a lot: daylight stops the slime spreading, and each landing has its own time of day.
    */
@@ -1096,7 +1096,7 @@ export const CONFIG = {
      */
     surge: { speed: 1.1, every: 30, length: 6, bulge: 0.7, strength: 0.55, color: '#f6fab8', minWidth: 0.06, fps: 15 },
     /**
-     * The on-screen warning when slime grows within `range` tiles of a building (the colony's
+     * The on-screen warning when slime grows within `range` tiles of a building (the field station's
      * sensors): shown for `seconds` after the last time it was seen.
      */
     alert: { range: 8, seconds: 8 },
@@ -1386,7 +1386,7 @@ export const CONFIG = {
   bootConsole: { endEarly: 1.5, shown: 12, fold: 0.5, welcome: 3 },
 
   /**
-   * The console when a run ends (the boot console's looks): seconds between lines, how long the
+   * The console when an expedition ends (the boot console's looks): seconds between lines, how long the
    * upload counts up, the pause before the orbiter answers, and how long the answer stays.
    */
   signalConsole: { lineSeconds: 0.9, uploadSeconds: 3, pauseSeconds: 1.8, holdSeconds: 2.2 },
@@ -1399,17 +1399,17 @@ export const CONFIG = {
   rack: { size: 6, printSeconds: 2400 },
 
   /**
-   * The orbiter's upgrades (orbiter.ts; the wheel in OrbiterWindow.tsx), bought between runs with
+   * The orbiter's upgrades (orbiter.ts; the wheel in OrbiterWindow.tsx), bought between expeditions with
    * Telemetry and kept for good, on every planet.
    */
   orbiter: {
     /** What the upgrades are bought with. */
     currency: 'Telemetry',
     /**
-     * The Telemetry a run pays when it ends: (amount / per) to the power of `power`, for each of
+     * The Telemetry an expedition pays when it ends: (amount / per) to the power of `power`, for each of
      * these, added together and rounded down.
      * - gathered: resources gathered. 6,000 (about 5 minutes) pays 1, 100,000 6, 1 million 28.
-     * - seconds: how long the run lasted. 5 minutes pay 1, 20 minutes 2, 80 minutes 4.
+     * - seconds: how long the expedition lasted. 5 minutes pay 1, 20 minutes 2, 80 minutes 4.
      * - cleared: slime tiles shot by the laser (enemies from waves are meant to count here too).
      */
     award: {
@@ -1417,7 +1417,7 @@ export const CONFIG = {
       seconds: { per: 300, power: 0.5 },
       cleared: { per: 25, power: 0.65 },
     },
-    /** Paid on top, once ever, by the run that first does it. */
+    /** Paid on top, once ever, by the expedition that first does it. */
     firsts: {
       chip: { name: 'First chip made', pays: 1 },
       tech: { name: 'First technology researched', pays: 1 },
@@ -1429,7 +1429,7 @@ export const CONFIG = {
     repairRange: 6,
     /** The Command Center's own salvage drone: how far it reaches (tiles). */
     droneRange: 10,
-    /** The laser: how far it reaches (tiles), the energy each shot uses (it waits until the colony has that much), and its beam: how long it shows (seconds) and its colours, middle first. */
+    /** The laser: how far it reaches (tiles), the energy each shot uses (it waits until the field station has that much), and its beam: how long it shows (seconds) and its colours, middle first. */
     laser: { range: 5, energy: 1000, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
     /** Orbital survey: from its first level, slime is reported from this many tiles further away (slime.alert.range). */
     surveyAlert: 6,
@@ -1485,7 +1485,7 @@ export const CONFIG = {
           { cost: 70, value: 5, effect: 'The laser fires every 5 seconds' },
         ],
       },
-      // value: more starting resources, as a share of what the colony can hold.
+      // value: more starting resources, as a share of what the field station can hold.
       cargo: {
         name: 'Cargo',
         icon: 'icon.orbiter.cargo',
@@ -1583,11 +1583,11 @@ export const CONFIG = {
       pulseSeconds: 1,
     },
     /**
-     * Far orbit: the runs' statistics round the planet, in level text: above it and at its
+     * Far orbit: the expeditions' statistics round the planet, in level text: above it and at its
      * sides (or, on upright phones, below it). Text size, space between the lines (times the text size), and between the planet and
      * the text above and below it (gap) or at its sides (sideGap); the colours of the labels, the numbers
      * and the headings; and the space between the headings' letters (titleSpacing, times the
-     * text size: 0.2 = 20%). (The text shrinks if it wouldn't fit the screen.) The current run's are
+     * text size: 0.2 = 20%). (The text shrinks if it wouldn't fit the screen.) The current expedition's are
      * brought up to date every updateSeconds.
      */
     orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffb050', titleSpacing: 0.2 },
@@ -1599,8 +1599,8 @@ export const CONFIG = {
      */
     orbiter: { holdSeconds: 5, ring: 104, ringWidth: 8, node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', dim: 0.8 },
     /**
-     * Between runs, round the ship: the space (screen pixels, at every interface size) from its
-     * hull to the Telemetry line above it, and to the restart button (or the landing sites) below it.
+     * Between expeditions, round the ship: the space (screen pixels, at every interface size) from its
+     * hull to the Telemetry line above it, and to the Deploy button (or the landing sites) below it.
      */
     landing: { gap: 30 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
@@ -1614,7 +1614,7 @@ export const CONFIG = {
       gap: 6,
       /** The number key's text size. */
       keyFont: 11,
-      /** A button whose building the colony can't afford yet: its background and text colour. */
+      /** A button whose building the field station can't afford yet: its background and text colour. */
       unaffordableBg: '#16181c',
       unaffordableText: '#6e7680',
     },
@@ -1634,14 +1634,14 @@ export const CONFIG = {
   /** F switches time to this many times faster (and back), for testing. Works in published builds too, so testers can use it. */
   devFastForward: 20,
 
-  /** The building the colony starts with, in the middle of the map. */
+  /** The building the field station starts with, in the middle of the map. */
   startBuilding: 'command' as BuildingType,
 
   buildings: {
     command: {
       name: 'Command Center',
       sprite: 'building.command',
-      deployRange: 3,
+      buildRange: 3,
       tilesWide: 1,
       tilesHigh: 1,
       produces: { energy: 25, metal: 25, water: 25, food: 25 },

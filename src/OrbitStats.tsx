@@ -1,5 +1,5 @@
-// Far orbit: the current run's, the last run's and all runs' statistics, written round the
-// planet in level text: the current run above it, the others at its sides. Look: CONFIG.ui.orbitStats (Look settings, Interface).
+// Far orbit: the current expedition's, the last expedition's and all expeditions' statistics, written round the
+// planet in level text: the current expedition above it, the others at its sides. Look: CONFIG.ui.orbitStats (Look settings, Interface).
 
 import type { Hud } from './game/Game'
 import { CONFIG } from './game/config'
@@ -22,12 +22,12 @@ function commonLines(r: { time: number; built: number; lost: number; gathered: n
   ]
 }
 
-/** Telemetry paid (a dash for runs from before it was recorded). */
+/** Telemetry paid (a dash for expeditions from before it was recorded). */
 const telemetryLine = (paid: number | null | undefined): Line => [[CONFIG.orbiter.currency, paid == null ? '-' : fmt(paid)]]
 
-/** Between runs (r: null) there's nothing to count: it says so instead. */
-function currentLines(r: Orbit['current'], runs: number): Line[] {
-  if (!r) return ['CURRENT EXPEDITION', [['No active field station', '']], [[`Awaiting the ${runs ? 'next' : 'first'} Command Center`, '']]]
+/** Between expeditions (r: null) there's nothing to count: it says so instead. */
+function currentLines(r: Orbit['current'], expeditions: number): Line[] {
+  if (!r) return ['CURRENT EXPEDITION', [['No active field station', '']], [[`Awaiting the ${expeditions ? 'next' : 'first'} Command Center`, '']]]
   return ['CURRENT EXPEDITION', ...commonLines(r), [['Chips', String(r.chips)]]]
 }
 
@@ -38,7 +38,7 @@ function lastLines(r: Orbit['last']): Line[] {
 
 /** All expeditions together: the planet's Restoration Program. */
 function allLines(r: Orbit['all']): Line[] {
-  return ['RESTORATION PROGRAM', ...commonLines(r), telemetryLine(r.telemetry), [['Expeditions', String(r.runs)]]]
+  return ['RESTORATION PROGRAM', ...commonLines(r), telemetryLine(r.telemetry), [['Expeditions', String(r.expeditions)]]]
 }
 
 /** How wide a line is, in letters (headings: with the space between their letters). */
@@ -77,14 +77,14 @@ function SideLines({ orbit, lines, left, reach, down, font, step }: { orbit: Orb
   })
 }
 
-/** `clear`: pixels below the planet's middle to keep free for the restart button (upright phones, where text goes there). */
+/** `clear`: pixels below the planet's middle to keep free for the Deploy button (upright phones, where text goes there). */
 export function OrbitStats({ orbit, uiScale, clear }: { orbit: Orbit; uiScale: number; clear: number }) {
   const cfg = CONFIG.ui.orbitStats
-  const current = currentLines(orbit.current, orbit.all.runs)
+  const current = currentLines(orbit.current, orbit.all.expeditions)
   const last = lastLines(orbit.last)
   const all = allLines(orbit.all)
 
-  // Upright phones have no room beside the planet: the last run and all runs go side by side below it.
+  // Upright phones have no room beside the planet: the last expedition and all expeditions go side by side below it.
   const tall = orbit.y > orbit.x
   // Short screens: the sides are a little lower, clear of the resources.
   const short = !tall && orbit.y < 250

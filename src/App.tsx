@@ -10,7 +10,7 @@ import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
-import { RunLog } from './RunLog'
+import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
 import { SignalConsole } from './SignalConsole'
 import { ZoomList } from './ZoomList'
@@ -65,7 +65,7 @@ export default function App() {
   // While the planet loads in and the boot console runs, the other panels are hidden (body.booting
   // in index.css, on from the start in index.html), then fade in. Only the console shows meanwhile
   // (clicking the planet skips it).
-  // The same while the console tells how a run ended, until the view is out at the ship.
+  // The same while the console tells how an expedition ended, until the view is out at the ship.
   const landing = hud?.landing ?? null
   const signalling = landing?.stage === 'signal' || landing?.stage === 'leaving'
   const booting = !hud || (!!hud.globeCamera && (hud.boot || bootOpen)) || signalling
@@ -79,7 +79,7 @@ export default function App() {
   const [uiOff, setUiOff] = useState(false)
   const idle = useIdleUi(onGlobe && !booting && !uiOff && !landing && !hud?.orbiter.open)
   useEffect(() => {
-    // (Also between runs: there's something to read and a button to press.)
+    // (Also between expeditions: there's something to read and a button to press.)
     if (!onGlobe || landing) setUiOff(false)
   }, [onGlobe, landing])
   const uiHidden = onGlobe && !landing && (uiOff || idle)
@@ -96,8 +96,8 @@ export default function App() {
     if (!h.globeCamera) setBootOpen(false)
   }, [])
   const [error, setError] = useState('')
-  // The globe's camera (buttons on the globe view): over the colony, unless the player chose otherwise.
-  const globeCameraNow = useRef<GlobeCamera>(loadSetting('globeCamera') === 'space' ? 'space' : 'colony')
+  // The globe's camera (buttons on the globe view): over the field station, unless the player chose otherwise.
+  const globeCameraNow = useRef<GlobeCamera>(loadSetting('globeCamera') === 'space' ? 'space' : 'station')
   const chooseGlobeCamera = (mode: GlobeCamera) => {
     globeCameraNow.current = mode
     saveSetting('globeCamera', mode)
@@ -182,7 +182,7 @@ export default function App() {
       <div className="ui">
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
       {hud && !hud.boot && !bootOpen && !landing && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
-      {/* A run has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
+      {/* An expedition has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
       {landing?.stage === 'signal' && <SignalConsole how={landing.how} ready={landing.ready > 0} award={landing.award} onDone={signalDone} />}
       {landing?.stage === 'waiting' && !booting && (
         <div className="landing-panel" style={{ top: `calc(50% + ${landing.below}px + var(--landing-gap))` }}>
@@ -197,9 +197,9 @@ export default function App() {
             ))}
           </div>
         )}
-        <button className="restart" disabled={landing.ready === 0} onClick={() => game.current?.restart()}>
+        <button className="deploy" disabled={landing.ready === 0} onClick={() => game.current?.deploy()}>
           <div className="title">Deploy</div>
-          <div className="restart-note">
+          <div className="deploy-note">
             {landing.ready > 0
               ? `${landing.ready} Command Center${landing.ready === 1 ? '' : 's'} ready`
               : `Next one printed in ${roughTime(landing.nextIn ?? 0)}`}
@@ -226,12 +226,12 @@ export default function App() {
         </div>
       )}
       {hud?.orbiter.open && <OrbiterWindow orbiter={hud.orbiter} game={game.current} />}
-      {/* Far orbit: the runs' statistics round the planet. */}
+      {/* Far orbit: the expeditions' statistics round the planet. */}
       {hud?.orbit && !booting && !hud.orbiter.open && !(landing?.sites.length && window.innerWidth <= 700) && (
         <OrbitStats
           orbit={hud.orbit}
           uiScale={uiScale}
-          // (While the restart button is up: from the planet's middle to just under it, for upright phones.)
+          // (While the Deploy button is up: from the planet's middle to just under it, for upright phones.)
           clear={landing?.stage === 'waiting' ? landing.below + CONFIG.ui.landing.gap + 64 * uiScale : 0}
         />
       )}
@@ -326,7 +326,7 @@ export default function App() {
 
       {hud?.fastForward && !booting && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
 
-      {/* The colony's sensors: harmful weather, and slime growing near a building. */}
+      {/* The field station's sensors: harmful weather, and slime growing near a building. */}
       {!booting && (hud?.weatherAlert || hud?.slimeAlert) && (
         <div className={`alerts ${hud.orbit ? 'far' : ''}`}>
           {hud.weatherAlert && (
@@ -345,7 +345,7 @@ export default function App() {
       )}
 
 
-      {/* While placing something the colony can't afford yet: what's missing, beside the pointed tile. */}
+      {/* While placing something the field station can't afford yet: what's missing, beside the pointed tile. */}
       {hud?.placeShort && (
         <div className="place-short" style={{ left: hud.placeShort.x, top: hud.placeShort.y }}>
           {hud.placeShort.lines.map((l) => (
@@ -446,7 +446,7 @@ export default function App() {
       )}
       </div>
 
-      {hud?.runLog.open && <RunLog log={hud.runLog} game={game.current} />}
+      {hud?.expeditionLog.open && <ExpeditionLog log={hud.expeditionLog} game={game.current} />}
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
       {hud?.chips.open && <ChipsWindow chips={hud.chips} game={game.current} />}
@@ -456,12 +456,12 @@ export default function App() {
       {!hud || landing ? null : hud.globeCamera ? (
         <div className="panel build cameras" ref={buildBarRef}>
           <button
-            className={`camera-button${hud.globeCamera.mode === 'colony' ? ' active' : ''}`}
+            className={`camera-button${hud.globeCamera.mode === 'station' ? ' active' : ''}`}
             title="Hover over the field station: the sun and stars wheel round"
-            onClick={() => chooseGlobeCamera('colony')}
+            onClick={() => chooseGlobeCamera('station')}
           >
             <div className="title">Geostationary</div>
-            <img className="build-icon" src={hud.globeCamera.icons.colony} alt="" />
+            <img className="build-icon" src={hud.globeCamera.icons.station} alt="" />
           </button>
           <button
             className={`camera-button${hud.globeCamera.mode === 'space' ? ' active' : ''}`}

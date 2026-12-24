@@ -28,11 +28,11 @@ const OLD_CHIPS: Record<string, ChipKind> = { yield: 'learning', cost: 'efficien
 /** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
 const SAVE_VERSION = 1;
 /**
- * Which run of the game saves belong to. Raised when a change needs a fresh planet (e.g. a new
- * kind of terrain): an older save is then ended as a run (it goes in the run log) and a new one starts.
+ * Which kind of planet saves have. Raised when a change needs a fresh planet (e.g. a new kind of
+ * terrain): an older save's expedition is then ended (it goes in the expedition log) and a new one starts.
  * Raised so far: 2 = terrain with heights; 3 = the whole planet as the map (poles included).
  */
-export const RUN_VERSION = 3;
+export const PLANET_VERSION = 3;
 
 /** Where the camera was, so the game reopens looking at the same spot. */
 export interface View {
@@ -48,7 +48,9 @@ export interface View {
 /** What goes into storage. */
 interface SaveData {
   version: number;
-  /** See RUN_VERSION (older saves: 1). */
+  /** See PLANET_VERSION (older saves: 1). */
+  planetVersion?: number;
+  /** The same, as older saves call it. */
   run?: number;
   /** When it was saved (milliseconds since 1970, as Date.now()). */
   savedAt: number;
@@ -105,11 +107,13 @@ interface SaveData {
     /** Where the current Command Center was set down (older saves: where it stands). */
     home?: { tx: number; ty: number };
     /** Command Centers this planet has had (older saves: 1). */
+    expeditionCount?: number;
+    /** The same, as older saves call it. */
     lives?: number;
-    /** The ship's Command Centers, and where it waits between runs (older saves: a run is going on, one missing from the rack). */
+    /** The ship's Command Centers, and where it waits between expeditions (older saves: one is under way, one missing from the rack). */
     rack?: number[];
     landing?: { tx: number; ty: number } | null;
-    /** The landing sites to choose from between runs (older saves: found again). */
+    /** The landing sites to choose from between expeditions (older saves: found again). */
     sites?: { tx: number; ty: number }[];
     /** The orbiter's upgrades (older saves: none, but for the ones that used to be research). */
     orbiter?: World['orbiter'];
@@ -126,8 +130,8 @@ export interface Loaded {
   view: View | null;
   savedAt: number;
   lastBackupAt: number;
-  /** Which run of the game it belongs to (see RUN_VERSION). */
-  run: number;
+  /** Which kind of planet it has (see PLANET_VERSION). */
+  planetVersion: number;
 }
 
 const key = (name: string) => `${GAME_ID}.${name}`;
@@ -163,7 +167,7 @@ const RESOURCE_UNITS = 20;
 export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: number): string {
   const data: SaveData = {
     version: SAVE_VERSION,
-    run: RUN_VERSION,
+    planetVersion: PLANET_VERSION,
     savedAt,
     lastBackupAt,
     view: { ...view, tileSize: CONFIG.map.tileSize },
@@ -199,7 +203,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       stats: w.stats,
       salvage: w.salvage,
       home: w.home,
-      lives: w.lives,
+      expeditionCount: w.expeditionCount,
       rack: w.rack,
       landing: w.landing,
       sites: w.sites,
@@ -394,7 +398,7 @@ export function fromSaveText(text: string): Loaded | null {
     w.nextVentIn = num(s.nextVentIn, CONFIG.slime.newVentEvery);
 
     // Saves from before mountains and lakes keep the fresh world's new surface, cleared
-    // wherever the colony or the slime already is.
+    // wherever the field station or the slime already is.
     // A save from a map of another size also gets the new surface (the old one doesn't fit, or join up across the seam).
     // (Saves from before heights also get a new surface: there's no way to tell their heights.)
     const terrain = sameMap && typeof s.terrain === 'string' ? unpackBytes(s.terrain, count) : null;
@@ -429,7 +433,7 @@ export function fromSaveText(text: string): Loaded | null {
 
     const command = w.buildings.find((b) => b.type === CONFIG.startBuilding);
     w.home = s.home && tileIndex(num(s.home.tx, -1), num(s.home.ty, -1)) >= 0 ? { tx: s.home.tx, ty: s.home.ty } : command ? { tx: command.tx, ty: command.ty } : { ...START_TILE };
-    w.lives = Math.max(1, num(s.lives, 1));
+    w.expeditionCount = Math.max(1, num(s.expeditionCount ?? s.lives, 1));
     if (Array.isArray(s.rack)) w.rack = w.rack.map((_, i) => Math.min(1, Math.max(0, num(s.rack![i], 0))));
     w.landing = s.landing && tileIndex(num(s.landing.tx, -1), num(s.landing.ty, -1)) >= 0 ? { tx: s.landing.tx, ty: s.landing.ty } : null;
     // Wrecks and ruins: the saved ones on the saved surface; otherwise (older saves, or a new surface) new wrecks.
@@ -482,7 +486,7 @@ export function fromSaveText(text: string): Loaded | null {
     for (const k of CHIP_KINDS) w.researched[k] = num(s.researched?.[k], 0) + Object.keys(OLD_CHIPS).reduce((n, old) => n + (OLD_CHIPS[old] === k ? num((s.researched as Record<string, number> | undefined)?.[old], 0) : 0), 0);
     const highestId = Math.max(0, ...w.chips.map((c) => c.id), ...CHIP_TYPES.flatMap((t) => (w.sockets[t as BuildingType] ?? []).map((c) => c?.id ?? 0)));
     w.nextChipId = Math.max(num(s.nextChipId, 1), highestId + 1);
-    // (Saves from before the run log have no stats: they start from zero.)
+    // (Saves from before the expedition log have no stats: they start from zero.)
     const st = s.stats;
     w.stats = {
       built: num(st?.built, 0),
@@ -529,7 +533,7 @@ export function fromSaveText(text: string): Loaded | null {
       w.pools = unpackBits(String(s.pools ?? ''), count);
       prepareIce(w, climateOf(w));
     } else settleIce(w, climateOf(w));
-    return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()), run: num(data.run, 1) };
+    return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()), planetVersion: num(data.planetVersion ?? data.run, 1) };
   } catch {
     return null;
   }

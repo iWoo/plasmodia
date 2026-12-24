@@ -5,6 +5,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- Weather and slime warnings no longer cover your resources on phones, or the run statistics in far orbit, and they're easier to read.
+- All five chip slots fit on a phone screen.
+- The orbiter window no longer shows the run statistics behind its upgrades.
+
 ## v149 (2026-12-24)
 
 - **Orbiter upgrades:** click the ship in far orbit for a wheel of 36 permanent upgrades, kept even on new planets. Reinforced Hull and Autonomous Fabrication moved there from the lab.

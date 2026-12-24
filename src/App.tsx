@@ -226,7 +226,7 @@ export default function App() {
       )}
       {hud?.orbiter.open && <OrbiterWindow orbiter={hud.orbiter} game={game.current} />}
       {/* Far orbit: the runs' statistics round the planet. */}
-      {hud?.orbit && !booting && !(landing?.sites.length && window.innerWidth <= 700) && <OrbitStats orbit={hud.orbit} uiScale={uiScale} />}
+      {hud?.orbit && !booting && !hud.orbiter.open && !(landing?.sites.length && window.innerWidth <= 700) && <OrbitStats orbit={hud.orbit} uiScale={uiScale} />}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}
@@ -320,7 +320,7 @@ export default function App() {
 
       {/* The colony's sensors: harmful weather, and slime growing near a building. */}
       {!booting && (hud?.weatherAlert || hud?.slimeAlert) && (
-        <div className="alerts">
+        <div className={`alerts ${hud.orbit ? 'far' : ''}`}>
           {hud.weatherAlert && (
             <div className={`panel slime-alert ${hud.weatherAlert.kind}`} role="status">
               <div className="slime-alert-title">{hud.weatherAlert.kind === 'rain' ? '' : '⚠ '}{hud.weatherAlert.title}</div>

@@ -21,7 +21,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  droneRange, labProgress, salvageRate, slotLock, isTech, newLife, printRack, printWhileAway, printingSlot, takeFromRack, placeProblem, salvageAt, salvageName, upkeepOf, working,
+  droneRange, labProgress, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
@@ -685,7 +685,7 @@ export class Game {
       stage: this.stage === 'waiting' && this.animating ? 'leaving' : this.stage,
       how: this.stageHow,
       ready: rack,
-      nextIn: printing < 0 ? null : Math.ceil((1 - this.world.rack[printing]) * CONFIG.rack.printSeconds),
+      nextIn: printing < 0 ? null : Math.ceil((1 - this.world.rack[printing]) * printSeconds(this.world)),
       below: ((art?.h ?? 0) / 2) * CONFIG.globe.far.ship.scale,
     };
   }

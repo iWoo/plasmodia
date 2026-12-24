@@ -7,9 +7,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 - **Sit back and watch:** on the globe, the whole interface fades away after a minute without input, leaving just the planet, the nebula and the sun. Click, tap, press a key, scroll or drag to bring it back. A small switch at the bottom left hides everything else until you switch it back on, so you can turn the planet with a clear view.
 - **Far orbit:** zoom out once more to see the whole planet from further away, with your current run, last run and all runs' statistics arrayed around it.
-- **The ship above:** in far orbit you can see the ship your Command Centers come from. It carries six, and you can lose them: each one used is printed back, pixel by pixel, over 10 minutes. If none is ready, you'll have to wait for the next.
+- **The ship above:** in far orbit you can see the ship your Command Centers come from. It carries six, and you can lose them: each one used is printed back, pixel by pixel, over 40 minutes (research makes it faster). If none is ready, you'll have to wait for the next.
 - **A new end to a run:** when your Command Center is lost, the console reports what happened and calls for a new one, then the view pulls out to the ship. Press Restart to send it over a new spot and watch the next Command Center drop. The run log is still in Options.
-- **Autonomous Fabrication:** a new, early lab technology. The ship keeps printing Command Centers while the game is closed.
+- **Autonomous Fabrication:** a new lab technology in three tiers. With the first, the ship keeps printing Command Centers while the game is closed; the next two each halve the printing time, down to 10 minutes.
 - **Dangerous beginnings:** on each planet, your first six Command Centers land near a slime vent, the first one closest. Expect to lose a few early on: what you've researched stays with you.
 - **No last stand:** a Command Center that runs out of hit points is lost at once, instead of being overgrown for a while first.
 - **Tidier Look settings:** each section folds up under its heading, and headings turn orange when you've changed something inside.

@@ -313,10 +313,15 @@ export function printingSlot(w: World): number {
   return best;
 }
 
+/** Seconds the ship takes to print a Command Center, with this planet's research. */
+export function printSeconds(w: World): number {
+  return w.techs.reduce((t, k) => t * (techDef(k).printTime ?? 1), CONFIG.rack.printSeconds);
+}
+
 /** The ship prints missing Command Centers, one at a time. */
 export function printRack(w: World, dt: number) {
   const i = printingSlot(w);
-  if (i >= 0) w.rack[i] = Math.min(1, w.rack[i] + dt / CONFIG.rack.printSeconds);
+  if (i >= 0) w.rack[i] = Math.min(1, w.rack[i] + dt / printSeconds(w));
 }
 
 /** The game was closed for this long: with the research for it, the ship printed on meanwhile. */
@@ -326,7 +331,7 @@ export function printWhileAway(w: World, seconds: number) {
   for (let left = seconds; left > 0; ) {
     const i = printingSlot(w);
     if (i < 0) return;
-    const needs = (1 - w.rack[i]) * CONFIG.rack.printSeconds;
+    const needs = (1 - w.rack[i]) * printSeconds(w);
     if (left < needs) return printRack(w, left);
     w.rack[i] = 1;
     left -= needs;

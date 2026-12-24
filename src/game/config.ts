@@ -106,7 +106,7 @@ export interface BuildingDef {
 export type TechKind =
   | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
   | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2'
-  | 'climate' | 'offlinePrint';
+  | 'climate' | 'offlinePrint' | 'offlinePrint2' | 'offlinePrint3';
 
 export interface TechDef {
   name: string;
@@ -133,6 +133,8 @@ export interface TechDef {
   droneCarry?: number;
   /** The ship keeps printing Command Centers while the game is closed. */
   offlinePrint?: boolean;
+  /** Printing a Command Center takes this share of the time (0.5 = half; multiplied with other such research). */
+  printTime?: number;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -1054,9 +1056,28 @@ export const CONFIG = {
       name: 'Autonomous Fabrication',
       sprite: 'building.command',
       effect: 'The ship keeps printing Command Centers while the game is closed',
-      researchCost: { metal: 500, energy: 500 },
+      researchCost: { metal: 500, energy: 500, water: 1000, food: 1000 },
       researchTime: 45,
       offlinePrint: true,
+    },
+    // (Each tier costs 2.2 times the one before, but 5 times the metal.)
+    offlinePrint2: {
+      name: 'Autonomous Fabrication T2',
+      sprite: 'building.command',
+      effect: 'The ship prints Command Centers in half the time',
+      researchCost: { metal: 2500, energy: 1100, water: 2200, food: 2200 },
+      researchTime: 90,
+      needs: 'offlinePrint',
+      printTime: 0.5,
+    },
+    offlinePrint3: {
+      name: 'Autonomous Fabrication T3',
+      sprite: 'building.command',
+      effect: 'The ship prints Command Centers in half the time again',
+      researchCost: { metal: 12500, energy: 2420, water: 4840, food: 4840 },
+      researchTime: 180,
+      needs: 'offlinePrint2',
+      printTime: 0.5,
     },
     storage1: {
       name: 'Compressed Storage',
@@ -1281,9 +1302,10 @@ export const CONFIG = {
 
   /**
    * The ship's Command Centers: how many it holds, and how long it takes to print a new one (one
-   * at a time). A lost Command Center can only be replaced by one that's ready.
+   * at a time) before any research (TechDef.printTime: down to 10 minutes). A lost Command Center
+   * can only be replaced by one that's ready.
    */
-  rack: { size: 6, printSeconds: 600 },
+  rack: { size: 6, printSeconds: 2400 },
 
   /**
    * How the on-screen interface looks (Options → Look settings → Interface tunes these live).
@@ -1609,8 +1631,8 @@ export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'sal
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'heater', 'cooler'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
-  'offlinePrint', 'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
-  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
+  'storage1', 'offlinePrint', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'offlinePrint2', 'droneRange2', 'polar1', 'droneCarry2',
+  'storage3', 'offlinePrint3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
 ];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];

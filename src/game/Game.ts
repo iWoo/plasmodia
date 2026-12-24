@@ -422,6 +422,13 @@ export class Game {
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
     if (this.world.landing) this.waitToDeploy();
     window.addEventListener('resize', this.onResize);
+    // (Heard before anything else, wherever it happens: see frameRate.)
+    const active = () => (this.activeAt = performance.now());
+    const signs = ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown'];
+    for (const s of signs) window.addEventListener(s, active, { capture: true, passive: true });
+    this.cleanup.push(() => {
+      for (const s of signs) window.removeEventListener(s, active, { capture: true });
+    });
     const enter = () => (this.mouseOnMap = true);
     const leave = () => (this.mouseOnMap = false);
     canvas.addEventListener('pointerenter', enter);
@@ -458,7 +465,7 @@ export class Game {
     this.stopLoop = startLoop(
       (dt) => this.update(dt),
       (dt) => this.render(dt),
-      () => 1 / this.frameCap,
+      () => 1 / this.frameRate,
     );
   }
 
@@ -1497,6 +1504,17 @@ export class Game {
   /** Sets the most frames drawn per second. */
   setFrameCap(fps: number) {
     this.frameCap = fps;
+  }
+
+  /** When the player last touched, clicked, scrolled, typed or moved the mouse (performance.now). */
+  private activeAt = -Infinity;
+
+  /** The most frames per second now: the chosen limit, or more while the view moves or the player is doing something (CONFIG.frameBoost). */
+  private get frameRate() {
+    const { fps, seconds } = CONFIG.frameBoost;
+    if (this.frameCap >= fps) return this.frameCap;
+    const busy = this.animating || revealPlaying() || this.stage === 'leaving' || this.stage === 'dropping' || performance.now() - this.activeAt < seconds * 1000;
+    return busy ? fps : this.frameCap;
   }
 
   /**

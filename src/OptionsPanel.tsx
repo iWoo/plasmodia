@@ -125,7 +125,7 @@ export function OptionsPanel({
             )}
           </div>
           <div className="dim small">
-            Lower uses less battery. The screen's own refresh rate is the most it can show (often 60).
+            Lower uses less battery. {Math.min(...CONFIG.frameCaps)} saves the most: it goes up to {CONFIG.frameBoost.fps} while you touch or move the view, so it still feels smooth.
           </div>
           <div className="title options-head">Look settings</div>
           <div className="save-line">

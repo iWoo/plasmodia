@@ -1327,8 +1327,13 @@ export const CONFIG = {
   /** The interface sizes offered in Options (1 = 100%, the default). */
   uiScales: [0.5, 0.75, 1, 1.25],
 
-  /** Frame rate limits offered in Options (frames drawn per second). The first is the default. */
-  frameCaps: [60, 30, 120],
+  /**
+   * Frame rate limits offered in Options (frames drawn per second). The first is the default.
+   * (They divide evenly into 60 and 120 Hz screens, so every frame shows equally long.)
+   */
+  frameCaps: [60, 30, 15],
+  /** While the view moves, or the player touches anything (and this many seconds after), at least this many frames per second whatever the limit. */
+  frameBoost: { fps: 30, seconds: 1 },
 
   /**
    * The CRT screen effect: an old tube screen look over the whole picture (engine/crt.ts).

@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Battery saver:** the frame rate limit in Options now offers 15, 30 and 60. At 15, it goes up to 30 while you touch or move the view. The 120 setting is gone.
+- **Battery saver:** the frame rate limit in Options now offers 15, 30 and 60. At 15, it goes up to 30 while you touch or move the view. Phones and tablets now start at 30, computers at 60. The 120 setting is gone.
 - **New players start in orbit:** your first expedition now begins at the orbiter, with your first Command Center ready to deploy, and a reminder that a lost field station isn't the end.
 
 ## v166 (2026-12-24)

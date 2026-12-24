@@ -117,15 +117,22 @@ export default function App() {
   }, [uiScale])
 
   // Frame rate limit and the FPS meter (Options). Remembered in this browser.
+  // (Only the player's own choice is saved. Older versions saved the default too, as 'frameCap':
+  // a 60 there probably wasn't chosen, so it's left out.)
   const [frameCap, setFrameCap] = useState(() => {
-    const saved = Number(loadSetting('frameCap'))
-    return CONFIG.frameCaps.includes(saved) ? saved : CONFIG.frameCaps[0]
+    const old = Number(loadSetting('frameCap'))
+    const saved = Number(loadSetting('frameLimit') ?? (old < 60 ? old : 0))
+    if (CONFIG.frameCaps.includes(saved)) return saved
+    return matchMedia('(pointer: coarse)').matches ? CONFIG.touchFrameCap : CONFIG.frameCaps[0]
   })
+  const chooseFrameCap = (fps: number) => {
+    setFrameCap(fps)
+    saveSetting('frameLimit', String(fps))
+  }
   const frameCapNow = useRef(frameCap)
   useEffect(() => {
     frameCapNow.current = frameCap
     game.current?.setFrameCap(frameCap)
-    saveSetting('frameCap', String(frameCap))
   }, [frameCap])
   const [showFps, setShowFps] = useState(() => loadSetting('showFps') === '1')
   useEffect(() => saveSetting('showFps', showFps ? '1' : '0'), [showFps])
@@ -310,7 +317,7 @@ export default function App() {
           uiScale={uiScale}
           setUiScale={setUiScale}
           frameCap={frameCap}
-          setFrameCap={setFrameCap}
+          setFrameCap={chooseFrameCap}
           showFps={showFps}
           setShowFps={setShowFps}
           crt={crt}

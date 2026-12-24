@@ -1328,10 +1328,12 @@ export const CONFIG = {
   uiScales: [0.5, 0.75, 1, 1.25],
 
   /**
-   * Frame rate limits offered in Options (frames drawn per second). The first is the default.
+   * Frame rate limits offered in Options (frames drawn per second). The first is the default,
+   * except on touch screens (phones and tablets): touchFrameCap, to save battery.
    * (They divide evenly into 60 and 120 Hz screens, so every frame shows equally long.)
    */
   frameCaps: [60, 30, 15],
+  touchFrameCap: 30,
   /** While the view moves, or the player touches anything (and this many seconds after), at least this many frames per second whatever the limit. */
   frameBoost: { fps: 30, seconds: 1 },
 

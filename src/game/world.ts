@@ -1,6 +1,6 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
-import { pressureDistance, pressureHaste, pressureSpot } from './pressure';
+import { pressureDistance, pressureSpot } from './pressure';
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
   type Resource, type TechDef, type TechKind, type WreckKind,
@@ -810,8 +810,7 @@ function updateSlime(w: World, dt: number) {
   for (const b of [...w.buildings]) {
     if (b.type === CONFIG.startBuilding) {
       // The colony's hub can't be overgrown and wait: out of hit points, it's gone, and the run ends.
-      // (Early pressure: an early one wears down quicker. See pressure.ts.)
-      b.hp -= slimeTouching(w, b) * cfg.damagePerSecond * pressureHaste(w.lives) * dt;
+      b.hp -= slimeTouching(w, b) * cfg.damagePerSecond * dt;
       if (b.hp > 0 && b.status === 'ok') continue;
       forTiles(b, (i) => (w.slime[i] = 1));
       destroy(w, b);

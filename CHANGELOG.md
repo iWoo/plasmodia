@@ -11,6 +11,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **A new end to a run:** when your Command Center is lost, the console reports what happened and calls for a new one, then the view pulls out to the ship. Press Restart to send it over a new spot and watch the next Command Center drop. The run log is still in Options.
 - **Autonomous Fabrication:** a new lab technology in three tiers. With the first, the ship keeps printing Command Centers while the game is closed; the next two each halve the printing time, down to 10 minutes.
 - **Dangerous beginnings:** on each planet, your first six Command Centers land near a slime vent, the first one closest. Expect to lose a few early on: what you've researched stays with you.
+- **Fragile Command Centers:** a Command Center now has 100 hit points, down from 500, so slime that reaches it destroys it five times sooner.
 - **No last stand:** a Command Center that runs out of hit points is lost at once, instead of being overgrown for a while first.
 - **Tidier Look settings:** each section folds up under its heading, and headings turn orange when you've changed something inside.
 - **Compact resources everywhere:** click the resources at any zoom level to switch to the compact view, which now has a bar behind each amount showing how full your storage is. Full resources glow with a gentle pulse.

@@ -8,7 +8,7 @@
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
-import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type World } from './world';
+import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type World } from './world';
 import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
@@ -414,6 +414,8 @@ export function fromSaveText(text: string): Loaded | null {
         else w.chips.push(c);
       });
     }
+    // (A building may have had more hit points when it was saved than its type has now.)
+    for (const b of w.buildings) b.hp = Math.min(b.hp, maxHp(w, b));
     for (const type of CHIP_TYPES) {
       const made = num(s.madeBy?.[type], 0) * units;
       if (made > 0) w.madeBy[type] = made;

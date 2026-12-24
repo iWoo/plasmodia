@@ -898,13 +898,11 @@ export const CONFIG = {
    * one extra slime vent close by, so early runs end soon and each lasts longer.
    * - enabled: false switches it off.
    * - distances: tiles from the Command Center (as the slime has to go), first run first.
-   * - haste: slime wears those Command Centers down this many times faster (the slow wearing
-   *   down alone takes about 9 minutes otherwise).
    * Simulated with nothing built (30 to 46 runs each; half end sooner, half later): 7 tiles 4:50,
    * 9 6:40, 12 7:40, 16 10:10, 19 13:40, 21 15:10. The aim: 5:00, then 25% longer each time.
    * It varies a lot: daylight stops the slime spreading, and each landing has its own time of day.
    */
-  pressure: { enabled: true, distances: [7, 9, 12, 16, 18, 21], haste: 5 },
+  pressure: { enabled: true, distances: [7, 9, 12, 16, 18, 21] },
 
   slime: {
     /** Slime vents on the map at the start. */
@@ -1412,7 +1410,8 @@ export const CONFIG = {
       cost: {},
       upgradeCost: {},
       maxTier: 1,
-      hitPoints: 500,
+      // (Weak on purpose: chips and research are meant to make it stronger.)
+      hitPoints: 100,
       light: { height: 11, highlights: [[16, 16, 6]], glints: [[14, 13]] },
       buildTime: 0,
     },

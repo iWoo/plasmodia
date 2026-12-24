@@ -14,11 +14,6 @@ export function pressureDistance(run: number): number | null {
   return p.enabled ? (p.distances[run - 1] ?? null) : null;
 }
 
-/** How many times faster than usual slime destroys this run's Command Center once it gets there (1: as usual). */
-export function pressureHaste(run: number): number {
-  return pressureDistance(run) === null ? 1 : Math.max(1, CONFIG.pressure.haste);
-}
-
 /**
  * A random free tile that far from the Command Center (-1: none). `route`: each tile's distance
  * from it, going round mountains and lakes; `free`: whether a vent may start on a tile. If none

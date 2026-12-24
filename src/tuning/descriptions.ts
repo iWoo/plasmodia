@@ -160,6 +160,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'ui.orbitStats.sideGap': 'Space between the planet and the text at its sides, in pixels.',
   'ui.orbitStats.labelColor': "The colour of the statistics' labels.",
   'ui.orbitStats.valueColor': "The colour of the statistics' numbers.",
+  'ui.orbitStats.titleSpacing': "The space between the headings' letters, as a share of the text size (0.4 = 40%).",
   'ui.orbitStats.titleColor': "The colour of the statistics' headings.",
   'ui.orbiter.holdSeconds': 'How long to press and hold an upgrade to buy it, in seconds.',
   'ui.orbiter.ring': 'On touch screens: how wide the ring round an upgrade held down is, in pixels.',

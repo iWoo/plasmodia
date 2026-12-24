@@ -1581,10 +1581,11 @@ export const CONFIG = {
      * Far orbit: the runs' statistics round the planet, in level text: above it and at its
      * sides (or, on upright phones, below it). Text size, space between the lines (times the text size), and between the planet and
      * the text above and below it (gap) or at its sides (sideGap); the colours of the labels, the numbers
-     * and the headings. (The text shrinks if it wouldn't fit the screen.) The current run's are
+     * and the headings; and the space between the headings' letters (titleSpacing, times the
+     * text size: 0.4 = 40%). (The text shrinks if it wouldn't fit the screen.) The current run's are
      * brought up to date every updateSeconds.
      */
-    orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffb050' },
+    orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffb050', titleSpacing: 0.4 },
     /**
      * The orbiter's window: the size of each upgrade on the wheel, and from one to the next along
      * a spoke; the colours of the spokes, of upgrades you have, and of ones you can buy; and how

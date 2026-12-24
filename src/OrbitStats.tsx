@@ -40,11 +40,19 @@ function allLines(r: Orbit['all']): Line[] {
   return ['ALL RUNS', ...commonLines(r), telemetryLine(r.telemetry), [['Runs', String(r.runs)]]]
 }
 
-const lettersIn = (l: Line) => (typeof l === 'string' ? l.length : l.reduce((n, [a, b]) => n + a.length + b.length + 1, 0) + (l.length - 1) * 3)
+/** How wide a line is, in letters (headings: with the space between their letters). */
+const lettersIn = (l: Line) => (typeof l === 'string' ? l.length + ((l.length - 1) * CONFIG.ui.orbitStats.titleSpacing) / LETTER : l.reduce((n, [a, b]) => n + a.length + b.length + 1, 0) + (l.length - 1) * 3)
 
 /** A line's words: headings and values bold, labels in the zoom list's blue. */
 function LineText({ line }: { line: Line }) {
-  if (typeof line === 'string') return <tspan className="orbit-title">{line}</tspan>
+  // (No space after the last letter: it would push the heading out of line with the text under it.)
+  if (typeof line === 'string')
+    return (
+      <tspan className="orbit-title">
+        <tspan style={{ letterSpacing: `${CONFIG.ui.orbitStats.titleSpacing}em` }}>{line.slice(0, -1)}</tspan>
+        {line.slice(-1)}
+      </tspan>
+    )
   return line.map(([label, value], n) => (
     <tspan key={label}>
       {n > 0 && SPACE.repeat(3)}

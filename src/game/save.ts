@@ -8,7 +8,7 @@
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
-import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type World } from './world';
+import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
 import { readOrbiter } from './orbiter';
 import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain, mountainAt } from './terrain';
@@ -57,10 +57,11 @@ interface SaveData {
     dayPhase?: number;
     resources: Record<string, number>;
     buildings: Building[];
-    /** Slime tiles, one bit per tile, as base64 text. */
+    // (One value per tile is saved as packed runs: see packRuns. Older saves: one bit or byte per tile, as base64 text.)
+    /** Slime tiles. */
     slime: string;
-    /** Which neighbour each slime tile grew from: tile index * 5 + direction, only for tiles that know (older saves: none). */
-    slimeFrom?: number[];
+    /** Which neighbour each slime tile grew from (older saves: a list of tile index * 5 + direction, or none). */
+    slimeFrom?: string | number[];
     /** Ice and meltwater pools, one bit per tile, as base64 text, and the planet's temperature (older saves: none, so the ice settles where it wants to be). */
     ice?: string;
     pools?: string;
@@ -76,7 +77,8 @@ interface SaveData {
     /** The map's size in tiles when saved. Older saves didn't have it: their map was 255 x 255. */
     mapWidth?: number;
     mapHeight?: number;
-    vents: World['vents'];
+    /** The patch: tile indexes, in the order they grew (packIndexes; older saves: a list). */
+    vents: (Omit<Vent, 'patch'> & { patch: string | number[] })[];
     nextVentIn: number;
     chips: Chip[];
     sockets: Partial<Record<string, (Chip | null)[]>>;
@@ -164,18 +166,18 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       dayPhase: w.dayPhase,
       resources: { ...w.resources },
       buildings: w.buildings.map((b) => ({ ...b })),
-      slime: packBits(w.slime),
-      slimeFrom: [...w.slimeFrom.keys()].filter((i) => w.slimeFrom[i]).map((i) => i * 5 + w.slimeFrom[i]),
-      ice: packBits(w.ice),
-      pools: packBits(w.pools),
+      slime: packRuns(w.slime),
+      slimeFrom: packRuns(w.slimeFrom),
+      ice: packRuns(w.ice),
+      pools: packRuns(w.pools),
       temperature: w.temperature,
-      terrain: packBytes(w.terrain),
-      poles: packBytes(w.poles),
-      height: packBytes(w.planetHeight),
+      terrain: packRuns(w.terrain),
+      poles: packRuns(w.poles),
+      height: packRuns(w.planetHeight),
       coldSeed: w.coldSeed,
       mapWidth: MAP_W,
       mapHeight: MAP_H,
-      vents: w.vents,
+      vents: w.vents.map((v) => ({ ...v, patch: packIndexes(v.patch) })),
       nextVentIn: w.nextVentIn,
       chips: w.chips,
       sockets: w.sockets,
@@ -205,14 +207,23 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
 /**
  * Writes the save. If a backup is due, the save being replaced is first copied into
  * backup.1 (the others move down one, and the oldest is dropped).
- * Returns false if storage refused (full or blocked).
+ * If storage is full, room is made for it (see below). Returns false if storage still refused (blocked).
  */
 export function writeSave(text: string, backupDue: boolean): boolean {
   if (backupDue) {
     const previous = read(key('save'));
     if (previous) pushBackup(previous);
   }
-  return write(key('save'), text);
+  if (write(key('save'), text)) return true;
+  // Storage is full: the save matters most, so copies of damaged saves go first, then the oldest backups.
+  const names = [key('save'), ...Array.from({ length: CONFIG.save.backupsKept }, (_, i) => backupKey(i + 1))];
+  const spare = [...names.map((n) => `${n}.damaged`), ...names.slice(1).reverse()];
+  for (const name of spare) {
+    if (read(name) === null) continue;
+    localStorage.removeItem(name);
+    if (write(key('save'), text)) return true;
+  }
+  return false;
 }
 
 /** Keeps a stored save (e.g. 'loadLatest().from') as the newest backup, as it is. */
@@ -338,6 +349,13 @@ export function fromSaveText(text: string): Loaded | null {
       if (on && j >= 0) w.slime[j] = 1;
     });
     w.slimeFrom = new Uint8Array(count);
+    if (typeof s.slimeFrom === 'string') {
+      const from = unpackRuns(s.slimeFrom, oldW * oldH);
+      from?.forEach((dir, i) => {
+        const j = dir && dir < 5 ? moved(i) : -1;
+        if (j >= 0 && w.slime[j]) w.slimeFrom[j] = dir;
+      });
+    }
     for (const n of Array.isArray(s.slimeFrom) ? s.slimeFrom : []) {
       if (!Number.isInteger(n) || n < 0) continue;
       const i = Math.floor(n / 5);
@@ -345,7 +363,7 @@ export function fromSaveText(text: string): Loaded | null {
       if (j >= 0 && w.slime[j]) w.slimeFrom[j] = n % 5;
     }
     for (const v of s.vents ?? []) {
-      const patch = (v.patch ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
+      const patch = (typeof v.patch === 'string' ? unpackIndexes(v.patch) : v.patch ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
       const tx = num(v.tx, 0) + (sameMap ? 0 : moveX);
       const ty = num(v.ty, 0) + (sameMap ? 0 : moveY);
       // (Older saves: no geothermal vents reached yet.)
@@ -493,39 +511,71 @@ function num(v: unknown, fallback: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 }
 
-/** 1 byte per tile -> 1 bit per tile, as base64 text (much smaller in storage). */
-function packBits(tiles: Uint8Array): string {
-  const bytes = new Uint8Array(Math.ceil(tiles.length / 8));
-  tiles.forEach((t, i) => {
-    if (t) bytes[i >> 3] |= 1 << (i & 7);
-  });
+/** Bytes -> base64 text. */
+function toBase64(bytes: Uint8Array | number[]): string {
   let text = '';
   for (const b of bytes) text += String.fromCharCode(b);
   return btoa(text);
 }
 
-/** 1 byte per tile, as base64 text. */
-function packBytes(tiles: Uint8Array): string {
-  let text = '';
-  for (const b of tiles) text += String.fromCharCode(b);
-  return btoa(text);
+/** What packed runs start with (never found in base64), to tell them from older saves. */
+const RUNS = 'r:';
+/**
+ * One small number (0 to 15) per tile -> text: neighbouring tiles are mostly the same, so each
+ * run of up to 16 alike is one byte (the number, and how many). About a quarter of a byte per tile.
+ */
+function packRuns(tiles: Uint8Array): string {
+  const out: number[] = [];
+  for (let i = 0; i < tiles.length; ) {
+    let n = 1;
+    while (n < 16 && i + n < tiles.length && tiles[i + n] === tiles[i]) n++;
+    out.push((tiles[i] << 4) | (n - 1));
+    i += n;
+  }
+  return RUNS + toBase64(out);
 }
 
-/** Back from packBytes. Anything that isn't a known surface becomes plain ground. Null if it's damaged. */
-function unpackBytes(base64: string, count: number): Uint8Array | null {
+/** Back from packRuns. Null if it's damaged. */
+function unpackRuns(text: string, count: number): Uint8Array | null {
+  const runs = atob(text.slice(RUNS.length));
+  const tiles = new Uint8Array(count);
+  let at = 0;
+  for (let k = 0; k < runs.length; k++) {
+    const b = runs.charCodeAt(k);
+    const n = (b & 15) + 1;
+    if (at + n > count) return null;
+    tiles.fill(b >> 4, at, at + n);
+    at += n;
+  }
+  return at === count ? tiles : null;
+}
+
+/** Tile indexes, in order, as text: 3 bytes each. */
+function packIndexes(list: number[]): string {
+  return toBase64(list.flatMap((i) => [i >> 16, (i >> 8) & 255, i & 255]));
+}
+
+function unpackIndexes(base64: string): number[] {
   const text = atob(base64);
-  if (text.length !== count) return null;
-  const known = new Set<number>(Object.values(TERRAIN));
-  return Uint8Array.from(text, (c) => (known.has(c.charCodeAt(0)) ? c.charCodeAt(0) : TERRAIN.ground));
+  return Array.from({ length: Math.floor(text.length / 3) }, (_, k) => (text.charCodeAt(k * 3) << 16) | (text.charCodeAt(k * 3 + 1) << 8) | text.charCodeAt(k * 3 + 2));
 }
 
-/** Back from packBytes, as they were. Null if it's damaged. */
+/** Back from packRuns (or, older saves, one byte per tile). Anything that isn't a known surface becomes plain ground. Null if it's damaged. */
+function unpackBytes(base64: string, count: number): Uint8Array | null {
+  const known = new Set<number>(Object.values(TERRAIN));
+  return unpackRaw(base64, count)?.map((t) => (known.has(t) ? t : TERRAIN.ground)) ?? null;
+}
+
+/** Back from packRuns (or, older saves, one byte per tile), as they were. Null if it's damaged. */
 function unpackRaw(base64: string, count: number): Uint8Array | null {
+  if (base64.startsWith(RUNS)) return unpackRuns(base64, count);
   const text = atob(base64);
   return text.length === count ? Uint8Array.from(text, (c) => c.charCodeAt(0)) : null;
 }
 
+/** A 0 or 1 per tile, back from packRuns (or, older saves, one bit per tile). */
 function unpackBits(base64: string, count: number): Uint8Array {
+  if (base64.startsWith(RUNS)) return unpackRuns(base64, count) ?? new Uint8Array(count);
   const tiles = new Uint8Array(count);
   const text = atob(base64);
   for (let i = 0; i < count; i++) if ((text.charCodeAt(i >> 3) >> (i & 7)) & 1) tiles[i] = 1;

@@ -9,7 +9,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Plasmodia</title>
   </head>
-  <body>
+  <!-- (booting: the interface stays hidden until the boot console is done. App.tsx takes it off.) -->
+  <body class="booting">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

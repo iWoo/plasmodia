@@ -157,14 +157,16 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
           {CONFIG.globe.far.ship.slots.map(([x, y], i) => {
             const k = CONFIG.globe.far.ship.scale * SHIP_SCALE
             const seconds = orbiter.slots[i] ?? 0
+            const number = CONFIG.rack.size - i
+            const state = seconds > 0 ? roughTime(seconds) : 'Ready'
             return (
               <div
                 key={i}
                 className={`orbiter-slot${seconds > 0 ? ' printing' : ''}`}
                 style={{ left: `calc(50% + ${x * k}px)`, top: `calc(50% ${y < 0 ? '-' : '+'} ${25 * k}px)`, transform: `translate(-50%, ${y < 0 ? -100 : 0}%)` }}
               >
-                {CONFIG.rack.size - i}:<br />
-                {seconds > 0 ? roughTime(seconds) : 'Ready'}
+                {/* (The state is always the line nearest the ship.) */}
+                {y < 0 ? <>{number}:<br />{state}</> : <>{state}<br />{number}</>}
               </div>
             )
           })}

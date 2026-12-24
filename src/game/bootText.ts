@@ -8,7 +8,8 @@ export const WELCOME_MESSAGES = [
   'Welcome back, Commander. The planet remembers you.',
   'Link stable. Good to have you back on watch, Commander.',
   'Commander on deck. Recovery operations resuming.',
-  'Welcome, Commander. This world can still be saved.',
+  'This world can still be saved, Commander.',
+  "Welcome, Commander. Let's bring this world back.",
   'Uplink green. The world is waiting, Commander.',
 ];
 

@@ -63,7 +63,8 @@ export default function App() {
   const closeBoot = useCallback(() => setBootOpen(false), [])
   const bootReport = useCallback(() => game.current?.bootReport() ?? null, [])
   // While the planet loads in and the boot console runs, the other panels are hidden (body.booting
-  // in index.css), then fade in. (The Command Center's icon stays: clicking it skips the boot.)
+  // in index.css, on from the start in index.html), then fade in. Only the console shows meanwhile
+  // (clicking the planet skips it).
   // The same while the console tells how a run ended, until the view is out at the ship.
   const landing = hud?.landing ?? null
   const signalling = landing?.stage === 'signal' || landing?.stage === 'leaving'
@@ -229,15 +230,12 @@ export default function App() {
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}
-      {hud?.commandIcon && (
+      {hud?.commandIcon && !booting && (
         <button
           className="cc-icon"
           onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.commandIcon.x, top: hud.commandIcon.y }}
-          onClick={() => {
-            setBootOpen(false)
-            game.current?.centerOnCommand()
-          }}
+          onClick={() => game.current?.centerOnCommand()}
           title="Command Center (click to zoom in)"
         >
           <img src={hud.commandIcon.icon} alt="Command Center" />
@@ -308,7 +306,7 @@ export default function App() {
       </div>
 
       {/* In Thermal View: the temperature around the mouse, beside it. */}
-      {hud?.temperature.thermal && !uiHidden && <LocalTemperature game={game.current} />}
+      {hud?.temperature.thermal && !uiHidden && !booting && <LocalTemperature game={game.current} />}
 
       {/* Problems (missing art or sound) show on every screen size. */}
       {(error || !!hud?.problems.length) && (
@@ -318,10 +316,10 @@ export default function App() {
         </div>
       )}
 
-      {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
+      {hud?.fastForward && !booting && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
 
       {/* The colony's sensors: slime growing near a building. */}
-      {hud?.slimeAlert && (
+      {hud?.slimeAlert && !booting && (
         <div className="panel slime-alert" role="status">
           <div className="slime-alert-title">⚠ Slime advancement detected</div>
           <div>{hud.slimeAlert}</div>
@@ -434,7 +432,7 @@ export default function App() {
       {lookOpen && <LookPanel game={game.current} onClose={() => setLookOpen(false)} />}
 
       {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}
-      {landing ? null : hud?.globeCamera ? (
+      {!hud || landing ? null : hud.globeCamera ? (
         <div className="panel build cameras" ref={buildBarRef}>
           <button
             className={`camera-button${hud.globeCamera.mode === 'colony' ? ' active' : ''}`}

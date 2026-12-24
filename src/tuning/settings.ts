@@ -28,6 +28,8 @@ export const SIGNED = list('offsetX offsetY perStepUp');
 /** Hand-picked slider ranges, where the usual guess is too wide or too coarse (whole paths, * for any one word). */
 export const RANGES: Record<string, { min: number; max: number; step: number }> = {
   // Thermal View: temperatures from Neptune to Venus; colour numbers along the list.
+  'ui.orbitStats.font': { min: 6, max: 32, step: 1 },
+  'ui.orbitStats.lineHeight': { min: 1, max: 3, step: 0.05 },
   'ui.idleHide.seconds': { min: 5, max: 600, step: 5 },
   'ui.resourceBar.pulseSeconds': { min: 0.2, max: 5, step: 0.1 },
   'thermal.opacity': { min: 0, max: 1, step: 0.05 },

@@ -6,6 +6,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **Sit back and watch:** on the globe, the whole interface fades away after a minute without input, leaving just the planet, the nebula and the sun. Click, tap, press a key, scroll or drag to bring it back. A small switch at the bottom left hides everything else until you switch it back on, so you can turn the planet with a clear view.
+- **Far orbit:** zoom out once more to see the whole planet from further away, with your current run, last run and all runs' statistics in rings around it.
+- **The ship above:** in far orbit you can see the ship your Command Centers come from, parked over your colony with the next ones racked and ready. Lose your Command Center and you'll watch the ship move over a new spot and drop another.
+- **Tidier Look settings:** each section folds up under its heading, and headings turn orange when you've changed something inside.
 - **Compact resources everywhere:** click the resources at any zoom level to switch to the compact view, which now has a bar behind each amount showing how full your storage is. Full resources glow with a gentle pulse.
 - **Thermometer:** the planet's average temperature now has a thermometer icon, and a tooltip with the temperature colour scale. In Thermal View, the local temperature floats beside your cursor.
 - **Tidier corner:** "Save now" and the time of the last save are now inside Options.

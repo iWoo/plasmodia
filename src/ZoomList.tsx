@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import type { Game } from './game/Game'
 
 /**
- * The zoom levels down the left side (Orbit = the globe, then pixels per tile), the one the
+ * The zoom levels down the left side (Far orbit, Orbit = the globe, then pixels per tile), the one the
  * view is at in bold white. Click or tap one to zoom there; press and drag up or down the list
  * to scrub through them (the zoom follows smoothly).
  */

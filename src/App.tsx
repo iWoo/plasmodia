@@ -12,6 +12,7 @@ import { loadSetting, saveSetting } from './engine/settings'
 import { RunLog } from './RunLog'
 import { BootConsole } from './BootConsole'
 import { ZoomList } from './ZoomList'
+import { OrbitStats } from './OrbitStats'
 import { Temperature, LocalTemperature } from './Temperature'
 import { UiSwitch } from './UiSwitch'
 import { useIdleUi } from './useIdleUi'
@@ -173,6 +174,8 @@ export default function App() {
       <div className="ui">
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
       {hud && !hud.boot && !bootOpen && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
+      {/* Far orbit: the runs' statistics round the planet. */}
+      {hud?.orbit && !booting && <OrbitStats orbit={hud.orbit} uiScale={uiScale} />}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}

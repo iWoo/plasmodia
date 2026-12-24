@@ -37,6 +37,7 @@ import { thermalPacked, thermalStamp } from './thermal';
 import { drawSky, skySignature, type SkyTurn } from './sky';
 import { drawSun, drawSunlight } from './skySun';
 import { drawLens, lensBusy } from './lens';
+import { drawDrop, drawShip, type ShipView } from './shipRender';
 import type { World } from './world';
 import { freeWhenIdle } from './idle';
 
@@ -79,9 +80,17 @@ const usedGlobe = freeWhenIdle(() => {
   disc = null;
 });
 
+/** The planet's size now, as a share of its usual size (far orbit: globe.far.scale), and whether it's changing. */
+let sizeNow = 1;
+let resizing = false;
+export function setGlobeSize(share: number, changing: boolean) {
+  sizeNow = share;
+  resizing = changing;
+}
+
 /** Where the globe is in the frame (frame pixels). */
 export function globeGeometry(fw: number, fh: number) {
-  return { cx: fw / 2, cy: fh / 2, r: Math.min(fw, fh) * CONFIG.globe.radius };
+  return { cx: fw / 2, cy: fh / 2, r: Math.min(fw, fh) * CONFIG.globe.radius * sizeNow };
 }
 
 /**
@@ -102,6 +111,12 @@ export function globeTileAt(fx: number, fy: number, fw: number, fh: number, camX
 
 /** Where a map tile's middle is in the frame, or null when it's on the far side of the globe. */
 export function globeFramePos(tx: number, ty: number, fw: number, fh: number, camX: number, tilt: number) {
+  const p = globePoint(tx, ty, fw, fh, camX, tilt);
+  return p.z > 0 ? p : null;
+}
+
+/** Where a spot over a map tile's middle is in the frame: `out` planet radiuses from the planet's middle (1 = on the ground). z: above 0 on the side facing you. */
+function globePoint(tx: number, ty: number, fw: number, fh: number, camX: number, tilt: number, out = 1) {
   const g = globeGeometry(fw, fh);
   const t = tilt;
   const lon = (2 * Math.PI * (tx + 0.5 - viewCol(camX))) / TW;
@@ -112,8 +127,7 @@ export function globeFramePos(tx: number, ty: number, fw: number, fh: number, ca
   const pz = Math.cos(lat) * Math.cos(lon);
   const Y = py * Math.cos(t) - pz * Math.sin(t);
   const z = py * Math.sin(t) + pz * Math.cos(t);
-  if (z <= 0) return null;
-  return { x: g.cx + px * g.r, y: g.cy - Y * g.r };
+  return { x: g.cx + px * g.r * out, y: g.cy - Y * g.r * out, z };
 }
 
 /** The map column in the middle of the view. */
@@ -168,17 +182,28 @@ export function setGlobeLighter(value: boolean) {
 /**
  * The globe view: sky, sun, the planet, and the lens. Drawn at screen size (in screen pixels),
  * on a frame globe.frameScale times smaller than the screen (Game.ts sets the renderer's farFrame).
+ * `ship`: the ship in orbit (null: not shown).
  */
-export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number, sky: SkyAngles) {
+export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number, sky: SkyAngles, ship: ShipView | null) {
   r.drawRaw((ctx, fw, fh) => {
     const turn = { ...sky, pitch: tilt };
     drawSky(ctx, fw, fh, turn);
     drawSun(ctx, fw, fh, turn, 1, sunFrame(assets));
     const g = globeGeometry(fw, fh);
-    const size = Math.max(16, Math.min(lighter ? CONFIG.globe.lighterDetail : CONFIG.globe.detail, Math.round(g.r * 2)));
+    const size = Math.max(16, Math.min(lighter ? CONFIG.globe.lighterDetail : CONFIG.globe.detail, Math.round((resizing ? g.r / sizeNow : g.r) * 2)));
+    // (While it changes size, the same picture is stretched: working it out anew each frame is slow.)
     updateTexture(assets, w);
     const rv = revealNow(w, viewCol(camX));
     renderGlobe(size, w, camX, tilt, rv);
+
+    // The ship: behind the planet, or (further down) in front of it.
+    let shipAt: ReturnType<typeof globePoint> | null = null;
+    const unit = ship ? fw / Math.max(1, ship.screenWidth) : 1;
+    if (ship) {
+      shipAt = globePoint(ship.tx, ship.ty, fw, fh, camX, tilt, 1 + CONFIG.globe.far.ship.altitude);
+      shipAt.y += CONFIG.globe.far.ship.offset * unit;
+      if (shipAt.z <= 0) drawShip(ctx, assets, ship, shipAt, unit);
+    }
 
     // A thin haze of atmosphere around the edge.
     const haze = ctx.createRadialGradient(g.cx, g.cy, g.r * 0.96, g.cx, g.cy, g.r * 1.08);
@@ -191,6 +216,11 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(pic, 0, 0, size, size, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
     drawSunlight(ctx, fw, fh, turn, g, 1, 1);
+    if (ship && shipAt && shipAt.z > 0) drawShip(ctx, assets, ship, shipAt, unit);
+    if (ship?.drop && shipAt) {
+      const ground = globePoint(ship.drop.tx, ship.drop.ty, fw, fh, camX, tilt);
+      if (ground.z > 0) drawDrop(ctx, assets, ship.drop, shipAt, ground, unit);
+    }
     if (rv && rv.glitch > 0.005) {
       const gl = CONFIG.glitch;
       drawGlitch(ctx, fw, fh, rv.glitch * gl.strength, Math.floor((performance.now() / 1000) * gl.rate), gl);

@@ -67,7 +67,7 @@ const TABS: Tab[] = [
   },
   {
     title: 'Interface',
-    note: 'The compact resources\' bars, the globe\'s idle fade, the build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
+    note: 'The compact resources\' bars, the statistics round the planet in far orbit, the globe\'s idle fade, the build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
     groups: groupsUnder('ui'),
   },
 ]
@@ -130,6 +130,8 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
   const [copied, setCopied] = useState('')
   /** When copying to the clipboard isn't allowed: the message, shown to copy by hand. */
   const [manual, setManual] = useState('')
+  /** The sections unfolded (by their first setting's path). They all start folded up. */
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const tab = TABS[tabIndex]
   const settings = tab.groups.flatMap((g) => g.settings)
   const changed = settings.filter((s) => getAt(s.path) !== s.prev).length
@@ -139,6 +141,11 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
     if (path.startsWith('ui.')) applyUiLook()
     else game?.lookChanged(path)
     setVersion((v) => v + 1)
+  }
+  const toggle = (key: string) => {
+    const next = new Set(open)
+    if (!next.delete(key)) next.add(key)
+    setOpen(next)
   }
   const resetTab = () => {
     for (const s of settings) if (getAt(s.path) !== s.prev) change(s.path, s.prev)
@@ -182,15 +189,27 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
           <textarea readOnly value={manual} rows={6} onFocus={(e) => e.target.select()} autoFocus />
         </div>
       )}
-      {tab.groups.map((g) => (
-        <div key={g.title + g.settings[0].path}>
-          <h3>{g.title}</h3>
-          {g.doc && <div className="dim small look-doc">{g.doc}</div>}
-          {g.settings.map((s) => (
-            <SettingRow key={s.path} s={s} value={getAt(s.path) as number | string} change={change} />
-          ))}
-        </div>
-      ))}
+      {tab.groups.map((g) => {
+        const key = g.settings[0].path
+        const edited = g.settings.some((s) => getAt(s.path) !== s.prev)
+        return (
+          <div key={key}>
+            <h3>
+              <button className={`look-section${edited ? ' changed' : ''}`} aria-expanded={open.has(key)} onClick={() => toggle(key)}>
+                {g.title}
+              </button>
+            </h3>
+            {open.has(key) && (
+              <>
+                {g.doc && <div className="dim small look-doc">{g.doc}</div>}
+                {g.settings.map((s) => (
+                  <SettingRow key={s.path} s={s} value={getAt(s.path) as number | string} change={change} />
+                ))}
+              </>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

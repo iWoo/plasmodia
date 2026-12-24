@@ -24,13 +24,14 @@ import {
   droneRange, labProgress, salvageRate, slotLock, isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
-import { VERSION, loadRuns, recordRun, type RunRecord } from './runlog';
+import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
+import { podsLeft, type ShipView } from './shipRender';
 import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
 import { prepareSky, remakeNebula } from './sky';
-import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, latitudeAt, revealPlaying, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
+import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from './idle';
 import { averageTemperature, temperatureAround } from './ice';
@@ -109,7 +110,9 @@ export interface Hud {
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
-  /** The zoom steps, closest last ('Orbit' = the globe, then pixels per tile), and which one the view is at. */
+  /** Far orbit: where the planet is on screen (CSS pixels), and the runs' statistics to write round it (last: null before any run has ended). Null at any other zoom. */
+  orbit: { x: number; y: number; r: number; current: RunStats; last: RunStats | null; all: RunStats & { runs: number } } | null;
+  /** The zoom list, closest last ('Far orbit', 'Orbit' = the globe, then pixels per tile), and which one the view is at. */
   zoom: { labels: string[]; current: number };
   resources: {
     id: Resource;
@@ -248,6 +251,14 @@ export class Game {
   private camY = (START_TILE.ty + 0.5) * CONFIG.map.tileSize;
   /** Which of CONFIG.camera.zoomSteps the view is at (0 = the globe, where a game always opens). */
   private zoomIndex = 0;
+
+  /** Far orbit: the globe view again, with the planet smaller (globe.far) and the ship in view. farT: how far out it is now (0 to 1). */
+  private far = false;
+  private farT = 0;
+  /** A new Command Center on its way from the ship: where the ship was, and the seconds since it set off (it waits while the run log is open). */
+  private drop: { fromTx: number; fromTy: number; t: number } | null = null;
+  /** The finished runs' statistics, for far orbit (null: to be worked out again). */
+  private finished: { runs: number; last: RunStats | null; all: RunStats } | null = null;
 
   /** Real seconds until the next autosave. */
   private saveIn = CONFIG.save.autosaveEvery;
@@ -469,6 +480,9 @@ export class Game {
     this.camY = v.camY;
     this.zoomIndex = clamp(Math.round(v.zoomIndex), 0, CONFIG.camera.zoomSteps.length - 1);
     this.renderer?.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
+    this.far = false;
+    this.farT = 0;
+    this.drop = null;
     // On the globe: tipped to face the camera's latitude.
     if (this.zoomIndex === 0) {
       this.globeTilt = 0;
@@ -494,17 +508,21 @@ export class Game {
   endRun(how: RunRecord['how'] = 'ended') {
     if (this.starting) return;
     this.justEnded = recordRun(this.world, how);
+    this.finished = null;
     void this.newGame();
     this.openRunLog();
   }
 
   /**
    * The Command Center was lost: the run is recorded in the run log, the colony's buildings
-   * become ruins, and a new Command Center is set down on the same planet (newLife).
+   * become ruins, and a new Command Center is set down on the same planet (newLife). It's shown
+   * from far orbit: once the run log is closed, the ship drops it there, and the view zooms in on it.
    */
   private loseCommand() {
     if (this.starting) return;
     this.justEnded = recordRun(this.world, 'lost');
+    this.finished = null;
+    const before = this.world.home;
     newLife(this.world);
     forgetSlime();
     this.selected = null;
@@ -514,7 +532,10 @@ export class Game {
     this.chipsOpen = false;
     this.fastForward = false;
     const ts = CONFIG.map.tileSize;
-    this.setView({ camX: (this.world.home.tx + 0.5) * ts, camY: (this.world.home.ty + 0.5) * ts, zoomIndex: CONFIG.camera.startZoom });
+    this.setView({ camX: (this.world.home.tx + 0.5) * ts, camY: (this.world.home.ty + 0.5) * ts, zoomIndex: 0 });
+    this.far = true;
+    this.farT = 1;
+    this.drop = { fromTx: before.tx, fromTy: before.ty, t: 0 };
     this.save();
     this.openRunLog();
   }
@@ -811,6 +832,11 @@ export class Game {
     if (this.animating) return;
     // (The wheel takes over from the zoom list.)
     this.zoomWant = null;
+    // Between the globe and far orbit, only the planet's size changes.
+    if (this.globe && (direction < 0 || this.far)) {
+      this.far = direction < 0;
+      return;
+    }
     const steps = CONFIG.camera.zoomSteps;
     const next = clamp(this.zoomIndex + direction, 0, steps.length - 1);
     if (next === this.zoomIndex) return;
@@ -827,14 +853,14 @@ export class Game {
   }
 
   /**
-   * The zoom list on the left: go to this zoom step, smoothly, around the middle of the view.
+   * The zoom list on the left: go to this entry of it (0 = far orbit, 1 = the globe ...), smoothly, around the middle of the view.
    * Can be called again and again while scrubbing up and down the list: each new step takes
    * over from wherever the zoom has got to. To or from the globe, its animation plays first.
    */
   zoomTo(index: number) {
-    this.zoomWant = clamp(Math.round(index), 0, CONFIG.camera.zoomSteps.length - 1);
+    this.zoomWant = clamp(Math.round(index) - 1, -1, CONFIG.camera.zoomSteps.length - 1);
   }
-  /** The step the zoom list asked for, until the view gets there (null: none). */
+  /** The zoom step the zoom list asked for (-1 = far orbit), until the view gets there (null: none). */
   private zoomWant: number | null = null;
   /** How close the zoom is during a fly (the renderer's zoom), so a new step can take over from it. */
   private flyZoom = 0;
@@ -842,12 +868,17 @@ export class Game {
   /** Heads for the step the zoom list asked for (each frame, from animate). */
   private followZoomList() {
     const want = this.zoomWant;
-    if (want === null || this.morph || this.orbitFly) return;
+    if (want === null || this.morph || this.orbitFly || this.resizingGlobe) return;
+    if (this.globe && want <= 0) {
+      this.far = want < 0;
+      this.zoomWant = null;
+      return;
+    }
     if (want === this.zoomIndex) {
       if (!this.fly) this.zoomWant = null;
       return;
     }
-    if (want === 0) {
+    if (want <= 0) {
       // (Only once it has stopped flying: the globe curls up from where it is.)
       if (!this.fly) this.toGlobe();
       return;
@@ -863,7 +894,14 @@ export class Game {
 
   /** A zoom animation is playing (the map can't be moved or clicked meanwhile). */
   private get animating() {
+    return this.flying || this.resizingGlobe;
+  }
+  private get flying() {
     return !!this.morph || !!this.fly || !!this.orbitFly;
+  }
+  /** The planet is shrinking or growing, on the way to or from far orbit. */
+  private get resizingGlobe() {
+    return this.globe && this.farT !== (this.far ? 1 : 0);
   }
 
   /** From the flat map (at zoom step 1) to the globe: the map curls up into a ball. */
@@ -883,6 +921,8 @@ export class Game {
     this.camX = x;
     this.camY = y;
     this.keepCameraOnMap();
+    // (From far orbit, it unrolls straight from its small size: farT stays until it's flat.)
+    this.far = false;
     this.zoomIndex = 1;
     this.renderer.setZoom(CONFIG.camera.zoomSteps[1], true);
   }
@@ -904,6 +944,7 @@ export class Game {
       if (m.t >= 1) {
         this.morph = null;
         if (m.toGlobe) this.renderer.setZoom(cam.zoomSteps[0], true);
+        else this.farT = 0;
         m.then?.();
       }
     }
@@ -934,6 +975,80 @@ export class Game {
       } else this.renderer.setZoom(zoom, true, true);
     }
     this.followZoomList();
+    if (this.resizingGlobe) {
+      const step = dt / Math.max(0.01, CONFIG.globe.far.seconds);
+      this.farT = clamp(this.farT + (this.far ? step : -step), 0, 1);
+      // (Its last frame at rest has a picture of its own size.)
+      this.drawAgain = true;
+    }
+    setGlobeSize(1 + (CONFIG.globe.far.scale - 1) * ease(this.farT), this.resizingGlobe);
+    this.animateDrop(dt);
+  }
+
+  /** Plays the ship's drop of a new Command Center along, then zooms in on it. Leaving far orbit skips it. */
+  private animateDrop(dt: number) {
+    const d = this.drop;
+    if (!d) return;
+    if (!this.globe || !this.far) {
+      this.drop = null;
+      return;
+    }
+    if (this.runLogOpen) return;
+    d.t += dt;
+    const c = CONFIG.globe.far.drop;
+    if (d.t < c.moveSeconds + c.fallSeconds + c.flashSeconds + c.holdSeconds) return;
+    this.drop = null;
+    this.drawAgain = true;
+    // (Unless the player is busy with the view, or admiring it.)
+    if (!this.press && !this.viewOnly) this.centerOnCommand();
+  }
+
+  /** The ship in orbit as it is now (null: only seen in far orbit). */
+  private shipView(): ShipView | null {
+    if (!this.globe || this.farT === 0) return null;
+    const w = this.world;
+    const ship = { tx: w.home.tx, ty: w.home.ty, pods: podsLeft(w.lives), alpha: ease(this.farT), screenWidth: this.canvas.getBoundingClientRect().width, drop: null };
+    const d = this.drop;
+    if (!d) return ship;
+    const c = CONFIG.globe.far.drop;
+    const share = (from: number, seconds: number) => clamp((d.t - from) / Math.max(0.01, seconds), 0, 1);
+    // Gliding from over the old colony to over the new spot, the short way round.
+    const e = ease(share(0, c.moveSeconds));
+    const pods = podsLeft(w.lives - 1);
+    const released = d.t >= c.moveSeconds;
+    return {
+      ...ship,
+      tx: wrapX(d.fromTx + deltaX(d.fromTx, w.home.tx) * e),
+      ty: d.fromTy + (w.home.ty - d.fromTy) * e,
+      pods: released ? pods - 1 : pods,
+      drop: released
+        ? { tx: w.home.tx, ty: w.home.ty, slot: pods - 1, fall: share(c.moveSeconds, c.fallSeconds), flash: share(c.moveSeconds + c.fallSeconds, c.flashSeconds) }
+        : null,
+    };
+  }
+  /** The new Command Center hasn't landed yet. */
+  private get dropping() {
+    const c = CONFIG.globe.far.drop;
+    return !!this.drop && this.drop.t < c.moveSeconds + c.fallSeconds;
+  }
+
+  /** What's written round the planet in far orbit. */
+  private orbitHud(): Hud['orbit'] {
+    if (!this.globe || !this.far || this.animating) return null;
+    if (!this.finished) {
+      const runs = loadRuns();
+      const all: RunStats = { time: 0, built: 0, lost: 0, highestTier: 0, peakRate: 0, gathered: 0, chips: 0 };
+      for (const r of runs) addRun(all, r);
+      this.finished = { runs: runs.length, last: runs[0] ?? null, all };
+    }
+    // (Whole seconds, so the screen isn't told about every moment.)
+    const now = runStats(this.world);
+    const current = { ...now, time: Math.floor(now.time) };
+    const all = { ...this.finished.all, runs: this.finished.runs + 1 };
+    addRun(all, current);
+    const rect = this.canvas.getBoundingClientRect();
+    const g = globeGeometry(rect.width, rect.height);
+    return { x: g.cx, y: g.cy, r: g.r, current, last: this.finished.last, all };
   }
 
   /** What drawMorph shows now (null when no morph is playing). */
@@ -1140,7 +1255,7 @@ export class Game {
 
   private commandIcon(): Hud['commandIcon'] {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
-    if (!cc || !this.overview || this.animating) return null;
+    if (!cc || !this.overview || this.animating || this.dropping) return null;
     if (this.globe) {
       // On the globe: where it is on the planet, unless it's round the far side.
       const { fw, fh } = this.frameSize();
@@ -1312,7 +1427,7 @@ export class Game {
       this.noonTurn += turned;
       // Camera still in space: it turns back by as much as the planet turned, so the sun and
       // sky stay put and the planet spins under them.
-      if (this.globe && this.globeCamera === 'space' && !this.animating) this.camX = wrapX(this.camX + turned * CONFIG.map.tileSize, MAP_PX_W);
+      if (this.globe && this.globeCamera === 'space' && !this.flying) this.camX = wrapX(this.camX + turned * CONFIG.map.tileSize, MAP_PX_W);
     }
     this.lastNoon = noon;
     const morph = this.morphView();
@@ -1332,7 +1447,7 @@ export class Game {
     // Only draw when something on screen has changed (an idle colony is mostly still).
     const frame = this.frameSignature(pointer);
     if (this.drawAgain || frame !== this.lastFrame) {
-      const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt, sky: this.skyAngles() } : null;
+      const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt, sky: this.skyAngles(), ship: this.shipView() } : null;
       // The globe view is drawn on a smaller frame, then enlarged (globe.frameScale).
       this.renderer.farFrame = globe ? CONFIG.globe.frameScale : 1;
       this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, globe, morph ?? undefined).unfinished;
@@ -1348,7 +1463,7 @@ export class Game {
   private frameSignature(p: Pointer): string {
     const w = this.world;
     const r = this.renderer;
-    if (this.animating) return String(Math.random());
+    if (this.animating || (this.drop && !this.runLogOpen)) return String(Math.random());
     if (this.globe) return ['globe', this.canvas.width, this.canvas.height, r.settled ? '' : Math.random(), globeSignature(w, this.camX, this.globeTilt)].join('|');
     let tick = 0;
     let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;
@@ -1398,7 +1513,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.far, this.animating, this.dropping, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -1497,7 +1612,8 @@ export class Game {
       slimeAlert: this.slimeAlert(),
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),
-      zoom: { labels: ZOOM_LABELS, current: this.zoomIndex },
+      zoom: { labels: ZOOM_LABELS, current: this.far ? 0 : this.zoomIndex + 1 },
+      orbit: this.orbitHud(),
       globeCamera: this.globe
         ? { mode: this.globeCamera, icons: { colony: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
@@ -1603,8 +1719,18 @@ function upkeepWords(up: Amounts, cycle: number): string {
   return parts.length ? `${parts.join(', ')} /${cycle}s` : '';
 }
 
-/** The zoom steps' labels for the HUD: the globe, then pixels per tile (CONFIG.camera.zoomSteps). */
-const ZOOM_LABELS = CONFIG.camera.zoomSteps.map((s, i) => (i === 0 ? 'Orbit' : `${Math.round(s * CONFIG.map.tileSize)}px`));
+/** The zoom list's labels: far orbit, the globe, then pixels per tile (CONFIG.camera.zoomSteps). */
+const ZOOM_LABELS = ['Far orbit', ...CONFIG.camera.zoomSteps.map((s, i) => (i === 0 ? 'Orbit' : `${Math.round(s * CONFIG.map.tileSize)}px`))];
+
+/** Adds a run to a total (the highest tier and output: the best of them). */
+function addRun(total: RunStats, r: RunStats) {
+  total.time += r.time;
+  total.built += r.built;
+  total.lost += r.lost;
+  total.gathered += r.gathered;
+  total.highestTier = Math.max(total.highestTier, r.highestTier);
+  total.peakRate = Math.max(total.peakRate, r.peakRate);
+}
 
 /** A line about what a building does, for its build button's tooltip ('' when its name says it all). */
 function buildHint(w: World, type: BuildingType): string {

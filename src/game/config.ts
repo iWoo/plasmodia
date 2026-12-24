@@ -373,6 +373,34 @@ export const CONFIG = {
     idleFps: 10,
     busyFps: 30,
     /**
+     * Far orbit, one zoom step further out: the planet is drawn at `scale` of its usual size (the
+     * sky and sun don't change: they're very far away), reached over `seconds`.
+     */
+    far: {
+      scale: 0.5,
+      seconds: 0.6,
+      /**
+       * The ship the Command Centers come from, parked over the newest one (art: ship.rack, and
+       * ship.pod for each Command Center it still carries).
+       * - offset: how far below the Command Center it's drawn (screen points). altitude: its height
+       *   above the ground, in planet radiuses (it goes round behind the planet with its spot).
+       * - scale: screen points per art pixel.
+       * - slots: where each pod sits, in art pixels from the middle of the rack. The last is dropped first.
+       */
+      ship: {
+        offset: 50,
+        altitude: 0.15,
+        scale: 2,
+        slots: [[-9, -4.5], [0, -4.5], [9, -4.5], [-9, 4.5], [0, 4.5], [9, 4.5]] as [number, number][],
+      },
+      /**
+       * After a Command Center is lost, the ship moves over the new spot (moveSeconds), drops a new
+       * one (fallSeconds), it lands with a flash (flashSeconds), and after holdSeconds the view
+       * zooms in on it. colors: the falling pod's trail, hottest first (the first is also the flash).
+       */
+      drop: { moveSeconds: 2.5, fallSeconds: 1.8, flashSeconds: 0.6, holdSeconds: 0.8, colors: ['#fff2c0', '#ffb040', '#d85a28'] },
+    },
+    /**
      * The reveal when the game loads at the globe zoom (it hides the detailed picture loading):
      * a black globe for blackSeconds; chunky stand-in pixels (size: how many round the planet)
      * paint in over paintSeconds, row by row: the equator first (going round from the far side),
@@ -1269,6 +1297,12 @@ export const CONFIG = {
       glow: '#ffb050',
       pulseSeconds: 1,
     },
+    /**
+     * Far orbit: the runs' statistics in rings round the planet. Text size, space between the
+     * lines (times the text size), and between the planet and the first line; the colours of the
+     * labels, the numbers and the headings. (The text shrinks if it wouldn't fit the screen.)
+     */
+    orbitStats: { font: 12, lineHeight: 1.35, gap: 18, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffffff' },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

@@ -50,14 +50,10 @@ export function loadRuns(): RunRecord[] {
   }
 }
 
-/** Makes the record for a run that just ended, and stores it. */
-export function recordRun(w: World, how: RunRecord['how']): RunRecord {
+/** A world's statistics so far, as a run's record keeps them. */
+export function runStats(w: World) {
   const s = w.stats;
-  const run: RunRecord = {
-    version: VERSION,
-    endedAt: Date.now(),
-    units: RESOURCE_UNITS,
-    how,
+  return {
     time: w.time,
     built: s.built,
     lost: s.lost,
@@ -65,6 +61,18 @@ export function recordRun(w: World, how: RunRecord['how']): RunRecord {
     peakRate: s.peakRate,
     gathered: s.gathered,
     chips: CHIP_KINDS.reduce((n, k) => n + w.researched[k], 0),
+  };
+}
+export type RunStats = ReturnType<typeof runStats>;
+
+/** Makes the record for a run that just ended, and stores it. */
+export function recordRun(w: World, how: RunRecord['how']): RunRecord {
+  const run: RunRecord = {
+    version: VERSION,
+    endedAt: Date.now(),
+    units: RESOURCE_UNITS,
+    how,
+    ...runStats(w),
   };
   const runs = [run, ...loadRuns()].slice(0, MAX_RUNS);
   try {

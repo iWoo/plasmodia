@@ -223,6 +223,12 @@
     "icon.food": {
       "file": "icons/food.png"
     },
+    "ship.rack": {
+      "file": "ship/rack.png"
+    },
+    "ship.pod": {
+      "file": "ship/pod.png"
+    },
     "icon.temperature": {
       "file": "icons/temperature.png"
     }

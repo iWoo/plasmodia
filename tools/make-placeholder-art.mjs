@@ -1762,3 +1762,36 @@ icon('icons/temperature.png', [
   '.....oooooo.....',
   '................',
 ], { o: '#2a1c20', w: '#eef2f8', g: '#7a8696', r: '#e0483c', l: '#ffb0a0' });
+
+// ---------- The ship in orbit: a rack of undeployed Command Centers, seen from above ----------
+// (Where the pods sit: globe.far.ship.slots in src/game/config.ts.)
+{
+  const img = new Img(44, 23);
+  // Crew cabin on the left, engines on the right.
+  rect(img, 2, 7, 7, 9, C('#20242c'));
+  rect(img, 3, 8, 6, 7, C('#8a96a8'));
+  rect(img, 3, 8, 6, 2, C('#c4ceda'));
+  rect(img, 4, 10, 2, 3, C('#4ad0e0'));
+  rect(img, 35, 4, 5, 15, C('#20242c'));
+  rect(img, 36, 5, 3, 13, C('#5a6474'));
+  for (const y of [5, 10, 15]) {
+    rect(img, 40, y, 2, 3, C('#ffb040'));
+    rect(img, 42, y + 1, 1, 1, C('#d85a28'));
+  }
+  // The rack: six wells in a light frame.
+  rect(img, 8, 2, 28, 19, C('#20242c'));
+  rect(img, 9, 3, 26, 17, C('#7a8696'));
+  rect(img, 9, 3, 26, 1, C('#b8c4d0'));
+  for (const y of [3, 12]) for (const x of [9, 18, 27]) rect(img, x, y, 8, 8, C('#181c24'));
+  save('ship/rack.png', img);
+}
+icon('ship/pod.png', [
+  '..oaao..',
+  '.oggggo.',
+  'oglwllgo',
+  'aglllmga',
+  'agllmmga',
+  'oglmmmgo',
+  '.oggggo.',
+  '..oaao..',
+], { o: '#20242c', a: '#ffb040', g: '#6a7484', l: '#c4ceda', w: '#ffffff', m: '#9aa6b6' });

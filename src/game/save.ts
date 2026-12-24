@@ -5,6 +5,7 @@
 //   backup.1   the newest backup ... backup.N the oldest (copies of earlier saves, made every 30 minutes)
 //   land.<id>  a planet's land: its terrain, heights and cold pattern. They never change, so they're
 //              written once, and the saves and backups on that planet only name it (landId)
+//   land.<id>.copy  a second copy of it, in case the first is ever lost or damaged
 // Each is text (JSON); saves have a version number, so older saves can still be read after the game changes.
 
 import { START_PHASE } from './sun';
@@ -16,6 +17,7 @@ import { readWeather } from './weather';
 import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain, mountainAt } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
+import { isPackedPatch, packPatches, toBase64, unpackPatch } from './slimePack';
 
 /** Whether something read from a save looks like a drone (see world.ts Drone). */
 function isDrone(d: unknown): d is Drone {
@@ -68,7 +70,7 @@ interface SaveData {
     resources: Record<string, number>;
     buildings: Building[];
     // (One value per tile is saved as packed runs: see packRuns. Older saves: one bit or byte per tile, as base64 text.)
-    /** Slime tiles. */
+    /** Slime tiles (only those in no vent's patch, when the patches are packed with slimePack.ts; the same for slimeFrom). */
     slime: string;
     /** Which neighbour each slime tile grew from (older saves: a list of tile index * 5 + direction, or none). */
     slimeFrom?: string | number[];
@@ -89,7 +91,7 @@ interface SaveData {
     /** The map's size in tiles when saved. Older saves didn't have it: their map was 255 x 255. */
     mapWidth?: number;
     mapHeight?: number;
-    /** The patch: tile indexes, in the order they grew (packIndexes; older saves: a list). */
+    /** The patch: tile indexes, in the order they grew, and where each grew from (slimePack.ts; older saves: 3 bytes each, or a list). */
     vents: (Omit<Vent, 'patch'> & { patch: string | number[] })[];
     nextVentIn: number;
     chips: Chip[];
@@ -171,6 +173,7 @@ const RESOURCE_UNITS = 20;
 type Land = Required<Pick<SaveData['world'], 'terrain' | 'poles' | 'height' | 'coldSeed'>>;
 
 const landKey = (id: string) => key(`land.${id}`);
+const landCopyKey = (id: string) => `${landKey(id)}.copy`;
 /** The lands already packed this session, by their terrain: which id each has. */
 const landIds = new WeakMap<Uint8Array, string>();
 
@@ -188,21 +191,28 @@ function landIdOf(text: string): string {
   return (a >>> 0).toString(36) + (b >>> 0).toString(36);
 }
 
-/** Makes sure the planet's land is stored. Returns its id, or null if it couldn't be. */
+/** Makes sure the planet's land is stored, and a second copy of it (if there's room). Returns its id, or null if it couldn't be. */
 function storeLand(w: World): string | null {
   const known = landIds.get(w.terrain);
-  if (known && read(landKey(known)) !== null) return known;
+  if (known && read(landKey(known)) !== null && read(landCopyKey(known)) !== null) return known;
   const text = JSON.stringify(packLand(w));
   const id = landIdOf(text);
-  if (!write(landKey(id), text)) return null;
+  if (read(landKey(id)) !== text && !write(landKey(id), text)) return null;
+  if (read(landCopyKey(id)) !== text) write(landCopyKey(id), text);
   landIds.set(w.terrain, id);
   return id;
 }
 
-/** A stored land. Null if it's missing or damaged. */
+/** A stored land, from whichever copy is good (the other is put right from it). Null if both are missing or damaged. */
 function readLand(id: string): Land | null {
-  const text = read(landKey(id));
-  return text && landIdOf(text) === id ? (JSON.parse(text) as Land) : null;
+  const names = [landKey(id), landCopyKey(id)];
+  const texts = names.map(read);
+  const good = texts.find((t) => t !== null && landIdOf(t) === id);
+  if (!good) return null;
+  names.forEach((name, i) => {
+    if (texts[i] !== good) write(name, good);
+  });
+  return JSON.parse(good) as Land;
 }
 
 /** Which land some save text names, without reading all of it. */
@@ -217,8 +227,9 @@ function dropOldLands(text = '') {
     const start = landKey('');
     const lands = Object.keys(localStorage).filter((k) => k.startsWith(start));
     if (lands.length < 2) return;
+    const idOf = (k: string) => k.slice(start.length).replace(/\.copy$/, '');
     const used = new Set([text, ...saveNames().map(read)].map(landIdIn));
-    for (const k of lands) if (!used.has(k.slice(start.length))) localStorage.removeItem(k);
+    for (const k of lands) if (!used.has(idOf(k))) localStorage.removeItem(k);
   } catch {
     // Storage blocked: nothing to tidy.
   }
@@ -227,6 +238,7 @@ function dropOldLands(text = '') {
 /** Turns the world into save text (its land is stored apart, if it isn't yet). */
 export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: number): string {
   const landId = storeLand(w);
+  const slime = packPatches(w.vents.map((v) => v.patch), w.slime, w.slimeFrom, MAP_W, MAP_H);
   const data: SaveData = {
     version: SAVE_VERSION,
     planetVersion: PLANET_VERSION,
@@ -239,8 +251,8 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       dayPhase: w.dayPhase,
       resources: { ...w.resources },
       buildings: w.buildings.map((b) => ({ ...b })),
-      slime: packRuns(w.slime),
-      slimeFrom: packRuns(w.slimeFrom),
+      slime: packRuns(slime.loose),
+      slimeFrom: packRuns(slime.looseFrom),
       ice: packRuns(w.ice),
       pools: packRuns(w.pools),
       temperature: w.temperature,
@@ -248,7 +260,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       ...(landId ? null : packLand(w)),
       mapWidth: MAP_W,
       mapHeight: MAP_H,
-      vents: w.vents.map((v) => ({ ...v, patch: packIndexes(v.patch) })),
+      vents: w.vents.map((v, n) => ({ ...v, patch: slime.patches[n] })),
       nextVentIn: w.nextVentIn,
       chips: w.chips,
       sockets: w.sockets,
@@ -289,10 +301,10 @@ export function writeSave(text: string, backupDue: boolean): boolean {
     dropOldLands();
     return true;
   }
-  // Storage is full: the save matters most, so copies of damaged saves go first, then the oldest backups.
+  // Storage is full: the save matters most, so copies of damaged saves go first, then the oldest backups, and last the second copy of the land.
   dropOldLands(text);
   const names = [key('save'), ...Array.from({ length: CONFIG.save.backupsKept }, (_, i) => backupKey(i + 1))];
-  const spare = [...names.map((n) => `${n}.damaged`), ...names.slice(1).reverse()];
+  const spare = [...names.map((n) => `${n}.damaged`), ...names.slice(1).reverse(), ...[landIdIn(text)].flatMap((id) => (id ? [landCopyKey(id)] : []))];
   for (const name of spare) {
     if (read(name) === null) continue;
     localStorage.removeItem(name);
@@ -451,7 +463,19 @@ export function fromSaveText(text: string): Loaded | null {
       if (j >= 0 && w.slime[j]) w.slimeFrom[j] = n % 5;
     }
     for (const v of s.vents ?? []) {
-      const patch = (typeof v.patch === 'string' ? unpackIndexes(v.patch) : v.patch ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
+      let tiles: number[];
+      if (isPackedPatch(v.patch)) {
+        // (Damaged: this throws, and a backup is loaded instead.)
+        const p = unpackPatch(v.patch, oldW, oldH);
+        tiles = p.tiles;
+        p.tiles.forEach((i, k) => {
+          const j = moved(i);
+          if (j < 0) return;
+          w.slime[j] = 1;
+          w.slimeFrom[j] = p.from[k];
+        });
+      } else tiles = typeof v.patch === 'string' ? unpackIndexes(v.patch) : v.patch ?? [];
+      const patch = tiles.filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
       const tx = num(v.tx, 0) + (sameMap ? 0 : moveX);
       const ty = num(v.ty, 0) + (sameMap ? 0 : moveY);
       // (Older saves: no geothermal vents reached yet.)
@@ -607,38 +631,50 @@ function num(v: unknown, fallback: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 }
 
-/** Bytes -> base64 text. */
-function toBase64(bytes: Uint8Array | number[]): string {
-  let text = '';
-  for (const b of bytes) text += String.fromCharCode(b);
-  return btoa(text);
-}
-
 /** What packed runs start with (never found in base64), to tell them from older saves. */
-const RUNS = 'r:';
+const RUNS = 'R:';
+/** The same, for saves from before long runs were packed as one (each run was at most 16). */
+const SHORT_RUNS = 'r:';
 /**
  * One small number (0 to 15) per tile -> text: neighbouring tiles are mostly the same, so each
- * run of up to 16 alike is one byte (the number, and how many). About a quarter of a byte per tile.
+ * run alike is one byte: the number, and how many (1 to 15). For 16 or more, that part is 15, and
+ * the rest of the count follows, 7 bits a byte (lowest first; the top bit: there's more).
  */
 function packRuns(tiles: Uint8Array): string {
   const out: number[] = [];
   for (let i = 0; i < tiles.length; ) {
     let n = 1;
-    while (n < 16 && i + n < tiles.length && tiles[i + n] === tiles[i]) n++;
-    out.push((tiles[i] << 4) | (n - 1));
+    while (i + n < tiles.length && tiles[i + n] === tiles[i]) n++;
+    out.push((tiles[i] << 4) | (Math.min(n, 16) - 1));
+    if (n >= 16) {
+      let rest = n - 16;
+      for (; rest > 127; rest >>= 7) out.push((rest & 127) | 128);
+      out.push(rest);
+    }
     i += n;
   }
   return RUNS + toBase64(out);
 }
 
+const isRuns = (text: string) => text.startsWith(RUNS) || text.startsWith(SHORT_RUNS);
+
 /** Back from packRuns. Null if it's damaged. */
 function unpackRuns(text: string, count: number): Uint8Array | null {
+  const long = text.startsWith(RUNS);
   const runs = atob(text.slice(RUNS.length));
   const tiles = new Uint8Array(count);
   let at = 0;
   for (let k = 0; k < runs.length; k++) {
     const b = runs.charCodeAt(k);
-    const n = (b & 15) + 1;
+    let n = (b & 15) + 1;
+    if (long && n === 16) {
+      let more = 128;
+      for (let shift = 0; more & 128; shift += 7) {
+        if (++k >= runs.length || shift > 21) return null;
+        more = runs.charCodeAt(k);
+        n += (more & 127) << shift;
+      }
+    }
     if (at + n > count) return null;
     tiles.fill(b >> 4, at, at + n);
     at += n;
@@ -646,11 +682,7 @@ function unpackRuns(text: string, count: number): Uint8Array | null {
   return at === count ? tiles : null;
 }
 
-/** Tile indexes, in order, as text: 3 bytes each. */
-function packIndexes(list: number[]): string {
-  return toBase64(list.flatMap((i) => [i >> 16, (i >> 8) & 255, i & 255]));
-}
-
+/** Older saves' patches: tile indexes, in order, 3 bytes each. */
 function unpackIndexes(base64: string): number[] {
   const text = atob(base64);
   return Array.from({ length: Math.floor(text.length / 3) }, (_, k) => (text.charCodeAt(k * 3) << 16) | (text.charCodeAt(k * 3 + 1) << 8) | text.charCodeAt(k * 3 + 2));
@@ -664,14 +696,14 @@ function unpackBytes(base64: string, count: number): Uint8Array | null {
 
 /** Back from packRuns (or, older saves, one byte per tile), as they were. Null if it's damaged. */
 function unpackRaw(base64: string, count: number): Uint8Array | null {
-  if (base64.startsWith(RUNS)) return unpackRuns(base64, count);
+  if (isRuns(base64)) return unpackRuns(base64, count);
   const text = atob(base64);
   return text.length === count ? Uint8Array.from(text, (c) => c.charCodeAt(0)) : null;
 }
 
 /** A 0 or 1 per tile, back from packRuns (or, older saves, one bit per tile). */
 function unpackBits(base64: string, count: number): Uint8Array {
-  if (base64.startsWith(RUNS)) return unpackRuns(base64, count) ?? new Uint8Array(count);
+  if (isRuns(base64)) return unpackRuns(base64, count) ?? new Uint8Array(count);
   const tiles = new Uint8Array(count);
   const text = atob(base64);
   for (let i = 0; i < count; i++) if ((text.charCodeAt(i >> 3) >> (i & 7)) & 1) tiles[i] = 1;

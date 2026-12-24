@@ -3,23 +3,20 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v126 (2026-12-23)
 
-- **Sit back and watch:** on the globe, the whole interface fades away after a minute without input, leaving just the planet, the nebula and the sun. Click, tap, press a key, scroll or drag to bring it back. A small switch at the bottom left hides everything else until you switch it back on, so you can turn the planet with a clear view.
-- **Far orbit:** zoom out once more to see the whole planet from further away, with your current run, last run and all runs' statistics arrayed around it.
-- **The ship above:** in far orbit you can see the ship your Command Centers come from. It carries six, and you can lose them: each one used is printed back, pixel by pixel, over 40 minutes (research makes it faster). If none is ready, you'll have to wait for the next.
-- **A new end to a run:** when your Command Center is lost, the console reports what happened and calls for a new one, then the view pulls out to the ship. Press Restart to send it over a new spot and watch the next Command Center drop. The run log is still in Options.
-- **Autonomous Fabrication:** a new lab technology in three tiers. With the first, the ship keeps printing Command Centers while the game is closed; the next two each halve the printing time, down to 10 minutes.
-- **Dangerous beginnings:** on each planet, your first six Command Centers land near a slime vent, the first one closest. Expect to lose a few early on: what you've researched stays with you.
-- **Fragile Command Centers:** a Command Center now has 100 hit points, down from 500, so slime that reaches it destroys it five times sooner.
-- **Reinforced Hull:** a new lab technology in three tiers that raises your Command Center to 200, 350, then 500 hit points. You keep it when a Command Center is lost.
-- **Health bars:** they now count hit points added by Durability chips and upgrades, and new buildings start with those already added.
-- **No last stand:** a Command Center that runs out of hit points is lost at once, instead of being overgrown for a while first.
-- **Tidier Look settings:** each section folds up under its heading, and headings turn orange when you've changed something inside.
-- **Compact resources everywhere:** click the resources at any zoom level to switch to the compact view, which now has a bar behind each amount showing how full your storage is. Full resources glow with a gentle pulse.
-- **Thermometer:** the planet's average temperature now has a thermometer icon, and a tooltip with the temperature colour scale. In Thermal View, the local temperature floats beside your cursor.
-- **Tidier corner:** "Save now" and the time of the last save are now inside Options.
-- **Interface size buttons:** choose 50%, 75%, 100% or 125% instead of dragging a slider that could jump to an extreme on phones.
+- **Far orbit:** zoom out once more to see the whole planet, your statistics around it, and the ship your Command Centers come from.
+- **Six Command Centers:** the ship carries six. Each one used is printed back, pixel by pixel, over 40 minutes. If none is ready, you wait for the next.
+- **A new end to a run:** the console reports the loss, the view pulls out to the ship, and Restart drops the next Command Center.
+- **Dangerous beginnings:** a planet's first six Command Centers land near a slime vent, the first one closest. Expect early losses; research is kept.
+- **Fragile Command Centers:** 100 hit points instead of 500, and lost at once at 0.
+- **New research, three tiers each:** Reinforced Hull raises the Command Center to 200, 350, then 500 hit points. Autonomous Fabrication keeps the ship printing while the game is closed, then halves the printing time twice.
+- **Sit back and watch:** on the globe, the interface fades after a minute without input. A switch at the bottom left hides it until you switch it back on.
+- **Compact resources at every zoom:** click the resources to switch. Bars show how full your storage is, and full resources pulse.
+- **Thermometer:** a new icon with a temperature colour scale. In Thermal View, the local temperature floats beside your cursor.
+- **Options:** the save button and timer moved here, and interface size is now four buttons (50% to 125%).
+- **Look settings:** sections fold up, and turn orange when changed inside.
+- **Health bars** now count hit points added by chips and upgrades, and new buildings start with them.
 
 ## v117 (2026-12-23)
 

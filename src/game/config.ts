@@ -1298,11 +1298,12 @@ export const CONFIG = {
       pulseSeconds: 1,
     },
     /**
-     * Far orbit: the runs' statistics in rings round the planet. Text size, space between the
-     * lines (times the text size), and between the planet and the first line; the colours of the
-     * labels, the numbers and the headings. (The text shrinks if it wouldn't fit the screen.)
+     * Far orbit: the runs' statistics round the planet: curved above and below it, level at its
+     * sides. Text size, space between the lines (times the text size), and between the planet and
+     * the curved text (gap) or the level text (sideGap); the colours of the labels, the numbers
+     * and the headings. (The text shrinks if it wouldn't fit the screen.)
      */
-    orbitStats: { font: 12, lineHeight: 1.35, gap: 18, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffffff' },
+    orbitStats: { font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffffff' },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

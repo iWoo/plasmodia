@@ -1315,8 +1315,8 @@ export const CONFIG = {
     repairRange: 6,
     /** The Command Center's own salvage drone: how far it reaches (tiles). */
     droneRange: 10,
-    /** The laser: how far it reaches (tiles), and its beam: how long it shows (seconds) and its colours, middle first. */
-    laser: { range: 5, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
+    /** The laser: how far it reaches (tiles), the energy each shot uses (it waits until the colony has that much), and its beam: how long it shows (seconds) and its colours, middle first. */
+    laser: { range: 5, energy: 1000, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
     /** Orbital survey: from its first level, slime is reported from this many tiles further away (slime.alert.range). */
     surveyAlert: 6,
     /** With a choice of landing sites: at least this many tiles between them. */

@@ -190,6 +190,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
             <div>
               <div className="title">{pick.def.name} {pick.n + 1}</div>
               <div>{pick.level.effect}</div>
+              {pick.spoke === 'laser' && <div className="dim">Each shot uses {CONFIG.orbiter.laser.energy.toLocaleString('en-US')} energy.</div>}
             </div>
             {pick.owned ? (
               <div className="orbiter-have">Fitted</div>

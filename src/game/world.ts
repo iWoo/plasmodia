@@ -942,16 +942,18 @@ export function placeProblem(w: World, type: BuildingType, tx: number, ty: numbe
   return '';
 }
 
-/** The Command Center's laser (the orbiter's upgrade): every so often it burns away the nearest slime tile in range. */
+/** The Command Center's laser (the orbiter's upgrade): every so often it burns away the nearest slime tile in range, for energy. */
 function updateLaser(w: World, dt: number) {
   const every = fitted(w, 'laser');
   if (!every) return;
   const laser = w.cache.laser;
   laser.wait = Math.max(0, laser.wait - dt);
   const command = commandOf(w);
-  if (laser.wait > 0 || !command || !working(command)) return;
+  const { energy } = CONFIG.orbiter.laser;
+  if (laser.wait > 0 || !command || !working(command) || w.resources.energy < energy) return;
   const at = laserTarget(w, command);
   if (at < 0) return;
+  w.resources.energy -= energy;
   burnSlime(w, at);
   w.stats.cleared++;
   laser.shot = { ...tileOf(at), at: w.time };

@@ -30,7 +30,7 @@ import {
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
 import { makeSaveFile, type ImportedGame } from './saveFile';
-import { PLANET_VERSION, backupStored, fromSaveText, listBackups, loadLatest, eraseSaves, pushBackup, readBackup, toSaveText, writeSave } from './save';
+import { PLANET_VERSION, fromSaveText, saves, toSaveText } from './save';
 import { newTerrain } from './jobs';
 import { isWater, type PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
@@ -42,7 +42,7 @@ import { averageTemperature, climateTemperature, temperatureAround } from './ice
 import { forecast, type WeatherKind } from './weather';
 import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
 
-type Loaded = ReturnType<typeof loadLatest>;
+type Loaded = ReturnType<typeof saves.loadLatest>;
 
 /** One resource in a price, and whether the field station has enough of it. */
 export interface PriceLine {
@@ -323,7 +323,7 @@ export class Game {
   private lastBackupAt = Date.now();
   private saveFailed = false;
   private saveNotice = '';
-  private backups = listBackups();
+  private backups = saves.listBackups();
 
   /** How far the globe is tipped toward you (radians: 0 = straight on at the equator, more = the north pole shows). Dragging up and down changes it. */
   private globeTilt = 0;
@@ -389,14 +389,14 @@ export class Game {
   private cleanup: (() => void)[] = [];
 
   static async create(canvas: HTMLCanvasElement, onHud: (hud: Hud) => void) {
-    let loaded = loadLatest();
+    let loaded = saves.loadLatest();
     // A save from an older version of the game (e.g. before a new kind of terrain): its expedition is ended
     // (recorded in the expedition log, and kept as a backup), and a new one starts.
     let ended: ExpeditionRecord | null = null;
     let orbiter: Orbiter | undefined;
     if (loaded && loaded.planetVersion !== PLANET_VERSION) {
       ended = recordExpedition(loaded.world, 'update');
-      backupStored(loaded.from);
+      saves.backupStored(loaded.from);
       // (The orbiter's upgrades are kept, and the expedition pays its Telemetry unless it already had.)
       if (!loaded.world.landing) payAward(loaded.world);
       orbiter = loaded.world.orbiter;
@@ -644,9 +644,9 @@ export class Game {
     const now = Date.now();
     const backupDue = now - this.lastBackupAt >= CONFIG.save.backupEveryMinutes * 60_000;
     if (backupDue) this.lastBackupAt = now;
-    this.saveFailed = !writeSave(toSaveText(this.nextWorld ?? this.world, this.view, now, this.lastBackupAt), backupDue);
+    this.saveFailed = !saves.write(toSaveText(this.nextWorld ?? this.world, this.view, now, this.lastBackupAt), backupDue);
     if (!this.saveFailed) this.lastSavedAt = now;
-    if (backupDue) this.backups = listBackups();
+    if (backupDue) this.backups = saves.listBackups();
     this.saveIn = CONFIG.save.autosaveEvery;
   }
 
@@ -656,7 +656,7 @@ export class Game {
    * settings stay.
    */
   eraseData() {
-    if (!eraseSaves()) {
+    if (!saves.erase()) {
       this.saveNotice = "Could not erase: the browser's storage is blocked.";
       return;
     }
@@ -674,7 +674,7 @@ export class Game {
   endExpedition() {
     if (this.stage) return;
     recordExpedition(this.world, 'ended');
-    pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
+    saves.pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
     // (After the backup: going back to it and ending the expedition again mustn't pay twice.)
     this.award = payAward(this.world);
     this.beginLanding('ended');
@@ -923,10 +923,10 @@ export class Game {
   /** Goes back to a backup (1 = newest). The game being left is kept as the newest backup. */
   restoreBackup(n: number) {
     this.hudAt = 0;
-    const text = readBackup(n);
+    const text = saves.readBackup(n);
     const loaded = text && fromSaveText(text);
     if (!loaded) return;
-    pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
+    saves.pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
     this.openGame(loaded);
   }
 
@@ -948,7 +948,7 @@ export class Game {
   importGame(game: ImportedGame): boolean {
     if (this.stage === 'signal' || this.stage === 'leaving') return false;
     this.hudAt = 0;
-    if (!pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt))) return false;
+    if (!saves.pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt))) return false;
     mergeExpeditions(game.expeditions);
     this.finished = null;
     this.closeExpeditionLog();
@@ -966,7 +966,7 @@ export class Game {
     this.shipOffset = 1;
     this.closePanels();
     this.saveNotice = '';
-    this.backups = listBackups();
+    this.backups = saves.listBackups();
   }
 
   // ---------- Each game step ----------

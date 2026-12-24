@@ -1,133 +1,18 @@
-// The Look window (Options → Look settings): sliders and colour pickers for how things look
-// (the nebula, the CRT screen, the sun and lens effects, the interface), in tabs. Changes show in the game
-// straight away, but only until the page is reloaded: each tab's "Copy changes" puts them on
-// the clipboard as a message to paste into the chat with Claude, who then puts them into
-// src/game/config.ts. (The same message as the tuning page's "Copy for Claude".)
+// The Look window: sliders and colour pickers for how a game looks, in tabs. Changes show in the
+// game straight away, but only until the page is reloaded: each tab's "Copy changes" puts them on
+// the clipboard as a message to paste into the chat with Claude, who then puts them into the
+// game's config file. (The same message as the tuning page's "Copy for Claude".) What's in it comes
+// from the game (look.ts lookSettings).
 
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CONFIG } from './game/config'
-import type { Game } from './game/Game'
-import configSource from './game/config.ts?raw'
-import { SECTIONS, describe } from './tuning/descriptions'
-import { readDocs } from './tuning/docs'
-import { applyUiLook } from './uiLook'
-import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap } from './tuning/settings'
+import type { Look, Setting } from './look'
+import { fmt, getAt as valueAt, niceCeil, setAt, sliderRange, snap, type SliderHints } from './settings'
 
-interface Setting {
-  /** Where it lives in CONFIG, e.g. "sky.nebula.gas.2". */
-  path: string
-  /** Its value in config.ts (when the game started). */
-  prev: number | string
-  label: string
-}
-interface Group {
-  title: string
-  doc: string
-  settings: Setting[]
-}
-interface Tab {
-  title: string
-  note: string
-  groups: Group[]
-}
-
-const docs = readDocs(configSource)
-
-/** The tabs, and the parts of CONFIG each shows. */
-const TABS: Tab[] = [
-  {
-    title: 'Nebula',
-    note: 'Seen on the globe (zoom all the way out). Shape changes take a few seconds to show: the nebula is made again in the background.',
-    groups: groupsUnder('sky.nebula'),
-  },
-  {
-    title: 'CRT screen',
-    note: 'The old-TV look. Switch on "CRT screen" in Options to see these.',
-    groups: groupsUnder('crt'),
-  },
-  {
-    title: 'Sun & lens',
-    note: 'Seen on the globe: the sun, its glow and flares, and the lens flare and frost when the sun is near the planet\'s edge.',
-    groups: groupsUnder('sun'),
-  },
-  {
-    title: 'Slime',
-    note: 'The slime\'s branching tubes, the fine threads near its growing edge, and the surges of fluid along the tubes (zoom in close to see threads and surges). Branch and thread changes redraw the slime\'s tubes.',
-    groups: [...groupsUnder('slime.twigs'), ...groupsUnder('slime.threads'), ...groupsUnder('slime.surge')],
-  },
-  {
-    title: 'Ice',
-    note: 'Ice and snow on the map. "Shift" warms (more) or cools (less) the whole planet: watch the ice melt back or grow, a step every few seconds (press F for 20x time). Colours repaint at once.',
-    groups: groupsUnder('ice'),
-  },
-  {
-    title: 'Thermal',
-    note: 'Thermal View: click the temperature readout (under the resources) to see it. Each anchor pins a colour (1 = the coldest in the list) to a temperature; the colours in between spread out evenly. It repaints within a second.',
-    groups: groupsUnder('thermal'),
-  },
-  {
-    title: 'Interface',
-    note: 'The compact resources\' bars, the statistics round the planet in far orbit, the globe\'s idle fade, the build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
-    groups: groupsUnder('ui'),
-  },
-]
-
-/** The settings under one part of CONFIG, in groups: one per object inside it (its loose settings first). */
-function groupsUnder(root: string): Group[] {
-  const top: Group = { title: humanize(root.split('.').pop()!), doc: SECTIONS[root] ?? '', settings: [] }
-  const groups: Group[] = [top]
-  const walk = (key: string, path: string, value: unknown, into: Group) => {
-    if (typeof value === 'number' || isColor(value)) {
-      into.settings.push({ path, prev: typeof value === 'string' ? value.toLowerCase() : value, label: humanize(key) })
-    } else if (Array.isArray(value)) {
-      // A list of numbers or colours: one setting each.
-      value.forEach((v, i) => walk(`${humanize(key)} #${i + 1}`, `${path}.${i}`, v, into))
-    } else if (isObject(value)) {
-      const group: Group = { title: humanize(key), doc: SECTIONS[path] ?? '', settings: [] }
-      groups.push(group)
-      for (const [k, v] of Object.entries(value)) walk(k, `${path}.${k}`, v, group)
-    }
-    // (On/off switches and names aren't tuned here.)
-  }
-  for (const [k, v] of Object.entries(getAt(root) as Record<string, unknown>)) walk(k, `${root}.${k}`, v, top)
-  return groups.filter((g) => g.settings.length)
-}
-
-function docOf(path: string): string {
-  return docs.get(path) ?? ''
-}
-
-/** A setting's full description, for its tooltip (a list's settings share the list's). */
-function descriptionOf(path: string): string {
-  return describe(path) ?? (docOf(path) || docOf(path.replace(/\.\d+$/, '')))
-}
-
-/** A value in CONFIG by its path. */
-function getAt(path: string): unknown {
-  let o: unknown = CONFIG
-  for (const k of path.split('.')) o = (o as Record<string, unknown>)[k]
-  return o
-}
-
-/** Changes a value in CONFIG by its path (the game reads it from there). */
-function setAt(path: string, value: number | string) {
-  const keys = path.split('.')
-  let o = CONFIG as unknown as Record<string, unknown>
-  for (const k of keys.slice(0, -1)) o = o[k] as Record<string, unknown>
-  o[keys[keys.length - 1]] = value
-}
-
-/** The tab's changed settings as a message to paste into the chat with Claude. */
-function promptText(tab: Tab): string {
-  const changed = tab.groups.flatMap((g) => g.settings).filter((s) => getAt(s.path) !== s.prev)
-  return [
-    `Apply these tuning changes to src/game/config.ts (from the in-game Look window, ${tab.title} tab, build v${__BUILD__}; "was" is what config.ts had):`,
-    ...changed.map((s) => `- ${s.path}: ${fmt(getAt(s.path) as number | string)} (was ${fmt(s.prev)})`),
-  ].join('\n')
-}
-
-export function LookPanel({ game, onClose }: { game: Game | null; onClose: () => void }) {
+/** `onChange`: a setting was changed (its new value is in the config already), so the game can show it. */
+export function LookPanel({ look, onChange, onClose }: { look: Look; onChange: (path: string) => void; onClose: () => void }) {
+  const tabs = look.tabs
+  const getAt = (path: string) => valueAt(look.config, path)
   const [tabIndex, setTabIndex] = useState(0)
   // (Bumped on every change, so the window shows the new values.)
   const [, setVersion] = useState(0)
@@ -136,14 +21,13 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
   const [manual, setManual] = useState('')
   /** The sections unfolded (by their first setting's path). They all start folded up. */
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
-  const tab = TABS[tabIndex]
+  const tab = tabs[tabIndex]
   const settings = tab.groups.flatMap((g) => g.settings)
   const changed = settings.filter((s) => getAt(s.path) !== s.prev).length
 
   const change = (path: string, value: number | string) => {
-    setAt(path, value)
-    if (path.startsWith('ui.')) applyUiLook()
-    else game?.lookChanged(path)
+    setAt(look.config, path, value)
+    onChange(path)
     setVersion((v) => v + 1)
   }
   const toggle = (key: string) => {
@@ -158,7 +42,7 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
     if (!changed) {
       setCopied('Nothing changed')
     } else {
-      const text = promptText(tab)
+      const text = look.promptText(tab)
       try {
         await navigator.clipboard.writeText(text)
         setCopied('Copied!')
@@ -173,7 +57,7 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
     <div className="panel look">
       <div className="look-head">
         <div className="look-tabs">
-          {TABS.map((t, i) => (
+          {tabs.map((t, i) => (
             <button key={t.title} className={i === tabIndex ? 'active' : ''} onClick={() => { setTabIndex(i); setManual('') }}>
               {t.title}
             </button>
@@ -207,7 +91,7 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
               <>
                 {g.doc && <div className="dim small look-doc">{g.doc}</div>}
                 {g.settings.map((s) => (
-                  <SettingRow key={s.path} s={s} value={getAt(s.path) as number | string} change={change} />
+                  <SettingRow key={s.path} s={s} hints={look.hints} description={look.descriptionOf(s.path)} value={getAt(s.path) as number | string} change={change} />
                 ))}
               </>
             )}
@@ -234,10 +118,10 @@ function placeTip(row: HTMLElement): TipPlace {
 }
 
 /**
- * A setting's tooltip: its name, where it lives in config.ts, and what it does. Shows while the
+ * A setting's tooltip: its name, where it lives in the config, and what it does. Shows while the
  * mouse is over its row; on touch screens, a tap on its name shows or hides it.
  */
-function useSettingTip(s: Setting) {
+function useSettingTip(s: Setting, description: string) {
   const [place, setPlace] = useState<TipPlace | null>(null)
   const rowProps = {
     onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
@@ -255,7 +139,6 @@ function useSettingTip(s: Setting) {
     },
     onBlur: () => setPlace(null),
   }
-  const description = descriptionOf(s.path)
   const tip =
     place &&
     createPortal(
@@ -291,9 +174,9 @@ function NumberBox({ value, step, onChange }: { value: number; step: number; onC
 }
 
 /** One setting: its name, a slider (or colour picker) and a box to type in, and a button back to config.ts's value. */
-function SettingRow({ s, value, change }: { s: Setting; value: number | string; change: (path: string, v: number | string) => void }) {
+function SettingRow({ s, hints, description, value, change }: { s: Setting; hints: SliderHints; description: string; value: number | string; change: (path: string, v: number | string) => void }) {
   const differs = value !== s.prev
-  const { rowProps, labelProps, tip } = useSettingTip(s)
+  const { rowProps, labelProps, tip } = useSettingTip(s, description)
   if (typeof s.prev === 'string') {
     return (
       <div className={`look-row${differs ? ' changed' : ''}`} {...rowProps}>
@@ -306,7 +189,7 @@ function SettingRow({ s, value, change }: { s: Setting; value: number | string; 
     )
   }
   const v = value as number
-  const range = sliderRange({ path: s.path, prev: s.prev })
+  const range = sliderRange({ path: s.path, prev: s.prev }, hints)
   // Let the slider reach a typed value past its end.
   const max = v > range.max ? niceCeil(v) : range.max
   const min = v < range.min ? -niceCeil(-v) : range.min

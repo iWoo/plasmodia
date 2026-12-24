@@ -6,14 +6,18 @@
 // (Web pages can't read the graphics card's usage, so there's no GPU line.)
 
 import { useEffect, useRef, useState } from 'react'
-import type { Game } from './game/Game'
+
+/** What it needs from the game: frames per second and CPU share (0 to 100) since it was last asked. */
+interface Measured {
+  readPerformance(): { fps: number; cpu: number }
+}
 
 const SAMPLES = 60
 const EVERY_MS = 500
 const W = 120
 const H = 36
 
-export function FpsMeter({ game, cap }: { game: Game | null; cap: number }) {
+export function FpsMeter({ game, cap }: { game: Measured | null; cap: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const history = useRef<{ fps: number; cpu: number }[]>([])
   const [now, setNow] = useState({ fps: 0, cpu: 0 })

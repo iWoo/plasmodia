@@ -10,74 +10,15 @@
 // number (see BitWriter.number): how many tiles earlier, then the direction (2 bits); or 0, then the
 // direction (3 bits, 0 = none) and its place on the map (20 bits), when that tile isn't in the patch.
 
+import { BitReader, BitWriter, bitsFor, toBase64 } from '../engine/pack';
+
 const PACKED = 'p:';
 /** The step to the neighbour in each World.slimeFrom direction (world.ts SLIME_FROM): none, north, east, south, west. */
 const DX = [0, 0, 1, 0, -1];
 const DY = [0, -1, 0, 1, 0];
 
-/** Bytes -> base64 text. */
-export function toBase64(bytes: Uint8Array | number[]): string {
-  let text = '';
-  for (const b of bytes) text += String.fromCharCode(b);
-  return btoa(text);
-}
-
 /** Is this patch packed by packPatches (not an older save's)? */
 export const isPackedPatch = (patch: unknown): patch is string => typeof patch === 'string' && patch.startsWith(PACKED);
-
-/** Bits a number takes (BitWriter.number). */
-const bitsFor = (n: number, k: number) => 2 * (31 - Math.clz32(n + (1 << k))) + 1 - k;
-
-class BitWriter {
-  readonly bytes: number[] = [];
-  private held = 0;
-  private count = 0;
-  /** The lowest `n` bits of a value (up to 20). */
-  bits(value: number, n: number) {
-    this.held = (this.held << n) | value;
-    this.count += n;
-    while (this.count >= 8) {
-      this.count -= 8;
-      this.bytes.push((this.held >> this.count) & 255);
-    }
-    this.held &= (1 << this.count) - 1;
-  }
-  /** A number of any size, small ones in fewer bits (an "exponential-Golomb code"): numbers below 2^k take k + 1. */
-  number(n: number, k: number) {
-    const x = n + (1 << k);
-    const size = 32 - Math.clz32(x);
-    this.bits(0, size - 1 - k);
-    this.bits(x, size);
-  }
-  finish() {
-    if (this.count) this.bits(0, 8 - this.count);
-    return this.bytes;
-  }
-}
-
-class BitReader {
-  private at = 0;
-  private text: string;
-  constructor(text: string) {
-    this.text = text;
-  }
-  bits(n: number) {
-    let v = 0;
-    for (; n > 0; n--) {
-      const byte = this.text.charCodeAt(this.at >> 3);
-      // (Past the end.)
-      if (Number.isNaN(byte)) throw new Error('Damaged slime patch');
-      v = (v << 1) | ((byte >> (7 - (this.at & 7))) & 1);
-      this.at++;
-    }
-    return v;
-  }
-  number(k: number) {
-    let size = k;
-    while (!this.bits(1)) if (++size > 20) throw new Error('Damaged slime patch');
-    return ((1 << size) | this.bits(size)) - (1 << k);
-  }
-}
 
 /** The tile next to tile i in a direction (the map wraps left-right). -1: off the map. */
 function neighbour(i: number, dir: number, width: number, height: number) {

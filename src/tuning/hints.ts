@@ -1,32 +1,29 @@
-// How settings from src/game/config.ts are shown for editing: slider ranges and steps, labels,
-// colours. Shared by the tuning page (tuning.ts) and the in-game Look window (src/LookPanel.tsx).
+// Which sliders this game's settings get, where their values alone can't tell (see SliderHints in
+// devtools/settings.ts). Used by the Look window and the tuning page.
 
-/**
- * What kind of number a setting is, where its value alone can't tell (for its slider). Each
- * entry is a setting's name (the last word of its path, list numbers skipped: "brightness"
- * also covers "sky.layers.3.brightness.1"), or a whole path, where * stands for any one word.
- */
+import { list, type SliderHints } from '../devtools/settings';
+
 /** Shares, strengths and brightnesses: only between 0 and 1. */
-export const FRACTIONS = list(
+const fractions = list(
   'masterVolume strength lessOutput wakeChance shiftChance mountainShare lakeShare sparkleShare craterChance rockChance',
   'terrain.stepShift.* terrain.detail cornerRound edgeShadow edgeLight nightStrength shadowDarkness northSun highlight highlightSize',
   'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle maxShift dim fillAlpha standInFill',
   'sky.layers.*.brightness curvature bloom bloomThreshold bloomTint mask scanlines vignette blackLift softness noise flicker rollBand edgeShare',
   'laneFrom laneSoftness',
 );
-/** Exceptions to FRACTIONS that can go above 1. */
-export const ABOVE_ONE = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength sun.glow.radius');
+/** Exceptions to `fractions` that can go above 1. */
+const aboveOne = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength sun.glow.radius');
 /** Take decimals even when they're whole numbers now (otherwise a whole number is taken to be a count, in whole steps). */
-export const DECIMALS = list(
+const decimals = list(
   'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.* aberration bloomRadius',
   'maskSize overviewTilePx selectTilePx minTilePx pulseSeconds rippleFps basinDepth buildCostGrowth upgradeCostGrowth outputGrowth researchCostGrowth',
   'perMountain nextToWater perStepUp damagePerSecond downhillCost creepSeconds pull paintSeconds clearSeconds blackSeconds pulseSeconds decayPerSecond',
   'wispScale wispSharpness laneScale hotScale cloudScale swirl wisps tileScale secondScale',
 );
 /** Can go below 0. */
-export const SIGNED = list('offsetX offsetY perStepUp');
+const signed = list('offsetX offsetY perStepUp');
 /** Hand-picked slider ranges, where the usual guess is too wide or too coarse (whole paths, * for any one word). */
-export const RANGES: Record<string, { min: number; max: number; step: number }> = {
+const ranges: SliderHints['ranges'] = {
   // Thermal View: temperatures from Neptune to Venus; colour numbers along the list.
   'ui.orbitStats.font': { min: 6, max: 32, step: 1 },
   'ui.orbitStats.lineHeight': { min: 1, max: 3, step: 0.05 },
@@ -108,92 +105,5 @@ export const RANGES: Record<string, { min: number; max: number; step: number }> 
   'slime.surge.minWidth': { min: 0, max: 0.4, step: 0.01 },
   'slime.surge.fps': { min: 0, max: 30, step: 1 },
 };
-/** A colour written as #rrggbb (the colour picker only takes those). */
-export function isColor(v: unknown): v is string {
-  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
-}
 
-export function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-/** "startVents" -> "Start vents". Labels that are already readable are kept. */
-export function humanize(key: string): string {
-  if (/[ #:]/.test(key)) return key;
-  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** A set of names and paths (see FRACTIONS), from lines of them separated by spaces. */
-function list(...lines: string[]): string[] {
-  return lines.join(' ').split(/\s+/).filter(Boolean);
-}
-
-/** Whether a setting is in one of those lists. */
-export function inList(entries: string[], path: string): boolean {
-  const parts = path.split('.');
-  // Its name: the last word that isn't a list number.
-  const name = [...parts].reverse().find((w) => !/^\d+$/.test(w)) ?? '';
-  return entries.some((e) => {
-    if (!e.includes('.')) return e === name;
-    const want = e.split('.');
-    // A path matches from its start, as far as the entry goes (so list numbers after it still match).
-    return want.length <= parts.length && want.every((w, i) => w === '*' || w === parts[i]);
-  });
-}
-
-/**
- * A slider's range and step, picked from what kind of number it is and its value now:
- * - whole numbers (counts, tiles, art pixels): whole steps (bigger for big numbers);
- * - decimals: steps of about 1-5% of the value now (0.05 -> 0.001, 0.4 -> 0.01, 2.5 -> 0.1),
- *   finer if the value has more decimals than that;
- * - shares and strengths (FRACTIONS) go from 0 to 1; anything else up to about 4 times its value;
- * - SIGNED ones (and anything below 0 now) go as far below 0 as above.
- */
-export function sliderRange(row: { path: string; prev: number }): { min: number; max: number; step: number } {
-  const picked = Object.entries(RANGES).find(([pattern]) => {
-    const want = pattern.split('.');
-    const parts = row.path.split('.');
-    return want.length === parts.length && want.every((w, i) => w === '*' || w === parts[i]);
-  });
-  if (picked) return picked[1];
-  const p = Math.abs(row.prev);
-  const fraction = inList(FRACTIONS, row.path) && !inList(ABOVE_ONE, row.path);
-  const whole = !fraction && Number.isInteger(row.prev) && !inList(DECIMALS, row.path);
-  const signed = row.prev < 0 || inList(SIGNED, row.path);
-  let max: number;
-  let step: number;
-  if (whole) {
-    step = p >= 10000 ? 100 : p >= 1000 ? 10 : p >= 200 ? 5 : 1;
-    max = p === 0 ? 10 : niceCeil(Math.max(p * 4, p + 10));
-  } else {
-    step = p === 0 ? 0.01 : Math.max(0.0001, Math.min(10 ** (Math.floor(Math.log10(p / 2)) - 1), 10 ** -decimals(p)));
-    max = fraction ? 1 : p === 0 ? 1 : niceCeil(p * 4);
-  }
-  return { min: signed ? -max : 0, max, step };
-}
-
-/** How many digits after the decimal point (0.07 -> 2, 1.6 -> 1, 3 -> 0). */
-function decimals(n: number): number {
-  const text = fmt(n);
-  const dot = text.indexOf('.');
-  return dot < 0 ? 0 : text.length - dot - 1;
-}
-
-/** Rounds to the slider's step, without leftovers like 0.07999999. */
-export function snap(v: number, step: number): number {
-  const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  return Number((Math.round(v / step) * step).toFixed(d));
-}
-
-/** Rounds up to 1, 2 or 5 times a power of ten (e.g. 1020 -> 2000). */
-export function niceCeil(n: number): number {
-  const pow = 10 ** Math.floor(Math.log10(n));
-  for (const m of [1, 2, 5, 10]) if (m * pow >= n) return m * pow;
-  return 10 * pow;
-}
-
-export function fmt(n: number | string): string {
-  return typeof n === 'string' ? n : String(Math.round(n * 1e6) / 1e6);
-}
-
+export const HINTS: SliderHints = { fractions, aboveOne, decimals, signed, ranges };

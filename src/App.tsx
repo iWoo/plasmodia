@@ -5,10 +5,11 @@ import { clock, fmt, roughTime, wait, whole } from './format'
 import { LabWindow } from './LabWindow'
 import { ChipsWindow } from './ChipsWindow'
 import { OrbiterWindow } from './OrbiterWindow'
-import { LookPanel } from './LookPanel'
+import { LookPanel } from './devtools/LookPanel'
+import { LOOK } from './tuning/look'
 import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
-import { FpsMeter } from './FpsMeter'
+import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
 import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
@@ -477,7 +478,7 @@ export default function App() {
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
       {hud?.chips.open && <ChipsWindow chips={hud.chips} game={game.current} />}
-      {lookOpen && <LookPanel game={game.current} onClose={() => setLookOpen(false)} />}
+      {lookOpen && <LookPanel look={LOOK} onChange={(path) => (path.startsWith('ui.') ? applyUiLook() : game.current?.lookChanged(path))} onClose={() => setLookOpen(false)} />}
 
       {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}
       {!hud || landing ? null : hud.globeCamera ? (

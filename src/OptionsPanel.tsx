@@ -4,7 +4,8 @@
 import { useRef, useState } from 'react'
 import type { Game, Hud } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
-import { readSaveFile, saveFileName } from './game/saveFile'
+import { FILE_GAME, readSaveFile } from './game/saveFile'
+import { fileName, giveFile } from './engine/saveFile'
 
 /** The controls, listed in Options. */
 const KEYS: [string, string][] = [
@@ -204,24 +205,8 @@ function SaveFiles({ game }: { game: Game | null }) {
     setNote(null)
     const text = game?.exportGame()
     if (!text) return
-    const file = new File([text], saveFileName(), { type: 'application/json' })
-    // Phones: the share sheet (AirDrop, Files, messages ...), where the browser has it for files.
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] })
-        return
-      } catch (e) {
-        // (Closed without choosing anything.)
-        if (e instanceof DOMException && e.name === 'AbortError') return
-      }
-    }
-    const url = URL.createObjectURL(file)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = file.name
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    setNote({ text: `Exported as ${file.name}` })
+    const name = fileName(FILE_GAME)
+    if ((await giveFile(text, name)) === 'downloaded') setNote({ text: `Exported as ${name}` })
   }
 
   const importFile = async (file: File) => {

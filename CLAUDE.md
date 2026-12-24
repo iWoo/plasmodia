@@ -16,6 +16,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - Keep simulation logic completely decoupled from rendering and UI so idle ticks and combat run deterministically.
 - `src/engine/`: reusable engine. It works; only read the file you need. Never import from `src/game/` here.
   `crt.ts` (old-TV effect) and `glow.ts` are optional and not set up.
+- `src/devtools/`: reusable Look window, tuning page and FPS meter. Never import from the game here either; this game's tabs, slider ranges and descriptions are in `src/tuning/`. Plan for a starter template: `docs/plans/starter-template.md`.
 - `src/game/config.ts`: **Single source of truth** for all balance numbers (costs, scaling exponents, wave formulas, hazard timers, terraforming thresholds)
 - `world.ts`: rules, no drawing. `render.ts`: drawing. `Game.ts`: connects them.
 - `src/App.tsx`: the canvas and on-screen text.
@@ -39,7 +40,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - Words, in the game, the code and when talking about it: expedition (not run), field station (not colony; `station` in code), Restoration Program (all of a planet's expeditions), Deploy (not restart), Plasmodia (the first planet). Scientific, not military.
 - Ideas for later: `docs/journal.md` (its top says how to add and review notes). "Journal" or "note this for later" means that file; when work finishes a note or reaches its "Bring up when", tell the user.
 - To test slow things (slime), press F to toggle 20x time (dev and published builds).
-- Tuning page: http://localhost:5173/tuning.html (dev only); in-game, Options → Look settings tunes the nebula, CRT, sun & lens live (`src/LookPanel.tsx`; describe new settings in `src/tuning/descriptions.ts`). An attached `plasmodia-tuning-*.json`, or a pasted "Apply these tuning changes" list, means: apply the changes to `config.ts` (check `from`/`was` still matches).
+- Tuning page: http://localhost:5173/tuning.html (dev only); in-game, Options → Look settings tunes the nebula, CRT, sun & lens live (tabs: `src/tuning/look.ts`; describe new settings in `src/tuning/descriptions.ts`). An attached `plasmodia-tuning-*.json`, or a pasted "Apply these tuning changes" list, means: apply the changes to `config.ts` (check `from`/`was` still matches).
 - Map wraps left-right (800 across x 128 down). Positions, neighbours, ranges, projectile aim and enemy paths must use `src/game/grid.ts` (wrapX, deltaX, distance, neighbours), never plain subtraction.
-- Saves: `src/game/save.ts`. When adding to `World`, also save and load it there. Changes that affect old saves or force a new planet are fine for now (the user is the only player); convert when it's simple.
+- Saves: `src/game/save.ts` (what's in them), `src/engine/saves.ts` (storing them). When adding to `World`, also save and load it there. Changes that affect old saves or force a new planet are fine for now (the user is the only player); convert when it's simple.
 - Terrain with height levels: built and in play. Notes: `docs/plans/terrain-heights.md`.

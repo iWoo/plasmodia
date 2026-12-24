@@ -1,15 +1,14 @@
-// Saving and loading, in this browser's storage (localStorage).
+// What a save of this game holds: turns the world into text and back. Where the text is kept
+// (the latest save, backups, making room) is engine/saves.ts.
 //
-// Storage holds:
-//   save       the latest save (written every few minutes, and when the tab is hidden or closed)
-//   backup.1   the newest backup ... backup.N the oldest (copies of earlier saves, made every 30 minutes)
-//   land.<id>  a planet's land: its terrain, heights and cold pattern. They never change, so they're
-//              written once, and the saves and backups on that planet only name it (landId)
-//   land.<id>.copy  a second copy of it, in case the first is ever lost or damaged
-// Each is text (JSON); saves have a version number, so older saves can still be read after the game changes.
+// Text (JSON) with a version number, so older saves can still be read after the game changes.
+// A planet's land (its terrain, heights and cold pattern) never changes, so it's stored once, apart
+// (in two copies), and the saves and backups on that planet only name it (landId).
 
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
+import { isRuns, packRuns, unpackRuns } from '../engine/pack';
+import { SaveStore } from '../engine/saves';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
 import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
 import { readOrbiter } from './orbiter';
@@ -17,7 +16,7 @@ import { readWeather } from './weather';
 import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain, mountainAt } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
-import { isPackedPatch, packPatches, toBase64, unpackPatch } from './slimePack';
+import { isPackedPatch, packPatches, unpackPatch } from './slimePack';
 
 /** Whether something read from a save looks like a drone (see world.ts Drone). */
 function isDrone(d: unknown): d is Drone {
@@ -60,7 +59,7 @@ interface SaveData {
   savedAt: number;
   /** When the last backup was made. */
   lastBackupAt: number;
-  /** The planet's land, stored apart (see Land). Older saves, or if it couldn't be stored: none, and it's in `world` instead. (Kept before `world`, near the start: see landIdIn.) */
+  /** The planet's land, stored apart (see Land). Older saves, or if it couldn't be stored: none, and it's in `world` instead. (Kept before `world`, near the start: SaveStore looks for it there.) */
   landId?: string;
   view: View;
   world: {
@@ -140,27 +139,6 @@ export interface Loaded {
   planetVersion: number;
 }
 
-const key = (name: string) => `${GAME_ID}.${name}`;
-const backupKey = (n: number) => key(`backup.${n}`);
-
-function read(name: string): string | null {
-  try {
-    return localStorage.getItem(name);
-  } catch {
-    return null;
-  }
-}
-
-/** Returns false if storage is blocked or full. */
-function write(name: string, text: string): boolean {
-  try {
-    localStorage.setItem(name, text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // ---------- Writing ----------
 
 /**
@@ -172,72 +150,14 @@ const RESOURCE_UNITS = 20;
 /** What never changes on a planet, packed (see SaveData.world for each). */
 type Land = Required<Pick<SaveData['world'], 'terrain' | 'poles' | 'height' | 'coldSeed'>>;
 
-const landKey = (id: string) => key(`land.${id}`);
-const landCopyKey = (id: string) => `${landKey(id)}.copy`;
-/** The lands already packed this session, by their terrain: which id each has. */
-const landIds = new WeakMap<Uint8Array, string>();
+/** Where saves are kept: the latest, its backups, and each planet's land once (engine/saves.ts). */
+export const saves = new SaveStore<Loaded>({ id: GAME_ID, backupsKept: () => CONFIG.save.backupsKept, read: fromSaveText, shared: 'land' });
 
 const packLand = (w: World): Land => ({ terrain: packRuns(w.terrain), poles: packRuns(w.poles), height: packRuns(w.planetHeight), coldSeed: w.coldSeed });
 
-/** A short id worked out from a text (a land's, or an exported file's): the same text always has the same one, and a damaged one doesn't match. */
-export function textId(text: string): string {
-  let a = 0x811c9dc5;
-  let b = 0x1234567;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 0x01000193);
-    b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 15);
-  }
-  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
-}
-
-/** Makes sure the planet's land is stored, and a second copy of it (if there's room). Returns its id, or null if it couldn't be. */
-function storeLand(w: World): string | null {
-  const known = landIds.get(w.terrain);
-  if (known && read(landKey(known)) !== null && read(landCopyKey(known)) !== null) return known;
-  const text = JSON.stringify(packLand(w));
-  const id = textId(text);
-  if (read(landKey(id)) !== text && !write(landKey(id), text)) return null;
-  if (read(landCopyKey(id)) !== text) write(landCopyKey(id), text);
-  landIds.set(w.terrain, id);
-  return id;
-}
-
-/** A stored land, from whichever copy is good (the other is put right from it). Null if both are missing or damaged. */
-function readLand(id: string): Land | null {
-  const names = [landKey(id), landCopyKey(id)];
-  const texts = names.map(read);
-  const good = texts.find((t) => t !== null && textId(t) === id);
-  if (!good) return null;
-  names.forEach((name, i) => {
-    if (texts[i] !== good) write(name, good);
-  });
-  return JSON.parse(good) as Land;
-}
-
-/** Which land some save text names, without reading all of it. */
-const landIdIn = (text: string | null) => text?.slice(0, 400).match(/"landId":"(\w+)"/)?.[1];
-
-/** Every place a save can be: the latest, the backups, and copies of damaged ones. */
-const saveNames = () => [key('save'), ...Array.from({ length: CONFIG.save.backupsKept }, (_, i) => backupKey(i + 1))].flatMap((n) => [n, `${n}.damaged`]);
-
-/** Removes the lands that no save names any more (`text`: save text about to be stored, which counts too). */
-function dropOldLands(text = '') {
-  try {
-    const start = landKey('');
-    const lands = Object.keys(localStorage).filter((k) => k.startsWith(start));
-    if (lands.length < 2) return;
-    const idOf = (k: string) => k.slice(start.length).replace(/\.copy$/, '');
-    const used = new Set([text, ...saveNames().map(read)].map(landIdIn));
-    for (const k of lands) if (!used.has(idOf(k))) localStorage.removeItem(k);
-  } catch {
-    // Storage blocked: nothing to tidy.
-  }
-}
-
 /** Turns the world into save text. Its land is stored apart, if it isn't yet (`landInside`: it goes in the text instead, for a file). */
 export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: number, landInside = false): string {
-  const landId = landInside ? null : storeLand(w);
+  const landId = landInside ? null : saves.storeShared(w.terrain, () => JSON.stringify(packLand(w)));
   const slime = packPatches(w.vents.map((v) => v.patch), w.slime, w.slimeFrom, MAP_W, MAP_H);
   const data: SaveData = {
     version: SAVE_VERSION,
@@ -287,97 +207,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
   return JSON.stringify(data);
 }
 
-/**
- * Writes the save. If a backup is due, the save being replaced is first copied into
- * backup.1 (the others move down one, and the oldest is dropped).
- * If storage is full, room is made for it (see below). Returns false if storage still refused (blocked).
- */
-export function writeSave(text: string, backupDue: boolean): boolean {
-  if (backupDue) {
-    const previous = read(key('save'));
-    if (previous) pushBackup(previous);
-  }
-  if (write(key('save'), text)) {
-    dropOldLands();
-    return true;
-  }
-  // Storage is full: the save matters most, so copies of damaged saves go first, then the oldest backups, and last the second copy of the land.
-  dropOldLands(text);
-  const names = [key('save'), ...Array.from({ length: CONFIG.save.backupsKept }, (_, i) => backupKey(i + 1))];
-  const spare = [...names.map((n) => `${n}.damaged`), ...names.slice(1).reverse(), ...[landIdIn(text)].flatMap((id) => (id ? [landCopyKey(id)] : []))];
-  for (const name of spare) {
-    if (read(name) === null) continue;
-    localStorage.removeItem(name);
-    dropOldLands(text);
-    if (write(key('save'), text)) return true;
-  }
-  return false;
-}
-
-/** Keeps a stored save (e.g. 'loadLatest().from') as the newest backup, as it is. */
-export function backupStored(name: string) {
-  const text = read(name);
-  if (text) pushBackup(text);
-}
-
-/** Erases the save, every backup, any copies of damaged ones, and the planets' lands. Returns false if storage is blocked. */
-export function eraseSaves(): boolean {
-  try {
-    for (const name of saveNames()) localStorage.removeItem(name);
-    for (const k of Object.keys(localStorage)) if (k.startsWith(landKey(''))) localStorage.removeItem(k);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Puts save text into backup.1, moving the others down one and dropping the oldest. Returns false if it couldn't be stored. */
-export function pushBackup(text: string): boolean {
-  const kept = CONFIG.save.backupsKept;
-  for (let n = kept; n > 1; n--) {
-    const older = read(backupKey(n - 1));
-    if (older) write(backupKey(n), older);
-  }
-  return write(backupKey(1), text);
-}
-
 // ---------- Reading ----------
-
-/** The latest save, or if that's missing or damaged, the newest backup that works. Null if there's nothing usable. */
-export function loadLatest(): (Loaded & { from: string; damaged: string[] }) | null {
-  const damaged: string[] = [];
-  const names = [key('save'), ...Array.from({ length: CONFIG.save.backupsKept }, (_, i) => backupKey(i + 1))];
-  for (const name of names) {
-    const text = read(name);
-    if (!text) continue;
-    const loaded = fromSaveText(text);
-    if (loaded) return { ...loaded, from: name, damaged };
-    damaged.push(name);
-    // Keep a copy of a damaged save, so it isn't lost when the game saves over it.
-    write(`${name}.damaged`, text);
-  }
-  return null;
-}
-
-/** The backups that exist, newest first: which one (1 = newest) and when it was saved. */
-export function listBackups(): { n: number; savedAt: number }[] {
-  const list: { n: number; savedAt: number }[] = [];
-  for (let n = 1; n <= CONFIG.save.backupsKept; n++) {
-    const text = read(backupKey(n));
-    if (!text) continue;
-    try {
-      list.push({ n, savedAt: Number(JSON.parse(text).savedAt) || 0 });
-    } catch {
-      // Damaged: not offered.
-    }
-  }
-  return list;
-}
-
-/** One backup's text, if it exists. */
-export function readBackup(n: number) {
-  return read(backupKey(n));
-}
 
 /** Rebuilds a world from save text. Returns null if the text isn't a save this game can read. */
 export function fromSaveText(text: string): Loaded | null {
@@ -385,7 +215,8 @@ export function fromSaveText(text: string): Loaded | null {
     const data = JSON.parse(text) as SaveData;
     if (typeof data !== 'object' || !data || typeof data.version !== 'number' || data.version > SAVE_VERSION) return null;
     // (Its land comes from its own place. If that's gone, the field station and progress are kept on a new surface, as for the oldest saves.)
-    const s: SaveData['world'] = data.landId ? { ...data.world, ...readLand(data.landId) } : data.world;
+    const land = data.landId ? saves.readShared(data.landId) : null;
+    const s: SaveData['world'] = land ? { ...data.world, ...(JSON.parse(land) as Land) } : data.world;
     const count = MAP_W * MAP_H;
     // Saves from before resource amounts were made whole numbers: everything held is scaled up to match.
     const units = RESOURCE_UNITS / num(s.units, 1);
@@ -629,57 +460,6 @@ export function fromSaveText(text: string): Loaded | null {
 /** A finite number, or the fallback. */
 function num(v: unknown, fallback: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-}
-
-/** What packed runs start with (never found in base64), to tell them from older saves. */
-const RUNS = 'R:';
-/** The same, for saves from before long runs were packed as one (each run was at most 16). */
-const SHORT_RUNS = 'r:';
-/**
- * One small number (0 to 15) per tile -> text: neighbouring tiles are mostly the same, so each
- * run alike is one byte: the number, and how many (1 to 15). For 16 or more, that part is 15, and
- * the rest of the count follows, 7 bits a byte (lowest first; the top bit: there's more).
- */
-function packRuns(tiles: Uint8Array): string {
-  const out: number[] = [];
-  for (let i = 0; i < tiles.length; ) {
-    let n = 1;
-    while (i + n < tiles.length && tiles[i + n] === tiles[i]) n++;
-    out.push((tiles[i] << 4) | (Math.min(n, 16) - 1));
-    if (n >= 16) {
-      let rest = n - 16;
-      for (; rest > 127; rest >>= 7) out.push((rest & 127) | 128);
-      out.push(rest);
-    }
-    i += n;
-  }
-  return RUNS + toBase64(out);
-}
-
-const isRuns = (text: string) => text.startsWith(RUNS) || text.startsWith(SHORT_RUNS);
-
-/** Back from packRuns. Null if it's damaged. */
-function unpackRuns(text: string, count: number): Uint8Array | null {
-  const long = text.startsWith(RUNS);
-  const runs = atob(text.slice(RUNS.length));
-  const tiles = new Uint8Array(count);
-  let at = 0;
-  for (let k = 0; k < runs.length; k++) {
-    const b = runs.charCodeAt(k);
-    let n = (b & 15) + 1;
-    if (long && n === 16) {
-      let more = 128;
-      for (let shift = 0; more & 128; shift += 7) {
-        if (++k >= runs.length || shift > 21) return null;
-        more = runs.charCodeAt(k);
-        n += (more & 127) << shift;
-      }
-    }
-    if (at + n > count) return null;
-    tiles.fill(b >> 4, at, at + n);
-    at += n;
-  }
-  return at === count ? tiles : null;
 }
 
 /** Older saves' patches: tile indexes, in order, 3 bytes each. */

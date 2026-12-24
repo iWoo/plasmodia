@@ -1,0 +1,20 @@
+# Starter template for new games
+
+Goal: a separate GitHub repository marked as a template, so a new game (of any kind) starts with what
+was learned here: small, safe saves, low battery use, and live tuning of how things look. The parts
+are separated in Plasmodia first, so it keeps proving that they work. Nothing in `src/engine/` or
+`src/devtools/` may import from the game (`npx eslint .` reports it).
+
+## Separated (2026-12-24)
+- **Saves** (`src/engine/`): `saves.ts` (latest save, backups, damaged saves kept, things that never change stored once in two copies, room made when storage is full), `pack.ts` (small packing, check codes), `saveFile.ts` (export, import, the phone's share sheet). The game supplies two functions: world to text, and text to world.
+- **Developer settings** (`src/devtools/`): the Look window (`LookPanel.tsx`, `look.ts`), the tuning page (`tuningPage.ts`), slider guessing (`settings.ts`), descriptions read from the config's comments (`docs.ts`), the FPS meter. The game supplies its `CONFIG` and, in `src/tuning/`, its tabs (`look.ts`), slider exceptions (`hints.ts`), descriptions, and tuning page (`tuning.ts`).
+
+## Still to separate
+- **Battery and speed:** the frame rate limit with its boost while the view moves (`frameRate` in Game.ts, the choice in App.tsx), drawing only when something changed (`frameSignature`), freeing big pictures when unused (`idle.ts`), work in background workers (`jobs.ts`).
+- **Options:** a menu of ready-made sections (save, export and import, backups, frame rate, interface size, sharpness, erase), to which a game adds its own (`OptionsPanel.tsx`).
+- **Interface:** the fade when idle (`useIdleUi.ts`), rolling numbers (`Odometer.tsx`), the styles for these and the Look window (in `index.css`).
+
+## Then, the template itself
+- A tiny example game: one map, one building, saving, Options, one Look tab.
+- The dev container, deploy and Discord workflows, changelog habit, `tools/screenshot.mjs`, and a CLAUDE.md with the working rules but nothing of Plasmodia's.
+- A "start here" list: name, `GAME_ID` (must differ for every game at the same web address, or they overwrite each other's saves; they also share its storage limit), web address, Discord secret.

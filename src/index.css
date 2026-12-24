@@ -590,6 +590,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .orbit-title, .orbit-value { font-weight: bold; fill: var(--orbit-value, #fff); }
 .orbit-title { fill: var(--orbit-title, #fff); }
 
+.orbit-unit { font-weight: bold; }
+.orbit-value.orbit-hot { fill: var(--orbit-title, #ffb050); }
+
 /* Between expeditions, under the ship in far orbit: sends down a new Command Center. */
 .landing-panel { position: fixed; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.5rem; animation: zoom-list-in 0.4s ease-out; }
 .landing-sites { display: flex; gap: 0.375rem; font-size: 0.75rem; }
@@ -711,6 +714,15 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .res-bar > span { display: block; height: 100%; background: var(--res-bar-fill, #fff); }
 /* The amount, on top of the bar: outlined in black, to read on white as well as on the map. */
 .res-number { position: relative; isolation: isolate; }
+/* A digit rolling up to its new value (Odometer.tsx). The new digit keeps its place, unseen; over it, a
+   window onto a wheel of the digits on the way there. */
+.odo { position: relative; display: inline-block; }
+.odo-space { visibility: hidden; }
+.odo-window { position: absolute; inset: 0; overflow: hidden; }
+.odo-wheel { display: block; transform: translateY(var(--odo-end)); animation: odo-roll var(--odo-seconds, 0.6s) cubic-bezier(0.2, 0.7, 0.3, 1); }
+.odo-wheel > span { display: block; }
+@keyframes odo-roll { from { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .odo-wheel { animation: none; } }
 .compact .res-number { text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 3px #000; }
 /* Full: a soft glow pulses round it. (Only the copy's opacity changes, which costs phones next to nothing.) */
 .res-amount.full .res-number::after {

@@ -14,6 +14,7 @@ import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
 import { SignalConsole } from './SignalConsole'
 import { ZoomList } from './ZoomList'
+import { Odometer } from './Odometer'
 import { OrbitStats } from './OrbitStats'
 import { Temperature, LocalTemperature } from './Temperature'
 import { UiSwitch } from './UiSwitch'
@@ -233,6 +234,8 @@ export default function App() {
           uiScale={uiScale}
           // (While the Deploy button is up: from the planet's middle to just under it, for upright phones.)
           clear={landing?.stage === 'waiting' ? landing.below + CONFIG.ui.landing.gap + 64 * uiScale : 0}
+          stage={landing?.stage ?? null}
+          ship={hud.orbiter.ship}
         />
       )}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
@@ -282,7 +285,7 @@ export default function App() {
               {/* (Compact only: how full it is.) */}
               <span className="res-bar"><span style={{ width: `${Math.min(100, (r.amount / Math.max(1, r.cap)) * 100)}%` }} /></span>
               {/* (data-text: the glow of a full one is a copy of the number, drawn behind it.) */}
-              <span className="res-number" data-text={whole(r.amount)}>{whole(r.amount)}</span><span className="cap">/{whole(r.cap)}</span>
+              <span className="res-number" data-text={whole(r.amount)}><Odometer value={r.amount} text={whole(r.amount)} /></span><span className="cap">/{whole(r.cap)}</span>
             </span>
             <span className={`rate${r.perCycle < 0 ? ' falling' : ''}`} title={`Paid every ${r.cycle} seconds, after upkeep`}>
               {r.perCycle < 0 ? '−' : '+'}{fmt(Math.abs(r.perCycle))} /{r.cycle}s

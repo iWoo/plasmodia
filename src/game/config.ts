@@ -1592,6 +1592,25 @@ export const CONFIG = {
      */
     orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffb050', titleSpacing: 0.2 },
     /**
+     * The tally: when an expedition has ended, a salvage drone brings its numbers in and adds them
+     * to the program's (OrbitStats.tsx; its timetable is in tally.ts). A click or tap skips it.
+     * - seconds: how long it all takes. droneScale: screen pixels per art pixel of the drone and
+     *   its sparks; awayScale: its size at the orbiter (0.5 = half). arc: how high its path across
+     *   bows (pixels); sway: how far it drifts while it hovers.
+     * - chevrons: marks beside the numbers that beat the expedition before: bronze for any
+     *   amount, silver from silverAt better (0.5 = 50%), gold from goldAt better (1 = double).
+     */
+    tally: {
+      seconds: 10,
+      droneScale: 2,
+      awayScale: 0.5,
+      arc: 12,
+      sway: 2,
+      chevrons: { silverAt: 0.5, goldAt: 1, bronze: '#c9824a', silver: '#c4d0dc', gold: '#ffd24a' },
+    },
+    /** Resource amounts roll up to a higher number like an odometer, over this many seconds (going down is instant). */
+    odometer: { seconds: 0.6 },
+    /**
      * The orbiter's window: the size of each upgrade on the wheel, and from one to the next along
      * a spoke; the colours of the spokes, of upgrades you have, and of ones you can buy; and how
      * dark the view behind it gets (0 to 1). holdSeconds: how long to press and hold an upgrade to buy it;

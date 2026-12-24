@@ -142,8 +142,8 @@ export interface Hud {
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
-  /** Far orbit: where the planet is on screen (CSS pixels), and the expeditions' statistics to write round it (current: null between expeditions; last: null before any expedition has ended; telemetry: null when no record has it). Null at any other zoom. */
-  orbit: { x: number; y: number; r: number; current: ExpeditionStats | null; last: ExpeditionRecord | null; all: ExpeditionStats & { expeditions: number; telemetry: number | null } } | null;
+  /** Far orbit: where the planet is on screen (CSS pixels), and the expeditions' statistics to write round it (current: null between expeditions; last: null before any expedition has ended; previous: the one before that, if any; drone: a salvage drone's picture, for the tally; telemetry: null when no record has it). Null at any other zoom. */
+  orbit: { x: number; y: number; r: number; current: ExpeditionStats | null; last: ExpeditionRecord | null; previous: ExpeditionRecord | null; all: ExpeditionStats & { expeditions: number; telemetry: number | null }; drone: { file: string; w: number; h: number; frames: number; fps: number } } | null;
   /**
    * Between expeditions (null: an expedition is going on). signal: the console tells how the last one ended;
    * leaving: pulling out to the ship; waiting: for the player to deploy; dropping: the new
@@ -309,7 +309,7 @@ export class Game {
   /** A new Command Center on its way: where the ship and the camera were, the seconds since it set off, and which slot it's from. */
   private drop: { fromTx: number; fromTy: number; fromCamX: number; fromTilt: number; t: number; slot: number } | null = null;
   /** The finished expeditions' statistics, for far orbit (null: to be worked out again). */
-  private finished: { expeditions: number; last: ExpeditionRecord | null; all: ExpeditionStats; telemetry: number | null } | null = null;
+  private finished: { expeditions: number; last: ExpeditionRecord | null; previous: ExpeditionRecord | null; all: ExpeditionStats; telemetry: number | null } | null = null;
   /** The current expedition's statistics as last shown in far orbit, for which one, and when. */
   private current: { stats: ExpeditionStats; expeditionCount: number; at: number } | null = null;
 
@@ -1350,7 +1350,7 @@ export class Game {
       const all: ExpeditionStats = { time: 0, built: 0, lost: 0, highestTier: 0, peakRate: 0, gathered: 0, chips: 0 };
       for (const r of expeditions) addExpedition(all, r);
       const paid = expeditions.flatMap((r) => r.telemetry ?? []);
-      this.finished = { expeditions: expeditions.length, last: expeditions[0] ?? null, all, telemetry: paid.length ? paid.reduce((a, b) => a + b, 0) : null };
+      this.finished = { expeditions: expeditions.length, last: expeditions[0] ?? null, previous: expeditions[1] ?? null, all, telemetry: paid.length ? paid.reduce((a, b) => a + b, 0) : null };
     }
     // (Only now and then, or at once for a new expedition: nothing in it needs to be to the second.)
     const now = performance.now();
@@ -1363,7 +1363,9 @@ export class Game {
     if (current) addExpedition(all, current);
     const rect = this.canvas.getBoundingClientRect();
     const g = globeGeometry(rect.width, rect.height);
-    return { x: g.cx, y: g.cy, r: g.r, current, last: this.finished.last, all };
+    const art = this.assets.get('fx.drone');
+    const drone = { file: this.fileFor('fx.drone'), w: art.frames[0]?.w ?? 1, h: art.frames[0]?.h ?? 1, frames: art.frames.length, fps: art.fps };
+    return { x: g.cx, y: g.cy, r: g.r, current, last: this.finished.last, previous: this.finished.previous, all, drone };
   }
 
   /** What drawMorph shows now (null when no morph is playing). */

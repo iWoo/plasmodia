@@ -13,7 +13,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
-import { canPlace, defOf, deployRadius, droneRange, labProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, defOf, deployRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeSpills, drawSlimeStandIn, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { icePicture, paintIce } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
@@ -212,8 +212,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 
   for (const { b, off } of onScreen) {
     const def = defOf(b.type);
-    const maxHp = def.hitPoints;
-    const damaged = b.status === 'ok' && b.hp < maxHp;
+    const fullHp = maxHp(w, b);
+    const damaged = b.status === 'ok' && b.hp < fullHp;
     const bw = def.tilesWide * ts;
     const bh = def.tilesHigh * ts;
     const y = b.ty * ts;
@@ -229,7 +229,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     if (damaged) {
       // (1 pixel down, so the selection frame doesn't cover it.)
       r.fillRect(x + 1, y + 1, bw - 2, 2, COLORS.hpBack);
-      r.fillRect(x + 1, y + 1, (bw - 2) * (b.hp / maxHp), 2, b.hp / maxHp > 0.35 ? COLORS.hpGood : COLORS.hpLow);
+      r.fillRect(x + 1, y + 1, (bw - 2) * (b.hp / fullHp), 2, b.hp / fullHp > 0.35 ? COLORS.hpGood : COLORS.hpLow);
     }
   }
 

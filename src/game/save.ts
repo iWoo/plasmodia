@@ -414,8 +414,6 @@ export function fromSaveText(text: string): Loaded | null {
         else w.chips.push(c);
       });
     }
-    // (A building may have had more hit points when it was saved than its type has now.)
-    for (const b of w.buildings) b.hp = Math.min(b.hp, maxHp(w, b));
     for (const type of CHIP_TYPES) {
       const made = num(s.madeBy?.[type], 0) * units;
       if (made > 0) w.madeBy[type] = made;
@@ -423,6 +421,8 @@ export function fromSaveText(text: string): Loaded | null {
     const known = (k: unknown): k is ChipKind | TechKind => CHIP_KINDS.includes(k as ChipKind) || TECH_KINDS.includes(k as TechKind);
     w.research = s.research && known(s.research.kind) ? { kind: s.research.kind, left: num(s.research.left, 0) } : null;
     w.techs = (Array.isArray(s.techs) ? s.techs : []).filter((k): k is TechKind => TECH_KINDS.includes(k as TechKind));
+    // (A building may have had more hit points when it was saved than its type has now.)
+    for (const b of w.buildings) b.hp = Math.min(b.hp, maxHp(w, b));
     for (const k of CHIP_KINDS) w.researched[k as ChipKind] = num(s.researched?.[k], 0);
     const highestId = Math.max(0, ...w.chips.map((c) => c.id), ...CHIP_TYPES.flatMap((t) => (w.sockets[t as BuildingType] ?? []).map((c) => c?.id ?? 0)));
     w.nextChipId = Math.max(num(s.nextChipId, 1), highestId + 1);

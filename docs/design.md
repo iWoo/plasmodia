@@ -96,7 +96,7 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
   - The **Command Center** is lost at once at 0 HP, and the run ends. Any other building goes through two stages:
   - At 0 HP it is **overgrown**: covered and switched off.
   - After 5 minutes it starts being **consumed**: a second countdown, after which it is **destroyed** and its tile stays slime.
-  - The Command Center can be damaged too (100 HP: weak on purpose at first; chips and research are meant to make it stronger, maybe with passive or active defenses).
+  - The Command Center can be damaged too (100 HP: weak on purpose at first). **Reinforced Hull** (lab technology in three tiers, `hull1`-`hull3`, `commandHitPoints`) raises it to 200, 350 and 500 HP; finishing one also adds the HP to the Command Center on the ground. Later: maybe chips, passive or active defenses.
   - **There is no way to remove slime or restore a building yet.**
 
 - **Geothermal vents** (`geothermal` settings; `World.heatVents`, saved; older saves get new ones): hot springs scattered on the map, 10 steaming at the start and 20 dormant, away from the colony and from each other. As the noon line passes over a dormant one it may wake (`wakeChance`), at most `wakesPerDay` a day. Steaming ones are food for the slime (above). Steam (`steamRender.ts`, `steam` settings): see-through puffs that rise, spread, fade and drift with the wind, drawn each frame from 4 px per tile.

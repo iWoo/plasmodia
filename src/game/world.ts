@@ -587,10 +587,12 @@ export function terrainEffect(w: World, type: BuildingType, tx: number, ty: numb
   return { factor: Math.max(0.1, factor), notes };
 }
 
-/** Most hit points this building can have (its type's durability chips add more). */
+/** Most hit points this building can have (its type's durability chips add more, and research for the Command Center). */
 export function maxHp(w: World, b: Building) {
   const def = defOf(b.type);
-  return def.hitPoints * (1 + (def.hitPointsPerTier ?? 0) * (b.tier - 1)) * (1 + chipBonus(w, b.type, 'durability'));
+  let base = def.hitPoints;
+  if (b.type === CONFIG.startBuilding) for (const t of w.techs) base += techDef(t).commandHitPoints ?? 0;
+  return base * (1 + (def.hitPointsPerTier ?? 0) * (b.tier - 1)) * (1 + chipBonus(w, b.type, 'durability'));
 }
 
 /** What the whole colony makes per second (remembered until a building or chip changes). */
@@ -750,6 +752,7 @@ export function tryUpgrade(w: World, b: Building) {
 function place(w: World, type: BuildingType, tx: number, ty: number, construct = false) {
   const def = defOf(type);
   const b: Building = { type, tx, ty, tier: 1, hp: def.hitPoints, status: 'ok', statusLeft: 0, buildLeft: construct ? def.buildTime : 0, unpaid: false, spent: 0 };
+  b.hp = maxHp(w, b);
   w.buildings.push(b);
   forTiles(b, (i) => (w.tiles[i] = b));
   if (b.buildLeft > 0) w.cache.constructing.add(b);
@@ -1657,7 +1660,9 @@ function updateResearch(w: World, dt: number) {
   r.left -= dt;
   if (r.left > 0) return;
   if (isTech(r.kind)) {
-    if (!w.techs.includes(r.kind)) w.techs.push(r.kind);
+    const kind = r.kind;
+      // (Research that makes the Command Center stronger also strengthens the one on the ground.)
+      if (!w.techs.includes(kind)) changeChips(w, CONFIG.startBuilding, () => w.techs.push(kind));
   } else {
     w.chips.push({ id: w.nextChipId++, kind: r.kind, strength: chipDef(r.kind).strength });
     w.researched[r.kind]++;
@@ -1693,7 +1698,7 @@ export function unsocketChip(w: World, type: BuildingType, slot: number) {
 }
 
 /**
- * Makes a change to a type's chips, keeping each building's damage the same: when its
+ * Makes a change to a type's chips (or research), keeping each building's damage the same: when its
  * most hit points go up or down, its current hit points move by the same amount (never below 1).
  */
 function changeChips(w: World, type: BuildingType, change: () => void) {

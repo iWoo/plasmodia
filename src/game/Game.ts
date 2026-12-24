@@ -1593,7 +1593,8 @@ export class Game {
       if (isAnimated(sprite)) fps = Math.max(fps, sprite.fps);
       // Construction pies and health bars: change in small steps.
       if (b.buildLeft > 0) moving += Math.floor((b.buildLeft / def.buildTime) * 120);
-      if (b.status === 'ok' && b.hp < def.hitPoints) moving += Math.floor((b.hp / def.hitPoints) * 100) * 7;
+      const fullHp = maxHp(w, b);
+      if (b.status === 'ok' && b.hp < fullHp) moving += Math.floor((b.hp / fullHp) * 100) * 7;
     }
     if (p.placing) fps = Math.max(fps, isAnimated(this.assets.get(defOf(p.placing).sprite)) ? this.assets.get(defOf(p.placing).sprite).fps : 0);
     if (fps) tick = Math.floor(w.time * fps);

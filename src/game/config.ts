@@ -106,7 +106,8 @@ export interface BuildingDef {
 export type TechKind =
   | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
   | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2'
-  | 'climate' | 'offlinePrint' | 'offlinePrint2' | 'offlinePrint3';
+  | 'climate' | 'offlinePrint' | 'offlinePrint2' | 'offlinePrint3'
+  | 'hull1' | 'hull2' | 'hull3';
 
 export interface TechDef {
   name: string;
@@ -135,6 +136,8 @@ export interface TechDef {
   offlinePrint?: boolean;
   /** Printing a Command Center takes this share of the time (0.5 = half; multiplied with other such research). */
   printTime?: number;
+  /** The Command Center has this many more hit points (added to other such research). */
+  commandHitPoints?: number;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -1050,6 +1053,33 @@ export const CONFIG = {
   } satisfies Record<ChipKind, ChipDef>,
   /** One-off research in the lab that unlocks things. */
   techs: {
+    // (The Command Center's hit points: 100 at first, then 200, 350 and 500.)
+    hull1: {
+      name: 'Reinforced Hull',
+      sprite: 'building.command',
+      effect: '+100 hit points for the Command Center',
+      researchCost: { metal: 600, energy: 500 },
+      researchTime: 60,
+      commandHitPoints: 100,
+    },
+    hull2: {
+      name: 'Reinforced Hull T2',
+      sprite: 'building.command',
+      effect: '+150 more hit points for the Command Center',
+      researchCost: { metal: 2400, energy: 1800, water: 800 },
+      researchTime: 150,
+      needs: 'hull1',
+      commandHitPoints: 150,
+    },
+    hull3: {
+      name: 'Reinforced Hull T3',
+      sprite: 'building.command',
+      effect: 'Another +150 hit points for the Command Center',
+      researchCost: { metal: 8000, energy: 6000, water: 2500, food: 2500 },
+      researchTime: 300,
+      needs: 'hull2',
+      commandHitPoints: 150,
+    },
     offlinePrint: {
       name: 'Autonomous Fabrication',
       sprite: 'building.command',
@@ -1630,8 +1660,8 @@ export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'sal
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'heater', 'cooler'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
-  'storage1', 'offlinePrint', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'offlinePrint2', 'droneRange2', 'polar1', 'droneCarry2',
-  'storage3', 'offlinePrint3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
+  'hull1', 'storage1', 'offlinePrint', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'hull2', 'offlinePrint2', 'droneRange2', 'polar1', 'droneCarry2',
+  'storage3', 'hull3', 'offlinePrint3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
 ];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];

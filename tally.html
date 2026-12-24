@@ -29,9 +29,7 @@
     <div class="bar">
       <button id="all">Play</button>
       <label>Speed <input id="speed" type="range" min="0.25" max="2" step="0.25" value="1" /> <span id="speedText">1x</span></label>
-      <label>Drones <select id="drones"><option value="each">one per line</option><option value="one">one for everything</option></select></label>
-      <label>Record icon <select id="icon"><option value="chevron">chevron</option><option value="star">star</option><option value="diamond">diamond</option></select></label>
-      <label>New records <select id="records"><option value="two">Time and Gathered</option><option value="one">Gathered</option><option value="none">none</option></select></label>
+      <label>Compared with the one before <select id="compare"><option value="mixed">a bit of each</option><option value="bronze">only Time better</option><option value="gold">everything doubled</option><option value="none">nothing better</option></select></label>
     </div>
     <div id="pick"></div>
     <details>
@@ -111,28 +109,27 @@
       const NOISE = '#%&*+=/<>?0123456789';
       const drone = new Image();
       drone.src = '/assets/fx/drone.png';
+      const orbiter = new Image();
+      orbiter.src = '/assets/ship/rack.png';
+      orbiter.onload = () => players[0].show();
       /** Screen pixels per art pixel of the drones and sparks. */
       const ART = 2;
       const smooth = (u) => u * u * (3 - 2 * u);
-      const DECODE = (r) => 0.3 + r * 0.45;
-      const FLY = 1.1, HOLD = 0.35, HOME = 0.8;
-      const oneDrone = () => dronesOn.value === 'one';
-      const launch = (r) => 2.7 + (oneDrone() ? 0 : r * 0.6);
-      /** When a program line is added to (the last line goes with the last drone). */
-      const strike = (r) => (oneDrone() ? launch(0) + FLY + r * 0.12 : launch(Math.min(r, 3)) + FLY + (r > 3 ? 0.25 : 0));
+      // The timetable, in seconds.
+      const ARRIVE = 1, HIT_LAST = 1.15, DECODE = (r) => 1.25 + r * 0.45, CHEVRONS = 3.15, LEAVE = 3.9, CROSS = 1.1;
+      const HIT_PROGRAM = LEAVE + CROSS + 0.15, ADD = (r) => HIT_PROGRAM + 0.1 + r * 0.2, HOMEWARD = ADD(4) + 0.9, HOME = 1;
 
-      /** The record icons, as pixel art. */
-      const ICONS = {
-        chevron: ['...#...', '..###..', '.##.##.', '##...##', '...#...', '..###..', '.##.##.', '##...##'],
-        star: ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'],
-        diamond: ['...#...', '..###..', '.#####.', '#######', '.#####.', '..###..', '...#...'],
-      };
-      function icon(c, x, y, alpha) {
-        c.globalAlpha = alpha; c.fillStyle = GOLD;
-        ICONS[iconOn.value].forEach((line, j) => [...line].forEach((ch, i) => ch === '#' && c.fillRect(x + i, y + j, 1, 1)));
+      /** A chevron: how much better than the expedition before (share of it: 0.5 = 50% better). */
+      const CHEVRON = ['...#...', '..###..', '.##.##.', '##...##', '...#...', '..###..', '.##.##.', '##...##'];
+      const TIERS = { bronze: '#c9824a', silver: '#c4d0dc', gold: '#ffd24a' };
+      const tierOf = (better) => (better > 1 ? 'gold' : better > 0.5 ? 'silver' : better > 0 ? 'bronze' : null);
+      /** Examples: how much better each line's first number is than before. (Lost never gets one.) */
+      const EXAMPLES = { mixed: [0.2, 0.7, 1.6, 0.1], bronze: [0.2, -0.1, -0.3, 0], gold: [1.5, 2, 1.6, 1.2], none: [-0.2, -0.1, -0.3, 0] };
+      function chevron(c, x, y, tier, alpha) {
+        c.globalAlpha = alpha; c.fillStyle = TIERS[tier];
+        CHEVRON.forEach((line, j) => [...line].forEach((ch, i) => ch === '#' && c.fillRect(x + i, y + j, 1, 1)));
         c.globalAlpha = 1;
       }
-      const isRecord = (r) => (recordsOn.value === 'none' ? false : r === 2 || (r === 0 && recordsOn.value === 'two'));
 
       /** One burst of the drones' sparks, `t` seconds after the strike at x, y (the game's own numbers: CONFIG.drones.sparks). */
       function sparks(c, x, y, t, seed) {
@@ -154,47 +151,62 @@
         }
         c.globalAlpha = 1;
       }
-      /** A drone flying from one spot to another, `u` of the way (0 to 1), as the salvage drones do: a gentle curve, lifting off and landing. */
-      function fly(c, t, x0, y0, x1, y1, u, alpha = 1) {
-        const e = smooth(u), dx = x1 - x0, dy = y1 - y0, bend = CONFIG.drones.curve * 1.6;
-        const cx = x0 + dx / 2 + dy * bend, cy = y0 + dy / 2 - Math.abs(dx) * bend;
-        const a = (1 - e) ** 2, b = 2 * (1 - e) * e, k = e * e;
-        const z = CONFIG.drones.height * ART * smooth(Math.min(1, u / 0.2)) * smooth(Math.min(1, (1 - u) / 0.2));
-        if (!drone.complete || !drone.naturalWidth) return;
-        c.imageSmoothingEnabled = false; c.globalAlpha = alpha;
-        const h = drone.naturalHeight;
-        c.drawImage(drone, (Math.floor(t * 24) % 2) * 9, 0, 9, h, Math.round(a * x0 + b * cx + k * x1 - 4.5 * ART), Math.round(a * y0 + b * cy + k * y1 - z - (h / 2) * ART), 9 * ART, h * ART);
-        c.globalAlpha = 1;
+      /** Where the drone is, how big (1 = full size) and how solid; null when it's aboard the orbiter. */
+      const ORBITER = [380, 125], AT_LAST = [LEFT + 24, rowY(1.5) - 4], AT_PROGRAM = [RIGHT - 24, rowY(1.5) - 4];
+      function droneAt(t) {
+        if (t <= 0 || t >= HOMEWARD + HOME) return null;
+        // From one spot to another along a nearly flat arc, `lift` pixels high in the middle.
+        const go = (a, b, u, lift) => { const e = smooth(u); return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e - Math.sin(Math.PI * e) * lift]; };
+        let at, scale = 1, alpha = 1;
+        if (t < LEAVE) { const u = part(t, 0, ARRIVE); at = go(ORBITER, AT_LAST, u, 6); scale = 0.5 + 0.5 * smooth(u); alpha = part(u, 0, 0.15); }
+        else if (t < HOMEWARD) at = go(AT_LAST, AT_PROGRAM, part(t, LEAVE, CROSS), 12);
+        else { const u = part(t, HOMEWARD, HOME); at = go(AT_PROGRAM, ORBITER, u, 6); scale = 1 - 0.5 * smooth(u); alpha = 1 - part(u, 0.85, 0.15); }
+        // Hovering: a slight sway, all the way.
+        at = [at[0] + Math.sin(t * 1.9) * 2 * scale, at[1] + Math.sin(t * 2.7 + 1) * 2 * scale];
+        // A strike: a quick dart at the numbers and back.
+        for (const [hit, way] of [[HIT_LAST, -1], [HIT_PROGRAM, 1]]) {
+          const k = t < hit ? smooth(part(t, hit - 0.15, 0.15)) : 1 - smooth(part(t, hit, 0.3));
+          at = [at[0] + way * 9 * k, at[1] + 5 * k];
+        }
+        return { x: at[0], y: at[1], scale, alpha };
       }
 
       const PICK = {
-        name: 'Your pick: decode, then drone strike', length: 8.2,
-        text: "The last expedition's numbers arrive as a weak signal and lock in. Each turns orange as a salvage drone lifts off with it, flies over the planet and strikes once: sparks fly, and the program's total climbs. Then the drone heads home to the orbiter.",
+        name: 'Your pick: one drone, two strikes', length: HOMEWARD + HOME + 0.3,
+        text: "A drone leaves the orbiter and strikes the last expedition's side: its numbers decode while the drone hovers. They turn orange, and it glides across and strikes the program: the totals climb. Then it flies home.",
         draw(c, t) {
+          if (orbiter.complete && orbiter.naturalWidth) { c.imageSmoothingEnabled = false; c.drawImage(orbiter, ORBITER[0] - 46, ORBITER[1] - 23, 92, 47); }
           side(c, 0, (f, r) => ({ text: f.f(f.last), hidden: t < DECODE(r), draw: (at, end) => {
-            const lit = t >= launch(r) - 0.35 && t < strike(r);
+            const lit = t >= LEAVE - 0.4 && t < HIT_PROGRAM;
             for (let i = 0; i < end.length; i++) {
               const lock = DECODE(r) + 0.35 + i * 0.09, x = at.x + i * CW;
               if (t < lock) letters(c, NOISE[Math.floor(rnd(Math.floor(t * 24) * 31 + i * 7 + at.y) * NOISE.length)], x, at.y, BLUE);
               else letters(c, end[i], x, at.y, lit || t < lock + 0.12 ? ORANGE : WHITE);
             }
           } }));
-          side(c, 1, (f, r) => { const p = part(t, strike(r), 0.45); return { text: f.f(f.before + f.last * out(p)), color: p > 0 && t < strike(r) + 0.8 ? ORANGE : WHITE }; });
-          // Records: a small icon left of the line's name, and what it means under the last line.
-          const shown = out(part(t, 2.2, 0.5));
-          if (shown > 0 && recordsOn.value !== 'none') {
-            ROWS.forEach((row, r) => { if (isRecord(r)) icon(c, layout(0, r, row.map((f) => f.f(f.last)))[0].lx - 13, rowY(r) - 8, shown); });
-            const words = 'new record', small = 0.8;
-            c.save(); c.globalAlpha = shown * 0.65; c.font = `${FONT * small}px ui-monospace, Consolas, monospace`; c.fillStyle = BLUE; c.textAlign = 'right';
-            c.fillText(words, LEFT, rowY(4) + 2); c.restore();
-            icon(c, LEFT - words.length * CW * small - 12, rowY(4) - 6, shown * 0.65);
+          side(c, 1, (f, r) => { const p = part(t, ADD(r), 0.5); return { text: f.f(f.before + f.last * out(p)), color: p > 0 && t < ADD(r) + 0.8 ? ORANGE : WHITE }; });
+          // Better than the expedition before: a chevron left of the line's name, and a legend under the last line.
+          const shown = out(part(t, CHEVRONS, 0.5)), tiers = EXAMPLES[compare.value].map(tierOf);
+          if (shown > 0 && tiers.some(Boolean)) {
+            ROWS.forEach((row, r) => { if (tiers[r]) chevron(c, layout(0, r, row.map((f) => f.f(f.last)))[0].lx - 13, rowY(r) - 8, tiers[r], shown); });
+            const small = 10, w = small * 0.6;
+            c.save(); c.font = `${small}px ui-monospace, Consolas, monospace`;
+            let x = LEFT;
+            for (const [tier, words] of [['gold', 'double'], ['silver', '+50%'], ['bronze', 'better']]) {
+              x -= words.length * w;
+              c.globalAlpha = shown * 0.65; c.fillStyle = BLUE; c.fillText(words, x, rowY(4) + 4);
+              x -= 10; chevron(c, x, rowY(4) - 4, tier, shown * 0.75); x -= 10;
+            }
+            c.restore();
           }
-          for (let n = 0; n < (oneDrone() ? 1 : 4); n++) {
-            const from = [LEFT + 14, rowY(oneDrone() ? 1.5 : n) - 4], to = [RIGHT - 13, rowY(oneDrone() ? 1.5 : n) - 4];
-            const hit = launch(n) + FLY, away = hit + HOLD;
-            sparks(c, to[0], to[1], t - hit, n + 1);
-            if (t >= launch(n) - 0.35 && t < away) fly(c, t, ...from, ...to, part(t, launch(n), FLY), part(t, launch(n) - 0.35, 0.3));
-            else if (t >= away && t < away + HOME) { const u = part(t, away, HOME); fly(c, t, ...to, 380, 125, u, 1 - part(u, 0.8, 0.2)); }
+          sparks(c, AT_LAST[0] - 9, AT_LAST[1] + 5, t - HIT_LAST, 1);
+          sparks(c, AT_PROGRAM[0] + 9, AT_PROGRAM[1] + 5, t - HIT_PROGRAM, 2);
+          const d = droneAt(t);
+          if (d && drone.complete && drone.naturalWidth) {
+            const h = drone.naturalHeight, k = ART * d.scale;
+            c.imageSmoothingEnabled = false; c.globalAlpha = d.alpha;
+            c.drawImage(drone, (Math.floor(t * 24) % 2) * 9, 0, 9, h, d.x - 4.5 * k, d.y - (h / 2) * k, 9 * k, h * k);
+            c.globalAlpha = 1;
           }
         },
       };
@@ -310,7 +322,7 @@
         },
       ];
 
-      const dronesOn = document.getElementById('drones'), iconOn = document.getElementById('icon'), recordsOn = document.getElementById('records'), speed = document.getElementById('speed');
+      const compare = document.getElementById('compare'), speed = document.getElementById('speed');
       speed.oninput = () => (document.getElementById('speedText').textContent = `${speed.value}x`);
       const make = (way, into) => {
         const card = document.createElement('section');
@@ -326,9 +338,7 @@
         return player;
       };
       const players = [make(PICK, 'pick'), ...WAYS.map((way) => make(way, 'grid'))];
-      // Changing a choice plays the pick again (the record choices only redraw it).
-      dronesOn.onchange = () => (players[0].t = 0);
-      iconOn.onchange = recordsOn.onchange = () => players[0].show();
+      compare.onchange = () => players[0].show();
       document.getElementById('all').onclick = () => (players[0].t = 0);
       players[0].t = 0;
       let then = performance.now();

@@ -64,6 +64,11 @@
         c.fillStyle = color;
         for (let i = 0; i < text.length; i++) c.fillText(text[i], x + i * (CW + spacing), y);
       }
+      /** Writes a value; in times, the d, h and m are always blue, like the labels (they're not data). */
+      const isUnit = (f, ch) => f.f === time && /[dhm]/.test(ch);
+      function write(c, f, text, x, y, color) {
+        for (let i = 0; i < text.length; i++) letters(c, text[i], x + i * CW, y, isUnit(f, text[i]) ? BLUE : color);
+      }
       function base(c) {
         c.clearRect(0, 0, W, H);
         const g = c.createRadialGradient(360, 105, 8, 380, 125, 66);
@@ -93,7 +98,7 @@
             if (v[i].hidden) return;
             letters(c, row[i].label, at.lx, at.y, BLUE);
             if (v[i].draw) v[i].draw(at, finals[i]);
-            else letters(c, v[i].text.padStart(finals[i].length), at.x, at.y, v[i].color ?? WHITE);
+            else write(c, row[i], v[i].text.padStart(finals[i].length), at.x, at.y, v[i].color ?? WHITE);
           });
         });
       }
@@ -115,7 +120,9 @@
       /** Screen pixels per art pixel of the drones and sparks. */
       const ART = 2;
       const smooth = (u) => u * u * (3 - 2 * u);
-      // The timetable, in seconds.
+      /** The pace of it all (the speed that was chosen on this page). */
+      const PACE = 0.75;
+      // The timetable, in seconds (at a pace of 1).
       const ARRIVE = 1, HIT_LAST = 1.15, DECODE = (r) => 1.25 + r * 0.45, CHEVRONS = 3.15, LEAVE = 3.9, CROSS = 1.1;
       const HIT_PROGRAM = LEAVE + CROSS + 0.15, ADD = (r) => HIT_PROGRAM + 0.1 + r * 0.2, HOMEWARD = ADD(4) + 0.9, HOME = 1;
 
@@ -152,7 +159,7 @@
         c.globalAlpha = 1;
       }
       /** Where the drone is, how big (1 = full size) and how solid; null when it's aboard the orbiter. */
-      const ORBITER = [380, 125], AT_LAST = [LEFT + 24, rowY(1.5) - 4], AT_PROGRAM = [RIGHT - 24, rowY(1.5) - 4];
+      const ORBITER = [380, 125], AT_LAST = [LEFT + 24, rowY(-1) - 4], AT_PROGRAM = [RIGHT - 24, rowY(-1) - 4];
       function droneAt(t) {
         if (t <= 0 || t >= HOMEWARD + HOME) return null;
         // From one spot to another along a nearly flat arc, `lift` pixels high in the middle.
@@ -172,16 +179,20 @@
       }
 
       const PICK = {
-        name: 'Your pick: one drone, two strikes', length: HOMEWARD + HOME + 0.3,
-        text: "A drone leaves the orbiter and strikes the last expedition's side: its numbers decode while the drone hovers. They turn orange, and it glides across and strikes the program: the totals climb. Then it flies home.",
-        draw(c, t) {
+        name: 'Your pick: one drone, two strikes', length: (HOMEWARD + HOME + 0.3) / PACE,
+        text: "A drone leaves the orbiter and strikes beside the Last Expedition title: its numbers decode while the drone hovers. They turn orange, and it glides across and strikes beside the Restoration Program title: the totals climb. Then it flies home.",
+        draw(c, seconds) {
+          const t = seconds * PACE;
           if (orbiter.complete && orbiter.naturalWidth) { c.imageSmoothingEnabled = false; c.drawImage(orbiter, ORBITER[0] - 46, ORBITER[1] - 23, 92, 47); }
           side(c, 0, (f, r) => ({ text: f.f(f.last), hidden: t < DECODE(r), draw: (at, end) => {
             const lit = t >= LEAVE - 0.4 && t < HIT_PROGRAM;
             for (let i = 0; i < end.length; i++) {
               const lock = DECODE(r) + 0.35 + i * 0.09, x = at.x + i * CW;
-              if (t < lock) letters(c, NOISE[Math.floor(rnd(Math.floor(t * 24) * 31 + i * 7 + at.y) * NOISE.length)], x, at.y, BLUE);
-              else letters(c, end[i], x, at.y, lit || t < lock + 0.12 ? ORANGE : WHITE);
+              // (The d, h and m of a time are there from the start: only its digits arrive as noise.)
+              if (isUnit(f, end[i])) letters(c, end[i], x, at.y, BLUE);
+              else if (end[i] === ' ') continue;
+              else if (t < lock) letters(c, NOISE[Math.floor(rnd(Math.floor(t * 24) * 31 + i * 7 + at.y) * NOISE.length)], x, at.y, BLUE);
+              else letters(c, end[i], x, at.y, lit ? ORANGE : WHITE);
             }
           } }));
           side(c, 1, (f, r) => { const p = part(t, ADD(r), 0.5); return { text: f.f(f.before + f.last * out(p)), color: p > 0 && t < ADD(r) + 0.8 ? ORANGE : WHITE }; });

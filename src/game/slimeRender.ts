@@ -53,15 +53,29 @@ interface Seg {
  * that patch (the order it grew in); when tiles were seen growing (World.time), and those still
  * filling in.
  */
-let owners: { terrain: Uint8Array; owner: Int16Array; rank: Int32Array; seen: number[]; grown: Float32Array; young: number[]; lastSeen: number } | null = null;
+let owners: { burned: number; terrain: Uint8Array; owner: Int16Array; rank: Int32Array; seen: number[]; grown: Float32Array; young: number[]; lastSeen: number } | null = null;
 
 function ownersOf(w: World) {
   if (!owners || owners.terrain !== w.terrain) {
     const size = MAP_W * MAP_H;
-    owners = { terrain: w.terrain, owner: new Int16Array(size).fill(-1), rank: new Int32Array(size), seen: [], grown: new Float32Array(size).fill(-1e9), young: [], lastSeen: -1e9 };
+    owners = { burned: w.burned, terrain: w.terrain, owner: new Int16Array(size).fill(-1), rank: new Int32Array(size), seen: [], grown: new Float32Array(size).fill(-1e9), young: [], lastSeen: -1e9 };
     veins = null;
   }
   const o = owners;
+  // The laser burned some slime away: each patch's tiles have moved up, so who owns what is noted again.
+  if (o.burned !== w.burned) {
+    o.burned = w.burned;
+    o.owner.fill(-1);
+    w.vents.forEach((v, n) => {
+      const known = Math.min(o.seen[n] ?? 0, v.patch.length);
+      for (let k = 0; k < known; k++) {
+        o.owner[v.patch[k]] = n;
+        o.rank[v.patch[k]] = k;
+      }
+      o.seen[n] = known;
+    });
+    o.young = o.young.filter((i) => w.slime[i]);
+  }
   // Tiles seen growing just now fill in slowly; not those already there on loading (or grown while the map wasn't shown).
   const live = w.time - o.lastSeen < 5;
   o.lastSeen = w.time;
@@ -888,7 +902,7 @@ export function slimeSurgeSignature(tilePx: number): number {
  * Close up: surges of fluid running out along the tubes from each vent (CONFIG.slime.surge),
  * a brighter, fatter bulge of tube, drawn over the pictures each frame.
  */
-export function drawSlimeSurges(r: PixelRenderer) {
+export function drawSlimeSurges(r: PixelRenderer, w: World) {
   const cfg = CONFIG.slime.surge;
   const vs = veins;
   if (cfg.fps <= 0 || !vs || cfg.every <= 0 || cfg.length <= 0) return;
@@ -918,6 +932,8 @@ export function drawSlimeSurges(r: PixelRenderer) {
           // (Only from the block its start is in, so each piece is drawn once.)
           const sx = Math.floor(s.x0);
           if (Math.floor(wrapX(sx) / BLOCK) !== wrapped || Math.floor(Math.max(0, Math.min(MAP_H - 1, s.y0)) / BLOCK) !== by) continue;
+          // (Not over a tile the laser has just cleared: the tubes catch up later.)
+          if (!w.slime[Math.max(0, Math.min(MAP_H - 1, Math.floor(s.y0))) * MAP_W + wrapX(sx)]) continue;
           const phase = ((((s.d - run) % cfg.every) + cfg.every) % cfg.every) / cfg.length;
           if (phase >= 1) continue;
           const bump = Math.sin(Math.PI * phase);

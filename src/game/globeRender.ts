@@ -130,6 +130,14 @@ function globePoint(tx: number, ty: number, fw: number, fh: number, camX: number
   return { x: g.cx + px * g.r * out, y: g.cy - Y * g.r * out, z };
 }
 
+/** Where the ship in orbit is in the frame. `unit`: frame pixels per screen point. z: above 0 on the side facing you. */
+export function shipPoint(ship: ShipView, fw: number, fh: number, camX: number, tilt: number, unit: number) {
+  const far = CONFIG.globe.far.ship;
+  const at = globePoint(ship.tx, ship.ty, fw, fh, camX, tilt, 1 + far.altitude);
+  at.y += far.offset * ship.offset * unit;
+  return at;
+}
+
 /** The map column in the middle of the view. */
 function viewCol(camX: number) {
   return camX / CONFIG.map.tileSize;
@@ -218,9 +226,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
   // The ship, at the screen's full sharpness (the globe itself is drawn coarser).
   r.drawSharp((ctx, sw, sh) => {
     const unit = sw / Math.max(1, ship.screenWidth);
-    const far = CONFIG.globe.far.ship;
-    const at = globePoint(ship.tx, ship.ty, sw, sh, camX, tilt, 1 + far.altitude);
-    at.y += far.offset * ship.offset * unit;
+    const at = shipPoint(ship, sw, sh, camX, tilt, unit);
     ctx.save();
     if (at.z <= 0) {
       // Round the back: only what sticks out past the planet's edge.

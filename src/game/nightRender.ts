@@ -13,6 +13,7 @@
 
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
+import { fitted } from './orbiter';
 import { MAP_PX_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
 import { daylight, lightFromHeight, noonX } from './sun';
 import { defOf, working, type Building, type World } from './world';
@@ -82,7 +83,7 @@ export function drawNight(r: PixelRenderer, w: World, lights: boolean) {
         on = clamp01((cfg.solar.onBelow - light) / 0.02);
       }
       if (on <= 0) continue;
-      const tiles = b.type === 'command' ? cfg.command.glowTiles : lampTiles();
+      const tiles = b.type === 'command' ? cfg.command.glowTiles + fitted(w, 'reach') : lampTiles();
       const reach = (Math.max(def.tilesWide, def.tilesHigh) / 2 + tiles + 1) * ts;
       for (const off of copiesInView(v.x, v.w, reach)) {
         const cx = (b.tx + def.tilesWide / 2) * ts + off;

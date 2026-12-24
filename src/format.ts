@@ -13,6 +13,13 @@ export function wait(seconds: number) {
   return `${h}:${clock(s % 3600).padStart(5, '0')}`
 }
 
+/** A wait that doesn't need to be to the second: 1h 20m, 8m, and seconds only from a minute down: 45s. */
+export function roughTime(seconds: number) {
+  if (seconds <= 60) return `${Math.ceil(seconds)}s`
+  const m = Math.ceil(seconds / 60)
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`
+}
+
 /** A long time in days, hours and minutes: 00d 02h 05m. */
 export function longTime(seconds: number) {
   const m = Math.max(0, Math.floor(seconds / 60))

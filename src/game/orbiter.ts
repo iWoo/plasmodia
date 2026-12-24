@@ -1,0 +1,102 @@
+// The orbiter's upgrades and what they're bought with (Telemetry). Numbers: CONFIG.orbiter.
+//
+// Both belong to the player, not to a planet: they're kept when a Command Center is lost and
+// when a new planet starts. Telemetry is worked out from what a run did, and paid when it ends.
+// Upgrades are bought between runs (see buyUpgrade in world.ts, and OrbiterWindow.tsx).
+
+import { CONFIG } from './config';
+import type { World } from './world';
+
+/** The kinds of upgrade: each is a spoke of the wheel, in the order they go round it (clockwise from the top). */
+export type Spoke = keyof typeof CONFIG.orbiter.spokes;
+export const SPOKES = Object.keys(CONFIG.orbiter.spokes) as Spoke[];
+
+/** Things that pay extra Telemetry the first time ever. */
+export type First = keyof typeof CONFIG.orbiter.firsts;
+const FIRSTS = Object.keys(CONFIG.orbiter.firsts) as First[];
+
+export interface Orbiter {
+  /** Telemetry held. */
+  telemetry: number;
+  /** How many upgrades each spoke has. */
+  levels: Record<Spoke, number>;
+  /** The firsts already paid for. */
+  firsts: First[];
+}
+
+/** One level of a spoke. `value`: what the spoke does at this level (see each spoke in CONFIG.orbiter). */
+export interface SpokeLevel {
+  cost: number;
+  value: number;
+  effect: string;
+}
+
+export function newOrbiter(): Orbiter {
+  return { telemetry: 0, levels: Object.fromEntries(SPOKES.map((s) => [s, 0])) as Record<Spoke, number>, firsts: [] };
+}
+
+export const levelsOf = (spoke: Spoke): readonly SpokeLevel[] => CONFIG.orbiter.spokes[spoke].levels;
+
+/** What a spoke does now (its latest level's value), or `none` without any. */
+export function fitted(w: World, spoke: Spoke, none = 0): number {
+  const n = w.orbiter.levels[spoke];
+  return n > 0 ? levelsOf(spoke)[n - 1].value : none;
+}
+
+/** A spoke's next upgrade (null: it has them all). */
+export function nextLevel(o: Orbiter, spoke: Spoke): SpokeLevel | null {
+  return levelsOf(spoke)[o.levels[spoke]] ?? null;
+}
+
+/** What a run's Telemetry is made of. */
+export interface Award {
+  total: number;
+  /** Things done for the first time ever in this run. */
+  firsts: First[];
+}
+
+/** Seconds since this run began (World.time counts from when the planet was made). */
+export const runSeconds = (w: World) => Math.max(0, w.time - w.stats.startedAt);
+
+/** The Telemetry this run would pay if it ended now. */
+export function awardFor(w: World): Award {
+  const a = CONFIG.orbiter.award;
+  // (Each grows more slowly the more there is: late runs pay far more, but not hundreds of times more.)
+  const curve = (amount: number, c: { per: number; power: number }) => (Math.max(0, amount) / c.per) ** c.power;
+  const earned = curve(w.stats.gathered, a.gathered) + curve(runSeconds(w), a.seconds) + curve(w.stats.cleared, a.cleared);
+  const done: Record<First, boolean> = {
+    chip: Object.values(w.researched).some((n) => n > 0),
+    tech: w.techs.length > 0,
+    tier5: w.stats.highestTier >= 5,
+    tier10: w.stats.highestTier >= 10,
+    hour: runSeconds(w) >= 3600,
+  };
+  const firsts = FIRSTS.filter((f) => done[f] && !w.orbiter.firsts.includes(f));
+  return { total: Math.floor(earned) + firsts.reduce((n, f) => n + CONFIG.orbiter.firsts[f].pays, 0), firsts };
+}
+
+/** The run is over: pays its Telemetry. Call once per run. */
+export function payAward(w: World): Award {
+  const award = awardFor(w);
+  w.orbiter.telemetry += award.total;
+  w.orbiter.firsts.push(...award.firsts);
+  return award;
+}
+
+/**
+ * The orbiter from a save. Hull and printing upgrades used to be lab research (`techs`, by
+ * their old names): anyone who has them keeps them, as upgrades.
+ */
+export function readOrbiter(saved: unknown, techs: unknown[]): Orbiter {
+  const o = newOrbiter();
+  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; firsts?: unknown };
+  const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+  o.telemetry = count(s.telemetry);
+  const old: Partial<Record<Spoke, string[]>> = { hull: ['hull1', 'hull2', 'hull3'], fabrication: ['offlinePrint', 'offlinePrint2', 'offlinePrint3'] };
+  for (const spoke of SPOKES) {
+    const had = (old[spoke] ?? []).filter((t) => techs.includes(t)).length;
+    o.levels[spoke] = Math.min(levelsOf(spoke).length, Math.max(had, count(s.levels?.[spoke])));
+  }
+  if (Array.isArray(s.firsts)) o.firsts = FIRSTS.filter((f) => (s.firsts as unknown[]).includes(f));
+  return o;
+}

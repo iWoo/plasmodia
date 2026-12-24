@@ -1,5 +1,6 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
+import { fitted, newOrbiter, nextLevel, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
@@ -118,6 +119,10 @@ export interface RunStats {
   peakRate: number;
   /** All resources made so far, added together. */
   gathered: number;
+  /** Slime tiles burned away by the Command Center's laser. */
+  cleared: number;
+  /** World.time when this run began. */
+  startedAt: number;
 }
 
 export interface World {
@@ -190,6 +195,10 @@ export interface World {
    * Where the ship waits meanwhile (null: a run is going on).
    */
   landing: { tx: number; ty: number } | null;
+  /** Between runs: the landing sites to choose from (home is the one chosen). Empty during a run. */
+  sites: { tx: number; ty: number }[];
+  /** The orbiter's upgrades: the player's, carried over to every new planet (orbiter.ts). */
+  orbiter: Orbiter;
   /** Each resource's income cycle. */
   income: Record<Resource, IncomeCycle>;
   /**
@@ -217,11 +226,15 @@ export interface World {
     salvaging: Map<Building, Salvage>;
     /** Metal storage is full: Salvagers wait (stripping nothing) until there's room. */
     salvageFull: boolean;
+    /** The Command Center's laser: seconds until it can fire again, and its last shot (the tile, and World.time). */
+    laser: { wait: number; shot: { tx: number; ty: number; at: number } | null };
     /** Seconds until the ice next grows or melts a step (CONFIG.ice.seconds). */
     iceIn: number;
   };
   /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
   changed: number[];
+  /** Goes up when slime is burned away, so the drawing code works out again which vent each tile belongs to (not saved). */
+  burned: number;
   /** Goes up with every change to how the map looks (not saved). */
   version: number;
   /** Seconds toward the next slow update (slime, research): see SLOW_STEP. */
@@ -232,16 +245,16 @@ export interface World {
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
-/**
- * A new colony. `planet`: the surface, if it's already made (e.g. in the background by
- * jobs.ts); otherwise one is made now.
- */
 /** The map's rows of the planet's heights (the same numbers, not a copy). */
 export function mapHeight(planetHeight: Uint8Array): Uint8Array {
   return planetHeight.subarray(POLE_ROWS * MAP_W, (POLE_ROWS + MAP_H) * MAP_W);
 }
 
-export function createWorld(planet?: PlanetTerrain): World {
+/**
+ * A new colony. `planet`: the surface, if it's already made (e.g. in the background by
+ * jobs.ts); otherwise one is made now. `orbiter`: the player's upgrades from before.
+ */
+export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbiter()): World {
   const size = MAP_W * MAP_H;
   const surface = planet ?? makeTerrain();
   const w: World = {
@@ -279,9 +292,12 @@ export function createWorld(planet?: PlanetTerrain): World {
     lives: 1,
     rack: startRack(),
     landing: null,
+    sites: [],
+    orbiter,
     income: newIncome(),
     cache: newCache(START_PHASE, []),
     changed: [],
+    burned: 0,
     version: 0,
     slowTime: 0,
     sounds: [],
@@ -294,6 +310,7 @@ export function createWorld(planet?: PlanetTerrain): World {
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
   addPressureVent(w);
   addColdSlime(w);
+  loadCargo(w);
   return w;
 }
 
@@ -313,9 +330,9 @@ export function printingSlot(w: World): number {
   return best;
 }
 
-/** Seconds the ship takes to print a Command Center, with this planet's research. */
+/** Seconds the ship takes to print a Command Center, with its upgrades. */
 export function printSeconds(w: World): number {
-  return w.techs.reduce((t, k) => t * (techDef(k).printTime ?? 1), CONFIG.rack.printSeconds);
+  return CONFIG.rack.printSeconds * fitted(w, 'fabrication', 1);
 }
 
 /** The ship prints missing Command Centers, one at a time. */
@@ -324,9 +341,9 @@ export function printRack(w: World, dt: number) {
   if (i >= 0) w.rack[i] = Math.min(1, w.rack[i] + dt / printSeconds(w));
 }
 
-/** The game was closed for this long: with the research for it, the ship printed on meanwhile. */
+/** The game was closed for this long: with the upgrade for it, the ship printed on meanwhile. */
 export function printWhileAway(w: World, seconds: number) {
-  if (!w.techs.some((t) => techDef(t).offlinePrint)) return;
+  if (!w.orbiter.levels.fabrication) return;
   // (One after another, as if the game had been open.)
   for (let left = seconds; left > 0; ) {
     const i = printingSlot(w);
@@ -336,6 +353,19 @@ export function printWhileAway(w: World, seconds: number) {
     w.rack[i] = 1;
     left -= needs;
   }
+}
+
+/**
+ * Seconds until each of the rack's Command Centers is ready (0 = it is): they're printed one
+ * after another, the furthest along first.
+ */
+export function readyIn(w: World): number[] {
+  const each = printSeconds(w);
+  const out = w.rack.map(() => 0);
+  let total = 0;
+  const missing = w.rack.map((p, i) => ({ p, i })).filter((x) => x.p < 1).sort((a, b) => b.p - a.p || a.i - b.i);
+  for (const { p, i } of missing) out[i] = total += (1 - p) * each;
+  return out;
 }
 
 /** Takes a ready Command Center off the rack to send down: which slot it was in (-1: none is ready). */
@@ -348,8 +378,8 @@ export function takeFromRack(w: World): number {
   return -1;
 }
 
-export function newStats(): RunStats {
-  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0 };
+export function newStats(startedAt = 0): RunStats {
+  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, startedAt };
 }
 
 function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
@@ -365,6 +395,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     salvageAt: new Map(),
     salvaging: new Map(),
     salvageFull: false,
+    laser: { wait: 0, shot: null },
     iceIn: CONFIG.ice.seconds,
   };
 }
@@ -391,6 +422,7 @@ export function updateWorld(w: World, dt: number) {
     daylightColumns(w.dayPhase, w.cache.light);
     w.cache.rates = null;
     updateSlime(w, SLOW_STEP);
+    updateLaser(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
     updateSalvage(w);
     countMade(w, SLOW_STEP);
@@ -480,11 +512,15 @@ function switchOnOne(w: World) {
  * slime touching them slowly mend.
  */
 function updateDecay(w: World, dt: number) {
+  // (The orbiter's repair upgrade: faster near the Command Center.)
+  const command = commandOf(w);
+  const faster = fitted(w, 'repair', 1);
+  const near = (b: Building) => !!command && working(command) && distance(b.tx, b.ty, command.tx, command.ty) <= CONFIG.orbiter.repairRange;
   for (const b of [...w.buildings]) {
     if (b.status !== 'ok') continue;
     if (!b.unpaid) {
       const full = maxHp(w, b);
-      if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0) b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * dt);
+      if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0) b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * (near(b) ? faster : 1) * dt);
       continue;
     }
     b.hp -= CONFIG.upkeep.decayPerSecond * dt;
@@ -501,6 +537,9 @@ function updateDecay(w: World, dt: number) {
 export function cycleSeconds(): number {
   return CONFIG.income.cycleSeconds;
 }
+
+/** The Command Center, while it stands. */
+export const commandOf = (w: World) => w.buildings.find((b) => b.type === CONFIG.startBuilding);
 
 /** Whether a building is finished and working (not being built, not overgrown, not switched off for want of upkeep). */
 export function working(b: Building) {
@@ -587,11 +626,11 @@ export function terrainEffect(w: World, type: BuildingType, tx: number, ty: numb
   return { factor: Math.max(0.1, factor), notes };
 }
 
-/** Most hit points this building can have (its type's durability chips add more, and research for the Command Center). */
+/** Most hit points this building can have (its type's durability chips add more, and the orbiter's hull upgrades for the Command Center). */
 export function maxHp(w: World, b: Building) {
   const def = defOf(b.type);
   let base = def.hitPoints;
-  if (b.type === CONFIG.startBuilding) for (const t of w.techs) base += techDef(t).commandHitPoints ?? 0;
+  if (b.type === CONFIG.startBuilding) base += fitted(w, 'hull');
   return base * (1 + (def.hitPointsPerTier ?? 0) * (b.tier - 1)) * (1 + chipBonus(w, b.type, 'durability'));
 }
 
@@ -685,9 +724,10 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   return type === CONFIG.startBuilding || inDeployRange(w, type, tx, ty);
 }
 
-/** How many tiles from this building new ones may go (its deployRange, or deploy.radius; plus research). */
+/** How many tiles from this building new ones may go (its deployRange, or deploy.radius; plus research, and the orbiter's reach upgrades for the Command Center). */
 export function deployRadius(w: World, b: Building): number {
   let r = defOf(b.type).deployRange ?? CONFIG.deploy.radius;
+  if (b.type === CONFIG.startBuilding) r += fitted(w, 'reach');
   for (const t of w.techs) r += techDef(t).deployBonus ?? 0;
   return r;
 }
@@ -900,6 +940,58 @@ export function placeProblem(w: World, type: BuildingType, tx: number, ty: numbe
       if (i >= 0 && w.pools[i]) return 'Meltwater pool: nothing can be built on it';
     }
   return '';
+}
+
+/** The Command Center's laser (the orbiter's upgrade): every so often it burns away the nearest slime tile in range. */
+function updateLaser(w: World, dt: number) {
+  const every = fitted(w, 'laser');
+  if (!every) return;
+  const laser = w.cache.laser;
+  laser.wait = Math.max(0, laser.wait - dt);
+  const command = commandOf(w);
+  if (laser.wait > 0 || !command || !working(command)) return;
+  const at = laserTarget(w, command);
+  if (at < 0) return;
+  burnSlime(w, at);
+  w.stats.cleared++;
+  laser.shot = { ...tileOf(at), at: w.time };
+  laser.wait = every;
+}
+
+/** The nearest slime tile the laser can burn (-1: none in range). Not a vent itself (it goes too deep), or slime over a building. */
+function laserTarget(w: World, from: Building): number {
+  const { range } = CONFIG.orbiter.laser;
+  let best = -1;
+  let bestD = Infinity;
+  for (let dy = -range; dy <= range; dy++)
+    for (let dx = -range; dx <= range; dx++) {
+      const d = Math.hypot(dx, dy);
+      const i = tileIndex(from.tx + dx, from.ty + dy);
+      if (d > range || d >= bestD || i < 0 || !w.slime[i] || w.tiles[i]) continue;
+      const { tx, ty } = tileOf(i);
+      if (w.vents.some((v) => v.tx === tx && v.ty === ty)) continue;
+      best = i;
+      bestD = d;
+    }
+  return best;
+}
+
+/** Clears a tile of slime, whichever patch it belonged to. (The patch can grow back onto it.) */
+function burnSlime(w: World, i: number) {
+  w.slime[i] = 0;
+  w.slimeFrom[i] = 0;
+  w.slimeSun[i] = 0;
+  for (const v of w.vents) {
+    const n = v.patch.indexOf(i);
+    if (n < 0) continue;
+    v.patch.splice(n, 1);
+    if (v.food.includes(i)) {
+      v.food = v.food.filter((f) => f !== i);
+      w.cache.heatKey = '';
+    }
+  }
+  w.burned++;
+  touch(w, i);
 }
 
 /** Puts a new vent on a random empty tile far enough from the Command Center. Gives up quietly if it can't find one. */
@@ -1341,7 +1433,7 @@ function updateSalvage(w: World) {
   c.salvageFull = w.resources.metal >= capsOf(w).metal;
   if (c.salvageFull) return;
   for (const b of w.buildings) {
-    if (!defOf(b.type).salvageRange || !working(b)) continue;
+    if (!droneCount(w, b.type) || !working(b)) continue;
     const s = salvageInRange(w, b.tx, b.ty, droneRange(w, b));
     if (s) c.salvaging.set(b, s);
   }
@@ -1349,9 +1441,17 @@ function updateSalvage(w: World) {
 
 // ---------- Salvage drones ----------
 
-/** How far a Salvager's drones reach, in tiles: its salvageRange, plus range research (each step adding less). */
+/** How many salvage drones a building of this type has: every Salvager, and the Command Center with the orbiter's upgrade. */
+export function droneCount(w: World, type: BuildingType): number {
+  if (type === CONFIG.startBuilding) return w.orbiter.levels.drone ? 1 : 0;
+  return defOf(type).salvageRange ? CONFIG.drones.perSalvager : 0;
+}
+
+/** How far a Salvager's drones reach, in tiles: its salvageRange, plus range research (each step adding less). The Command Center's: always orbiter.droneRange. */
 export function droneRange(w: World, b: Building | BuildingType) {
-  const base = defOf(typeof b === 'string' ? b : b.type).salvageRange ?? 0;
+  const type = typeof b === 'string' ? b : b.type;
+  if (type === CONFIG.startBuilding) return CONFIG.orbiter.droneRange;
+  const base = defOf(type).salvageRange ?? 0;
   const cfg = CONFIG.drones;
   let k = 1;
   let step = cfg.rangeGrowth;
@@ -1368,11 +1468,11 @@ export function droneSpeed(w: World) {
   for (const t of w.techs) k += techDef(t).droneSpeed ?? 0;
   return CONFIG.drones.speed * k;
 }
-/** Metal a salvage drone brings back each trip, with research and the Salvagers' output chips. */
-export function droneCarry(w: World) {
+/** Metal a salvage drone brings back each trip, with research and the Salvagers' output chips (the Command Center's: its upgrade's share). */
+export function droneCarry(w: World, type: BuildingType) {
   let k = 1;
   for (const t of w.techs) k += techDef(t).droneCarry ?? 0;
-  return Math.round(CONFIG.drones.carry * k * (1 + chipBonus(w, 'salvager', 'yield')));
+  return Math.round(CONFIG.drones.carry * k * (type === CONFIG.startBuilding ? fitted(w, 'drone') : 1 + chipBonus(w, type, 'yield')));
 }
 /** Seconds a drone takes to fly this far (game pixels): eased, so its average speed is below its top speed, plus lifting off and landing. */
 export function flightSeconds(w: World, dist: number) {
@@ -1385,7 +1485,7 @@ export function salvageRate(w: World, b: Building, s: Salvage) {
   const dist = Math.hypot(deltaX((b.tx + 0.5) * ts, (s.tx + size.w / 2) * ts, MAP_PX_W), (s.ty + size.h / 2 - b.ty - 0.5) * ts);
   const cfg = CONFIG.drones;
   const trip = 2 * flightSeconds(w, dist) + cfg.workSeconds + cfg.restSeconds;
-  return (cfg.perSalvager * droneCarry(w)) / trip;
+  return (droneCount(w, b.type) * droneCarry(w, b.type)) / trip;
 }
 
 /** Drops a drone's load into metal storage, as much as there's room for. */
@@ -1452,10 +1552,11 @@ function updateDrones(w: World) {
   const ts = CONFIG.map.tileSize;
   const t = w.time;
   for (const b of w.buildings) {
-    if (!defOf(b.type).salvageRange) continue;
+    const count = droneCount(w, b.type);
+    if (!count) continue;
     if (!b.drones) {
       b.drones = [];
-      for (let i = 0; i < cfg.perSalvager; i++) b.drones.push({ phase: 'home', start: t, dur: cfg.restSeconds * (i + 1), toX: 0, toY: 0, target: null, bend: 0, load: 0 });
+      for (let i = 0; i < count; i++) b.drones.push({ phase: 'home', start: t, dur: cfg.restSeconds * (i + 1), toX: 0, toY: 0, target: null, bend: 0, load: 0 });
     }
     for (const d of b.drones) {
       // (A few steps at most each time: a long one could finish more than one phase.)
@@ -1484,7 +1585,7 @@ function updateDrones(w: World) {
           // Takes what it can carry (the last of it, if that's less); an empty one is gone.
           const s = d.target && salvageAt(w, d.target.tx, d.target.ty);
           if (s && s.tx === d.target!.tx && s.ty === d.target!.ty && s.metal > 0) {
-            d.load = Math.min(droneCarry(w), s.metal);
+            d.load = Math.min(droneCarry(w, b.type), s.metal);
             s.metal -= d.load;
             if (s.metal <= 0) {
               s.metal = 0;
@@ -1541,6 +1642,21 @@ export function newLife(w: World) {
     });
     if (b.type !== CONFIG.startBuilding) ruinOf(w, b, false);
   }
+  clearGround(w);
+  w.wakesToday = 0;
+  // Everything made is gone; what was learned stays.
+  w.research = null;
+  w.income = newIncome();
+  w.stats = newStats(w.time);
+  w.lives++;
+  w.sites = [];
+  w.home = newHomeSpot(w);
+  land(w);
+}
+
+/** Takes every building off the map, and starts the slime and the geothermal vents again. */
+function clearGround(w: World) {
+  for (const b of w.buildings) forTiles(b, (i) => (w.tiles[i] = undefined));
   w.buildings = [];
   // The slime starts again.
   for (let i = 0; i < w.slime.length; i++) {
@@ -1556,20 +1672,74 @@ export function newLife(w: World) {
     if (h.awake !== h.startAwake) touch(w, h.ty * MAP_W + h.tx);
     h.awake = h.startAwake;
   }
-  w.wakesToday = 0;
-  // Everything made is gone; what was learned stays.
-  w.research = null;
-  w.resources = { ...CONFIG.startResources };
-  w.income = newIncome();
-  w.stats = newStats();
-  w.lives++;
   w.cache = newCache(w.dayPhase, []);
   fillLookups(w);
-  w.home = newHomeSpot(w);
+}
+
+/** A Command Center at World.home, with the slime's first patches and its starting resources. */
+function land(w: World) {
   place(w, CONFIG.startBuilding, w.home.tx, w.home.ty);
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
   addPressureVent(w);
   addColdSlime(w);
+  loadCargo(w);
+}
+
+/** What a Command Center lands with: startResources, plus the orbiter's cargo upgrade. */
+export function loadCargo(w: World) {
+  const caps = capsOf(w);
+  const extra = fitted(w, 'cargo');
+  for (const r of RESOURCES) w.resources[r] = Math.min(caps[r], Math.floor(CONFIG.startResources[r] + caps[r] * extra));
+}
+
+// ---------- Landing sites (between runs) ----------
+
+/** Finds as many landing sites as the orbiter's survey upgrade gives a choice of (the first is where it would land anyway). */
+export function findSites(w: World) {
+  if (!w.sites.length) w.sites = [{ ...w.home }];
+  while (w.sites.length < fitted(w, 'survey', 1)) {
+    let site = newHomeSpot(w);
+    // (Well apart, so there's something to choose; after a few tries, wherever it is.)
+    for (let n = 0; n < 20 && w.sites.some((s) => distance(s.tx, s.ty, site.tx, site.ty) < CONFIG.orbiter.siteSpacing); n++) site = newHomeSpot(w);
+    w.sites.push(site);
+  }
+}
+
+/** Chooses where the next Command Center lands (one of World.sites). */
+export function chooseSite(w: World, n: number): boolean {
+  const site = w.sites[n];
+  if (!site || (site.tx === w.home.tx && site.ty === w.home.ty)) return false;
+  for (const b of w.buildings) forTiles(b, (i) => touch(w, i));
+  clearGround(w);
+  w.home = { ...site };
+  land(w);
+  return true;
+}
+
+/** What there is around a landing site: the nearest wreck or ruin, and the nearest geothermal vent (tiles away). */
+export function describeSite(w: World, tx: number, ty: number): { salvage: string; salvageAt: number; vent: number } {
+  let salvage = '';
+  let salvageAt = Infinity;
+  for (const s of w.salvage) {
+    const d = s.metal > 0 ? tilesTo(s, tx, ty) : Infinity;
+    if (d >= salvageAt) continue;
+    salvage = salvageName(s);
+    salvageAt = d;
+  }
+  return { salvage, salvageAt, vent: Math.min(Infinity, ...w.heatVents.map((h) => distance(h.tx, h.ty, tx, ty))) };
+}
+
+/** Buys a spoke's next upgrade with Telemetry. Returns false if it can't (too expensive, or there are no more). */
+export function buyUpgrade(w: World, spoke: Spoke): boolean {
+  const o = w.orbiter;
+  const next = nextLevel(o, spoke);
+  if (!next || o.telemetry < next.cost) return false;
+  // (Hull upgrades also strengthen the Command Center that's waiting to be dropped.)
+  changeChips(w, CONFIG.startBuilding, () => {
+    o.telemetry -= next.cost;
+    o.levels[spoke]++;
+  });
+  return true;
 }
 
 /** A random spot for a new Command Center: buildable (so not too cold), and near a wreck or ruin to salvage. */
@@ -1666,9 +1836,7 @@ function updateResearch(w: World, dt: number) {
   r.left -= dt;
   if (r.left > 0) return;
   if (isTech(r.kind)) {
-    const kind = r.kind;
-      // (Research that makes the Command Center stronger also strengthens the one on the ground.)
-      if (!w.techs.includes(kind)) changeChips(w, CONFIG.startBuilding, () => w.techs.push(kind));
+    if (!w.techs.includes(r.kind)) w.techs.push(r.kind);
   } else {
     w.chips.push({ id: w.nextChipId++, kind: r.kind, strength: chipDef(r.kind).strength });
     w.researched[r.kind]++;
@@ -1704,7 +1872,7 @@ export function unsocketChip(w: World, type: BuildingType, slot: number) {
 }
 
 /**
- * Makes a change to a type's chips (or research), keeping each building's damage the same: when its
+ * Makes a change to a type's chips (or the orbiter's upgrades), keeping each building's damage the same: when its
  * most hit points go up or down, its current hit points move by the same amount (never below 1).
  */
 function changeChips(w: World, type: BuildingType, change: () => void) {

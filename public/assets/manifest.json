@@ -226,6 +226,33 @@
     "ship.rack": {
       "file": "ship/rack.png"
     },
+    "icon.telemetry": {
+      "file": "icons/telemetry.png"
+    },
+    "icon.orbiter.hull": {
+      "file": "icons/orbiter-hull.png"
+    },
+    "icon.orbiter.repair": {
+      "file": "icons/orbiter-repair.png"
+    },
+    "icon.orbiter.reach": {
+      "file": "icons/orbiter-reach.png"
+    },
+    "icon.orbiter.laser": {
+      "file": "icons/orbiter-laser.png"
+    },
+    "icon.orbiter.cargo": {
+      "file": "icons/orbiter-cargo.png"
+    },
+    "icon.orbiter.drone": {
+      "file": "icons/orbiter-drone.png"
+    },
+    "icon.orbiter.fabrication": {
+      "file": "icons/orbiter-fabrication.png"
+    },
+    "icon.orbiter.survey": {
+      "file": "icons/orbiter-survey.png"
+    },
     "icon.temperature": {
       "file": "icons/temperature.png"
     }

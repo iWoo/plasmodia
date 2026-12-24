@@ -9,6 +9,7 @@ import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
 import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type World } from './world';
+import { readOrbiter } from './orbiter';
 import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
@@ -100,6 +101,10 @@ interface SaveData {
     /** The ship's Command Centers, and where it waits between runs (older saves: a run is going on, one missing from the rack). */
     rack?: number[];
     landing?: { tx: number; ty: number } | null;
+    /** The landing sites to choose from between runs (older saves: found again). */
+    sites?: { tx: number; ty: number }[];
+    /** The orbiter's upgrades (older saves: none, but for the ones that used to be research). */
+    orbiter?: World['orbiter'];
     /** How big a unit of resource is (older saves: 1; since amounts were made whole numbers, RESOURCE_UNITS). */
     units?: number;
     /** Each resource's income cycle. Older saves don't have it. */
@@ -188,6 +193,8 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       lives: w.lives,
       rack: w.rack,
       landing: w.landing,
+      sites: w.sites,
+      orbiter: w.orbiter,
       units: RESOURCE_UNITS,
       income: w.income,
     },
@@ -318,7 +325,7 @@ export function fromSaveText(text: string): Loaded | null {
         // (Older saves didn't count the metal spent: at least what the first one costs.)
         spent: b.spent === undefined ? def.cost.metal ?? 0 : Math.max(0, num(b.spent, 0) * units),
         // A Salvager's drones mid-trip (older saves: none, so they start at home).
-        drones: def.salvageRange && Array.isArray(b.drones) ? b.drones.filter(isDrone).map((d) => ({ ...d, target: d.target ? { tx: num(d.target.tx, 0), ty: num(d.target.ty, 0) } : null })) : undefined,
+        drones: (def.salvageRange || b.type === CONFIG.startBuilding) && Array.isArray(b.drones) ? b.drones.filter(isDrone).map((d) => ({ ...d, target: d.target ? { tx: num(d.target.tx, 0), ty: num(d.target.ty, 0) } : null })) : undefined,
       };
       w.buildings.push(building);
       for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[tileIndex(x, y)] = building;
@@ -421,6 +428,9 @@ export function fromSaveText(text: string): Loaded | null {
     const known = (k: unknown): k is ChipKind | TechKind => CHIP_KINDS.includes(k as ChipKind) || TECH_KINDS.includes(k as TechKind);
     w.research = s.research && known(s.research.kind) ? { kind: s.research.kind, left: num(s.research.left, 0) } : null;
     w.techs = (Array.isArray(s.techs) ? s.techs : []).filter((k): k is TechKind => TECH_KINDS.includes(k as TechKind));
+    // (Research under way on one of the kinds that moved to the orbiter counts as done: it was paid for.)
+    w.orbiter = readOrbiter(s.orbiter, [...(Array.isArray(s.techs) ? s.techs : []), s.research?.kind]);
+    w.sites = w.landing && Array.isArray(s.sites) ? s.sites.map((p) => ({ tx: num(p?.tx, -1), ty: num(p?.ty, -1) })).filter((p) => tileIndex(p.tx, p.ty) >= 0) : [];
     // (A building may have had more hit points when it was saved than its type has now.)
     for (const b of w.buildings) b.hp = Math.min(b.hp, maxHp(w, b));
     for (const k of CHIP_KINDS) w.researched[k as ChipKind] = num(s.researched?.[k], 0);
@@ -434,6 +444,8 @@ export function fromSaveText(text: string): Loaded | null {
       highestTier: num(st?.highestTier, Math.max(1, ...w.buildings.map((b) => b.tier))),
       peakRate: num(st?.peakRate, 0) * units,
       gathered: num(st?.gathered, 0) * units,
+      cleared: num(st?.cleared, 0),
+      startedAt: Math.min(w.time, num(st?.startedAt, 0)),
     };
 
     for (const r of RESOURCES) {

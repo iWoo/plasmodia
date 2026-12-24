@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
-import { clock, fmt, wait, whole } from './format'
+import { clock, fmt, roughTime, wait, whole } from './format'
 import { LabWindow } from './LabWindow'
 import { ChipsWindow } from './ChipsWindow'
+import { OrbiterWindow } from './OrbiterWindow'
 import { LookPanel } from './LookPanel'
 import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
@@ -75,7 +76,7 @@ export default function App() {
   // the globe always brings it back.
   const onGlobe = !!hud?.globeCamera
   const [uiOff, setUiOff] = useState(false)
-  const idle = useIdleUi(onGlobe && !booting && !uiOff && !landing)
+  const idle = useIdleUi(onGlobe && !booting && !uiOff && !landing && !hud?.orbiter.open)
   useEffect(() => {
     // (Also between runs: there's something to read and a button to press.)
     if (!onGlobe || landing) setUiOff(false)
@@ -181,19 +182,50 @@ export default function App() {
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
       {hud && !hud.boot && !bootOpen && !landing && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
       {/* A run has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
-      {landing?.stage === 'signal' && <SignalConsole how={landing.how} ready={landing.ready > 0} onDone={signalDone} />}
+      {landing?.stage === 'signal' && <SignalConsole how={landing.how} ready={landing.ready > 0} award={landing.award} onDone={signalDone} />}
       {landing?.stage === 'waiting' && !booting && (
-        <button className="restart" style={{ top: `calc(50% + ${landing.below}px + 0.75rem)` }} disabled={landing.ready === 0} onClick={() => game.current?.restart()}>
+        <div className="landing-panel" style={{ top: `calc(50% + ${landing.below}px + 0.75rem)` }}>
+        {/* (With the orbiter's survey upgrade: a choice of where to land.) */}
+        {landing.sites.length > 0 && (
+          <div className="landing-sites">
+            {landing.sites.map((s, i) => (
+              <button key={i} className={s.chosen ? 'active' : ''} onClick={() => game.current?.chooseSite(i)}>
+                <div className="title">Site {i + 1}</div>
+                {s.notes.map((n) => <div key={n}>{n}</div>)}
+              </button>
+            ))}
+          </div>
+        )}
+        <button className="restart" disabled={landing.ready === 0} onClick={() => game.current?.restart()}>
           <div className="title">Restart</div>
           <div className="restart-note">
             {landing.ready > 0
               ? `${landing.ready} Command Center${landing.ready === 1 ? '' : 's'} ready`
-              : `Next one printed in ${wait(landing.nextIn ?? 0)}`}
+              : `Next one printed in ${roughTime(landing.nextIn ?? 0)}`}
           </div>
         </button>
+        </div>
       )}
+      {/* The ship in far orbit: click it for its upgrades and Command Centers. */}
+      {hud?.orbiter.ship && !booting && (
+        <button
+          className="ship-button"
+          onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
+          style={{ left: hud.orbiter.ship.x, top: hud.orbiter.ship.y, width: hud.orbiter.ship.w, height: hud.orbiter.ship.h }}
+          onClick={() => game.current?.toggleOrbiter(true)}
+          title="Orbiter (click for its upgrades and Command Centers)"
+          aria-label="Orbiter"
+        />
+      )}
+      {landing?.stage === 'waiting' && !booting && hud && (
+        <div className="landing-hint" style={{ bottom: `calc(50% + ${landing.below}px + 0.5rem)` }}>
+          <img className="res-icon" src={hud.orbiter.icon} alt="" />
+          {hud.orbiter.telemetry} {CONFIG.orbiter.currency}: click the orbiter for upgrades
+        </div>
+      )}
+      {hud?.orbiter.open && <OrbiterWindow orbiter={hud.orbiter} game={game.current} />}
       {/* Far orbit: the runs' statistics round the planet. */}
-      {hud?.orbit && !booting && <OrbitStats orbit={hud.orbit} uiScale={uiScale} />}
+      {hud?.orbit && !booting && !(landing?.sites.length && window.innerWidth <= 700) && <OrbitStats orbit={hud.orbit} uiScale={uiScale} />}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}
@@ -387,6 +419,8 @@ export default function App() {
           <div className="dim">
             {hud.salvage.salvagers > 0
               ? `${hud.salvage.salvagers} Salvager${hud.salvage.salvagers > 1 ? 's' : ''} stripping it`
+              : hud.salvage.command
+              ? "The Command Center's drone is stripping it"
               : 'Build a Salvager nearby to strip its metal.'}
           </div>
         </div>

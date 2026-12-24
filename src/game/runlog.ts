@@ -2,6 +2,7 @@
 
 import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS } from './config';
+import { runSeconds } from './orbiter';
 import type { World } from './world';
 
 export interface RunRecord {
@@ -54,7 +55,7 @@ export function loadRuns(): RunRecord[] {
 export function runStats(w: World) {
   const s = w.stats;
   return {
-    time: w.time,
+    time: runSeconds(w),
     built: s.built,
     lost: s.lost,
     highestTier: s.highestTier,

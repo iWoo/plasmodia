@@ -106,8 +106,7 @@ export interface BuildingDef {
 export type TechKind =
   | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
   | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2'
-  | 'climate' | 'offlinePrint' | 'offlinePrint2' | 'offlinePrint3'
-  | 'hull1' | 'hull2' | 'hull3';
+  | 'climate';
 
 export interface TechDef {
   name: string;
@@ -132,12 +131,6 @@ export interface TechDef {
   droneSpeed?: number;
   /** Salvage drones carry this much more each trip (0.5 = 50% more; added to other such research). */
   droneCarry?: number;
-  /** The ship keeps printing Command Centers while the game is closed. */
-  offlinePrint?: boolean;
-  /** Printing a Command Center takes this share of the time (0.5 = half; multiplied with other such research). */
-  printTime?: number;
-  /** The Command Center has this many more hit points (added to other such research). */
-  commandHitPoints?: number;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -1058,60 +1051,6 @@ export const CONFIG = {
   } satisfies Record<ChipKind, ChipDef>,
   /** One-off research in the lab that unlocks things. */
   techs: {
-    // (The Command Center's hit points: 100 at first, then 200, 350 and 500.)
-    hull1: {
-      name: 'Reinforced Hull',
-      sprite: 'building.command',
-      effect: '+100 hit points for the Command Center',
-      researchCost: { metal: 600, energy: 500 },
-      researchTime: 60,
-      commandHitPoints: 100,
-    },
-    hull2: {
-      name: 'Reinforced Hull T2',
-      sprite: 'building.command',
-      effect: '+150 more hit points for the Command Center',
-      researchCost: { metal: 2400, energy: 1800, water: 800 },
-      researchTime: 150,
-      needs: 'hull1',
-      commandHitPoints: 150,
-    },
-    hull3: {
-      name: 'Reinforced Hull T3',
-      sprite: 'building.command',
-      effect: 'Another +150 hit points for the Command Center',
-      researchCost: { metal: 8000, energy: 6000, water: 2500, food: 2500 },
-      researchTime: 300,
-      needs: 'hull2',
-      commandHitPoints: 150,
-    },
-    offlinePrint: {
-      name: 'Autonomous Fabrication',
-      sprite: 'building.command',
-      effect: 'The ship keeps printing Command Centers while the game is closed',
-      researchCost: { metal: 500, energy: 500, water: 1000, food: 1000 },
-      researchTime: 45,
-      offlinePrint: true,
-    },
-    // (Each tier costs 2.2 times the one before, but 5 times the metal.)
-    offlinePrint2: {
-      name: 'Autonomous Fabrication T2',
-      sprite: 'building.command',
-      effect: 'The ship prints Command Centers in half the time',
-      researchCost: { metal: 2500, energy: 1100, water: 2200, food: 2200 },
-      researchTime: 90,
-      needs: 'offlinePrint',
-      printTime: 0.5,
-    },
-    offlinePrint3: {
-      name: 'Autonomous Fabrication T3',
-      sprite: 'building.command',
-      effect: 'The ship prints Command Centers in half the time again',
-      researchCost: { metal: 12500, energy: 2420, water: 4840, food: 4840 },
-      researchTime: 180,
-      needs: 'offlinePrint2',
-      printTime: 0.5,
-    },
     storage1: {
       name: 'Compressed Storage',
       sprite: 'building.depot',
@@ -1335,10 +1274,141 @@ export const CONFIG = {
 
   /**
    * The ship's Command Centers: how many it holds, and how long it takes to print a new one (one
-   * at a time) before any research (TechDef.printTime: down to 10 minutes). A lost Command Center
+   * at a time) before any upgrades (orbiter.spokes.fabrication: down to 10 minutes). A lost Command Center
    * can only be replaced by one that's ready.
    */
   rack: { size: 6, printSeconds: 2400 },
+
+  /**
+   * The orbiter's upgrades (orbiter.ts; the wheel in OrbiterWindow.tsx), bought between runs with
+   * Telemetry and kept for good, on every planet.
+   */
+  orbiter: {
+    /** What the upgrades are bought with. */
+    currency: 'Telemetry',
+    /**
+     * The Telemetry a run pays when it ends: (amount / per) to the power of `power`, for each of
+     * these, added together and rounded down.
+     * - gathered: resources gathered. 6,000 (about 5 minutes) pays 1, 100,000 6, 1 million 28.
+     * - seconds: how long the run lasted. 5 minutes pay 1, 20 minutes 2, 80 minutes 4.
+     * - cleared: slime tiles shot by the laser (enemies from waves are meant to count here too).
+     */
+    award: {
+      gathered: { per: 6000, power: 0.65 },
+      seconds: { per: 300, power: 0.5 },
+      cleared: { per: 25, power: 0.65 },
+    },
+    /** Paid on top, once ever, by the run that first does it. */
+    firsts: {
+      chip: { name: 'First chip made', pays: 1 },
+      tech: { name: 'First technology researched', pays: 1 },
+      tier5: { name: 'First tier 5 building', pays: 2 },
+      tier10: { name: 'First tier 10 building', pays: 4 },
+      hour: { name: 'First run of an hour', pays: 3 },
+    },
+    /** Repairs: buildings within this many tiles of the Command Center (itself too) mend faster. */
+    repairRange: 6,
+    /** The Command Center's own salvage drone: how far it reaches (tiles). */
+    droneRange: 10,
+    /** The laser: how far it reaches (tiles), and its beam: how long it shows (seconds) and its colours, middle first. */
+    laser: { range: 5, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
+    /** Orbital survey: from its first level, slime is reported from this many tiles further away (slime.alert.range). */
+    surveyAlert: 6,
+    /** With a choice of landing sites: at least this many tiles between them. */
+    siteSpacing: 60,
+    /**
+     * The spokes of the wheel, clockwise from the top at equal angles (add one and they all move
+     * over). Each level: its price, `value` (what the spoke does once it's bought, not on top of
+     * the level before) and its words.
+     */
+    spokes: {
+      // value: hit points added to the Command Center.
+      hull: {
+        name: 'Hull',
+        icon: 'icon.orbiter.hull',
+        levels: [
+          { cost: 3, value: 100, effect: 'Command Centers have 200 hit points' },
+          { cost: 8, value: 250, effect: 'Command Centers have 350 hit points' },
+          { cost: 20, value: 400, effect: 'Command Centers have 500 hit points' },
+          { cost: 45, value: 600, effect: 'Command Centers have 700 hit points' },
+          { cost: 90, value: 900, effect: 'Command Centers have 1,000 hit points' },
+        ],
+      },
+      // value: how many times faster things mend (within repairRange).
+      repair: {
+        name: 'Repair',
+        icon: 'icon.orbiter.repair',
+        levels: [
+          { cost: 2, value: 1.5, effect: 'Buildings within 6 tiles of the Command Center mend 50% faster' },
+          { cost: 6, value: 2, effect: 'Buildings within 6 tiles of the Command Center mend twice as fast' },
+          { cost: 15, value: 3, effect: 'Buildings within 6 tiles of the Command Center mend 3 times as fast' },
+          { cost: 35, value: 4, effect: 'Buildings within 6 tiles of the Command Center mend 4 times as fast' },
+        ],
+      },
+      // value: tiles added to how far from the Command Center you can build, and to its light.
+      reach: {
+        name: 'Reach',
+        icon: 'icon.orbiter.reach',
+        levels: [2, 3, 5, 8, 13, 21, 34].map((cost, i) => ({
+          cost,
+          value: i + 1,
+          effect: `Build up to ${i + 4} tiles from the Command Center, and its light reaches ${i + 1} tile${i ? 's' : ''} further`,
+        })),
+      },
+      // value: seconds between shots.
+      laser: {
+        name: 'Laser',
+        icon: 'icon.orbiter.laser',
+        levels: [
+          { cost: 5, value: 15, effect: 'The Command Center burns away a slime tile within 5 tiles every 15 seconds' },
+          { cost: 14, value: 10, effect: 'The laser fires every 10 seconds' },
+          { cost: 32, value: 7, effect: 'The laser fires every 7 seconds' },
+          { cost: 70, value: 5, effect: 'The laser fires every 5 seconds' },
+        ],
+      },
+      // value: more starting resources, as a share of what the colony can hold.
+      cargo: {
+        name: 'Cargo',
+        icon: 'icon.orbiter.cargo',
+        levels: [
+          { cost: 2, value: 0.1, effect: 'Command Centers land with 10% of storage more of every resource' },
+          { cost: 6, value: 0.2, effect: 'Command Centers land with 20% of storage more of every resource' },
+          { cost: 15, value: 0.3, effect: 'Command Centers land with 30% of storage more of every resource' },
+          { cost: 35, value: 0.4, effect: 'Command Centers land with 40% of storage more of every resource' },
+        ],
+      },
+      // value: its load, as a share of a Salvager drone's.
+      drone: {
+        name: 'Salvage drone',
+        icon: 'icon.orbiter.drone',
+        levels: [
+          { cost: 4, value: 0.5, effect: "The Command Center has one salvage drone: it strips wrecks within 10 tiles, carrying half a Salvager drone's load" },
+          { cost: 12, value: 0.75, effect: "The Command Center's drone carries 50% more" },
+          { cost: 30, value: 1, effect: "The Command Center's drone carries a full load" },
+        ],
+      },
+      // value: how long printing takes, as a share of rack.printSeconds. (Any level: it goes on while the game is closed.)
+      fabrication: {
+        name: 'Fabrication',
+        icon: 'icon.orbiter.fabrication',
+        levels: [
+          { cost: 3, value: 1, effect: 'The orbiter keeps printing Command Centers while the game is closed' },
+          { cost: 9, value: 0.5, effect: 'A Command Center prints in 20 minutes' },
+          { cost: 25, value: 0.25, effect: 'A Command Center prints in 10 minutes' },
+        ],
+      },
+      // value: how many landing sites there are to choose from.
+      survey: {
+        name: 'Survey',
+        icon: 'icon.orbiter.survey',
+        levels: [
+          { cost: 2, value: 1, effect: 'Slime is reported from 6 tiles further away' },
+          { cost: 10, value: 2, effect: 'Choose between 2 landing sites' },
+          { cost: 28, value: 3, effect: 'Choose between 3 landing sites' },
+        ],
+      },
+    },
+  },
 
   /**
    * How the on-screen interface looks (Options → Look settings → Interface tunes these live).
@@ -1401,6 +1471,12 @@ export const CONFIG = {
      * brought up to date every updateSeconds.
      */
     orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffffff' },
+    /**
+     * The orbiter's window: the size of each upgrade on the wheel, and from one to the next along
+     * a spoke; the colours of the spokes, of upgrades you have, and of ones you can buy; and how
+     * dark the view behind it gets (0 to 1).
+     */
+    orbiter: { node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', dim: 0.8 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */
@@ -1446,7 +1522,7 @@ export const CONFIG = {
       cost: {},
       upgradeCost: {},
       maxTier: 1,
-      // (Weak on purpose: chips and research are meant to make it stronger.)
+      // (Weak on purpose: the orbiter's upgrades make it stronger.)
       hitPoints: 100,
       light: { height: 11, highlights: [[16, 16, 6]], glints: [[14, 13]] },
       buildTime: 0,
@@ -1666,8 +1742,8 @@ export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'sal
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'heater', 'cooler'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
-  'hull1', 'storage1', 'offlinePrint', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'hull2', 'offlinePrint2', 'droneRange2', 'polar1', 'droneCarry2',
-  'storage3', 'hull3', 'offlinePrint3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
+  'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
+  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
 ];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];

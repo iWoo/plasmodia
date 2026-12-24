@@ -1,13 +1,14 @@
 // The console when a run ends, in the boot console's looks: how the Command Center was lost, the
-// research uploading, the request for a new one, and (after a pause) the orbiter's answer. Then
+// research uploading and the Telemetry it pays, the request for a new one, and (after a pause) the orbiter's answer. Then
 // the view pulls out to the ship. Words: src/game/bootText.ts. Times: CONFIG.signalConsole.
 
 import { useEffect, useRef, useState } from 'react'
 import { ConsoleView } from './BootConsole'
 import { CONFIG } from './game/config'
+import type { Award } from './game/orbiter'
 import { SIGNAL_ANSWER, SIGNAL_LINES } from './game/bootText'
 
-export function SignalConsole({ how, ready, onDone }: { how: 'lost' | 'ended'; ready: boolean; onDone: () => void }) {
+export function SignalConsole({ how, ready, award, onDone }: { how: 'lost' | 'ended'; ready: boolean; award: Award | null; onDone: () => void }) {
   const cfg = CONFIG.signalConsole
   const [t, setT] = useState(0)
   const done = useRef(onDone)
@@ -17,7 +18,14 @@ export function SignalConsole({ how, ready, onDone }: { how: 'lost' | 'ended'; r
 
   // When each line starts (seconds from the first).
   let at = 0
-  const lines = SIGNAL_LINES[how].map((l) => {
+  const pay = CONFIG.orbiter
+  const paid: { text: string; upload?: boolean }[] = award
+    ? [
+        { text: award.total > 0 ? `${pay.currency} received: +${award.total}` : `${pay.currency} received: none, the run was too short` },
+        ...award.firsts.map((f) => ({ text: `  Including ${pay.firsts[f].name}: +${pay.firsts[f].pays}` })),
+      ]
+    : []
+  const lines = SIGNAL_LINES[how].flatMap((l) => (l.upload ? [l, ...paid] : [l])).map((l) => {
     const line = { ...l, at }
     at += l.upload ? cfg.uploadSeconds + 0.4 : cfg.lineSeconds
     return line

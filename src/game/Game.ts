@@ -17,21 +17,23 @@ import { iceLookChanged } from './iceRender';
 import { forgetSlime, slimeLookChanged, slimeSpillSignature, slimeSurgeSignature } from './slimeRender';
 import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
+import { laserSignature } from './laserRender';
+import { awardFor, payAward, SPOKES, fitted, type Award, type Orbiter, type Spoke } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  droneRange, labProgress, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, salvageAt, salvageName, upkeepOf, working,
+  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
-import type { ShipView } from './shipRender';
+import { drawShip, type ShipView } from './shipRender';
 import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
 import { prepareSky, remakeNebula } from './sky';
-import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
+import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from './idle';
 import { averageTemperature, temperatureAround } from './ice';
@@ -70,6 +72,25 @@ export interface LabHud {
   options: { kind: ChipKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
   /** Technologies not researched yet. */
   techs: { kind: TechKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
+}
+
+/** The orbiter: its Telemetry, and its window (upgrades, and the Command Centers on it). */
+export interface OrbiterHud {
+  /** Where the ship is on screen, to click it (CSS pixels: its middle and size). Null when it can't be. */
+  ship: { x: number; y: number; w: number; h: number } | null;
+  open: boolean;
+  telemetry: number;
+  /** Between runs, waiting for the player: upgrades can be bought. */
+  canBuy: boolean;
+  /** Telemetry this run would pay if it ended now (null: no run is going on). */
+  earning: number | null;
+  /** Upgrades bought on each spoke, and the spokes' pictures. */
+  levels: Record<Spoke, number>;
+  icons: Record<Spoke, string>;
+  /** Telemetry's picture. */
+  icon: string;
+  /** Whole seconds until each Command Center on the rack is ready (0 = it is; whole minutes above a minute, so it changes less often). */
+  slots: number[];
 }
 
 /** What the chips window shows: chips in store, and each building type's slots (open or not). */
@@ -117,8 +138,11 @@ export interface Hud {
    * leaving: pulling out to the ship; waiting: for the player to restart; dropping: the new
    * Command Center is on its way. ready: how many the ship has; nextIn: seconds until the one
    * being printed is ready; below: where the restart button goes (CSS pixels under the middle).
+   * award: the Telemetry the run paid. sites: what's around each landing site there is to choose
+   * from, in words (empty: no choice).
    */
-  landing: { stage: Stage; how: 'lost' | 'ended'; ready: number; nextIn: number | null; below: number } | null;
+  landing: { stage: Stage; how: 'lost' | 'ended'; ready: number; nextIn: number | null; below: number; award: Award | null; sites: { notes: string[]; chosen: boolean }[] } | null;
+  orbiter: OrbiterHud;
   /** The zoom list, closest last ('Far orbit', 'Orbit' = the globe, then pixels per tile), and which one the view is at. */
   zoom: { labels: string[]; current: number };
   resources: {
@@ -183,7 +207,7 @@ export interface Hud {
     upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[]; nextStores: { resource: Resource; amount: number }[] } | null;
   } | null;
   /** A wreck or ruin chosen: its name and metal left (whole numbers), and how many Salvagers are on it. */
-  salvage: { name: string; metal: number; full: number; salvagers: number } | null;
+  salvage: { name: string; metal: number; full: number; salvagers: number; command: boolean } | null;
   /** The mouse is over a slime tile (with no building on it). */
   hoverSlime: boolean;
   /** While placing a building whose output depends on the ground: how the spot under the mouse changes it. */
@@ -320,6 +344,11 @@ export class Game {
   private shiftHeld = false;
   private labOpen = false;
   private chipsOpen = false;
+  private orbiterOpen = false;
+  /** The Telemetry the run that just ended paid. */
+  private award: Award | null = null;
+  /** The landing sites as shown, and which ones they were worked out for. */
+  private siteNotes: { key: string; notes: string[][] } = { key: '', notes: [] };
   private selected: Building | null = null;
   /** A wreck or ruin chosen, to see its metal. */
   private selectedSalvage: Salvage | null = null;
@@ -342,16 +371,20 @@ export class Game {
     // A save from an older run of the game (e.g. before a new kind of terrain): it's ended as a run
     // (recorded in the run log, and kept as a backup), and a new colony starts.
     let ended: RunRecord | null = null;
+    let orbiter: Orbiter | undefined;
     if (loaded && loaded.run !== RUN_VERSION) {
       ended = recordRun(loaded.world, 'update');
       backupStored(loaded.from);
+      // (The orbiter's upgrades are kept, and the run pays its Telemetry unless it already had.)
+      if (!loaded.world.landing) payAward(loaded.world);
+      orbiter = loaded.world.orbiter;
       loaded = null;
     }
     // No save yet: the new planet's terrain is made in the background while the art loads.
     const [assets, sounds, terrain] = await Promise.all([Assets.load(), Sounds.load(CONFIG.masterVolume), loaded ? null : newTerrain()]);
     // All the art in one picture: faster to draw and lighter on memory.
     assets.packAtlas();
-    const game = new Game(canvas, assets, sounds, onHud, loaded, terrain);
+    const game = new Game(canvas, assets, sounds, onHud, loaded, terrain, orbiter);
     if (ended) {
       game.justEnded = ended;
       game.openRunLog();
@@ -359,12 +392,12 @@ export class Game {
     return game;
   }
 
-  private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void, loaded: Loaded, terrain: PlanetTerrain | null) {
+  private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void, loaded: Loaded, terrain: PlanetTerrain | null, orbiter?: Orbiter) {
     this.canvas = canvas;
     this.assets = assets;
     this.sounds = sounds;
     this.onHud = onHud;
-    this.world = this.loadOnStart(loaded, terrain);
+    this.world = this.loadOnStart(loaded, terrain, orbiter);
     this.input = new Input(canvas);
     this.input.pinchStep = CONFIG.camera.pinchStep;
     this.renderer = new PixelRenderer(canvas);
@@ -434,7 +467,7 @@ export class Game {
     if (this.stage) return;
     this.hudAt = 0;
     this.labOpen = open && !!labOf(this.world);
-    if (this.labOpen) this.chipsOpen = false;
+    if (this.labOpen) this.chipsOpen = this.orbiterOpen = false;
   }
 
   /** Open or close the chips window (fitting chips into building types' slots). */
@@ -442,7 +475,52 @@ export class Game {
     if (this.stage) return;
     this.hudAt = 0;
     this.chipsOpen = open;
-    if (open) this.labOpen = false;
+    if (open) this.labOpen = this.orbiterOpen = false;
+  }
+
+  /** Open or close the orbiter's window (clicking the ship in far orbit). */
+  toggleOrbiter(open = !this.orbiterOpen) {
+    if (open && (!this.globe || !this.far || (this.stage && this.stage !== 'waiting'))) return;
+    this.hudAt = 0;
+    if (open) this.closePanels();
+    this.orbiterOpen = open;
+  }
+
+  /** Buy a spoke's next upgrade for the orbiter (only between runs). */
+  buyUpgrade(spoke: Spoke) {
+    if (this.stage !== 'waiting' || !buyUpgrade(this.world, spoke)) return;
+    this.hudAt = 0;
+    this.sounds.play('sfx.build');
+    findSites(this.world);
+    this.save();
+  }
+
+  /** Between runs: choose where the next Command Center lands. */
+  chooseSite(n: number) {
+    if (this.stage !== 'waiting' || !chooseSite(this.world, n)) return;
+    this.hudAt = 0;
+    forgetSlime();
+    this.save();
+  }
+
+  /** Draws the orbiter onto a canvas of its own (its window), `scale` times its size in orbit. Sizes the canvas to fit. */
+  drawOrbiter(canvas: HTMLCanvasElement, scale: number) {
+    const art = this.assets.get('ship.rack').frames[0];
+    const ctx = canvas.getContext('2d');
+    if (!art || !ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    // (Whole screen pixels for each of its own, so they stay even.)
+    const px = Math.max(1, Math.round(CONFIG.globe.far.ship.scale * scale * dpr));
+    const w = art.w * px;
+    const h = art.h * px;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      canvas.style.width = `${w / dpr}px`;
+      canvas.style.height = `${h / dpr}px`;
+    }
+    ctx.clearRect(0, 0, w, h);
+    drawShip(ctx, this.assets, { tx: 0, ty: 0, offset: 0, rack: this.world.rack, alpha: 1, screenWidth: 0, drop: null }, { x: w / 2, y: h / 2 }, px / CONFIG.globe.far.ship.scale);
   }
 
   /** The build bar's tab shown now (Shift held: the other one). */
@@ -484,8 +562,8 @@ export class Game {
   // ---------- Saving ----------
 
   /** The saved game if there is one (or the newest working backup), otherwise a new one. */
-  private loadOnStart(loaded: Loaded, terrain: PlanetTerrain | null): World {
-    if (!loaded) return createWorld(terrain ?? undefined);
+  private loadOnStart(loaded: Loaded, terrain: PlanetTerrain | null, orbiter?: Orbiter): World {
+    if (!loaded) return createWorld(terrain ?? undefined, orbiter);
     // (The zoom isn't kept: a game always opens on the globe, facing where the camera was.)
     if (loaded.view) this.setView({ ...loaded.view, zoomIndex: 0 });
     this.lastSavedAt = loaded.savedAt;
@@ -538,11 +616,14 @@ export class Game {
     if (this.stage) return;
     recordRun(this.world, 'ended');
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
+    // (After the backup: going back to it and ending the run again mustn't pay twice.)
+    this.award = payAward(this.world);
     this.beginLanding('ended');
+    const { orbiter } = this.world;
     const ship = { ...this.world.home };
     void newTerrain().then((terrain) => {
       if (this.stage !== 'signal' && this.stage !== 'leaving') return;
-      const w = createWorld(terrain);
+      const w = createWorld(terrain, orbiter);
       // (Its first Command Center is still on the ship, until the player sends it down.)
       w.rack.fill(1);
       w.landing = ship;
@@ -559,6 +640,7 @@ export class Game {
    */
   private loseCommand() {
     recordRun(this.world, 'lost');
+    this.award = payAward(this.world);
     this.world.landing = { ...this.world.home };
     this.beginLanding('lost');
     this.save();
@@ -581,6 +663,7 @@ export class Game {
     this.placing = null;
     this.labOpen = false;
     this.chipsOpen = false;
+    this.orbiterOpen = false;
   }
 
   /** The console has had its say: pull out to far orbit. */
@@ -608,6 +691,7 @@ export class Game {
     this.farT = 1;
     this.shipOffset = 0;
     this.stage = 'waiting';
+    findSites(this.world);
   }
 
   /** The restart button: the ship moves over the new spot and drops a Command Center, if one is ready. */
@@ -618,6 +702,10 @@ export class Game {
     const at = this.world.landing ?? this.world.home;
     this.drop = { fromTx: at.tx, fromTy: at.ty, fromCamX: this.camX, fromTilt: this.globeTilt, t: 0, slot };
     this.world.landing = null;
+    this.world.sites = [];
+    // (Loaded now: cargo upgrades may have been bought since the spot was chosen.)
+    loadCargo(this.world);
+    this.orbiterOpen = false;
     this.stage = 'dropping';
     this.hudAt = 0;
     this.save();
@@ -629,7 +717,10 @@ export class Game {
     const i = this.input;
     if (i.wasPressed('KeyM')) this.sounds.toggle();
     if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
-    if (i.wasPressed('Escape') && this.runLogOpen) this.closeRunLog();
+    if (i.wasPressed('Escape')) {
+      if (this.runLogOpen) this.closeRunLog();
+      else this.toggleOrbiter(false);
+    }
     i.clearPresses();
     if (this.stage === 'waiting' || this.stage === 'dropping') printRack(this.world, this.runLogOpen ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1));
     this.saveIn -= dt;
@@ -644,6 +735,7 @@ export class Game {
       if (this.nextWorld) this.replaceWorld(this.nextWorld);
       else this.clearOldColony();
       this.stage = 'waiting';
+      findSites(this.world);
       this.drawAgain = true;
       this.save();
       const at = this.world.landing ?? this.world.home;
@@ -689,7 +781,59 @@ export class Game {
       ready: rack,
       nextIn: printing < 0 ? null : Math.ceil((1 - this.world.rack[printing]) * printSeconds(this.world)),
       below: ((art?.h ?? 0) / 2) * CONFIG.globe.far.ship.scale,
+      award: this.award,
+      sites: this.stage === 'waiting' ? this.sitesHud() : [],
     };
+  }
+
+  /** What's around each landing site, in words (worked out again only when the sites change). */
+  private sitesHud() {
+    const w = this.world;
+    if (w.sites.length < 2) return [];
+    const key = JSON.stringify(w.sites);
+    if (this.siteNotes.key !== key) {
+      const tiles = (n: number) => `${Math.max(1, Math.round(n))} tile${Math.round(n) > 1 ? 's' : ''} away`;
+      this.siteNotes = {
+        key,
+        notes: w.sites.map((s) => {
+          const d = describeSite(w, s.tx, s.ty);
+          return [
+            Number.isFinite(d.salvageAt) ? `${d.salvage}: ${tiles(d.salvageAt)}` : 'No wrecks left',
+            Number.isFinite(d.vent) ? `Geothermal vent: ${tiles(d.vent)}` : 'No geothermal vents',
+          ];
+        }),
+      };
+    }
+    return w.sites.map((s, i) => ({ notes: this.siteNotes.notes[i], chosen: s.tx === w.home.tx && s.ty === w.home.ty }));
+  }
+
+  private orbiterHud(): OrbiterHud {
+    const w = this.world;
+    if (!this.globe || !this.far) this.orbiterOpen = false;
+    return {
+      ship: this.shipButton(),
+      open: this.orbiterOpen,
+      telemetry: w.orbiter.telemetry,
+      canBuy: this.stage === 'waiting',
+      earning: this.stage || !this.orbiterOpen ? null : awardFor(w).total,
+      levels: { ...w.orbiter.levels },
+      icons: Object.fromEntries(SPOKES.map((s) => [s, this.fileFor(CONFIG.orbiter.spokes[s].icon)])) as Record<Spoke, string>,
+      icon: this.fileFor('icon.telemetry'),
+      slots: readyIn(w).map((s) => (s > 60 ? Math.ceil(s / 60) * 60 : Math.ceil(s))),
+    };
+  }
+
+  /** Where the ship is on screen, while it can be clicked. */
+  private shipButton(): OrbiterHud['ship'] {
+    if (!this.globe || !this.far || this.animating || (this.stage && this.stage !== 'waiting')) return null;
+    const ship = this.shipView();
+    const art = this.assets.get('ship.rack').frames[0];
+    if (!ship || !art) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const at = shipPoint(ship, rect.width, rect.height, this.camX, this.globeTilt, 1);
+    if (at.z <= 0) return null;
+    const { scale } = CONFIG.globe.far.ship;
+    return { x: Math.round(at.x), y: Math.round(at.y), w: art.w * scale, h: art.h * scale };
   }
 
   openRunLog() {
@@ -750,6 +894,7 @@ export class Game {
     if (i.wasPressed('KeyC')) this.toggleChips();
     if (i.wasPressed('Escape')) {
       if (this.runLogOpen) this.closeRunLog();
+      else if (this.orbiterOpen) this.orbiterOpen = false;
       else if (this.labOpen) this.labOpen = false;
       else if (this.chipsOpen) this.chipsOpen = false;
       else if (this.placing) this.placing = null;
@@ -1333,7 +1478,7 @@ export class Game {
     for (let i = 0; i < w.slime.length; i++) if (w.slime[i]) slime++;
     const total = runs.reduce(
       (t, r) => ({ runs: t.runs + 1, time: t.time + r.time, built: t.built + r.built, gathered: t.gathered + r.gathered }),
-      { runs: 1, time: w.time, built: w.stats.built, gathered: w.stats.gathered },
+      { runs: 1, time: runStats(w).time, built: w.stats.built, gathered: w.stats.gathered },
     );
     return {
       version: VERSION,
@@ -1414,7 +1559,8 @@ export class Game {
    */
   private slimeAlert(): string {
     const w = this.world;
-    const { range, seconds } = CONFIG.slime.alert;
+    const { seconds } = CONFIG.slime.alert;
+    const range = CONFIG.slime.alert.range + (fitted(w, 'survey') ? CONFIG.orbiter.surveyAlert : 0);
     const now = performance.now();
     w.vents.forEach((v, n) => {
       let from = this.alertSeen[n] ?? v.patch.length;
@@ -1633,6 +1779,7 @@ export class Game {
       slimeSurgeSignature(CONFIG.map.tileSize * r.worldScale),
       steamSignature(w),
       droneSignature(w),
+      laserSignature(w),
       // (The lab's progress bars: one step per pixel they fill.)
       Math.floor(labProgress(w) * 21),
       wireSignature(),
@@ -1646,7 +1793,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.orbiterOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -1716,7 +1863,7 @@ export class Game {
         terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
         upkeep: upkeepWords(Object.fromEntries(Object.entries(upkeepOf(s, true)).map(([r, v]) => [r, v * cycle])), cycle),
         unpaid: s.unpaid,
-        salvaging: !defOf(s.type).salvageRange
+        salvaging: !droneCount(w, s.type)
           ? ''
           : w.cache.salvaging.get(s)
             ? `Stripping: ${salvageName(w.cache.salvaging.get(s)!)} (about ${Math.round(salvageRate(w, s, w.cache.salvaging.get(s)!) * cycle)} metal per cycle)`
@@ -1733,7 +1880,8 @@ export class Game {
         name: salvageName(this.selectedSalvage),
         metal: Math.ceil(this.selectedSalvage.metal),
         full: this.selectedSalvage.full,
-        salvagers: [...w.cache.salvaging.values()].filter((x) => x === this.selectedSalvage).length,
+        salvagers: [...w.cache.salvaging].filter(([b, x]) => x === this.selectedSalvage && b.type !== CONFIG.startBuilding).length,
+        command: [...w.cache.salvaging].some(([b, x]) => x === this.selectedSalvage && b.type === CONFIG.startBuilding),
       },
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       placeTerrain:
@@ -1748,6 +1896,7 @@ export class Game {
       zoom: { labels: ZOOM_LABELS, current: this.far ? 0 : this.zoomIndex + 1 },
       orbit: this.orbitHud(),
       landing: this.landingHud(),
+      orbiter: this.orbiterHud(),
       globeCamera: this.globe
         ? { mode: this.globeCamera, icons: { colony: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,

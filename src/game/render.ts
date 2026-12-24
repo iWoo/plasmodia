@@ -17,6 +17,7 @@ import { canPlace, defOf, deployRadius, droneRange, labProgress, maxHp, salvageI
 import { drawSlimeSpills, drawSlimeStandIn, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { icePicture, paintIce } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
+import { drawLaser } from './laserRender';
 import { drawDrones } from './droneRender';
 import { drawWreck, drawWreckShadows } from './wreckRender';
 
@@ -112,7 +113,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   } else {
     // Close up: tiles the slime has just grown onto, spilling in; surges along its tubes.
     drawSlimeSpills(r, w, copies);
-    drawSlimeSurges(r);
+    drawSlimeSurges(r, w);
   }
   drawWater(r, assets, w, copies);
   if (drawn.objects) drawFadingWires(r, copies);
@@ -205,6 +206,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 
   // Night on the dark side, with the colony's lights (too small to see when zoomed far out).
   drawNight(r, w, drawn.objects);
+  // (After the night, so the beam glows in the dark.)
+  if (drawn.objects) drawLaser(r, w, copies);
 
   // Thermal View: each tile tinted by its temperature (thermal.ts), over the night so it can be read.
   const thermal = thermalPicture();

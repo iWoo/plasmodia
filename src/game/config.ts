@@ -18,6 +18,9 @@ export const RESOURCE_ICONS: Record<Resource, string> = {
   food: 'icon.food',
 };
 
+/** The planet being restored (the first: the one with slime). */
+export const PLANET_NAME = 'Plasmodia';
+
 /** The thermometer beside the planet's temperature, by manifest name (same size and style as the resource icons). */
 export const TEMPERATURE_ICON = 'icon.temperature';
 
@@ -1420,7 +1423,7 @@ export const CONFIG = {
       tech: { name: 'First technology researched', pays: 1 },
       tier5: { name: 'First tier 5 building', pays: 2 },
       tier10: { name: 'First tier 10 building', pays: 4 },
-      hour: { name: 'First run of an hour', pays: 3 },
+      hour: { name: 'First expedition of an hour', pays: 3 },
     },
     /** Repairs: buildings within this many tiles of the Command Center (itself too) mend faster. */
     repairRange: 6,

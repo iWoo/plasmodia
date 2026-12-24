@@ -198,7 +198,7 @@ export default function App() {
           </div>
         )}
         <button className="restart" disabled={landing.ready === 0} onClick={() => game.current?.restart()}>
-          <div className="title">Restart</div>
+          <div className="title">Deploy</div>
           <div className="restart-note">
             {landing.ready > 0
               ? `${landing.ready} Command Center${landing.ready === 1 ? '' : 's'} ready`
@@ -409,7 +409,7 @@ export default function App() {
           {sel.salvaging && <div className="dim">{sel.salvaging}</div>}
           {sel.upkeep && <div className="dim">Upkeep: {sel.upkeep}</div>}
           {sel.unpaid && (
-            <div className="problem">Switched off: the colony can't pay its upkeep. Decaying until it can.</div>
+            <div className="problem">Switched off: the field station can't pay its upkeep. Decaying until it can.</div>
           )}
           {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Cooler protects it.</div>}
           {sel.weather === 'rain' && <div className="dim">Rain: making more water</div>}
@@ -457,7 +457,7 @@ export default function App() {
         <div className="panel build cameras" ref={buildBarRef}>
           <button
             className={`camera-button${hud.globeCamera.mode === 'colony' ? ' active' : ''}`}
-            title="Hover over the colony: the sun and stars wheel round"
+            title="Hover over the field station: the sun and stars wheel round"
             onClick={() => chooseGlobeCamera('colony')}
           >
             <div className="title">Geostationary</div>

@@ -6,7 +6,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **Slime looks:** finer, smoother side branches, mostly at the growing edge, and slower, longer surges of fluid along the tubes. Fine threads now grow out of the tubes toward the slime's moving edge, so you can see where it's spreading.
-- **Far orbit statistics:** the last run and all runs show the Telemetry they paid (counted from this version on). Between runs, the current run's statistics and the boot console say there's no active colony. Headings are orange.
+- **Far orbit statistics:** the last expedition and the whole Restoration Program show the Telemetry they paid (counted from this version on). Between expeditions, the statistics and the boot console say there's no active field station. Headings are orange.
+- **New words for a scientific story:** runs are now **expeditions**, your colony is a **field station**, and all your expeditions together are the **Restoration Program** for this planet, named **Plasmodia**. The Restart button is now **Deploy**.
 
 ## v153 (2026-12-24)
 

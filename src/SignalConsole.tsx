@@ -21,7 +21,7 @@ export function SignalConsole({ how, ready, award, onDone }: { how: 'lost' | 'en
   const pay = CONFIG.orbiter
   const paid: { text: string; upload?: boolean }[] = award
     ? [
-        { text: award.total > 0 ? `${pay.currency} received: +${award.total}` : `${pay.currency} received: none, the run was too short` },
+        { text: award.total > 0 ? `${pay.currency} received: +${award.total}` : `${pay.currency} received: none, the expedition was too short` },
         ...award.firsts.map((f) => ({ text: `  Including ${pay.firsts[f].name}: +${pay.firsts[f].pays}` })),
       ]
     : []

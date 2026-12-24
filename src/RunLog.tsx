@@ -7,7 +7,7 @@ import { clock, fmt } from './format'
 
 /** The number columns: what they show and how to write the value. */
 const COLUMNS: { label: string; title: string; value: (r: RunRecord) => number; text: (v: number) => string }[] = [
-  { label: 'Time', title: 'How long the run was played', value: (r) => r.time, text: (v) => clock(Math.floor(v)) },
+  { label: 'Time', title: 'How long the expedition was played', value: (r) => r.time, text: (v) => clock(Math.floor(v)) },
   { label: 'Built', title: 'Buildings placed', value: (r) => r.built, text: (v) => String(v) },
   { label: 'Lost', title: 'Buildings destroyed by slime', value: (r) => r.lost, text: (v) => String(v) },
   { label: 'Top tier', title: 'Highest tier any building reached', value: (r) => r.highestTier, text: (v) => String(v) },
@@ -26,18 +26,18 @@ export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null })
   return (
     <div className="panel runlog">
       <div className="lab-head">
-        <span className="title runlog-title">Run log</span>
-        <button onClick={() => game?.closeRunLog()}>{ended ? 'Start new colony' : 'Close (Esc)'}</button>
+        <span className="title runlog-title">Expedition log</span>
+        <button onClick={() => game?.closeRunLog()}>{ended ? 'Start new expedition' : 'Close (Esc)'}</button>
       </div>
       {/* (Only a new version that needs a new planet opens this by itself; other runs end with the console.) */}
       {ended && (
         <div className="dim">
-          This new version of the game makes a different kind of planet, so your colony ended as a run (recorded
-          below). A new colony is ready; the old game is kept as a backup.
+          This new version of the game makes a different kind of planet, so your expedition has ended (it's recorded
+          below). A new one is ready; the old game is kept as a backup.
         </div>
       )}
       {log.runs.length === 0 ? (
-        <div className="dim">No finished runs yet. A run ends when the Command Center is lost, or with Options, End run.</div>
+        <div className="dim">No finished expeditions yet. One ends when the Command Center is lost, or with Options, End expedition.</div>
       ) : (
         <div className="runlog-scroll">
           <table>

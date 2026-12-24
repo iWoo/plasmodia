@@ -272,14 +272,14 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                   Fit for <img className="res-icon" src={orbiter.icon} alt="" />{pick.level.cost}
                 </button>
                 {orbiter.canBuy && orbiter.telemetry >= pick.level.cost && <div className="dim">{holding ? 'Keep holding to fit it. Let go to cancel.' : 'Or press and hold the upgrade.'}</div>}
-                {!orbiter.canBuy && <div className="dim">Upgrades are fitted between runs.</div>}
+                {!orbiter.canBuy && <div className="dim">Upgrades are fitted between expeditions.</div>}
               </>
             )}
           </>
         ) : (
           <div>
-            Upgrades are kept for good, on every planet. Each run pays {CONFIG.orbiter.currency} when it ends.
-            {orbiter.earning !== null && <div className="dim">This run so far: +{orbiter.earning}. Upgrades are fitted between runs.</div>}
+            Upgrades are kept for good, on every planet. Each expedition pays {CONFIG.orbiter.currency} when it ends.
+            {orbiter.earning !== null && <div className="dim">This expedition so far: +{orbiter.earning}. Upgrades are fitted between expeditions.</div>}
           </div>
         )}
       </div>

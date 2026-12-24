@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { BootReport } from './game/Game'
-import { CONFIG } from './game/config'
+import { CONFIG, PLANET_NAME } from './game/config'
 import { BUILDING_NOTES, NO_COLONY_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
 import { fmt } from './format'
 
@@ -55,11 +55,12 @@ function script(r: BootReport): Line[] {
     { text: 'Xenocontamination of surface:', spin: { to: r.slime * 100, decimals: 1, unit: '%' } },
     {
       text: last
-        ? `Last run: ${duration(last.time)} / ${fmt(last.built)} built / ${fmt(last.gathered)} gathered / ${HOW[last.how] ?? 'ENDED'}`
-        : 'Last run: no record',
+        ? `Last expedition: ${duration(last.time)} / ${fmt(last.built)} built / ${fmt(last.gathered)} gathered / ${HOW[last.how] ?? 'ENDED'}`
+        : 'Last expedition: no record',
     },
+    { text: `Restoration Program: ${PLANET_NAME} / ${r.total.runs} expedition${r.total.runs === 1 ? '' : 's'}` },
     {
-      text: `All-time: ${r.total.runs} runs / ${duration(r.total.time)} played / ${fmt(r.total.built)} built / ${fmt(r.total.gathered)} gathered`,
+      text: `Program total: ${duration(r.total.time)} played / ${fmt(r.total.built)} built / ${fmt(r.total.gathered)} gathered`,
     },
     !r.running
       ? { text: STATUS_LINES.noColony }

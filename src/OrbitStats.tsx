@@ -27,17 +27,18 @@ const telemetryLine = (paid: number | null | undefined): Line => [[CONFIG.orbite
 
 /** Between runs (r: null) there's nothing to count: it says so instead. */
 function currentLines(r: Orbit['current'], runs: number): Line[] {
-  if (!r) return ['CURRENT RUN', [['No active colony', '']], [[`Awaiting the ${runs ? 'next' : 'first'} Command Center`, '']]]
-  return ['CURRENT RUN', ...commonLines(r), [['Chips', String(r.chips)]]]
+  if (!r) return ['CURRENT EXPEDITION', [['No active field station', '']], [[`Awaiting the ${runs ? 'next' : 'first'} Command Center`, '']]]
+  return ['CURRENT EXPEDITION', ...commonLines(r), [['Chips', String(r.chips)]]]
 }
 
 function lastLines(r: Orbit['last']): Line[] {
-  if (!r) return ['LAST RUN', [['None yet', '']]]
-  return ['LAST RUN', ...commonLines(r), telemetryLine(r.telemetry)]
+  if (!r) return ['LAST EXPEDITION', [['None yet', '']]]
+  return ['LAST EXPEDITION', ...commonLines(r), telemetryLine(r.telemetry)]
 }
 
+/** All expeditions together: the planet's Restoration Program. */
 function allLines(r: Orbit['all']): Line[] {
-  return ['ALL RUNS', ...commonLines(r), telemetryLine(r.telemetry), [['Runs', String(r.runs)]]]
+  return ['RESTORATION PROGRAM', ...commonLines(r), telemetryLine(r.telemetry), [['Expeditions', String(r.runs)]]]
 }
 
 /** How wide a line is, in letters (headings: with the space between their letters). */

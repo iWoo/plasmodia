@@ -1,11 +1,11 @@
 // The words for the boot console that types itself out while the planet loads in on the globe
 // (see src/BootConsole.tsx; its timings are in CONFIG.bootConsole). Placeholder text: edit freely.
 
-import type { BuildingType } from './config';
+import { PLANET_NAME, type BuildingType } from './config';
 
 /** One of these greets the commander when the console folds away. */
 export const WELCOME_MESSAGES = [
-  'Welcome back, Commander. The planet remembers you.',
+  `Welcome back, Commander. ${PLANET_NAME} remembers you.`,
   'Link stable. Good to have you back on watch, Commander.',
   'Commander on deck. Recovery operations resuming.',
   'This world can still be saved, Commander.',
@@ -14,12 +14,12 @@ export const WELCOME_MESSAGES = [
 ];
 
 /** The boot console's surface scan when there's no colony (between runs). */
-export const NO_COLONY_SCAN = 'Surface scan: no active colony';
+export const NO_COLONY_SCAN = 'Surface scan: no active field station';
 
 /** The boot console's last line: how the colony is doing (the first that's true; warnings are orange). */
 export const STATUS_LINES = {
   offline: (n: number) => `Warning: ${n} structure${n === 1 ? '' : 's'} offline`,
-  slime: 'Warning: xenocontamination near colony',
+  slime: 'Warning: xenocontamination near field station',
   well: 'All systems nominal',
   /** Between runs: no Command Center is down there. */
   noColony: 'Command Center drop on standby',
@@ -53,7 +53,7 @@ export const SIGNAL_LINES: Record<'lost' | 'ended', { text: string; upload?: boo
     { text: 'Reactor offline / life support offline' },
     { text: 'Carrier signal degrading ...' },
     { text: 'Connection to Command Center lost' },
-    { text: 'Colony stores gone: all resources lost' },
+    { text: 'Field station stores gone: all resources lost' },
     { text: 'Uploading research data', upload: true },
     { text: 'Research archive safe in orbit' },
     { text: 'Opening uplink to orbiter ... OK' },
@@ -63,10 +63,10 @@ export const SIGNAL_LINES: Record<'lost' | 'ended', { text: string; upload?: boo
     { text: 'Shutdown order received' },
     { text: 'Command Center powering down' },
     { text: 'Connection to Command Center closed' },
-    { text: 'Colony stores abandoned: all resources lost' },
-    { text: 'Uploading mission log', upload: true },
+    { text: 'Field station stores abandoned: all resources lost' },
+    { text: 'Uploading expedition log', upload: true },
     { text: 'Opening uplink to orbiter ... OK' },
-    { text: 'Setting course for a new planet' },
+    { text: `Setting course for a new region of ${PLANET_NAME}` },
     { text: 'Requesting new Command Center drop ...' },
   ],
 };

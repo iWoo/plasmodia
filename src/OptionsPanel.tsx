@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
-import { CONFIG } from './game/config'
+import { CONFIG, PLANET_NAME } from './game/config'
 
 /** The controls, listed in Options. */
 const KEYS: [string, string][] = [
@@ -72,13 +72,13 @@ export function OptionsPanel({
             <button onClick={() => game?.save()}>Save now</button>
           </div>
           <div className="save-line">
-            <button onClick={() => game?.openRunLog()}>Run log</button>
+            <button onClick={() => game?.openRunLog()}>Expedition log</button>
             <button
               className="danger"
               disabled={!canEnd}
               onClick={() => {
                 const sure = window.confirm(
-                  'End this run? It will be recorded in the run log and a new one will start on a new planet. (This game is kept as the newest backup.)',
+                  `End this expedition? It will be recorded in the expedition log, and the next one will deploy to a new region of ${PLANET_NAME} with a new map. (This game is kept as the newest backup.)`,
                 )
                 if (sure) {
                   game?.endRun()
@@ -86,13 +86,13 @@ export function OptionsPanel({
                 }
               }}
             >
-              End run
+              End expedition
             </button>
             <button
               className="danger"
               onClick={() => {
                 const sure = window.confirm(
-                  "Erase all data and start from the very beginning? This deletes your planet, chips, orbiter upgrades, Telemetry, run log and every backup. It can't be undone. (Display and sound settings are kept.)",
+                  "Erase all data and start from the very beginning? This deletes your planet, chips, orbiter upgrades, Telemetry, expedition log and every backup. It can't be undone. (Display and sound settings are kept.)",
                 )
                 if (sure) game?.eraseData()
               }}

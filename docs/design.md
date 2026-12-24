@@ -8,6 +8,13 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
 - Many resources and layers of progression feed a deep tech tree of choices, from human-grounded tech to exotic alien tech.
 - No progress while the game is closed, until upgrades unlock offline progress.
 
+## Words players see
+A scientific expedition, not an army or a colonization. In the code the old names stay (run, colony, restart).
+- **Expedition:** one run, from a Command Center landing until it's lost or the player ends it. **Deploy** starts one.
+- **Field station:** the buildings on the ground (never "colony").
+- **Restoration Program:** all of a planet's expeditions together. For now that's every expedition in the log, since there is only one planet.
+- **Plasmodia:** the first planet, the one with slime (`PLANET_NAME` in config.ts). Ending an expedition moves to "a new region" of it (a new map).
+
 ## Built
 - **Whole numbers** (`RESOURCE_UNITS` in save.ts): all resource amounts were scaled up 20× so prices, caps, stockpiles and rates are whole numbers. What buildings make and use (`produces`, `upkeep`) is given **per income cycle** (5 s) and shown that way ("+125 /5s"); the rules turn it into per second. Old saves and run-log records are scaled up on loading.
 - **Resources:** Energy, Metal, Water, Biomass (internally still `food`: the domes make oxygen and biomass for restoring native life, not food for a crew; the base is mechanized, so nobody needs feeding).

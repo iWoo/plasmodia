@@ -148,6 +148,13 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
 ## Decided, not built yet
 - **Recovery Index** (0% -> 100%), made of four parts: Atmosphere, Temperature, Water and Biomass. Raising it unlocks new tiers of upgrades. At 100% the world is stable and the player can move on to a new planet.
 - **Failure state, the rest:** keep the planet's recovery progress (once the Recovery Index exists), and reset enemy waves and other hazards (once there are any).
+- **New chip set** (replaces Yield, Cost and Durability, which reward stacking and constant swapping; numbers are first guesses):
+  - **Cluster:** more output for each neighbour of the same type, up to a limit.
+  - **Armoured:** +100% hit points, −20% output.
+  - **Efficient:** −30% upkeep, −10% output.
+  - **Learning:** starts at nothing and gains about 1% output a minute, up to 40%; moving it starts it again. (Suggested: one per building type.)
+  - **Insulated:** keeps working in the cold (nothing slows buildings in the cold yet: needs cold snaps).
+  - **Heat Shield** (working name): over 75°, buildings without it slowly lose hit points (nowhere gets that hot yet: needs heatwaves).
 - **Chips renamed:** chips may be renamed and reimagined so they don't seem like physical items (they're knowledge, kept through a lost Command Center).
 - **Wrecks, more:** refining (not just raw metal), other resources from wrecks, and more kinds of remnant.
 - **Hazards by planet:** slime may not be on every planet; other hazards and enemies (working war drones, earthquakes) may appear on different planets.
@@ -163,6 +170,7 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
 - **Deeper tech tree:** more resources, buildings and tech layers, from human to alien tech.
 
 ## Open questions
+- **Weather** (being discussed): heatwaves, cold snaps and rainstorms over large areas. Heat and cold spread from a random point like a liquid settling over the terrain, a few height levels deep. Rain: more from Water Generators, slime retreats, slightly cooler (never below freezing).
 - **Slime removal:** (the orbiter's laser clears a little.) What system removes slime and brings overgrown or consumed buildings back? Tech, a building, tower defense?
 - **Achievements:** which ones unlock extra chip slots?
 - **Economy:** are the starting caps right? Should storage cost its own resource too, be upgradeable, or overflow be stored somewhere? Should the Lab and Geothermal Generator sit in the Generators tab? What comes after ~3 h, when the bot runs out of things to buy?

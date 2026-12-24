@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Slime looks:** finer, smoother side branches, mostly at the growing edge, and slower, longer surges of fluid along the tubes.
+
 ## v153 (2026-12-24)
 
 - **Easier orbiter upgrades:** click or tap an upgrade to keep its details open, then use its button. Or press and hold it for 5 seconds to buy it; let go early to cancel. On touch screens, a large ring around your finger shows the time left.

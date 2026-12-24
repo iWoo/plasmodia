@@ -1077,7 +1077,7 @@ export const CONFIG = {
      * - wobble: how much it wanders as it goes. width: the first branch's thickness, as a share
      *   of its tube's (never thinner than look.minWidth). most: the most pieces a patch gets.
      */
-    twigs: { chance: 0.54, oldShare: 0.55, frontAge: 585, depth: 3, length: [1.2, 2.6], shrink: 0.2, thin: 1, angle: [25, 50], lean: 0, wobble: 1, width: 1, most: 15000 },
+    twigs: { chance: 0.55, oldShare: 0.15, frontAge: 200, depth: 3, length: [1.2, 2.6], shrink: 1, thin: 0.8, angle: [31, 66], lean: 0.9, wobble: 0.3, width: 0.3, most: 15000 },
     /**
      * Surges of fluid along the tubes, like a heartbeat: a bulge of brighter, fatter tube runs
      * out from each vent (close up only, 32 pixels per tile or more).
@@ -1087,7 +1087,7 @@ export const CONFIG = {
      * - minWidth: only tubes at least this thick (tiles) surge, so the finest stay still.
      * - fps: how many times a second it moves (drawing costs: lower is lighter). 0 = off.
      */
-    surge: { speed: 3, every: 14, length: 2.5, bulge: 0.8, strength: 0.6, color: '#f6fab8', minWidth: 0.12, fps: 15 },
+    surge: { speed: 1.1, every: 30, length: 6, bulge: 0.7, strength: 0.55, color: '#f6fab8', minWidth: 0.06, fps: 15 },
     /**
      * The on-screen warning when slime grows within `range` tiles of a building (the colony's
      * sensors): shown for `seconds` after the last time it was seen.

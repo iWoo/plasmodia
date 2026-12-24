@@ -7,6 +7,7 @@ import {
   type Resource, type TechDef, type TechKind, type WreckKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
+import { cloudAt, forClouds } from './rain';
 import { newWeather, updateWeather, type Weather } from './weather';
 import { climateSources, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
@@ -233,10 +234,12 @@ export interface World {
     laser: { wait: number; shot: { tx: number; ty: number; at: number } | null };
     /** Seconds until the ice next grows or melts a step (CONFIG.ice.seconds). */
     icePart: number;
+    /** Seconds until rain next washes slime away. */
+    washIn: number;
   };
   /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
   changed: number[];
-  /** Goes up when slime is burned away, so the drawing code works out again which vent each tile belongs to (not saved). */
+  /** Goes up when slime is burned or washed away, so the drawing code works out again which vent each tile belongs to (not saved). */
   burned: number;
   /** Goes up with every change to how the map looks (not saved). */
   version: number;
@@ -401,6 +404,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     salvageFull: false,
     laser: { wait: 0, shot: null },
     icePart: 0,
+    washIn: 1,
   };
 }
 
@@ -435,6 +439,7 @@ export function updateWorld(w: World, dt: number) {
     updateHeat(w, SLOW_STEP);
     updateWeather(w, SLOW_STEP);
     updateIce(w, SLOW_STEP);
+    washSlime(w, SLOW_STEP);
   }
   // Salvage drones (every step, so they land and take off on time).
   updateDrones(w);
@@ -589,6 +594,7 @@ export function outputOf(w: World, b: Building, idleToo = false): Amounts {
   // Solar power: full in daylight, fading through dusk, nothing at night.
   if (def.needsSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
   k *= terrainEffect(w, b.type, b.tx, b.ty).factor * coldPace(w, b);
+  if (def.rainBonus && rainingOn(w, b)) k *= 1 + def.rainBonus;
   return perSecond(def.produces, k);
 }
 
@@ -861,6 +867,38 @@ export function coldPace(w: World, b: Building): number {
   return suffersAt(w, b, temperatureAt(b)) === 'cold' ? CONFIG.weather.harm.coldPace : 1;
 }
 
+/** Whether rain falls on a building: under a cloud, and not freezing. */
+export function rainingOn(w: World, b: Building): boolean {
+  return w.weather.storms.length > 0 && cloudAt(w, b.tx, b.ty) >= CONFIG.weather.rain.fallsFrom && temperatureAt(b) > 0;
+}
+
+/**
+ * Rain washes the slime's outer edge away, once a second: tiles with open ground beside them
+ * that nothing grew on from (so no part is cut off from its vent). Not vents, or slime over buildings.
+ */
+function washSlime(w: World, dt: number) {
+  w.cache.washIn -= dt;
+  if (w.cache.washIn > 0) return;
+  w.cache.washIn += 1;
+  if (!w.weather.storms.length) return;
+  const { wash, fallsFrom } = CONFIG.weather.rain;
+  const vents = new Set(w.vents.map((v) => v.ty * MAP_W + v.tx));
+  const gone = new Set<number>();
+  forClouds(w, (i, thick) => {
+    if (!w.slime[i] || thick < fallsFrom || Math.random() >= wash || w.tiles[i] || vents.has(i) || tileTemperature(i) <= 0) return;
+    const { tx, ty } = tileOf(i);
+    let edge = false;
+    for (const d of LINK_DIRS) {
+      const n = tileIndex(tx + d.dx, ty + d.dy);
+      if (n < 0) continue;
+      if (!w.slime[n]) edge = true;
+      else if (w.slimeFrom[n] === d.back) return;
+    }
+    if (edge) gone.add(i);
+  });
+  if (gone.size) clearSlime(w, gone);
+}
+
 /** Buildings too hot lose hit points; one that runs out is left as a ruin. */
 function updateHeat(w: World, dt: number) {
   for (const b of [...w.buildings]) {
@@ -995,7 +1033,7 @@ function updateLaser(w: World, dt: number) {
   const at = laserTarget(w, command);
   if (at < 0) return;
   w.resources.energy -= energy;
-  burnSlime(w, at);
+  clearSlime(w, new Set([at]));
   w.stats.cleared++;
   laser.shot = { ...tileOf(at), at: w.time };
   laser.wait = every;
@@ -1019,22 +1057,24 @@ function laserTarget(w: World, from: Building): number {
   return best;
 }
 
-/** Clears a tile of slime, whichever patch it belonged to. (The patch can grow back onto it.) */
-function burnSlime(w: World, i: number) {
-  w.slime[i] = 0;
-  w.slimeFrom[i] = 0;
-  w.slimeSun[i] = 0;
+/** Clears tiles of slime, whichever patches they belonged to. (The patches can grow back onto them.) */
+function clearSlime(w: World, gone: Set<number>) {
+  for (const i of gone) {
+    w.slime[i] = 0;
+    w.slimeFrom[i] = 0;
+    w.slimeSun[i] = 0;
+    touch(w, i);
+  }
   for (const v of w.vents) {
-    const n = v.patch.indexOf(i);
-    if (n < 0) continue;
-    v.patch.splice(n, 1);
-    if (v.food.includes(i)) {
-      v.food = v.food.filter((f) => f !== i);
+    const left = v.patch.filter((i) => !gone.has(i));
+    if (left.length === v.patch.length) continue;
+    v.patch = left;
+    if (v.food.some((i) => gone.has(i))) {
+      v.food = v.food.filter((i) => !gone.has(i));
       w.cache.heatKey = '';
     }
   }
   w.burned++;
-  touch(w, i);
 }
 
 /** Puts a new vent on a random empty tile far enough from the Command Center. Gives up quietly if it can't find one. */
@@ -1097,6 +1137,8 @@ function grow(w: World, v: Vent): number {
     if (w.slime[i] || w.tiles[i] || w.ice[i] || w.pools[i] || isObstacle(w.terrain[i])) continue;
     // Sunlight stops it spreading.
     if (w.cache.light[wrapX(to.tx)] > 0.5) continue;
+    // So does rain.
+    if (w.weather.storms.length && cloudAt(w, to.tx, to.ty) >= CONFIG.weather.rain.fallsFrom && tileTemperature(i) > 0) continue;
     const cost = slimeMoveCost(w, fi, i);
     // Easier moves much more often; and toward heat it senses, and a little toward the Command Center.
     let weight = 1 / (cost * cost);
@@ -1195,11 +1237,12 @@ function heatField(w: World) {
   const key = sources.map((s) => `${s.i}:${s.start}`).join(',');
   if (key === c.heatKey && c.heat) return;
   c.heatKey = key;
-  c.heat = sources.length ? distances(w, sources) : null;
+  // (No further than the slime senses: beyond that it makes no difference, and it's a lot less work.)
+  c.heat = sources.length ? distances(w, sources, CONFIG.slime.seek.reach) : null;
 }
 
-/** Steps from the nearest of `sources` (each starting at its own whole-number value) to every tile, round obstacles (Infinity where unreachable). */
-function distances(w: World, sources: { i: number; start: number }[]): Float32Array {
+/** Steps from the nearest of `sources` (each starting at its own whole-number value) to every tile, round obstacles (Infinity where unreachable, or further than `most`). */
+function distances(w: World, sources: { i: number; start: number }[], most = Infinity): Float32Array {
   const size = MAP_W * MAP_H;
   const dist = new Float32Array(size).fill(Infinity);
   // Every step costs the same, so it spreads out in rings: one list per distance.
@@ -1215,6 +1258,7 @@ function distances(w: World, sources: { i: number; start: number }[]): Float32Ar
     const ring = rings[r];
     if (!ring) continue;
     const d = r + lowest;
+    if (d >= most) break;
     for (const i of ring) {
       if (dist[i] < d) continue;
       const tx = i % MAP_W;

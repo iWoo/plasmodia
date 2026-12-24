@@ -17,6 +17,7 @@ import { canPlace, defOf, deployRadius, droneRange, labProgress, maxHp, salvageI
 import { drawSlimeSpills, drawSlimeStandIn, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { icePicture, paintIce } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
+import { drawRain } from './rainRender';
 import { drawLaser } from './laserRender';
 import { drawDrones } from './droneRender';
 import { drawWreck, drawWreckShadows } from './wreckRender';
@@ -203,6 +204,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 
   // Steam, over the buildings (too small to see when zoomed far out).
   drawSteam(r, w, copies, tilePx >= 4 ? steaming : []);
+
+  // Rainstorms, over everything on the ground.
+  drawRain(r, w, copies);
 
   // Night on the dark side, with the colony's lights (too small to see when zoomed far out).
   drawNight(r, w, drawn.objects);

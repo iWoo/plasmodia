@@ -45,6 +45,8 @@ export interface BuildingDef {
   buildTime: number;
   /** At most this many in the colony (leave out for no limit). */
   maxCount?: number;
+  /** Makes this much more while rain falls on it (0.5 = 50%). */
+  rainBonus?: number;
   /** Only works in sunlight (makes less in the dusk band, nothing at night). */
   needsSun?: boolean;
   /**
@@ -841,6 +843,33 @@ export const CONFIG = {
     surveyWarn: 60,
     tilesPerStep: 150,
     harm: { hotFrom: 75, heatDamage: 0.2, coldBelow: 0, coldPace: 0.5 },
+    /**
+     * Rainstorms (rain.ts): clouds drifting on the wind. Water Generators under one make more
+     * (their rainBonus), slime washes away at its edges and doesn't grow, and heatwaves break.
+     * - firstAfter, every, most: as above, but for storms (nearShare and nearRange count too).
+     * - seconds: how long one lasts; gatherSeconds: of those, how long it takes to gather, and to
+     *   clear. radius: tiles from its middle to its edge; speed: tiles it drifts a second.
+     * - cools: degrees cooler in its middle (never below freezing).
+     * - fallsFrom: how thick the cloud must be for rain to fall (0 to 1).
+     * - wash: the chance of each slime tile at the edge washing away, each second.
+     * - look: the cloud from far away, its shadow, the raindrops (colours, and how solid: 0 to 1).
+     *   dropEvery: screen pixels between drops (more = fewer, lighter on phones); dropSeconds: from
+     *   one drop to the next in a spot; fall, length: how far a drop is seen falling, and how long
+     *   its stroke is (pixels); fps: how many times a second the rain moves.
+     */
+    rain: {
+      firstAfter: 300,
+      every: [240, 480] as [number, number],
+      most: 3,
+      seconds: [180, 300] as [number, number],
+      gatherSeconds: 25,
+      radius: [18, 32] as [number, number],
+      speed: [0.15, 0.35] as [number, number],
+      cools: 5,
+      fallsFrom: 0.3,
+      wash: 0.02,
+      look: { cloudColor: '#c3ccd8', cloud: 0.8, shadowColor: '#0c1a30', shadow: 0.35, dropColor: '#a9d4f5', drop: 0.7, dropEvery: 44, dropSeconds: 0.7, fall: 30, length: 7, fps: 20 },
+    },
   },
 
   /**
@@ -1631,6 +1660,7 @@ export const CONFIG = {
       produces: { water: 50 },
       upkeep: { energy: 8 },
       terrain: { perStepUp: -0.08, nextToWater: 0.4 },
+      rainBonus: 0.5,
       cost: { energy: 160, metal: 100 },
       upgradeCost: { energy: 400, metal: 300 },
       maxTier: 10,

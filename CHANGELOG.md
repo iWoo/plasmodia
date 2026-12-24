@@ -13,6 +13,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Cleaner loading:** only the boot console shows while the planet loads in.
 - **Slime** now spreads like a pool of liquid: its edge pushes forward smoothly instead of filling in square by square.
 - **Weather:** heatwaves and cold snaps now settle over parts of the planet for a few minutes, filling the low ground and melting or growing ice. Over 75°, buildings slowly lose hit points; below 0°, they work at half speed. The Command Center is immune. You get a minute's warning (two with the orbiter's Survey), and Thermal View shows where it is.
+- **Rainstorms** drift over the planet: under one, Water Generators make 50% more, slime washes back at its edges, and heatwaves break.
 - **Two new chips:** Heat Shield and Insulated protect a building type from the heat or the cold, and take 10% off its upkeep.
 - **Look settings:** point at a setting (or tap its name) to see what it does.
 - **Run times** in the statistics now count each run on its own, not from when the planet was made.

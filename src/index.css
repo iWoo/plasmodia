@@ -153,6 +153,8 @@ canvas {
   pointer-events: none;
 }
 .slime-alert.heat { color: #ffc09a; border-color: #d8603a; }
+.slime-alert.rain { color: #cfeaff; border-color: #4a7a9c; }
+.slime-alert.rain .slime-alert-title { color: #a9d4f5; animation: none; }
 .slime-alert.cold { color: #cfeaff; border-color: #6ab0e0; }
 .slime-alert {
   position: static;

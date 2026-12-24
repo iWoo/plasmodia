@@ -15,6 +15,7 @@ import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { iceLookChanged } from './iceRender';
 import { forgetSlime, slimeLookChanged, slimeSpillSignature, slimeSurgeSignature } from './slimeRender';
+import { rainSignature } from './rainRender';
 import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
@@ -23,7 +24,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
+  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
@@ -211,8 +212,8 @@ export interface Hud {
     upkeep: string;
     /** Switched off: the colony can't pay its upkeep (it's decaying). */
     unpaid: boolean;
-    /** Too hot (losing hit points) or too cold (working slower) for it, or neither. */
-    weather: 'hot' | 'cold' | '';
+    /** Too hot (losing hit points) or too cold (working slower) for it, or making more in the rain. */
+    weather: 'hot' | 'cold' | 'rain' | '';
     /** Null at the top tier. */
     upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[]; nextStores: { resource: Resource; amount: number }[] } | null;
   } | null;
@@ -234,7 +235,7 @@ export interface Hud {
   /** The colony's sensors saw slime grow near a building: where ('' otherwise). */
   slimeAlert: string;
   /** A heatwave or cold snap about to harm the colony, or harming it now (null: neither). */
-  weatherAlert: { title: string; text: string; kind: WeatherKind } | null;
+  weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain' } | null;
   lab: LabHud;
   chips: ChipsHud;
   save: {
@@ -1646,6 +1647,7 @@ export class Game {
       return (this.weatherShown = { kind: e.kind, title: `${e.kind === 'heat' ? 'Heatwave' : 'Cold snap'} in ${left}s`, text: `${count(n)} without ${e.kind === 'heat' ? 'a Heat Shield' : 'insulation'}` });
     }
     if (cold) return (this.weatherShown = { kind: 'cold', title: 'Extreme cold', text: `${count(cold)} slowed` });
+    if (list.some((b) => rainingOn(w, b))) return (this.weatherShown = { kind: 'rain', title: 'Rainstorm', text: 'More water; slime washing away' });
     return null;
   }
   private weatherShown: Hud['weatherAlert'] = null;
@@ -1843,6 +1845,7 @@ export class Game {
       slimeSpillSignature(w),
       slimeSurgeSignature(CONFIG.map.tileSize * r.worldScale),
       steamSignature(w),
+      rainSignature(w),
       droneSignature(w),
       laserSignature(w),
       // (The lab's progress bars: one step per pixel they fill.)
@@ -1928,7 +1931,7 @@ export class Game {
         terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
         upkeep: upkeepWords(Object.fromEntries(Object.entries(upkeepOf(w, s, true)).map(([r, v]) => [r, v * cycle])), cycle),
         unpaid: s.unpaid,
-        weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : suffersAt(w, s, temperatureAt(s)),
+        weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : suffersAt(w, s, temperatureAt(s)) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
         salvaging: !droneCount(w, s.type)
           ? ''
           : w.cache.salvaging.get(s)

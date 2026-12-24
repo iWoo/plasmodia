@@ -14,6 +14,7 @@
 import { fbm } from './cold';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, deltaX, wrapX } from './grid';
+import { forClouds, readStorms, stormKey, updateStorms, type Storm } from './rain';
 import { LEVEL } from './terrain';
 import type { World } from './world';
 
@@ -38,16 +39,20 @@ export interface Weather {
   events: WeatherEvent[];
   /** Seconds until the next one. */
   nextIn: number;
+  /** Rainstorms (rain.ts), and the seconds until the next. */
+  storms: Storm[];
+  nextStormIn: number;
 }
 
 const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a);
 
 export function newWeather(): Weather {
-  return { events: [], nextIn: CONFIG.weather.firstAfter };
+  return { events: [], nextIn: CONFIG.weather.firstAfter, storms: [], nextStormIn: CONFIG.weather.rain.firstAfter };
 }
 
 /** Starts and ends events. */
 export function updateWeather(w: World, dt: number) {
+  updateStorms(w, dt);
   const c = CONFIG.weather;
   w.weather.events = w.weather.events.filter((e) => w.time < e.startedAt + c.riseSeconds * 2 + e.hold);
   w.weather.nextIn -= dt;
@@ -81,7 +86,7 @@ function risen(e: WeatherEvent, time: number): number {
 
 /** Changes when the weather does (as far as the temperatures go). */
 export function weatherKey(w: World): string {
-  return w.weather.events.map((e) => `${e.tx},${e.ty},${e.startedAt},${risen(e, w.time)}`).join(';');
+  return w.weather.events.map((e) => `${e.tx},${e.ty},${e.startedAt},${risen(e, w.time)}`).join(';') + '|' + stormKey(w);
 }
 
 /** An event's tiles, and how deep under its air each one is: 0 (its edge) to 1 (full strength). */
@@ -99,10 +104,11 @@ let sums: { heat: Float32Array; cold: Float32Array; both: Float32Array; tiles: n
 
 /**
  * The tiles under the weather now, and the degrees it adds to each. `land`: the land's height
- * levels, smoothed. Where events overlap, the strongest heat and the strongest cold count, not
+ * levels, smoothed; `margin`: how much colder than freezing each tile is without the weather.
+ * Where events overlap, the strongest heat and the strongest cold count, not
  * their sum.
  */
-export function weatherDegrees(w: World, land: Float32Array): { tiles: number[]; degrees: Float32Array } {
+export function weatherDegrees(w: World, land: Float32Array, margin: Float32Array): { tiles: number[]; degrees: Float32Array } {
   const size = MAP_W * MAP_H;
   sums ??= { heat: new Float32Array(size), cold: new Float32Array(size), both: new Float32Array(size), tiles: [] };
   const { heat, cold, both } = sums;
@@ -124,6 +130,16 @@ export function weatherDegrees(w: World, land: Float32Array): { tiles: number[];
     }
   }
   for (const i of tiles) both[i] = heat[i] + cold[i];
+  // Rain: breaks the heat, and cools a little, but never as far as freezing.
+  const seen = new Set<number>();
+  forClouds(w, (i, thick) => {
+    if (seen.has(i)) return;
+    seen.add(i);
+    if (!heat[i] && !cold[i]) tiles.push(i);
+    const degrees = heat[i] * (1 - thick) + cold[i];
+    const now = degrees - margin[i];
+    both[i] = degrees - Math.min(CONFIG.weather.rain.cools * thick, Math.max(0, now - 1));
+  });
   return { tiles, degrees: both };
 }
 
@@ -275,6 +291,8 @@ export function readWeather(saved: unknown): Weather {
   const weather = newWeather();
   const s = saved as Partial<Weather> | undefined;
   if (typeof s?.nextIn === 'number' && Number.isFinite(s.nextIn)) weather.nextIn = s.nextIn;
+  weather.storms = readStorms(s?.storms);
+  if (typeof s?.nextStormIn === 'number' && Number.isFinite(s.nextStormIn)) weather.nextStormIn = s.nextStormIn;
   if (Array.isArray(s?.events))
     weather.events = s.events.filter(
       (e) =>

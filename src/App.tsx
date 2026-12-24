@@ -323,7 +323,7 @@ export default function App() {
         <div className="alerts">
           {hud.weatherAlert && (
             <div className={`panel slime-alert ${hud.weatherAlert.kind}`} role="status">
-              <div className="slime-alert-title">⚠ {hud.weatherAlert.title}</div>
+              <div className="slime-alert-title">{hud.weatherAlert.kind === 'rain' ? '' : '⚠ '}{hud.weatherAlert.title}</div>
               <div>{hud.weatherAlert.text}</div>
             </div>
           )}
@@ -404,6 +404,7 @@ export default function App() {
             <div className="problem">Switched off: the colony can't pay its upkeep. Decaying until it can.</div>
           )}
           {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Cooler protects it.</div>}
+          {sel.weather === 'rain' && <div className="dim">Rain: making more water</div>}
           {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Heater protects it.</div>}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>

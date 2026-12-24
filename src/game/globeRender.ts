@@ -33,6 +33,8 @@ import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
 import { FAR_SLIME, coolColour } from './terrainPixels';
 import { iceColour } from './iceRender';
+import { cloudLayer } from './rainRender';
+import { stormKey } from './rain';
 import { thermalPacked, thermalStamp } from './thermal';
 import { drawSky, skySignature, type SkyTurn } from './sky';
 import { drawSun, drawSunlight } from './skySun';
@@ -50,7 +52,7 @@ const BAND_TOP = POLE_ROWS;
 const SLIME = FAR_SLIME;
 
 /** The texture (one 32-bit colour per pixel) and what it was made from. */
-let tex: { data: Uint32Array; cold: Float32Array; seed: number; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number; thermal: number } | null = null;
+let tex: { data: Uint32Array; cold: Float32Array; seed: number; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number; thermal: number; storms: string } | null = null;
 /** For each globe pixel, worked out in advance: which pixel of the picture, and how the light falls there. */
 let disc: {
   size: number;
@@ -178,7 +180,7 @@ function latLon(x: number, y: number, t: number) {
  */
 export function globeSignature(w: World, camX: number, tilt: number) {
   const fps = revealPlaying() || lensBusy() ? CONFIG.globe.busyFps : CONFIG.globe.idleFps;
-  return `${Math.floor((performance.now() / 1000) * Math.max(1, fps))}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}|${thermalStamp()}|${skySignature()}`;
+  return `${Math.floor((performance.now() / 1000) * Math.max(1, fps))}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}|${stormKey(w)}|${thermalStamp()}|${skySignature()}`;
 }
 
 /** Options → Sharpness "Lighter" (for older phones): the globe picture is worked out at globe.lighterDetail instead. */
@@ -646,10 +648,16 @@ function standIn(w: World, view: number) {
 
 /** Brings the globe's picture up to date: the planet's surface, the cold toward the poles, and the slime on the map. */
 function updateTexture(assets: Assets, w: World) {
-  if (!tex || tex.seed !== w.coldSeed) tex = { data: new Uint32Array(TW * TH), cold: coldLayer(w.coldSeed), seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0, thermal: 0 };
+  if (!tex || tex.seed !== w.coldSeed) tex = { data: new Uint32Array(TW * TH), cold: coldLayer(w.coldSeed), seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0, thermal: 0, storms: '' };
   const planet = planetPixels(assets, w);
   const thermal = thermalStamp();
-  if (tex.version === w.version && tex.terrain === (planet ? w.terrain : null) && tex.slime === w.slime && tex.thermal === thermal) return;
+  const storms = stormKey(w);
+  if (tex.version === w.version && tex.terrain === (planet ? w.terrain : null) && tex.slime === w.slime && tex.thermal === thermal && tex.storms === storms) return;
+  tex.storms = storms;
+  // Rain clouds, over all of it.
+  const clouds = cloudLayer(w);
+  const { cloudColor, cloud } = CONFIG.weather.rain.look;
+  const pale = rgbOf(cloudColor);
   tex.thermal = thermal;
   // Thermal View: each tile's colour mixed over its surface (thermal.ts).
   const mix = thermal ? CONFIG.thermal.opacity : 0;
@@ -685,6 +693,12 @@ function updateTexture(assets: Assets, w: World) {
       const ice = iceColour(w, i);
       if (ice) [r, g, b] = ice;
       if (w.slime[i]) [r, g, b] = SLIME;
+      if (clouds && clouds[i]) {
+        const k = clouds[i] * cloud;
+        r += (pale[0] - r) * k;
+        g += (pale[1] - g) * k;
+        b += (pale[2] - b) * k;
+      }
       const heat = mix ? thermalPacked(i) : null;
       if (heat !== null) {
         r += ((heat & 255) - r) * mix;

@@ -294,7 +294,7 @@ function underWeather(w: World, f: Field) {
     f.margin[i] = f.baseMargin[i];
     f.want[i] = f.baseWant[i];
   }
-  const { tiles, degrees } = weatherDegrees(w, f.smooth);
+  const { tiles, degrees } = weatherDegrees(w, f.smooth, f.baseMargin);
   let sum = 0;
   for (const i of tiles) {
     const m = (f.margin[i] = f.baseMargin[i] - degrees[i]);

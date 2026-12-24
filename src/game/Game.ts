@@ -21,7 +21,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  droneRange, labProgress, salvageRate, slotLock, isTech, newLife, printRack, printingSlot, takeFromRack, placeProblem, salvageAt, salvageName, upkeepOf, working,
+  droneRange, labProgress, salvageRate, slotLock, isTech, newLife, printRack, printWhileAway, printingSlot, takeFromRack, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
@@ -381,8 +381,16 @@ export class Game {
     canvas.addEventListener('pointerup', this.onUp);
     canvas.addEventListener('pointercancel', this.onUp);
     // Save when the tab is hidden or closed (the game doesn't run in the background).
+    // (Coming back to the tab counts as opening the game again, for what goes on while it's closed.)
+    let hiddenAt: number | null = null;
     const saveIfHidden = () => {
-      if (document.visibilityState === 'hidden') this.save();
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        this.save();
+      } else if (hiddenAt !== null) {
+        printWhileAway(this.world, (Date.now() - hiddenAt) / 1000);
+        hiddenAt = null;
+      }
     };
     const saveNow = () => this.save();
     document.addEventListener('visibilitychange', saveIfHidden);
@@ -479,6 +487,7 @@ export class Game {
     // (The zoom isn't kept: a game always opens on the globe, facing where the camera was.)
     if (loaded.view) this.setView({ ...loaded.view, zoomIndex: 0 });
     this.lastSavedAt = loaded.savedAt;
+    printWhileAway(loaded.world, (Date.now() - loaded.savedAt) / 1000);
     this.lastBackupAt = loaded.lastBackupAt;
     // (The latest save is tried first, so anything damaged means a backup was loaded instead.)
     if (loaded.damaged.length)

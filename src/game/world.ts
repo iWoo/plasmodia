@@ -1,5 +1,6 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
+import { pressureDistance, pressureHaste, pressureSpot } from './pressure';
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
   type Resource, type TechDef, type TechKind, type WreckKind,
@@ -291,6 +292,7 @@ export function createWorld(planet?: PlanetTerrain): World {
   // The ice and snow (round the wrecks and vents), then the slime (off the ice).
   settleIce(w, climateOf(w));
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
+  addPressureVent(w);
   addColdSlime(w);
   return w;
 }
@@ -315,6 +317,20 @@ export function printingSlot(w: World): number {
 export function printRack(w: World, dt: number) {
   const i = printingSlot(w);
   if (i >= 0) w.rack[i] = Math.min(1, w.rack[i] + dt / CONFIG.rack.printSeconds);
+}
+
+/** The game was closed for this long: with the research for it, the ship printed on meanwhile. */
+export function printWhileAway(w: World, seconds: number) {
+  if (!w.techs.some((t) => techDef(t).offlinePrint)) return;
+  // (One after another, as if the game had been open.)
+  for (let left = seconds; left > 0; ) {
+    const i = printingSlot(w);
+    if (i < 0) return;
+    const needs = (1 - w.rack[i]) * CONFIG.rack.printSeconds;
+    if (left < needs) return printRack(w, left);
+    w.rack[i] = 1;
+    left -= needs;
+  }
 }
 
 /** Takes a ready Command Center off the rack to send down: which slot it was in (-1: none is ready). */
@@ -787,6 +803,15 @@ function updateSlime(w: World, dt: number) {
     while (v.growIn <= 0) v.growIn += (cfg.secondsPerTile * grow(w, v)) / fed;
   }
   for (const b of [...w.buildings]) {
+    if (b.type === CONFIG.startBuilding) {
+      // The colony's hub can't be overgrown and wait: out of hit points, it's gone, and the run ends.
+      // (Early pressure: an early one wears down quicker. See pressure.ts.)
+      b.hp -= slimeTouching(w, b) * cfg.damagePerSecond * pressureHaste(w.lives) * dt;
+      if (b.hp > 0 && b.status === 'ok') continue;
+      forTiles(b, (i) => (w.slime[i] = 1));
+      destroy(w, b);
+      continue;
+    }
     if (b.status === 'ok') {
       const touching = slimeTouching(w, b);
       if (touching === 0) continue;
@@ -878,11 +903,25 @@ function addVent(w: World) {
     const ty = Math.floor(Math.random() * MAP_H);
     const i = tileIndex(tx, ty);
     if (distance(tx, ty, w.home.tx, w.home.ty) < min || w.tiles[i] || w.slime[i] || w.ice[i] || w.pools[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i) || !warm(w, tx, ty)) continue;
-    w.slime[i] = 1;
-    touch(w, i);
-    w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
+    startPatch(w, i);
     return;
   }
+}
+
+/** Starts a slime vent on a tile. */
+function startPatch(w: World, i: number) {
+  w.slime[i] = 1;
+  touch(w, i);
+  w.vents.push({ ...tileOf(i), patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
+}
+
+/** Early pressure: an extra vent close to an early Command Center (pressure.ts). */
+function addPressureVent(w: World) {
+  const far = pressureDistance(w.lives);
+  if (far === null) return;
+  const route = distances(w, [{ i: w.home.ty * MAP_W + w.home.tx, start: 0 }]);
+  const i = pressureSpot(far, route, (t) => !w.tiles[t] && !w.slime[t] && !w.ice[t] && !w.pools[t] && !w.cache.salvageAt.has(t));
+  if (i >= 0) startPatch(w, i);
 }
 
 /**
@@ -1516,6 +1555,7 @@ export function newLife(w: World) {
   w.home = newHomeSpot(w);
   place(w, CONFIG.startBuilding, w.home.tx, w.home.ty);
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
+  addPressureVent(w);
   addColdSlime(w);
 }
 

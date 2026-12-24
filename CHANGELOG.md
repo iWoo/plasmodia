@@ -9,6 +9,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Far orbit:** zoom out once more to see the whole planet from further away, with your current run, last run and all runs' statistics arrayed around it.
 - **The ship above:** in far orbit you can see the ship your Command Centers come from. It carries six, and you can lose them: each one used is printed back, pixel by pixel, over 10 minutes. If none is ready, you'll have to wait for the next.
 - **A new end to a run:** when your Command Center is lost, the console reports what happened and calls for a new one, then the view pulls out to the ship. Press Restart to send it over a new spot and watch the next Command Center drop. The run log is still in Options.
+- **Autonomous Fabrication:** a new, early lab technology. The ship keeps printing Command Centers while the game is closed.
+- **Dangerous beginnings:** on each planet, your first six Command Centers land near a slime vent, the first one closest. Expect to lose a few early on: what you've researched stays with you.
+- **No last stand:** a Command Center that runs out of hit points is lost at once, instead of being overgrown for a while first.
 - **Tidier Look settings:** each section folds up under its heading, and headings turn orange when you've changed something inside.
 - **Compact resources everywhere:** click the resources at any zoom level to switch to the compact view, which now has a bar behind each amount showing how full your storage is. Full resources glow with a gentle pulse.
 - **Thermometer:** the planet's average temperature now has a thermometer icon, and a tooltip with the temperature colour scale. In Thermal View, the local temperature floats beside your cursor.

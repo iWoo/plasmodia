@@ -106,7 +106,7 @@ export interface BuildingDef {
 export type TechKind =
   | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
   | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2'
-  | 'climate';
+  | 'climate' | 'offlinePrint';
 
 export interface TechDef {
   name: string;
@@ -131,6 +131,8 @@ export interface TechDef {
   droneSpeed?: number;
   /** Salvage drones carry this much more each trip (0.5 = 50% more; added to other such research). */
   droneCarry?: number;
+  /** The ship keeps printing Command Centers while the game is closed. */
+  offlinePrint?: boolean;
 }
 
 export type ChipKind = 'yield' | 'cost' | 'durability';
@@ -889,6 +891,19 @@ export const CONFIG = {
    */
   wind: { speed: 14, gusts: 0.4, wander: 0.5, wanderSeconds: 40, shiftChance: 0.25, shiftEvery: 30, shiftSize: 1.2, settleSeconds: 25, blend: 6 },
 
+  /**
+   * Early pressure (pressure.ts, easy to remove): each of a planet's first Command Centers gets
+   * one extra slime vent close by, so early runs end soon and each lasts longer.
+   * - enabled: false switches it off.
+   * - distances: tiles from the Command Center (as the slime has to go), first run first.
+   * - haste: slime wears those Command Centers down this many times faster (the slow wearing
+   *   down alone takes about 9 minutes otherwise).
+   * Simulated with nothing built (30 to 46 runs each; half end sooner, half later): 7 tiles 4:50,
+   * 9 6:40, 12 7:40, 16 10:10, 19 13:40, 21 15:10. The aim: 5:00, then 25% longer each time.
+   * It varies a lot: daylight stops the slime spreading, and each landing has its own time of day.
+   */
+  pressure: { enabled: true, distances: [7, 9, 12, 16, 18, 21], haste: 5 },
+
   slime: {
     /** Slime vents on the map at the start. */
     startVents: 4,
@@ -1004,7 +1019,7 @@ export const CONFIG = {
     seek: { reach: 60, pull: 4, generatorBonus: 25, commandPull: 1.2, feedBoost: 0.5, feedFlow: 200, tries: 30 },
     /** Hit points a building loses per second for each slime tile touching one of its sides. */
     damagePerSecond: 0.25,
-    /** Seconds a building at 0 hit points stays overgrown (switched off) before it starts being consumed. */
+    /** Seconds a building at 0 hit points stays overgrown (switched off; the Command Center is lost at once instead) before it starts being consumed. */
     overgrownTime: 300,
     /** Seconds of being consumed before the building is destroyed for good. */
     consumeTime: 300,
@@ -1035,6 +1050,14 @@ export const CONFIG = {
   } satisfies Record<ChipKind, ChipDef>,
   /** One-off research in the lab that unlocks things. */
   techs: {
+    offlinePrint: {
+      name: 'Autonomous Fabrication',
+      sprite: 'building.command',
+      effect: 'The ship keeps printing Command Centers while the game is closed',
+      researchCost: { metal: 500, energy: 500 },
+      researchTime: 45,
+      offlinePrint: true,
+    },
     storage1: {
       name: 'Compressed Storage',
       sprite: 'building.depot',
@@ -1586,7 +1609,7 @@ export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'sal
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'heater', 'cooler'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
-  'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
+  'offlinePrint', 'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
   'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
 ];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */

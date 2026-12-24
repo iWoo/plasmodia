@@ -30,7 +30,7 @@ import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats }
 import { drawShip, type ShipView } from './shipRender';
 import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
-import type { PlanetTerrain } from './terrain';
+import { isWater, type PlanetTerrain } from './terrain';
 import { sunlightSignature } from './buildingLight';
 import { prepareSky, remakeNebula } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
@@ -118,6 +118,10 @@ export interface BootReport {
   kinds: BuildingType[];
   /** Share of the planet's tiles covered in slime (0 to 1). */
   slime: number;
+  /** What the map's surface is (shares, 0 to 1, adding up to 1): ice (over land or water), open water, and bare land. */
+  ice: number;
+  water: number;
+  land: number;
   /** The last finished run (null: none yet). */
   lastRun: RunRecord | null;
   /** All runs together, this one included: how many, seconds played, buildings built, resources gathered. */
@@ -1475,7 +1479,14 @@ export class Game {
     const w = this.world;
     const runs = loadRuns();
     let slime = 0;
-    for (let i = 0; i < w.slime.length; i++) if (w.slime[i]) slime++;
+    let ice = 0;
+    let water = 0;
+    const size = Math.max(1, w.slime.length);
+    for (let i = 0; i < w.slime.length; i++) {
+      if (w.slime[i]) slime++;
+      if (w.ice[i]) ice++;
+      else if (w.pools[i] || isWater(w.terrain[i])) water++;
+    }
     const total = runs.reduce(
       (t, r) => ({ runs: t.runs + 1, time: t.time + r.time, built: t.built + r.built, gathered: t.gathered + r.gathered }),
       { runs: 1, time: runStats(w).time, built: w.stats.built, gathered: w.stats.gathered },
@@ -1484,7 +1495,10 @@ export class Game {
       version: VERSION,
       structures: w.buildings.length,
       kinds: [...new Set(w.buildings.map((b) => b.type))],
-      slime: slime / Math.max(1, w.slime.length),
+      slime: slime / size,
+      ice: ice / size,
+      water: water / size,
+      land: (size - ice - water) / size,
       lastRun: runs[0] ?? null,
       total,
     };

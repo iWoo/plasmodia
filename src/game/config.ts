@@ -1251,7 +1251,7 @@ export const CONFIG = {
    * shown: how many slots each type shows in the chips window (those not open yet are dark).
    * tierFor2nd: the 2nd opens the first time one of that type is upgraded to this tier.
    * resourcesFor3rd: the 3rd opens once that type has made this many resources in all (any kind
-   * together, on this planet). The rest have no way to open yet.
+   * together, on this planet; not what's lost to full storage). The rest have no way to open yet.
    */
   chipSlots: { shown: 5, tierFor2nd: 5, resourcesFor3rd: 100000 },
   /** Cost chips can never make something cheaper than this fraction of its price. */

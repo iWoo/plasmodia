@@ -1399,13 +1399,19 @@ function unload(w: World, b: Building, d: Drone) {
   d.load -= got;
 }
 
-/** Adds what each building with chip slots made this step to its type's total (Salvagers count as they unload). */
+/**
+ * Adds what each building with chip slots made this step to its type's total (Salvagers count as
+ * they unload). Not what's lost because storage is full, or will be when this cycle pays out.
+ */
 function countMade(w: World, dt: number) {
+  const caps = capsOf(w);
+  const kept = RESOURCES.filter((r) => w.resources[r] + Math.max(0, w.income[r].pending) < caps[r]);
+  if (!kept.length) return;
   for (const b of w.buildings) {
     if (!w.sockets[b.type] || !working(b)) continue;
     const out = outputOf(w, b);
     let sum = 0;
-    for (const r of RESOURCES) sum += out[r] ?? 0;
+    for (const r of kept) sum += out[r] ?? 0;
     if (sum > 0) w.madeBy[b.type] = (w.madeBy[b.type] ?? 0) + sum * dt;
   }
 }

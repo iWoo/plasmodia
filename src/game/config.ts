@@ -796,6 +796,43 @@ export const CONFIG = {
   },
 
   /**
+   * Weather (weather.ts): heatwaves and cold snaps, big areas much hotter or colder for a while.
+   * Their air settles on the low ground like a liquid, a few height levels deep.
+   * - firstAfter: seconds before a new planet's first; every: seconds from one to the next
+   *   (fewest, most); most: how many at once.
+   * - nearShare: how many start near the Command Center (0.5 = half), within nearRange tiles of
+   *   it; the rest start anywhere on the planet. heatShare: how many are heatwaves.
+   * - size: tiles covered (fewest, most; 4000 is about 70 across). heat, cold: degrees where
+   *   it's deepest (from, to).
+   * - riseSeconds: how long it takes to come, and to go; hold: seconds at full strength between.
+   *   steps: the temperatures change this many times on the way (more = smoother, but more work).
+   * - depth: height levels under the air's top where it's felt in full (less above that).
+   *   spread: height levels each tile further from the middle counts as (higher = rounder, lower =
+   *   further along the valleys); ragged: random unevenness, in height levels.
+   *   floor: everything lower than this many levels above the shore counts as this high, sea
+   *   included (0 = most of it runs out to sea).
+   */
+  weather: {
+    enabled: true,
+    firstAfter: 240,
+    every: [150, 300] as [number, number],
+    most: 4,
+    nearShare: 0.5,
+    nearRange: 30,
+    heatShare: 0.5,
+    size: [1500, 6000] as [number, number],
+    heat: [45, 60] as [number, number],
+    cold: [-45, -30] as [number, number],
+    riseSeconds: 40,
+    hold: [120, 240] as [number, number],
+    steps: 10,
+    depth: 1.5,
+    spread: 0.12,
+    ragged: 2,
+    floor: 2,
+  },
+
+  /**
    * Ice and snow (ice.ts, drawn by iceRender.ts): on the cold poles and the highest peaks, with
    * glaciers flowing down into the valleys. Every tile has a coldness, in degrees: colder toward
    * the poles and higher up. Ice forms where that's more than `freezeAt` above the planet's

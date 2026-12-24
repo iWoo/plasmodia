@@ -7,6 +7,7 @@ import {
   type Resource, type TechDef, type TechKind, type WreckKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
+import { newWeather, updateWeather, type Weather } from './weather';
 import { climateSources, settleIce, stepIce, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
@@ -159,6 +160,8 @@ export interface World {
   pools: Uint8Array;
   /** The planet's temperature (degrees; ice.ts). Terraforming will raise it. */
   temperature: number;
+  /** Heatwaves and cold snaps going on, and when the next comes (weather.ts). */
+  weather: Weather;
   vents: Vent[];
   /** Seconds until the next new vent. */
   nextVentIn: number;
@@ -274,6 +277,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     ice: new Uint8Array(size),
     pools: new Uint8Array(size),
     temperature: CONFIG.ice.temperature,
+    weather: newWeather(),
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
     chips: [],
@@ -428,6 +432,7 @@ export function updateWorld(w: World, dt: number) {
     countMade(w, SLOW_STEP);
     openChipSlots(w);
     updateDecay(w, SLOW_STEP);
+    updateWeather(w, SLOW_STEP);
     updateIce(w, SLOW_STEP);
   }
   // Salvage drones (every step, so they land and take off on time).

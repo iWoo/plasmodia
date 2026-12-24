@@ -3,7 +3,7 @@
 // Every tile has a coldness, in degrees: colder toward the poles (CONFIG.ice.poleCold) and
 // higher up (peakCold), with a little random unevenness. Ice wants to be wherever that is more
 // than `freezeAt` above the planet's temperature (World.temperature + ice.shift, plus any
-// Heater or Cooler close by): that's snow. From its edges it flows the steepest way down the
+// Heater, Cooler or weather (weather.ts) there): that's snow. From its edges it flows the steepest way down the
 // slopes as glaciers, onto ground a little too warm to freeze (glacier.reach), gathering in the
 // valleys below the snowy peaks like water draining.
 //
@@ -17,6 +17,7 @@ import { fbm } from './cold';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, wrapX } from './grid';
 import { LEVEL, isWater } from './terrain';
+import { addWeather, weatherKey } from './weather';
 import type { World } from './world';
 
 /** What the ice wants on each tile now: none, snow (forms there) or glacier (flowed there). */
@@ -40,9 +41,9 @@ interface Field {
   cold: Float32Array;
   /** The height levels blurred into smooth slopes, for the way glaciers flow down into the valleys. */
   smooth: Float32Array;
-  /** What the target was worked out for (temperature, settings, Heaters and Coolers). */
+  /** What the target was worked out for (temperature, settings, Heaters and Coolers, weather). */
   wantKey: string;
-  /** Degrees each tile is warmed (or cooled, below 0) by Heaters and Coolers. */
+  /** Degrees each tile is warmed (or cooled, below 0) by Heaters, Coolers and the weather. */
   warmth: Float32Array;
   /** How much colder than freezing each tile is (below 0: warmer). */
   margin: Float32Array;
@@ -177,7 +178,7 @@ function wantOf(w: World, sources: ClimateSource[]): Field {
   const f = fieldOf(w);
   const c = CONFIG.ice;
   const t = temperatureOf(w);
-  const key = [t, c.freezeAt, c.glacier.length, c.glacier.reach, c.glacier.width, f.coldKey, ...sources.map((s) => `${s.tx},${s.ty},${s.degrees},${s.radius}`)].join('|');
+  const key = [t, c.freezeAt, c.glacier.length, c.glacier.reach, c.glacier.width, f.coldKey, weatherKey(w), ...sources.map((s) => `${s.tx},${s.ty},${s.degrees},${s.radius}`)].join('|');
   if (f.wantKey === key) return f;
   f.wantKey = key;
   // Heaters and Coolers: their warmth (or cold) fading out to their edge.
@@ -194,6 +195,8 @@ function wantOf(w: World, sources: ClimateSource[]): Field {
       }
     }
   }
+  // Heatwaves and cold snaps.
+  addWeather(w, f.smooth, f.warmth);
   // Snow where it's cold enough.
   const size = MAP_W * MAP_H;
   for (let i = 0; i < size; i++) {
@@ -310,14 +313,14 @@ export function climateSources(list: { tx: number; ty: number; tier: number; cli
   return list.map((b) => ({ tx: b.tx, ty: b.ty, degrees: b.climate.degrees * (1 + b.climate.perTier * (b.tier - 1)), radius: b.climate.radius }));
 }
 
-/** How much warmer (or colder, below 0) than the planet a tile is because of Heaters and Coolers, as last worked out. */
+/** How much warmer (or colder, below 0) than the planet a tile is because of Heaters, Coolers and the weather, as last worked out. */
 export function warmthAt(i: number): number {
   return field?.warmth[i] ?? 0;
 }
 
 /**
  * A tile's temperature (degrees, freezing at 0), as last worked out: the planet's, plus any
- * Heater or Cooler near it, less how cold its spot is (latitude, height). It's how far from
+ * Heater, Cooler or weather there, less how cold its spot is (latitude, height). It's how far from
  * freezing the ice rules see it.
  */
 export function tileTemperature(i: number): number {

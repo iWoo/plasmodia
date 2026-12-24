@@ -10,6 +10,7 @@ import { GAME_ID } from '../engine/settings';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
 import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
 import { readOrbiter } from './orbiter';
+import { readWeather } from './weather';
 import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain, mountainAt } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
@@ -66,6 +67,8 @@ interface SaveData {
     ice?: string;
     pools?: string;
     temperature?: number;
+    /** Heatwaves and cold snaps (older saves: none yet). */
+    weather?: World['weather'];
     /** The surface (TERRAIN numbers), one byte per tile, as base64 text. Older saves don't have it. */
     terrain?: string;
     /** The polar regions beyond the map (older saves: made from the map's edges). */
@@ -171,6 +174,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       ice: packRuns(w.ice),
       pools: packRuns(w.pools),
       temperature: w.temperature,
+      weather: w.weather,
       terrain: packRuns(w.terrain),
       poles: packRuns(w.poles),
       height: packRuns(w.planetHeight),
@@ -493,6 +497,7 @@ export function fromSaveText(text: string): Loaded | null {
     rebuildCaches(w);
     // The ice and pools as saved (on the same surface), or (older saves, a new surface) where it wants to be.
     w.temperature = num(s.temperature, CONFIG.ice.temperature);
+    w.weather = readWeather(s.weather);
     w.ice = new Uint8Array(count);
     w.pools = new Uint8Array(count);
     if (terrain && height && poles && sameMap && typeof s.ice === 'string') {

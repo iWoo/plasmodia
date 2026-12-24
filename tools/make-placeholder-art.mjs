@@ -1467,6 +1467,8 @@ function chip(file, core) {
 chip('chips/yield.png', '#ffd24a');
 chip('chips/cost.png', '#7dff8a');
 chip('chips/durability.png', '#4aa8ff');
+chip('chips/insulated.png', '#e4f6ff');
+chip('chips/heatshield.png', '#ff6a3a');
 
 // ---------- CRT screen effect: the tube's colour stripes (ui.crt-mask) ----------
 // One row, tiled across the screen: each pixel is one stripe (red, green, blue). Paint your

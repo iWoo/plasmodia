@@ -23,7 +23,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, salvageAt, salvageName, upkeepOf, working,
+  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
@@ -36,7 +36,8 @@ import { prepareSky, remakeNebula } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from './idle';
-import { averageTemperature, temperatureAround } from './ice';
+import { averageTemperature, climateTemperature, temperatureAround } from './ice';
+import { forecast, type WeatherKind } from './weather';
 import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
 
 type Loaded = ReturnType<typeof loadLatest>;
@@ -210,6 +211,8 @@ export interface Hud {
     upkeep: string;
     /** Switched off: the colony can't pay its upkeep (it's decaying). */
     unpaid: boolean;
+    /** Too hot (losing hit points) or too cold (working slower) for it, or neither. */
+    weather: 'hot' | 'cold' | '';
     /** Null at the top tier. */
     upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[]; nextStores: { resource: Resource; amount: number }[] } | null;
   } | null;
@@ -230,6 +233,8 @@ export interface Hud {
   placeShort: { x: number; y: number; lines: { resource: Resource; icon: string; have: number; need: number; seconds: number | null; overCap: boolean }[] } | null;
   /** The colony's sensors saw slime grow near a building: where ('' otherwise). */
   slimeAlert: string;
+  /** A heatwave or cold snap about to harm the colony, or harming it now (null: neither). */
+  weatherAlert: { title: string; text: string; kind: WeatherKind } | null;
   lab: LabHud;
   chips: ChipsHud;
   save: {
@@ -1610,6 +1615,42 @@ export class Game {
     return now < this.alert.until ? this.alert.text : '';
   }
 
+  /**
+   * The warning about the weather: the next event on its way that will harm buildings (how many,
+   * as they're protected now), or how many are being harmed. Looked at once a second.
+   */
+  private weatherAlert(): Hud['weatherAlert'] {
+    const now = performance.now();
+    if (now < this.weatherAlertAt) return this.weatherShown;
+    this.weatherAlertAt = now + 1000;
+    this.weatherShown = null;
+    if (this.stage) return null;
+    const w = this.world;
+    const c = CONFIG.weather;
+    const list = w.buildings.filter((b) => b.status === 'ok');
+    const count = (n: number) => `${n} building${n === 1 ? '' : 's'}`;
+    // Harm now comes first.
+    const harm = list.map((b) => (b.buildLeft > 0 ? '' : suffersAt(w, b, temperatureAt(b))));
+    const hot = harm.filter((s) => s === 'hot').length;
+    const cold = harm.filter((s) => s === 'cold').length;
+    if (hot) return (this.weatherShown = { kind: 'heat', title: 'Heatwave', text: `${count(hot)} overheating` });
+    const lead = c.warnSeconds + (fitted(w, 'survey') ? c.surveyWarn : 0);
+    const coming = w.weather.events.filter((e) => e.startedAt > w.time && e.startedAt - w.time <= lead).sort((a, b) => a.startedAt - b.startedAt);
+    for (const e of coming) {
+      const tiles = list.map((b) => tileIndex(b.tx, b.ty));
+      const degrees = forecast(e, tiles);
+      if (!degrees) continue;
+      const n = list.filter((b, k) => suffersAt(w, b, climateTemperature(tiles[k]) + degrees[k]) === (e.kind === 'heat' ? 'hot' : 'cold')).length;
+      if (!n) continue;
+      const left = Math.max(5, Math.ceil((e.startedAt - w.time) / 5) * 5);
+      return (this.weatherShown = { kind: e.kind, title: `${e.kind === 'heat' ? 'Heatwave' : 'Cold snap'} in ${left}s`, text: `${count(n)} without ${e.kind === 'heat' ? 'a Heat Shield' : 'insulation'}` });
+    }
+    if (cold) return (this.weatherShown = { kind: 'cold', title: 'Extreme cold', text: `${count(cold)} slowed` });
+    return null;
+  }
+  private weatherShown: Hud['weatherAlert'] = null;
+  private weatherAlertAt = 0;
+
   /** How close to a building slime is reported (tiles). */
   private alertRange() {
     return CONFIG.slime.alert.range + (fitted(this.world, 'survey') ? CONFIG.orbiter.surveyAlert : 0);
@@ -1885,8 +1926,9 @@ export class Game {
         cycle,
         stores: list(storedBy({ ...s, buildLeft: 0, status: 'ok', unpaid: false })),
         terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
-        upkeep: upkeepWords(Object.fromEntries(Object.entries(upkeepOf(s, true)).map(([r, v]) => [r, v * cycle])), cycle),
+        upkeep: upkeepWords(Object.fromEntries(Object.entries(upkeepOf(w, s, true)).map(([r, v]) => [r, v * cycle])), cycle),
         unpaid: s.unpaid,
+        weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : suffersAt(w, s, temperatureAt(s)),
         salvaging: !droneCount(w, s.type)
           ? ''
           : w.cache.salvaging.get(s)
@@ -1915,6 +1957,7 @@ export class Game {
       placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : '',
       placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
       slimeAlert: this.slimeAlert(),
+      weatherAlert: this.weatherAlert(),
       commandPointer: this.commandPointer(),
       commandIcon: this.commandIcon(),
       zoom: { labels: ZOOM_LABELS, current: this.far ? 0 : this.zoomIndex + 1 },
@@ -2012,6 +2055,9 @@ function chipEffect(kind: ChipKind, strength: number) {
   const pct = Math.round(strength * 100);
   if (kind === 'yield') return `+${pct}% output`;
   if (kind === 'cost') return `-${pct}% build and upgrade prices`;
+  const { harm } = CONFIG.weather;
+  if (kind === 'insulated') return `Full speed in the cold (below ${harm.coldBelow}°), -${pct}% upkeep`;
+  if (kind === 'heatshield') return `No damage from heat (over ${harm.hotFrom}°), -${pct}% upkeep`;
   return `+${pct}% hit points`;
 }
 

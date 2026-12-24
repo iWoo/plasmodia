@@ -6,12 +6,17 @@
 import type { Sprite } from '../engine/assets';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W } from './grid';
-import { tileTemperature } from './ice';
+import { temperatureStamp, tileTemperature } from './ice';
+
+/** Half degrees either side of 0 that get their own colour (more than enough). */
+const LUT = 1200;
 
 let on = false;
 /** Goes up each time the picture is made again (0: Thermal View is off). */
 let stamp = 0;
 let picture: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; image: ImageData; sprite: Sprite } | null = null;
+/** What the picture was made from. */
+let madeFrom = '';
 /** Each tile's colour, packed like the globe's surface (alpha, blue, green, red). */
 let packed: Uint32Array | null = null;
 
@@ -21,6 +26,7 @@ export function thermalOn() {
 
 export function setThermal(value: boolean) {
   on = value;
+  madeFrom = '';
   if (!on) stamp = 0;
 }
 
@@ -59,9 +65,12 @@ function hexRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-/** Makes the picture again from the temperatures now (Game.ts calls this once a second while it's on). */
+/** Makes the picture again from the temperatures now if they've changed (Game.ts calls this once a second while it's on). */
 export function refreshThermal() {
   if (!on) return;
+  const from = `${temperatureStamp()}|${JSON.stringify(CONFIG.thermal)}`;
+  if (from === madeFrom) return;
+  madeFrom = from;
   if (!picture) {
     const canvas = document.createElement('canvas');
     canvas.width = MAP_W;
@@ -72,15 +81,15 @@ export function refreshThermal() {
     packed = new Uint32Array(picture.image.data.buffer);
   }
   // (Colours by the half degree, worked out once each time.)
-  const cache = new Map<number, number>();
+  const cache: number[] = new Array(LUT * 2).fill(-1);
   const px = packed!;
   for (let i = 0; i < MAP_W * MAP_H; i++) {
-    const key = Math.round(tileTemperature(i) * 2);
-    let c = cache.get(key);
-    if (c === undefined) {
+    const key = Math.max(-LUT, Math.min(LUT - 1, Math.round(tileTemperature(i) * 2)));
+    let c = cache[key + LUT];
+    if (c < 0) {
       const [r, g, b] = thermalColour(key / 2);
       c = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
-      cache.set(key, c);
+      cache[key + LUT] = c;
     }
     px[i] = c;
   }

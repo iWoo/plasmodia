@@ -133,7 +133,7 @@ export interface TechDef {
   droneCarry?: number;
 }
 
-export type ChipKind = 'yield' | 'cost' | 'durability';
+export type ChipKind = 'yield' | 'cost' | 'durability' | 'insulated' | 'heatshield';
 
 export interface ChipDef {
   name: string;
@@ -141,7 +141,8 @@ export interface ChipDef {
   sprite: string;
   /**
    * How strong a researched chip is: yield +0.25 = 25% more output; cost 0.15 = 15% cheaper;
-   * durability 0.5 = 50% more hit points. (Chips found later can be stronger.)
+   * durability 0.5 = 50% more hit points; insulated, heatshield: upkeep saved, 0.1 = 10% (their
+   * protection is all or nothing, and a second one adds nothing). (Chips found later can be stronger.)
    */
   strength: number;
   /** Price of the first one. Each further one of this kind costs more (researchCostGrowth). */
@@ -798,7 +799,7 @@ export const CONFIG = {
   /**
    * Weather (weather.ts): heatwaves and cold snaps, big areas much hotter or colder for a while.
    * Their air settles on the low ground like a liquid, a few height levels deep.
-   * - firstAfter: seconds before a new planet's first; every: seconds from one to the next
+   * - firstAfter: seconds before a new planet's first is on its way; every: seconds from one to the next
    *   (fewest, most); most: how many at once.
    * - nearShare: how many start near the Command Center (0.5 = half), within nearRange tiles of
    *   it; the rest start anywhere on the planet. heatShare: how many are heatwaves.
@@ -811,10 +812,16 @@ export const CONFIG = {
    *   further along the valleys); ragged: random unevenness, in height levels.
    *   floor: everything lower than this many levels above the shore counts as this high, sea
    *   included (0 = most of it runs out to sea).
+   * - warnSeconds: how long before it arrives the colony is warned, if it will be hit; surveyWarn:
+   *   this much longer with the orbiter's Survey upgrade.
+   * - tilesPerStep: an event's shape is worked out this many tiles at a time (4 times a second),
+   *   while it's on its way, so it never holds up a frame.
+   * - harm: buildings hotter than hotFrom lose heatDamage hit points a second (and don't mend);
+   *   ones colder than coldBelow work at coldPace of their speed (0.5 = half). Chips protect them.
    */
   weather: {
     enabled: true,
-    firstAfter: 240,
+    firstAfter: 120,
     every: [150, 300] as [number, number],
     most: 4,
     nearShare: 0.5,
@@ -830,6 +837,10 @@ export const CONFIG = {
     spread: 0.12,
     ragged: 2,
     floor: 2,
+    warnSeconds: 60,
+    surveyWarn: 60,
+    tilesPerStep: 150,
+    harm: { hotFrom: 75, heatDamage: 0.2, coldBelow: 0, coldPace: 0.5 },
   },
 
   /**
@@ -1087,6 +1098,20 @@ export const CONFIG = {
       sprite: 'chip.durability',
       strength: 0.5,
       researchCost: { metal: 800, food: 600 },
+      researchTime: 60,
+    },
+    insulated: {
+      name: 'Insulated Chip',
+      sprite: 'chip.insulated',
+      strength: 0.1,
+      researchCost: { metal: 700, food: 500 },
+      researchTime: 60,
+    },
+    heatshield: {
+      name: 'Heat Shield Chip',
+      sprite: 'chip.heatshield',
+      strength: 0.1,
+      researchCost: { metal: 700, water: 500 },
       researchTime: 60,
     },
   } satisfies Record<ChipKind, ChipDef>,
@@ -1443,7 +1468,7 @@ export const CONFIG = {
         name: 'Survey',
         icon: 'icon.orbiter.survey',
         levels: [
-          { cost: 2, value: 1, effect: 'Slime is reported from 6 tiles further away' },
+          { cost: 2, value: 1, effect: 'Slime is reported from 6 tiles further away, and dangerous weather a minute sooner' },
           { cost: 10, value: 2, effect: 'Choose between 2 landing sites' },
           { cost: 28, value: 3, effect: 'Choose between 3 landing sites' },
         ],
@@ -1475,7 +1500,7 @@ export const CONFIG = {
       mild: { degrees: 15, colour: 26 },
       warm: { degrees: 25, colour: 27.5 },
       hot: { degrees: 40, colour: 34 },
-      hottest: { degrees: 65, colour: 38 },
+      hottest: { degrees: 90, colour: 38 },
     },
     colours: [
       '#e5f0ff', '#ddeafa', '#d3e2f6', '#cbdcf4', '#bfd4ed', '#b9cdeb', '#aec6e6', '#a7bfe2',
@@ -1807,4 +1832,4 @@ export const WRECK_KINDS = Object.keys(CONFIG.salvage.wrecks) as WreckKind[];
 /** Building types that have chip slots, in the order the lab window shows them. */
 export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'geo'];
 /** Chips the lab can research, in the order it shows them. */
-export const CHIP_KINDS: ChipKind[] = ['yield', 'cost', 'durability'];
+export const CHIP_KINDS: ChipKind[] = ['yield', 'cost', 'durability', 'insulated', 'heatshield'];

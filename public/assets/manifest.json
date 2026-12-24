@@ -205,6 +205,12 @@
     "chip.durability": {
       "file": "chips/durability.png"
     },
+    "chip.insulated": {
+      "file": "chips/insulated.png"
+    },
+    "chip.heatshield": {
+      "file": "chips/heatshield.png"
+    },
     "icon.camera.geostationary": {
       "file": "icons/camera-geostationary.png"
     },

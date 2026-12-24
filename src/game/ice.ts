@@ -17,7 +17,7 @@ import { fbm } from './cold';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, wrapX } from './grid';
 import { LEVEL, isWater } from './terrain';
-import { addWeather, weatherKey } from './weather';
+import { settleWeather, weatherDegrees, weatherKey } from './weather';
 import type { World } from './world';
 
 /** What the ice wants on each tile now: none, snow (forms there) or glacier (flowed there). */
@@ -41,13 +41,26 @@ interface Field {
   cold: Float32Array;
   /** The height levels blurred into smooth slopes, for the way glaciers flow down into the valleys. */
   smooth: Float32Array;
-  /** What the target was worked out for (temperature, settings, Heaters and Coolers, weather). */
+  /** What the target was worked out for (temperature, settings, Heaters and Coolers). */
   wantKey: string;
-  /** Degrees each tile is warmed (or cooled, below 0) by Heaters, Coolers and the weather. */
+  /** Degrees each tile is warmed (or cooled, below 0) by Heaters and Coolers. */
   warmth: Float32Array;
   /** How much colder than freezing each tile is (below 0: warmer). */
   margin: Float32Array;
   want: Uint8Array;
+  /** The same two for the climate alone, without the weather. */
+  baseMargin: Float32Array;
+  baseWant: Uint8Array;
+  /** The planet's average temperature, with the weather and without; each row's share of it per tile, and their total. */
+  average: number;
+  baseAverage: number;
+  area: Float32Array;
+  weight: number;
+  /** What the weather was worked out for, and the tiles under it. */
+  weatherKey: string;
+  weatherTiles: number[];
+  /** Goes up whenever any temperature changes. */
+  stamp: number;
 }
 let field: Field | null = null;
 
@@ -112,6 +125,15 @@ function fieldOf(w: World): Field {
       warmth: new Float32Array(size),
       margin: new Float32Array(size),
       want: new Uint8Array(size),
+      baseMargin: new Float32Array(size),
+      baseWant: new Uint8Array(size),
+      average: 0,
+      baseAverage: 0,
+      area: new Float32Array(MAP_H),
+      weight: 1,
+      weatherKey: '',
+      weatherTiles: [],
+      stamp: (field?.stamp ?? 0) + 1,
     };
   }
   coldOf(w, field);
@@ -173,16 +195,41 @@ function around(i: number, out: number[]) {
   return out;
 }
 
-/** Works out where the ice wants to be (Field.want), if anything it depends on has changed. */
+/**
+ * Works out where the ice wants to be (Field.want), if anything it depends on has changed. In
+ * two parts, as the first goes through the whole planet and the second only through the tiles
+ * under the weather: the climate (the planet, Heaters and Coolers), then the weather on top.
+ */
 function wantOf(w: World, sources: ClimateSource[]): Field {
   const f = fieldOf(w);
   const c = CONFIG.ice;
+  const key = [temperatureOf(w), c.freezeAt, c.glacier.length, c.glacier.reach, c.glacier.width, f.coldKey, ...sources.map((s) => `${s.tx},${s.ty},${s.degrees},${s.radius}`)].join('|');
+  if (f.wantKey !== key) {
+    f.wantKey = key;
+    climate(w, f, sources);
+    f.margin.set(f.baseMargin);
+    f.want.set(f.baseWant);
+    f.average = f.baseAverage;
+    f.weatherTiles = [];
+    f.weatherKey = '';
+    f.stamp++;
+  }
+  const weather = weatherKey(w);
+  if (f.weatherKey !== weather) {
+    f.weatherKey = weather;
+    underWeather(w, f);
+    f.stamp++;
+  }
+  return f;
+}
+
+/** The first part: the climate, without the weather (baseMargin, baseWant). */
+function climate(w: World, f: Field, sources: ClimateSource[]) {
+  const c = CONFIG.ice;
   const t = temperatureOf(w);
-  const key = [t, c.freezeAt, c.glacier.length, c.glacier.reach, c.glacier.width, f.coldKey, weatherKey(w), ...sources.map((s) => `${s.tx},${s.ty},${s.degrees},${s.radius}`)].join('|');
-  if (f.wantKey === key) return f;
-  f.wantKey = key;
+  const { warmth, baseMargin: margin, baseWant: want } = f;
   // Heaters and Coolers: their warmth (or cold) fading out to their edge.
-  f.warmth.fill(0);
+  warmth.fill(0);
   for (const s of sources) {
     const r = Math.ceil(s.radius);
     for (let dy = -r; dy <= r; dy++) {
@@ -191,43 +238,87 @@ function wantOf(w: World, sources: ClimateSource[]): Field {
       for (let dx = -r; dx <= r; dx++) {
         const d = Math.hypot(dx, dy);
         if (d >= s.radius) continue;
-        f.warmth[ty * MAP_W + wrapX(s.tx + dx)] += s.degrees * (1 - d / s.radius);
+        warmth[ty * MAP_W + wrapX(s.tx + dx)] += s.degrees * (1 - d / s.radius);
       }
     }
   }
-  // Heatwaves and cold snaps.
-  addWeather(w, f.smooth, f.warmth);
-  // Snow where it's cold enough.
-  const size = MAP_W * MAP_H;
-  for (let i = 0; i < size; i++) {
-    const m = f.cold[i] - (c.freezeAt + t + f.warmth[i]);
-    f.margin[i] = m;
-    f.want[i] = m > 0 ? ICE_WANT.snow : ICE_WANT.none;
+  // Snow where it's cold enough. And the average temperature: each row counted by its real
+  // area on the globe (rows near the poles are smaller).
+  let sum = 0;
+  f.weight = 0;
+  for (let ty = 0; ty < MAP_H; ty++) {
+    let row = 0;
+    for (let i = ty * MAP_W; i < (ty + 1) * MAP_W; i++) {
+      const m = f.cold[i] - (c.freezeAt + t + warmth[i]);
+      margin[i] = m;
+      row += m;
+      want[i] = m > 0 ? ICE_WANT.snow : ICE_WANT.none;
+    }
+    f.area[ty] = Math.cos((((ty + 0.5) / MAP_H) * 2 - 1) * (Math.PI / 2)) / MAP_W;
+    sum -= row * f.area[ty];
+    f.weight += f.area[ty] * MAP_W;
   }
+  f.baseAverage = sum / f.weight;
   // Glaciers: from each tile along the snow's edge, ice flows the steepest way down the smooth
   // slopes (so the flows from a whole snowfield gather in the valleys, like water), as many
   // tiles as glacier.length for each degree the snow is colder than freezing, until the
   // ground levels out or gets too warm (glacier.reach). Wider near the snow, narrowing to its tip.
   const next: number[] = [];
   const side: number[] = [];
-  for (let i = 0; i < size; i++) {
-    if (f.want[i] !== ICE_WANT.snow || !around(i, next).some((n) => f.want[n] !== ICE_WANT.snow)) continue;
-    const full = f.margin[i] * c.glacier.length;
+  for (let i = 0; i < want.length; i++) {
+    if (want[i] !== ICE_WANT.snow || !besideOther(want, i, ICE_WANT.snow)) continue;
+    const full = margin[i] * c.glacier.length;
     let left = full;
     let at = i;
     while (left > 0) {
       let low = at;
       for (const n of around8(at, next)) if (f.smooth[n] < f.smooth[low] - 1e-4) low = n;
-      if (low === at || f.margin[low] <= -c.glacier.reach) break;
+      if (low === at || margin[low] <= -c.glacier.reach) break;
       at = low;
       left -= 1;
-      if (f.want[at] !== ICE_WANT.snow) f.want[at] = ICE_WANT.glacier;
+      if (want[at] !== ICE_WANT.snow) want[at] = ICE_WANT.glacier;
       // Its width: tiles either side, fewer toward its tip.
       if (Math.round(c.glacier.width * (left / full)) >= 1)
-        for (const n of around(at, side)) if (f.want[n] === ICE_WANT.none && f.margin[n] > -c.glacier.reach) f.want[n] = ICE_WANT.glacier;
+        for (const n of around(at, side)) if (want[n] === ICE_WANT.none && margin[n] > -c.glacier.reach) want[n] = ICE_WANT.glacier;
     }
   }
-  return f;
+}
+
+/**
+ * The second part: only the tiles under the weather are put back to the climate and worked out
+ * again. (A cold snap makes snow, but is over too soon for glaciers to flow from it.)
+ */
+function underWeather(w: World, f: Field) {
+  const { reach } = CONFIG.ice.glacier;
+  for (const i of f.weatherTiles) {
+    f.margin[i] = f.baseMargin[i];
+    f.want[i] = f.baseWant[i];
+  }
+  const { tiles, degrees } = weatherDegrees(w, f.smooth);
+  let sum = 0;
+  for (const i of tiles) {
+    const m = (f.margin[i] = f.baseMargin[i] - degrees[i]);
+    sum += degrees[i] * f.area[Math.floor(i / MAP_W)];
+    f.want[i] = m > 0 ? ICE_WANT.snow : f.baseWant[i] === ICE_WANT.glacier && m > -reach ? ICE_WANT.glacier : ICE_WANT.none;
+  }
+  f.average = f.baseAverage + sum / f.weight;
+  f.weatherTiles = tiles;
+}
+
+/** Whether any of the four tiles next to tile i has something other than `value`. (Asked for most tiles, so no lists.) */
+function besideOther(a: Uint8Array, i: number, value: number): boolean {
+  const tx = i % MAP_W;
+  return (
+    a[tx ? i - 1 : i + MAP_W - 1] !== value ||
+    a[tx < MAP_W - 1 ? i + 1 : i - MAP_W + 1] !== value ||
+    (i >= MAP_W && a[i - MAP_W] !== value) ||
+    (i < MAP_W * (MAP_H - 1) && a[i + MAP_W] !== value)
+  );
+}
+
+/** Gets on with working out the shapes of the weather on its way, a little at a time (ready long before it arrives). */
+export function readyWeather(w: World) {
+  if (w.weather.events.length) settleWeather(w, fieldOf(w).smooth);
 }
 
 /** Works out where the ice wants to be now (for the drawing, before the first step: a loaded save). */
@@ -256,9 +347,10 @@ export function settleIce(w: World, sources: ClimateSource[]) {
 
 /**
  * One step of the ice (every CONFIG.ice.seconds): its edges melt back from ground too warm
- * for it, or grow onto ground cold enough. Returns the tiles that changed.
+ * for it, or grow onto ground cold enough. Returns the tiles that changed. The planet is done a
+ * band at a time, `part` of `parts` on each call, so no single frame has it all to do.
  */
-export function stepIce(w: World, sources: ClimateSource[]): number[] {
+export function stepIce(w: World, sources: ClimateSource[], part = 0, parts = 1): number[] {
   const c = CONFIG.ice;
   const f = wantOf(w, sources);
   const freeze: number[] = [];
@@ -268,16 +360,18 @@ export function stepIce(w: World, sources: ClimateSource[]): number[] {
   // How quickly a tile changes: a crawl just past freezing, full speed `fastAt` degrees past it
   // (a Heater or Cooler close by, or a big change in the planet's temperature).
   const speed = (degrees: number) => Math.max(c.slowest, Math.min(1, degrees / Math.max(0.01, c.fastAt)));
-  for (let i = 0; i < w.ice.length; i++) {
+  // (Whole blocks, so a picture of a block isn't made again twice in one step.)
+  const row = (p: number) => Math.floor((p * (MAP_H / ICE_BLOCK)) / parts) * ICE_BLOCK * MAP_W;
+  for (let i = row(part); i < row(part + 1); i++) {
     const want = f.want[i];
     if (w.ice[i]) {
       if (want) continue;
       // Melting, from its edges only.
-      if (around(i, next).some((n) => !w.ice[n]) && Math.random() < c.meltChance * speed(-f.margin[i])) melt.push(i);
+      if (besideOther(w.ice, i, 1) && Math.random() < c.meltChance * speed(-f.margin[i])) melt.push(i);
     } else {
       if (want) {
         if (kept(w, i)) continue;
-        const touching = around(i, next).some((n) => w.ice[n]);
+        const touching = besideOther(w.ice, i, 0);
         // Growing onto the ground next to it (glaciers creep: only as fast as just past
         // freezing); new snow can also start on its own (a cold peak), less often.
         const rate = c.growChance * speed(want === ICE_WANT.snow ? f.margin[i] : 0);
@@ -313,11 +407,6 @@ export function climateSources(list: { tx: number; ty: number; tier: number; cli
   return list.map((b) => ({ tx: b.tx, ty: b.ty, degrees: b.climate.degrees * (1 + b.climate.perTier * (b.tier - 1)), radius: b.climate.radius }));
 }
 
-/** How much warmer (or colder, below 0) than the planet a tile is because of Heaters, Coolers and the weather, as last worked out. */
-export function warmthAt(i: number): number {
-  return field?.warmth[i] ?? 0;
-}
-
 /**
  * A tile's temperature (degrees, freezing at 0), as last worked out: the planet's, plus any
  * Heater, Cooler or weather there, less how cold its spot is (latitude, height). It's how far from
@@ -342,17 +431,17 @@ export function temperatureAround(tx: number, ty: number, around: number): numbe
   return n ? sum / n : 0;
 }
 
-/** The whole planet's average temperature: each row counted by its real area on the globe (rows near the poles are smaller). */
+/** The whole planet's average temperature, as last worked out (each part counted by its real area on the globe). */
 export function averageTemperature(): number {
-  if (!field) return 0;
-  let sum = 0;
-  let weight = 0;
-  for (let ty = 0; ty < MAP_H; ty++) {
-    const area = Math.cos((((ty + 0.5) / MAP_H) * 2 - 1) * (Math.PI / 2));
-    let row = 0;
-    for (let tx = 0; tx < MAP_W; tx++) row += field.margin[ty * MAP_W + tx];
-    sum -= (row / MAP_W) * area;
-    weight += area;
-  }
-  return sum / weight;
+  return field?.average ?? 0;
+}
+
+/** A tile's temperature without the weather (for what an event on its way will do). */
+export function climateTemperature(i: number): number {
+  return -(field?.baseMargin[i] ?? 0);
+}
+
+/** Changes whenever any temperature does. */
+export function temperatureStamp(): number {
+  return field?.stamp ?? 0;
 }

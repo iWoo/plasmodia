@@ -8,7 +8,8 @@
 // valleys get the worst of it, slopes fade out and peaks stand clear. As it comes and goes the
 // air rises out of the low ground and drains back into it.
 //
-// An event's shape is worked out once (from its spot, its size and the land), not saved.
+// An event's shape is worked out once (from its spot, its size and the land), a little at a time
+// while it's on its way, and not saved. What the heat and cold do to buildings is in world.ts.
 
 import { fbm } from './cold';
 import { CONFIG } from './config';
@@ -27,7 +28,7 @@ export interface WeatherEvent {
   size: number;
   /** Degrees it adds where it's deepest (below 0: colder). */
   degrees: number;
-  /** World.time when it began. */
+  /** World.time when it arrives (later than now: it's on its way). */
   startedAt: number;
   /** Seconds it stays at full strength (between rising and draining away). */
   hold: number;
@@ -67,7 +68,7 @@ function newEvent(w: World): WeatherEvent {
     ty = Math.max(0, Math.min(MAP_H - 1, Math.round(w.home.ty + Math.sin(a) * d)));
   }
   const kind: WeatherKind = Math.random() < c.heatShare ? 'heat' : 'cold';
-  return { kind, tx, ty, size: Math.round(between(c.size)), degrees: between(kind === 'heat' ? c.heat : c.cold), startedAt: w.time, hold: between(c.hold) };
+  return { kind, tx, ty, size: Math.round(between(c.size)), degrees: between(kind === 'heat' ? c.heat : c.cold), startedAt: w.time + c.warnSeconds + c.surveyWarn, hold: between(c.hold) };
 }
 
 /** How far an event has risen, 0 to 1: up, held, and back down. In steps, as the whole temperature map is worked out again for each. */
@@ -89,36 +90,74 @@ interface Shape {
   tiles: Int32Array;
   depth: Float32Array;
 }
+/** The shapes worked out, and the ones being worked out. */
 const shapes = new WeakMap<WeatherEvent, Shape>();
+const settling = new WeakMap<WeatherEvent, Settling>();
 
-/** Adds the weather to `warmth` (degrees on each tile). `land`: the land's height levels, smoothed. Where events overlap, the strongest heat and the strongest cold count, not their sum. */
-export function addWeather(w: World, land: Float32Array, warmth: Float32Array) {
-  for (const kind of ['heat', 'cold'] as const) {
-    const events = w.weather.events.filter((e) => e.kind === kind);
-    if (!events.length) continue;
-    const felt = new Map<number, number>();
-    for (const e of events) {
-      const up = risen(e, w.time);
-      if (!up) continue;
-      const { tiles, depth } = shapeOf(e, w, land);
-      for (let k = 0; k < tiles.length; k++) {
-        // (While it rises or drains, only the deepest ground is under it.)
-        const d = depth[k] - (1 - up);
-        if (d <= 0) continue;
-        const degrees = d * e.degrees;
-        if (Math.abs(degrees) > Math.abs(felt.get(tiles[k]) ?? 0)) felt.set(tiles[k], degrees);
-      }
+/** Degrees each tile gets from heatwaves, and from cold snaps, and both together (0 outside `tiles`). Kept, to be used again. */
+let sums: { heat: Float32Array; cold: Float32Array; both: Float32Array; tiles: number[] } | null = null;
+
+/**
+ * The tiles under the weather now, and the degrees it adds to each. `land`: the land's height
+ * levels, smoothed. Where events overlap, the strongest heat and the strongest cold count, not
+ * their sum.
+ */
+export function weatherDegrees(w: World, land: Float32Array): { tiles: number[]; degrees: Float32Array } {
+  const size = MAP_W * MAP_H;
+  sums ??= { heat: new Float32Array(size), cold: new Float32Array(size), both: new Float32Array(size), tiles: [] };
+  const { heat, cold, both } = sums;
+  for (const i of sums.tiles) heat[i] = cold[i] = both[i] = 0;
+  const tiles: number[] = (sums.tiles = []);
+  for (const e of w.weather.events) {
+    const up = risen(e, w.time);
+    if (!up) continue;
+    const shape = shapeOf(e, w, land);
+    const felt = e.kind === 'heat' ? heat : cold;
+    for (let k = 0; k < shape.tiles.length; k++) {
+      // (While it rises or drains, only the deepest ground is under it.)
+      const d = shape.depth[k] - (1 - up);
+      if (d <= 0) continue;
+      const i = shape.tiles[k];
+      if (!heat[i] && !cold[i]) tiles.push(i);
+      const degrees = d * e.degrees;
+      if (Math.abs(degrees) > Math.abs(felt[i])) felt[i] = degrees;
     }
-    for (const [i, degrees] of felt) warmth[i] += degrees;
   }
+  for (const i of tiles) both[i] = heat[i] + cold[i];
+  return { tiles, degrees: both };
 }
 
+/** Gets on with the first shape not finished yet, a few hundred tiles at a time. */
+export function settleWeather(w: World, land: Float32Array) {
+  const e = w.weather.events.find((x) => shapes.get(x)?.land !== land);
+  if (e) step(e, w, land, CONFIG.weather.tilesPerStep);
+}
+
+/** An event's shape, finished now if it wasn't (a game just loaded). */
 function shapeOf(e: WeatherEvent, w: World, land: Float32Array): Shape {
   const have = shapes.get(e);
-  if (have?.land === land) return have;
-  const shape = { land, ...settle(e, w.coldSeed, land) };
-  shapes.set(e, shape);
+  return have?.land === land ? have : step(e, w, land, Infinity)!;
+}
+
+function step(e: WeatherEvent, w: World, land: Float32Array, most: number): Shape | null {
+  let s = settling.get(e);
+  if (s?.land !== land) settling.set(e, (s = new Settling(e, w.coldSeed, land)));
+  const shape = s.run(most);
+  if (shape) {
+    shapes.set(e, shape);
+    settling.delete(e);
+  }
   return shape;
+}
+
+/** What an event on its way (or here) will do to some tiles at its worst: the degrees it adds to each. Null while its shape isn't ready. */
+export function forecast(e: WeatherEvent, tiles: number[]): number[] | null {
+  const shape = shapes.get(e);
+  if (!shape) return null;
+  return tiles.map((i) => {
+    const k = shape.tiles.indexOf(i);
+    return k < 0 ? 0 : shape.depth[k] * e.degrees;
+  });
 }
 
 /**
@@ -126,46 +165,60 @@ function shapeOf(e: WeatherEvent, w: World, land: Float32Array): Shape {
  * already. "Low" is the land's height, plus a little for the distance (so that it doesn't run
  * off down one long valley) and a little unevenness (so that it's ragged on flat land).
  */
-function settle(e: WeatherEvent, seed: number, land: Float32Array): { tiles: Int32Array; depth: Float32Array } {
-  const c = CONFIG.weather;
-  const level = (i: number) => {
+class Settling {
+  private tiles: Int32Array;
+  private levels: Float32Array;
+  private seen = new Uint8Array(MAP_W * MAP_H);
+  private heap = new LowestFirst();
+  private n = 0;
+  private top = -Infinity;
+  private bottom = Infinity;
+
+  private e: WeatherEvent;
+  private seed: number;
+  readonly land: Float32Array;
+
+  constructor(e: WeatherEvent, seed: number, land: Float32Array) {
+    this.e = e;
+    this.seed = seed;
+    this.land = land;
+    this.tiles = new Int32Array(Math.min(e.size, MAP_W * MAP_H));
+    this.levels = new Float32Array(this.tiles.length);
+    this.add(e.ty * MAP_W + e.tx);
+  }
+
+  private add(i: number) {
+    if (this.seen[i]) return;
+    this.seen[i] = 1;
+    const c = CONFIG.weather;
     const tx = i % MAP_W;
     const ty = (i - tx) / MAP_W;
-    const ragged = (fbm(tx / 12 + seed + 50, ty / 12, MAP_W / 12, 3) - 0.5) * 2 * c.ragged;
+    const ragged = (fbm(tx / 12 + this.seed + 50, ty / 12, MAP_W / 12, 3) - 0.5) * 2 * c.ragged;
     // (The sea and the lowest land count as one level: otherwise most of it runs out to sea.)
-    return Math.max(land[i], LEVEL.land + c.floor) + Math.hypot(deltaX(e.tx, tx), ty - e.ty) * c.spread + ragged;
-  };
-  const size = Math.min(e.size, MAP_W * MAP_H);
-  const tiles = new Int32Array(size);
-  const depth = new Float32Array(size);
-  const seen = new Uint8Array(MAP_W * MAP_H);
-  const heap = new LowestFirst();
-  const add = (i: number) => {
-    if (seen[i]) return;
-    seen[i] = 1;
-    heap.push(i, level(i));
-  };
-  add(e.ty * MAP_W + e.tx);
-  let n = 0;
-  let top = -Infinity;
-  let bottom = Infinity;
-  while (n < size && heap.size) {
-    const h = heap.lowest;
-    const i = heap.pop();
-    tiles[n] = i;
-    depth[n++] = h;
-    top = Math.max(top, h);
-    bottom = Math.min(bottom, h);
-    const tx = i % MAP_W;
-    add(i - tx + wrapX(tx - 1));
-    add(i - tx + wrapX(tx + 1));
-    if (i >= MAP_W) add(i - MAP_W);
-    if (i < MAP_W * (MAP_H - 1)) add(i + MAP_W);
+    this.heap.push(i, Math.max(this.land[i], LEVEL.land + c.floor) + Math.hypot(deltaX(this.e.tx, tx), ty - this.e.ty) * c.spread + ragged);
   }
-  // From heights to how deep under the air's top they are.
-  const full = Math.max(0.01, Math.min(c.depth, top - bottom));
-  for (let k = 0; k < n; k++) depth[k] = Math.min(1, (top - depth[k]) / full);
-  return { tiles: tiles.subarray(0, n), depth: depth.subarray(0, n) };
+
+  /** Covers up to `most` more tiles. Returns the shape once it's all there. */
+  run(most: number): Shape | null {
+    const { tiles, levels, heap } = this;
+    for (let left = most; left > 0 && this.n < tiles.length && heap.size; left--) {
+      const level = heap.lowest;
+      const i = heap.pop();
+      tiles[this.n] = i;
+      levels[this.n++] = level;
+      this.top = Math.max(this.top, level);
+      this.bottom = Math.min(this.bottom, level);
+      const tx = i % MAP_W;
+      this.add(i - tx + wrapX(tx - 1));
+      this.add(i - tx + wrapX(tx + 1));
+      if (i >= MAP_W) this.add(i - MAP_W);
+      if (i < MAP_W * (MAP_H - 1)) this.add(i + MAP_W);
+    }
+    if (this.n < tiles.length && heap.size) return null;
+    // From heights to how deep under the air's top they are.
+    const full = Math.max(0.01, Math.min(CONFIG.weather.depth, this.top - this.bottom));
+    return { land: this.land, tiles: tiles.subarray(0, this.n), depth: levels.subarray(0, this.n).map((h) => Math.min(1, (this.top - h) / full)) };
+  }
 }
 
 /** Tiles waiting their turn, the lowest first (a binary heap). */

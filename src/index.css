@@ -141,10 +141,21 @@ canvas {
 }
 .tips .tip { position: static; font-size: var(--tip-font, 0.8125rem); background: var(--tip-bg, #10141cf0); }
 /* The colony's sensors: slime growing near a building (top middle, like a computer readout). */
-.slime-alert {
+.alerts {
+  position: fixed;
   top: calc(2.75rem + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  pointer-events: none;
+}
+.slime-alert.heat { color: #ffc09a; border-color: #d8603a; }
+.slime-alert.cold { color: #cfeaff; border-color: #6ab0e0; }
+.slime-alert {
+  position: static;
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.75rem;
   text-align: center;

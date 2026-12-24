@@ -8,7 +8,7 @@ import {
 } from './config';
 import { coldAt, toPoleAt } from './cold';
 import { newWeather, updateWeather, type Weather } from './weather';
-import { climateSources, settleIce, stepIce, type ClimateSource } from './ice';
+import { climateSources, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
@@ -232,7 +232,7 @@ export interface World {
     /** The Command Center's laser: seconds until it can fire again, and its last shot (the tile, and World.time). */
     laser: { wait: number; shot: { tx: number; ty: number; at: number } | null };
     /** Seconds until the ice next grows or melts a step (CONFIG.ice.seconds). */
-    iceIn: number;
+    icePart: number;
   };
   /** Tiles whose look changed (slime, or a building placed, upgraded, overgrown or lost) since the drawing code last looked. Not saved. */
   changed: number[];
@@ -283,7 +283,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     chips: [],
     sockets: Object.fromEntries(CHIP_TYPES.map((t) => [t, new Array(CONFIG.startChipSlots).fill(null)])),
     research: null,
-    researched: { yield: 0, cost: 0, durability: 0 },
+    researched: { yield: 0, cost: 0, durability: 0, insulated: 0, heatshield: 0 },
     madeBy: {},
     techs: [],
     heatVents: [],
@@ -400,7 +400,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     salvaging: new Map(),
     salvageFull: false,
     laser: { wait: 0, shot: null },
-    iceIn: CONFIG.ice.seconds,
+    icePart: 0,
   };
 }
 
@@ -432,6 +432,7 @@ export function updateWorld(w: World, dt: number) {
     countMade(w, SLOW_STEP);
     openChipSlots(w);
     updateDecay(w, SLOW_STEP);
+    updateHeat(w, SLOW_STEP);
     updateWeather(w, SLOW_STEP);
     updateIce(w, SLOW_STEP);
   }
@@ -477,18 +478,18 @@ export function updateWorld(w: World, dt: number) {
   w.stats.peakRate = Math.max(w.stats.peakRate, total);
 }
 
-/** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. */
-export function upkeepOf(b: Building, evenIfOff = false): Amounts {
+/** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. (Weather chips take a little off.) */
+export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
   if (!def.upkeep || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
-  return perSecond(def.upkeep, CONFIG.upkeep.growth ** (b.tier - 1));
+  return perSecond(def.upkeep, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - bestChip(w, b.type, 'insulated') - bestChip(w, b.type, 'heatshield')));
 }
 
 /** Not enough of a resource for the upkeep: switches off the newest buildings using it until income covers the rest. */
 function switchOff(w: World, r: Resource) {
   for (let n = w.buildings.length - 1; n >= 0 && productionRates(w)[r] < 0; n--) {
     const b = w.buildings[n];
-    if (!(upkeepOf(b)[r] ?? 0)) continue;
+    if (!(upkeepOf(w, b)[r] ?? 0)) continue;
     b.unpaid = true;
     buildingChanged(w, b);
   }
@@ -501,7 +502,7 @@ function switchOff(w: World, r: Resource) {
 function switchOnOne(w: World) {
   const b = w.buildings.find((x) => x.unpaid);
   if (!b) return;
-  const up = upkeepOf(b, true);
+  const up = upkeepOf(w, b, true);
   const rates = productionRates(w);
   const ok = RESOURCES.every((r) => {
     const need = up[r] ?? 0;
@@ -514,7 +515,7 @@ function switchOnOne(w: World) {
 
 /**
  * Switched-off buildings decay; one that falls apart is left as a ruin. Working ones with no
- * slime touching them slowly mend.
+ * slime touching them slowly mend (not while they're too hot).
  */
 function updateDecay(w: World, dt: number) {
   // (The orbiter's repair upgrade: faster near the Command Center.)
@@ -525,7 +526,7 @@ function updateDecay(w: World, dt: number) {
     if (b.status !== 'ok') continue;
     if (!b.unpaid) {
       const full = maxHp(w, b);
-      if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0) b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * (near(b) ? faster : 1) * dt);
+      if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0 && suffersAt(w, b, temperatureAt(b)) !== 'hot') b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * (near(b) ? faster : 1) * dt);
       continue;
     }
     b.hp -= CONFIG.upkeep.decayPerSecond * dt;
@@ -587,7 +588,7 @@ export function outputOf(w: World, b: Building, idleToo = false): Amounts {
   let k = CONFIG.outputGrowth ** (b.tier - 1) * (1 + chipBonus(w, b.type, 'yield'));
   // Solar power: full in daylight, fading through dusk, nothing at night.
   if (def.needsSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
-  k *= terrainEffect(w, b.type, b.tx, b.ty).factor;
+  k *= terrainEffect(w, b.type, b.tx, b.ty).factor * coldPace(w, b);
   return perSecond(def.produces, k);
 }
 
@@ -645,7 +646,7 @@ export function productionRates(w: World): Record<Resource, number> {
   const total = { energy: 0, metal: 0, water: 0, food: 0 };
   for (const b of w.buildings) {
     // (Upkeep comes off what's made: buildings switched off don't pay it.)
-    const up = upkeepOf(b);
+    const up = upkeepOf(w, b);
     for (const r of RESOURCES) total[r] -= up[r] ?? 0;
     if (!working(b)) continue;
     const out = outputOf(w, b);
@@ -828,12 +829,47 @@ export function climateOf(w: World): ClimateSource[] {
   return climateSources(list);
 }
 
-/** Every CONFIG.ice.seconds the ice's edges grow or melt a step (ice.ts). */
+/** The ice's edges grow or melt a step every CONFIG.ice.seconds (ice.ts), a part of the planet each time. */
 function updateIce(w: World, dt: number) {
-  w.cache.iceIn -= dt;
-  if (w.cache.iceIn > 0) return;
-  w.cache.iceIn += Math.max(0.25, CONFIG.ice.seconds);
-  for (const i of stepIce(w, climateOf(w))) touch(w, i);
+  readyWeather(w);
+  const parts = Math.max(1, Math.round(CONFIG.ice.seconds / dt));
+  const part = w.cache.icePart % parts;
+  w.cache.icePart = part + 1;
+  for (const i of stepIce(w, climateOf(w), part, parts)) touch(w, i);
+}
+
+// ---------- Heat and cold ----------
+
+/** The temperature where a building stands (degrees, freezing at 0). */
+export function temperatureAt(b: Building): number {
+  const def = defOf(b.type);
+  const i = tileIndex(b.tx + Math.floor((def.tilesWide - 1) / 2), b.ty + Math.floor((def.tilesHigh - 1) / 2));
+  return i < 0 ? 0 : tileTemperature(i);
+}
+
+/** Whether a building would suffer at a temperature: 'hot' (loses hit points), 'cold' (works slower), or ''. Its type's chips protect it; the Command Center is built for both. */
+export function suffersAt(w: World, b: Building, degrees: number): 'hot' | 'cold' | '' {
+  if (b.type === CONFIG.startBuilding) return '';
+  const c = CONFIG.weather.harm;
+  if (degrees > c.hotFrom) return chipBonus(w, b.type, 'heatshield') ? '' : 'hot';
+  if (degrees < c.coldBelow) return chipBonus(w, b.type, 'insulated') ? '' : 'cold';
+  return '';
+}
+
+/** How fast a building works in the cold (1 = full speed). */
+export function coldPace(w: World, b: Building): number {
+  return suffersAt(w, b, temperatureAt(b)) === 'cold' ? CONFIG.weather.harm.coldPace : 1;
+}
+
+/** Buildings too hot lose hit points; one that runs out is left as a ruin. */
+function updateHeat(w: World, dt: number) {
+  for (const b of [...w.buildings]) {
+    if (b.status !== 'ok' || b.buildLeft > 0 || suffersAt(w, b, temperatureAt(b)) !== 'hot') continue;
+    b.hp -= CONFIG.weather.harm.heatDamage * dt;
+    if (b.hp > 0) continue;
+    destroy(w, b);
+    ruinOf(w, b);
+  }
 }
 
 // ---------- Slime mould ----------
@@ -1503,7 +1539,7 @@ export function salvageRate(w: World, b: Building, s: Salvage) {
   const dist = Math.hypot(deltaX((b.tx + 0.5) * ts, (s.tx + size.w / 2) * ts, MAP_PX_W), (s.ty + size.h / 2 - b.ty - 0.5) * ts);
   const cfg = CONFIG.drones;
   const trip = 2 * flightSeconds(w, dist) + cfg.workSeconds + cfg.restSeconds;
-  return (droneCount(w, b.type) * droneCarry(w, b.type)) / trip;
+  return (droneCount(w, b.type) * Math.round(droneCarry(w, b.type) * coldPace(w, b))) / trip;
 }
 
 /** Drops a drone's load into metal storage, as much as there's room for. */
@@ -1603,7 +1639,7 @@ function updateDrones(w: World) {
           // Takes what it can carry (the last of it, if that's less); an empty one is gone.
           const s = d.target && salvageAt(w, d.target.tx, d.target.ty);
           if (s && s.tx === d.target!.tx && s.ty === d.target!.ty && s.metal > 0) {
-            d.load = Math.min(droneCarry(w, b.type), s.metal);
+            d.load = Math.min(Math.round(droneCarry(w, b.type) * coldPace(w, b)), s.metal);
             s.metal -= d.load;
             if (s.metal <= 0) {
               s.metal = 0;
@@ -1806,6 +1842,13 @@ export function chipBonus(w: World, type: BuildingType, kind: ChipKind) {
   return total;
 }
 
+/** The strongest of one kind of chip in a building type's slots (0: none), for chips where a second one adds nothing. */
+export function bestChip(w: World, type: BuildingType, kind: ChipKind) {
+  let best = 0;
+  for (const c of w.sockets[type] ?? []) if (c?.kind === kind) best = Math.max(best, c.strength);
+  return best;
+}
+
 /** What a building type's prices are multiplied by, after its cost chips. */
 function costFactor(w: World, type: BuildingType) {
   return Math.max(CONFIG.minCostFraction, 1 - chipBonus(w, type, 'cost'));
@@ -1851,7 +1894,7 @@ export function labProgress(w: World) {
 function updateResearch(w: World, dt: number) {
   const r = w.research;
   if (!r || !labWorks(w)) return;
-  r.left -= dt;
+  r.left -= dt * coldPace(w, labOf(w)!);
   if (r.left > 0) return;
   if (isTech(r.kind)) {
     if (!w.techs.includes(r.kind)) w.techs.push(r.kind);

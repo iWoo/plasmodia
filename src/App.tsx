@@ -318,11 +318,21 @@ export default function App() {
 
       {hud?.fastForward && !booting && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
 
-      {/* The colony's sensors: slime growing near a building. */}
-      {hud?.slimeAlert && !booting && (
-        <div className="panel slime-alert" role="status">
-          <div className="slime-alert-title">⚠ Slime advancement detected</div>
-          <div>{hud.slimeAlert}</div>
+      {/* The colony's sensors: harmful weather, and slime growing near a building. */}
+      {!booting && (hud?.weatherAlert || hud?.slimeAlert) && (
+        <div className="alerts">
+          {hud.weatherAlert && (
+            <div className={`panel slime-alert ${hud.weatherAlert.kind}`} role="status">
+              <div className="slime-alert-title">⚠ {hud.weatherAlert.title}</div>
+              <div>{hud.weatherAlert.text}</div>
+            </div>
+          )}
+          {hud.slimeAlert && (
+            <div className="panel slime-alert" role="status">
+              <div className="slime-alert-title">⚠ Slime advancement detected</div>
+              <div>{hud.slimeAlert}</div>
+            </div>
+          )}
         </div>
       )}
 
@@ -393,6 +403,8 @@ export default function App() {
           {sel.unpaid && (
             <div className="problem">Switched off: the colony can't pay its upkeep. Decaying until it can.</div>
           )}
+          {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Cooler protects it.</div>}
+          {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Heater protects it.</div>}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>
               <div className="dim">

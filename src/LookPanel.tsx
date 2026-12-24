@@ -53,8 +53,8 @@ const TABS: Tab[] = [
   },
   {
     title: 'Slime',
-    note: 'The slime\'s branching tubes and the surges of fluid along them (zoom in close to see the surges). Branch changes redraw the slime\'s tubes.',
-    groups: [...groupsUnder('slime.twigs'), ...groupsUnder('slime.surge')],
+    note: 'The slime\'s branching tubes, the fine threads near its growing edge, and the surges of fluid along the tubes (zoom in close to see threads and surges). Branch and thread changes redraw the slime\'s tubes.',
+    groups: [...groupsUnder('slime.twigs'), ...groupsUnder('slime.threads'), ...groupsUnder('slime.surge')],
   },
   {
     title: 'Ice',

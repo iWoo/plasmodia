@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Slime looks:** finer, smoother side branches, mostly at the growing edge, and slower, longer surges of fluid along the tubes.
+- **Slime looks:** finer, smoother side branches, mostly at the growing edge, and slower, longer surges of fluid along the tubes. Fine threads now grow out of the tubes toward the slime's moving edge, so you can see where it's spreading.
 
 ## v153 (2026-12-24)
 

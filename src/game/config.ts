@@ -1009,16 +1009,14 @@ export const CONFIG = {
     downhillCost: 0.3,
     /**
      * How the slime looks on the map (slimeRender.ts): tubes along each patch's growth tree,
-     * a solid band along its growing edge, and a fine lace between. Sizes are in tiles.
+     * a solid band along its growing edge, and fine threads behind it (`threads`). Sizes are in tiles.
      * - vein, core: the tubes' colour, and the bright middle of thick ones; band: the growing
-     *   edge (how deep it reaches in: bandDepth, 0 to 0.5); mesh: the lace (meshAlpha: how
-     *   solid); fill: a faint tint under it all (fillAlpha), and how solid it is in the
+     *   edge (how deep it reaches in: bandDepth, 0 to 0.5); fill: a faint tint under it all (fillAlpha), and how solid it is in the
      *   simpler stand-in at 8 and 16 pixels per tile (standInFill).
      * - tubeWidth: the thickest trunk; minWidth: the finest tube. A tube is as thick as the
      *   tiles beyond it, full thickness from flowFull tiles.
      * - starve: tubes carrying fewer tiles than this vanish once starveAge tiles have grown
-     *   since. laceAge: the lace fades away in slime older than this (tiles grown since), down
-     *   to laceMin.
+     *   since.
      * - jitter: how far each tile's point is shifted off its middle; smooth: how many times
      *   the points are smoothed (more = gentler bends).
      * - creepSeconds: how long a newly grown tile takes to fill in. reshapeEvery: the tubes are
@@ -1031,8 +1029,6 @@ export const CONFIG = {
       core: '#eef39a',
       band: '#b6c944',
       bandDepth: 0.22,
-      mesh: '#93a83a',
-      meshAlpha: 0.6,
       fill: '#6f8a26',
       fillAlpha: 0.18,
       standInFill: 0.45,
@@ -1041,8 +1037,6 @@ export const CONFIG = {
       flowFull: 300,
       starve: 3,
       starveAge: 150,
-      laceAge: 80,
-      laceMin: 0.2,
       jitter: 0.3,
       smooth: 3,
       creepSeconds: 4,
@@ -1059,12 +1053,20 @@ export const CONFIG = {
      * A tile the slime has just grown onto: the slime's edge pushes forward onto it, like a
      * pool of liquid spreading (over look.creepSeconds). ease: how much it slows as it settles
      * (1 = an even pace); fps: how many times a second the edge moves.
-     *
-     * The lace near the front points the way the slime is advancing: laceTurn is how many
-     * degrees its threads wander from that way; laceStrands how many threads (per 4 tiles
-     * square, close up); laceFork the chance a thread forks at each step (lightning-like).
      */
-    spill: { ease: 1.6, fps: 20, laceTurn: 12, laceStrands: 22, laceFork: 0.025 },
+    spill: { ease: 1.6, fps: 20 },
+    /**
+     * Fine see-through threads growing out of the tubes and branches near the growing edge,
+     * bending toward it, to show where the slime is moving (close up only; painted into the
+     * pictures, so they cost nothing to draw).
+     * - perTile: how many grow from each tile's length of tube right at the edge; fewer
+     *   further back, down to none `reach` tiles behind it. length: tiles (shortest, longest).
+     * - angle: degrees a thread turns off its tube (fewest, most). lean: how strongly it then
+     *   bends toward the edge (0 = not at all, 1 = most). wobble: how much it wanders.
+     * - color; alpha: how solid (0 to 1). most: about the most pieces a patch gets (a quarter
+     *   tile each); over that, there are fewer everywhere.
+     */
+    threads: { perTile: 1.5, reach: 4, length: [0.6, 1.8], angle: [25, 60], lean: 0.5, wobble: 0.3, color: '#93a83a', alpha: 0.6, most: 12000 },
     /**
      * Smaller tubes branching off the tubes, and off those again (like a tree, or lightning):
      * worked out with the tubes, so they cost nothing to draw.

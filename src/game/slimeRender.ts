@@ -12,10 +12,10 @@
 // - A solid band runs along the growing edge, joining it all up. When the slime grows onto a
 //   tile, that edge pushes smoothly forward onto it, slowing as it settles, like a pool of
 //   liquid spreading (drawn each frame until it's done; CONFIG.slime.spill).
-// - Behind the edge: a fine lace between the tubes, its threads pointing the way the slime is
-//   advancing (a few degrees either way, forking like lightning), fading in the older parts.
+// - Behind the growing edge: fine see-through threads growing out of the tubes and bending
+//   toward that edge, more of them the closer it is (CONFIG.slime.threads).
 // - Close up, the slime is painted into the terrain pictures (terrainRender.ts chunks). At 8
-//   and 16 pixels per tile it's a simpler stand-in instead (4 pixels per tile, no lace): one
+//   and 16 pixels per tile it's a simpler stand-in instead (4 pixels per tile, no threads): one
 //   small picture per 16 x 16 tile block that has slime (none for the rest, to save memory),
 //   changed only where the slime changed, so the terrain pictures never need making again for it.
 
@@ -35,6 +35,7 @@ const BLOCKS_Y = MAP_H / BLOCK;
 /**
  * One straight piece of vein (tile units, x not wrapped), `r` its half-width (tiles), `owner`
  * the vent (-1: the cold), `d` how far along the tubes it is from its vent (tiles; for the surges).
+ * `thread`: one of the fine see-through threads near the growing edge.
  */
 interface Seg {
   x0: number;
@@ -44,6 +45,7 @@ interface Seg {
   r: number;
   owner: number;
   d: number;
+  thread?: boolean;
 }
 
 // ---------- Which vent each slime tile belongs to, and when it grew ----------
@@ -295,6 +297,7 @@ function treeVeins(w: World, n: number, o: NonNullable<typeof owners>): Seg[] {
     }
   }
   branches(w, n, o, out, L, parent, x, y, dist, width, carries);
+  threads(w, n, o, out, L);
   return out;
 }
 
@@ -358,6 +361,116 @@ function branches(
     const a = (tw.angle[0] + rand() * (tw.angle[1] - tw.angle[0])) * rad;
     const length = tw.length[0] + rand() * (tw.length[1] - tw.length[0]);
     grow(x[k], y[k], along + side * a, along, length, Math.max(rMin, width(k) * tw.width), tw.depth, dist[k], rand);
+  }
+}
+
+/**
+ * Fine see-through threads growing out of a patch's tubes and branches near its growing edge
+ * (CONFIG.slime.threads): each starts on a tube, turns off to the side the edge is on, and
+ * bends toward the edge as it goes. More of them the closer the edge is.
+ */
+function threads(w: World, n: number, o: NonNullable<typeof owners>, out: Seg[], L: number) {
+  const cfg = CONFIG.slime.threads;
+  const reach = Math.round(cfg.reach);
+  if (reach <= 0 || cfg.perTile <= 0 || cfg.most <= 0) return;
+  const patch = w.vents[n].patch;
+  const mine = (i: number) => o.owner[i] === n && o.rank[i] < L;
+  // How many tiles each is from the growing edge (1 = right at it, 0 = further than `reach`).
+  const near = new Uint16Array(L);
+  const queue: number[] = [];
+  for (let k = 0; k < L; k++)
+    for (let dir = 1; dir <= 4; dir++) {
+      const j = stepFrom(patch[k], dir);
+      if (j < 0 || w.slime[j] || w.tiles[j] || isObstacle(w.terrain[j])) continue;
+      near[k] = 1;
+      queue.push(k);
+      break;
+    }
+  for (let q = 0; q < queue.length; q++) {
+    const k = queue[q];
+    if (near[k] >= reach) break;
+    for (let dir = 1; dir <= 4; dir++) {
+      const j = stepFrom(patch[k], dir);
+      if (j < 0 || !mine(j) || near[o.rank[j]]) continue;
+      near[o.rank[j]] = near[k] + 1;
+      queue.push(o.rank[j]);
+    }
+  }
+  // Which way the edge is from each of those tiles (an angle; NaN: no way in particular).
+  const toEdge = new Float32Array(L).fill(NaN);
+  for (const k of queue) {
+    const tx = patch[k] % MAP_W;
+    const ty = Math.floor(patch[k] / MAP_W);
+    let ax = 0;
+    let ay = 0;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || ty + dy < 0 || ty + dy >= MAP_H) continue;
+        const j = (ty + dy) * MAP_W + wrapX(tx + dx);
+        let away = near[k];
+        if (mine(j)) away = near[o.rank[j]] || reach + 1;
+        else if (!w.slime[j] && !w.tiles[j] && !isObstacle(w.terrain[j])) away = 0;
+        const pull = (near[k] - away) / Math.hypot(dx, dy);
+        ax += dx * pull;
+        ay += dy * pull;
+      }
+    if (Math.hypot(ax, ay) > 0.01) toEdge[k] = Math.atan2(ay, ax);
+  }
+  /** The tile at a spot, as its place in the patch (-1: not in it). */
+  const placeAt = (px: number, py: number) => {
+    if (py < 0 || py >= MAP_H) return -1;
+    const i = Math.floor(py) * MAP_W + wrapX(Math.floor(px));
+    return mine(i) && w.slime[i] ? o.rank[i] : -1;
+  };
+  // How many threads each piece of tube should have, on average.
+  const tubes = out.length;
+  const wanted = new Float32Array(tubes);
+  let total = 0;
+  for (let t = 0; t < tubes; t++) {
+    const s = out[t];
+    const k = placeAt((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2);
+    if (k < 0 || !near[k]) continue;
+    wanted[t] = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) * cfg.perTile * (1 - (near[k] - 1) / reach);
+    total += wanted[t];
+  }
+  // Too many for the limit: fewer everywhere, rather than none on some tubes.
+  const STEP = 0.25;
+  const pieces = Math.max(1, (cfg.length[0] + cfg.length[1]) / 2 / STEP);
+  const share = Math.min(1, cfg.most / Math.max(1, total * pieces));
+  const rad = Math.PI / 180;
+  const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  const r = CONFIG.slime.look.minWidth / 4;
+  for (let t = 0; t < tubes; t++) {
+    if (!wanted[t]) continue;
+    const s = out[t];
+    // (Picked by the spot, so the same threads come back each time the tubes are worked out.)
+    const rand = rng(hash2(Math.round(s.x0 * 64), Math.round(s.y0 * 64)));
+    for (let count = Math.floor(wanted[t] * share + rand()); count > 0; count--) {
+      const at = rand();
+      let px = s.x0 + (s.x1 - s.x0) * at;
+      let py = s.y0 + (s.y1 - s.y0) * at;
+      let k = placeAt(px, py);
+      if (k < 0) continue;
+      // Along the tube, whichever way is more toward the edge; then off to the edge's side of it.
+      let h = Math.atan2(s.y1 - s.y0, s.x1 - s.x0);
+      const edge = Number.isNaN(toEdge[k]) ? h : toEdge[k];
+      if (Math.cos(edge - h) < 0) h += Math.PI;
+      const across = Math.sin(edge - h);
+      const side = Math.abs(across) < 0.5 ? (rand() < 0.5 ? -1 : 1) : Math.sign(across);
+      h += side * (cfg.angle[0] + rand() * (cfg.angle[1] - cfg.angle[0])) * rad;
+      const length = cfg.length[0] + rand() * (cfg.length[1] - cfg.length[0]);
+      for (let walked = 0; walked < length; walked += STEP) {
+        h += (rand() - 0.5) * cfg.wobble;
+        if (!Number.isNaN(toEdge[k])) h += turnTo(h, toEdge[k]) * cfg.lean * 0.4;
+        const nx = px + Math.cos(h) * STEP;
+        const ny = py + Math.sin(h) * STEP;
+        k = placeAt(nx, ny);
+        if (k < 0) break;
+        out.push({ x0: px, y0: py, x1: nx, y1: ny, r, owner: n, d: -1, thread: true });
+        px = nx;
+        py = ny;
+      }
+    }
   }
 }
 
@@ -478,117 +591,24 @@ function edgeRoughness(x: number, y: number) {
 /** A colour as one 32-bit pixel. */
 const pack = (c: [number, number, number], a: number) => ((Math.round(a * 255) << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
 
-/**
- * The fine lace between the veins: pictures that repeat every 4 tiles (at 32 pixels per tile),
- * 1 where a thread is. One per direction (LACE_DIRS round the circle): threads mostly pointing
- * that way, wandering a few degrees and forking now and then, like lightning.
- */
-const MESH = 128;
-const LACE_DIRS = 24;
-const lacePics: (Uint8Array | undefined)[] = [];
-function lacePicture(dir: number) {
-  const have = lacePics[dir];
-  if (have) return have;
-  const spill = CONFIG.slime.spill;
-  const pic = new Uint8Array(MESH * MESH);
-  const rand = rng(4321 + dir * 17);
-  const a = (dir / LACE_DIRS) * Math.PI * 2;
-  const turn = (spill.laceTurn * Math.PI) / 180;
-  const walkers: { x: number; y: number; h: number; left: number; forks: number }[] = [];
-  for (let n = 0; n < spill.laceStrands; n++)
-    walkers.push({ x: rand() * MESH, y: rand() * MESH, h: a + (rand() - 0.5) * turn * 2, left: 25 + rand() * 50, forks: 2 });
-  while (walkers.length) {
-    const t = walkers.pop()!;
-    for (; t.left > 0; t.left -= 0.7) {
-      // Wander a little, pulled back toward the way it's pointing.
-      t.h += (rand() - 0.5) * turn * 0.5 + (a - t.h) * 0.08;
-      t.x += Math.cos(t.h) * 0.7;
-      t.y += Math.sin(t.h) * 0.7;
-      const ix = ((Math.floor(t.x) % MESH) + MESH) % MESH;
-      const iy = ((Math.floor(t.y) % MESH) + MESH) % MESH;
-      pic[iy * MESH + ix] = 1;
-      if (t.forks > 0 && rand() < spill.laceFork) {
-        t.forks--;
-        const side = rand() < 0.5 ? -1 : 1;
-        walkers.push({ x: t.x, y: t.y, h: t.h + side * turn * (1.5 + rand()), left: t.left * 0.6, forks: t.forks });
-      }
-    }
-  }
-  lacePics[dir] = pic;
-  return pic;
-}
-
-/** The lace picture pointing the way (ax, ay) points (y down). */
-function laceDir(ax: number, ay: number) {
-  return ((Math.round((Math.atan2(ay, ax) / (Math.PI * 2)) * LACE_DIRS) % LACE_DIRS) + LACE_DIRS) % LACE_DIRS;
-}
-
-/** Steps back along the way it grew (SLIME_FROM) for the direction the slime is advancing. */
-const BACK_STEPS = 8;
-const BACK = [
-  [0, 0],
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-];
-
-/**
- * The way the slime is advancing at a tile (a lace picture number): from the tile it grew
- * from a few steps back, mixed with straight out from its vent (the cold's: away from its pole).
- */
-function advanceDir(w: World, owner: number, tx: number, ty: number) {
-  let x = tx;
-  let y = ty;
-  for (let n = 0; n < BACK_STEPS; n++) {
-    const [dx, dy] = BACK[w.slimeFrom[y * MAP_W + wrapX(x)]] ?? BACK[0];
-    if (!dx && !dy) break;
-    x += dx;
-    y += dy;
-    if (y < 0 || y >= MAP_H) break;
-  }
-  let ax = 0;
-  let ay = 0;
-  const bx = tx - x;
-  const by = ty - y;
-  const bl = Math.hypot(bx, by);
-  if (bl) {
-    ax += bx / bl;
-    ay += by / bl;
-  }
-  const v = owner >= 0 ? w.vents[owner] : undefined;
-  if (v) {
-    const ox = deltaX(v.tx, tx);
-    const oy = ty - v.ty;
-    const ol = Math.hypot(ox, oy);
-    if (ol) {
-      ax += (ox / ol) * 0.6;
-      ay += (oy / ol) * 0.6;
-    }
-  }
-  if (!ax && !ay) ay = ty < MAP_H / 2 ? 1 : -1;
-  return laceDir(ax, ay);
-}
-
 const scratch = document.createElement('canvas');
 const scratchCtx = scratch.getContext('2d')!;
 
 /**
  * Paints the slime on a block of tiles (tx0, ty0, BLOCK square) at p pixels per tile into ctx,
  * with its top-left corner at (ox, oy). Below 8 pixels per tile it's the simpler stand-in:
- * veins over a plain see-through fill, no lace.
+ * veins over a plain see-through fill, no threads.
  */
 export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ox = 0, oy = 0) {
   const look = CONFIG.slime.look;
   const N = BLOCK * p;
   // The slime around the block (one tile more each side): 1 where there is slime (not under
   // a building, and done filling in); 1 in `open` where it could still grow (for the band
-  // along its growing edge); whose it is, and how old (tiles its patch has grown since).
+  // along its growing edge); and whose it is.
   const G = BLOCK + 2;
   const has = new Uint8Array(G * G);
   const open = new Uint8Array(G * G);
   const own = new Int16Array(G * G).fill(-1);
-  const age = new Float32Array(G * G).fill(1e9);
   const o = ownersOf(w);
   const standIn = p < 8;
   let any = false;
@@ -606,12 +626,11 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
       } else if (growing && !standIn) continue;
       else if (!w.tiles[t] && !isObstacle(w.terrain[t])) open[k] = 1;
       own[k] = o.owner[t];
-      if (own[k] >= 0) age[k] = o.seen[own[k]] - o.rank[t];
     }
   if (!any) return;
   const vs = veinsOf(w);
 
-  // The veins: 1 = vein, 2 = its bright middle (thick ones only).
+  // The veins: 1 = a fine thread, 2 = vein, 3 = its bright middle (thick ones only).
   const vein = new Uint8Array(N * N);
   const bx = Math.floor(tx0 / BLOCK);
   const by = Math.floor(ty0 / BLOCK);
@@ -622,6 +641,7 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
       const list = vs.byBlock.get(yb * BLOCKS_X + wrapX(bx + dbx, BLOCKS_X));
       if (!list) continue;
       for (const s of list) {
+        if (s.thread && standIn) continue;
         // In pixels from the block's corner (the map wraps: the nearest way round).
         const x0 = deltaX(tx0, s.x0) * p;
         const y0 = (s.y0 - ty0) * p;
@@ -648,7 +668,7 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
             const who = own[(Math.floor(y / p) + 1) * G + Math.floor(x / p) + 1];
             if (who >= 0 && who !== s.owner) continue;
             const k = y * N + x;
-            const v = d <= core ? 2 : 1;
+            const v = s.thread ? 1 : d <= core ? 3 : 2;
             if (v > vein[k]) vein[k] = v;
           }
       }
@@ -662,19 +682,9 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
   const out = new Uint32Array(img.data.buffer);
   const veinC = pack(rgbOf(look.vein), 1);
   const bandC = pack(rgbOf(look.band), 1);
-  const meshRgb = rgbOf(look.mesh);
   const coreC = pack(rgbOf(look.core), 1);
-  const meshC = pack(rgbOf(look.mesh), look.meshAlpha);
+  const threadC = pack(rgbOf(CONFIG.slime.threads.color), CONFIG.slime.threads.alpha);
   const fillC = pack(rgbOf(look.fill), standIn ? look.standInFill : look.fillAlpha);
-  // The lace: which way it points on each tile (none in the stand-in).
-  const laceOf = new Int8Array(G * G).fill(-1);
-  if (!standIn)
-    for (let j = 0; j < G; j++)
-      for (let i = 0; i < G; i++) {
-        const k = j * G + i;
-        if (has[k]) laceOf[k] = advanceDir(w, own[k], tx0 + i - 1, ty0 + j - 1);
-      }
-  const meshScale = 32 / p;
   for (let y = 0; y < N; y++) {
     const v = (y + 0.5) / p;
     const fy = v - 0.5;
@@ -701,14 +711,7 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
         out[k] = bandC;
         continue;
       }
-      if (vein[k] === 2) out[k] = coreC;
-      else if (vein[k] === 1) out[k] = veinC;
-      else if (laceOf[(Math.floor(v) + 1) * G + Math.floor(u) + 1] >= 0 && lacePicture(laceOf[(Math.floor(v) + 1) * G + Math.floor(u) + 1])[(Math.floor((ty0 * 32 + y * meshScale) % MESH) * MESH) + Math.floor(((tx0 * 32 + x * meshScale) % MESH))]) {
-        // Fading away in the older slime.
-        const old = age[(Math.floor(v) + 1) * G + Math.floor(u) + 1];
-        const fade = old <= look.laceAge ? 1 : Math.max(look.laceMin, 1 - (old - look.laceAge) / look.laceAge);
-        out[k] = fade >= 1 ? meshC : pack(meshRgb, look.meshAlpha * fade);
-      } else out[k] = fillC;
+      out[k] = vein[k] === 3 ? coreC : vein[k] === 2 ? veinC : vein[k] === 1 ? threadC : fillC;
     }
   }
   scratchCtx.clearRect(0, 0, N, N);
@@ -884,7 +887,7 @@ export function drawSlimeSpills(r: PixelRenderer, w: World, copies: number[]) {
           const shown = at.filter((px) => px + ts >= v.x && px <= v.x + v.w && y + ts >= v.y && y <= v.y + v.h);
           if (!shown.length) continue;
           const cell = cellOf(x, cy);
-          paintCell(cell, w, o, x, cy, amounts);
+          paintCell(cell, w, x, cy, amounts);
           for (const px of shown) r.drawSprite(cell.sprite, px, y);
         }
     }
@@ -893,17 +896,15 @@ export function drawSlimeSpills(r: PixelRenderer, w: World, copies: number[]) {
 }
 
 /** Paints what the moving edge changes in a cell: the band along it, and the slime behind it that the pictures don't have yet. */
-function paintCell(cell: Cell, w: World, o: NonNullable<typeof owners>, cx: number, cy: number, amounts: Map<number, number>) {
+function paintCell(cell: Cell, w: World, cx: number, cy: number, amounts: Map<number, number>) {
   const ts = CONFIG.map.tileSize;
   const look = CONFIG.slime.look;
   const band = pack(rgbOf(look.band), 1);
-  const mesh = pack(rgbOf(look.mesh), look.meshAlpha);
   const fill = pack(rgbOf(look.fill), look.fillAlpha);
   // Its four corners (the tiles' middles): slime now, slime in the pictures, and where it could still grow.
   const has = [0, 0, 0, 0];
   const had = [0, 0, 0, 0];
   const open = [0, 0, 0, 0];
-  const lace: (Uint8Array | null)[] = [null, null, null, null];
   for (let k = 0; k < 4; k++) {
     const tx = wrapX(cx + (k & 1));
     const ty = cy + (k >> 1);
@@ -914,7 +915,6 @@ function paintCell(cell: Cell, w: World, o: NonNullable<typeof owners>, cx: numb
       has[k] = amount ?? 1;
       had[k] = amount === undefined ? 1 : 0;
       open[k] = 1 - has[k];
-      lace[k] = lacePicture(advanceDir(w, o.owner[t], tx, ty));
     } else if (!w.tiles[t] && !isObstacle(w.terrain[t])) open[k] = 1;
   }
   const at = (a: number[], u: number, v: number) => {
@@ -938,10 +938,7 @@ function paintCell(cell: Cell, w: World, o: NonNullable<typeof owners>, cx: numb
       // Behind the band: only where the pictures have no slime yet.
       const before = at(had, u, v);
       if (before >= 1 || (before > 0 && before + rough[k] >= 0.5)) continue;
-      const threads = lace[(v < 0.5 ? 0 : 2) + (u < 0.5 ? 0 : 1)];
-      const px = ((cx * ts + ts / 2 + x) % MESH) | 0;
-      const py = ((((cy * ts + ts / 2 + y) % MESH) + MESH) % MESH) | 0;
-      out[k] = threads?.[py * MESH + px] ? mesh : fill;
+      out[k] = fill;
     }
   }
   cell.ctx.putImageData(cell.img, 0, 0);
@@ -1014,7 +1011,7 @@ export function drawSlimeSurges(r: PixelRenderer, w: World) {
   });
 }
 
-/** The branch settings changed (Look settings → Slime): the tubes are worked out and painted again. */
+/** The branch or thread settings changed (Look settings → Slime): the tubes are worked out and painted again. */
 export function slimeLookChanged(w: World) {
   veins = null;
   const tiles: number[] = [];

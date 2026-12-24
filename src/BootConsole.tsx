@@ -41,7 +41,7 @@ function script(r: BootReport): Line[] {
     { text: 'Core memory check', spin: { to: 100, decimals: 0, unit: '%' } },
     { text: 'Loading orbital drivers ... OK' },
     { text: 'Acquiring satellite carrier ... locked' },
-    { text: 'Handshake with recovery sat ... OK' },
+    { text: 'Handshake with Recovery Orbiter ... OK' },
     { text: 'Receiving telemetry', spin: { to: 100, decimals: 0, unit: '%' } },
     { text: 'Orbit stable / attitude nominal' },
     { text: `Surface scan: ${r.structures} structures online` },

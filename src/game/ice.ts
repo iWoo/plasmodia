@@ -79,7 +79,7 @@ export function temperatureOf(w: World) {
 
 function coldOf(w: World, f: Field) {
   const c = CONFIG.ice;
-  const key = [c.poleCold, c.polePower, c.peakCold, c.roughness].join();
+  const key = [c.poleCold, c.polePower, c.peakCold, c.airMix, c.roughness].join();
   if (f.coldKey === key) return;
   f.coldKey = key;
   const span = LEVEL.top - LEVEL.land;
@@ -88,7 +88,9 @@ function coldOf(w: World, f: Field) {
     const pole = c.poleCold * Math.pow(lat, c.polePower);
     for (let tx = 0; tx < MAP_W; tx++) {
       const i = ty * MAP_W + tx;
-      const up = Math.max(0, w.height[i] - LEVEL.land) / span;
+      // (The air mixes: partly the height of the land around it, not just its own.)
+      const height = w.height[i] + (f.smooth[i] - w.height[i]) * c.airMix;
+      const up = Math.max(0, height - LEVEL.land) / span;
       const rough = (fbm(tx / 7 + w.coldSeed, ty / 7, MAP_W / 7, 3) - 0.5) * 2 * c.roughness;
       f.cold[i] = pole + c.peakCold * up + rough;
     }

@@ -12,9 +12,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Far orbit:** the current run's statistics above the planet are now level instead of curved. All three lists use the same order, and times show days, hours and minutes.
 - **Smoother sky:** the stars, nebula and sun glide as the planet turns, instead of moving in small jumps.
 - **Clear view:** hiding the interface on the globe now hides the ship too.
-- **Camera lens:** the frost on the lens curves like a real, domed lens, and no longer shows thin broken lines. Look settings has a slider for the curve ("Dome").
+- **Camera lens:** the frost on the lens curves strongly, like a real, domed lens, and no longer shows thin broken lines. Look settings has a slider for the curve ("Dome").
 - **Chip slots:** resources lost because storage is full no longer count toward opening a building's third chip slot.
-- **Climate:** planets now cool steadily from the equator to the poles, and mountains are less extreme. Ice on your planet will slowly shift to match.
+- **Building on mountains:** the two lowest mountain levels can now be built on, so a Command Center is far less likely to be cut off. Slime can climb them too, slowly.
+- **Climate:** planets now cool steadily from the equator to the poles. Mountains lose far less heat with height, so there's little or no ice near the equator. Ice on your planet will slowly shift to match.
 
 ## v126 (2026-12-23)
 

@@ -490,19 +490,26 @@ export function tileSizes(data: Uint8ClampedArray, w: number, h: number): Tile[]
  * Paints the frost on the lens (W x H pixels, into `out`), rows y0 up to y1: the tile repeated in two
  * layers, the second bigger and turned a quarter, so between them the pattern only repeats
  * over a far larger distance than either one. `scale`: pixels per tile pixel. The lens is a dome
- * seen from the front (`dome`: 0 flat ... 1 half a ball): the frost lies evenly over its round
+ * seen from the front (`dome`: 0 flat ... 1 strongly curved): the frost lies evenly over its round
  * surface, so toward the screen's corners it's seen more and more from the side, squeezed together.
  */
 export function paintFrost(out: Uint8ClampedArray, W: number, H: number, sizes: Tile[], scale: number, secondScale: number, dome: number, y0 = 0, y1 = H) {
   const reach = Math.hypot(W, H) / 2;
-  // (Not quite half a ball: at its very rim the frost would be squeezed to nothing.)
-  const k = Math.min(0.98, Math.max(0, dome));
+  const k = Math.min(1, Math.max(0, dome));
   // How much further out on the lens's surface a spot is than it looks, by its distance from the middle.
   const STEPS = 1024;
   const stretch = new Float32Array(STEPS + 2);
+  // How many times smaller a version of the tile to use there, where it's squeezed (so it doesn't break up into specks).
+  const shrink = new Uint8Array(STEPS + 2);
   for (let i = 0; i < stretch.length; i++) {
-    const r = Math.min(1, i / STEPS) * k;
-    stretch[i] = r > 1e-4 ? Math.asin(r) / r : 1;
+    // The ball is half as wide as the screen from corner to corner at most (u goes up to 2): past
+    // its rim there's no ball left, so this is the start of the sum that makes up asin(u) / u,
+    // which carries on smoothly.
+    const u2 = (2 * k * Math.min(1, i / STEPS)) ** 2;
+    stretch[i] = 1 + u2 / 6 + (3 * u2 * u2) / 40;
+    // (Squeezed by this much outward, and by `stretch` round the middle: the average of the two.)
+    const outward = 1 + u2 / 2 + (3 * u2 * u2) / 8;
+    shrink[i] = Math.floor(Math.log2(Math.sqrt(stretch[i] * outward)));
   }
   const layers = [
     { scale, x: 0, y: 0, turned: false },
@@ -510,19 +517,24 @@ export function paintFrost(out: Uint8ClampedArray, W: number, H: number, sizes: 
   ].map((l) => {
     // The size of tile nearest to how small it's drawn (never smaller than that).
     const n = Math.min(sizes.length - 1, Math.max(0, Math.floor(Math.log2(1 / Math.max(1e-3, l.scale)))));
-    return { ...l, tile: sizes[n], per: 1 / (Math.max(1e-3, l.scale) * 2 ** n) };
+    return { ...l, tiles: [0, 1, 2, 3].map((more) => {
+      const m = Math.min(sizes.length - 1, n + more);
+      return { tile: sizes[m], per: 1 / (Math.max(1e-3, l.scale) * 2 ** m) };
+    }) };
   });
   const sum = new Float32Array(4);
   for (let y = y0, o = y0 * W * 4; y < y1; y++)
     for (let x = 0; x < W; x++, o += 4) {
       const dx = x + 0.5 - W / 2;
       const dy = y + 0.5 - H / 2;
-      const s = stretch[Math.round((Math.sqrt(dx * dx + dy * dy) / reach) * STEPS)];
+      const step = Math.round((Math.sqrt(dx * dx + dy * dy) / reach) * STEPS);
+      const s = stretch[step];
       sum.fill(0);
       for (const l of layers) {
-        const lx = (dx * s - l.x) * l.per;
-        const ly = (dy * s - l.y) * l.per;
-        const { w, h, px } = l.tile;
+        const { tile, per } = l.tiles[Math.min(3, shrink[step])];
+        const lx = (dx * s - l.x) * per;
+        const ly = (dy * s - l.y) * per;
+        const { w, h, px } = tile;
         // Blended from the 4 nearest pixels of the tile, going round from its edges to the other side.
         const u = (l.turned ? ly : lx) - 0.5;
         const v = (l.turned ? -lx : ly) - 0.5;

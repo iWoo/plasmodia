@@ -11,7 +11,7 @@ import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingTyp
 import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type World } from './world';
 import { readOrbiter } from './orbiter';
 import { prepareIce, settleIce } from './ice';
-import { TERRAIN, isObstacle, makeTerrain } from './terrain';
+import { TERRAIN, isObstacle, makeTerrain, mountainAt } from './terrain';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, START_TILE, tileIndex } from './grid';
 
 /** Whether something read from a save looks like a drone (see world.ts Drone). */
@@ -469,6 +469,8 @@ export function fromSaveText(text: string): Loaded | null {
     for (let i = 0; i < count; i++) {
       if (w.terrain[i] === TERRAIN.snow) w.terrain[i] = TERRAIN.mountain;
       else if (w.terrain[i] === TERRAIN.ice) w.terrain[i] = TERRAIN.ground;
+      // (Which mountain steps can be built on may have changed since it was saved. Never under a building or slime.)
+      if ((w.terrain[i] === TERRAIN.mountain || w.terrain[i] === TERRAIN.highland) && !w.tiles[i] && !w.slime[i]) w.terrain[i] = mountainAt(w.height[i]);
     }
     rebuildCaches(w);
     // The ice and pools as saved (on the same surface), or (older saves, a new surface) where it wants to be.

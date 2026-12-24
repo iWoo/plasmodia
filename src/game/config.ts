@@ -165,9 +165,11 @@ export const CONFIG = {
 
   /** The planet's surface, made new for each colony. */
   terrain: {
-    /** Share of the map covered by mountains (0.1 = 10%). Nothing can be built on them; slime can't cross them. */
+    /** Share of the map covered by mountains (0.1 = 10%). */
     mountainShare: 0.3,
-    /** Share of the map covered by lakes. Same rules as mountains. */
+    /** How many of the 5 mountain steps, from the lowest, can be built on (and crossed by slime). The rest block both. */
+    buildableMountain: 2,
+    /** Share of the map covered by lakes. Nothing can be built on them; slime can't cross them. */
     lakeShare: 0.5,
     /** How deep the bowls in the land are (where lakes collect). Higher = more, rounder lakes in the low ground. */
     basinDepth: 1.2,
@@ -576,7 +578,7 @@ export const CONFIG = {
       secondScale: 1.3,
       /**
        * The lens is a dome, not flat: how much the frost bends round it, from the middle of the
-       * screen out (0 = flat, 1 = half a ball reaching the screen's corners).
+       * screen out (0 = flat, 1 = strongly: a ball half as wide as the screen from corner to corner).
        */
       dome: 0.8,
       /** Shows while the sun is this close to the planet's edge; strongest right at it. */
@@ -804,7 +806,9 @@ export const CONFIG = {
    *   it, to try out a warmer (more) or colder (less) planet live in Look settings → Ice.
    * - poleCold: degrees colder at the poles than at the equator; polePower: how that rises
    *   toward the poles (higher = only near the poles; so a hot planet keeps its polar caps).
-   * - peakCold: degrees colder on the highest mountain tops than at the shore.
+   * - peakCold: degrees colder on the highest mountain tops than at the shore. airMix: how much
+   *   the air mixes: 0 = each tile's cold comes from its own height, 1 = from the average height
+   *   of the land around it (so a mountain beside warm lowland is warmed by it).
    * - roughness: random unevenness in coldness (degrees either way), so edges aren't smooth bands.
    * - freezeAt: ice forms where the coldness is above temperature + freezeAt.
    * - glacier: ice flows from the snow's edge the steepest way downhill (so the flows from a
@@ -825,7 +829,8 @@ export const CONFIG = {
     shift: 0,
     poleCold: 60,
     polePower: 1.6,
-    peakCold: 28,
+    peakCold: 16,
+    airMix: 0.7,
     roughness: 5,
     freezeAt: 34,
     glacier: { length: 2.5, reach: 12, width: 1.5 },

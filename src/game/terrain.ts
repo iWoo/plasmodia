@@ -23,6 +23,8 @@ export const TERRAIN = {
   river: 7,
   /** A dried-up lake at the end of a dry riverbed: a pale salt flat (just looks; can be built on). */
   dryLake: 8,
+  /** The lowest mountain steps (terrain.buildableMountain): can be built on, and slime can climb them. */
+  highland: 9,
 } as const;
 
 /**
@@ -36,12 +38,14 @@ export function bandOf(level: number): Band {
 }
 export type TerrainKind = keyof typeof TERRAIN;
 
-/** Mountains, lakes and rivers: nothing can be built on them, and slime can't spread onto them. */
+/** The higher mountains, lakes and rivers: nothing can be built on them, and slime can't spread onto them. */
 export function isObstacle(t: number) {
   return t === TERRAIN.mountain || t === TERRAIN.lake || t === TERRAIN.snow || t === TERRAIN.river;
 }
 export const isWater = (t: number) => t === TERRAIN.lake || t === TERRAIN.river;
-export const isMountain = (t: number) => t === TERRAIN.mountain || t === TERRAIN.snow;
+export const isMountain = (t: number) => t === TERRAIN.mountain || t === TERRAIN.highland || t === TERRAIN.snow;
+/** Which kind of mountain a tile at this height (LEVEL.mountain or above) is. */
+export const mountainAt = (level: number) => (level < LEVEL.mountain + CONFIG.terrain.buildableMountain ? TERRAIN.highland : TERRAIN.mountain);
 
 /**
  * A planet's surface: `map` = the map (MAP_W x MAP_H), `poles` = the polar regions beyond its
@@ -106,7 +110,7 @@ export function makeTerrain(): PlanetTerrain {
   const kinds = new Uint8Array(all);
   for (let i = 0; i < all; i++) {
     const h = height[i];
-    kinds[i] = h < LEVEL.land ? TERRAIN.lake : h < LEVEL.mountain ? TERRAIN.ground : TERRAIN.mountain;
+    kinds[i] = h < LEVEL.land ? TERRAIN.lake : h < LEVEL.mountain ? TERRAIN.ground : mountainAt(h);
   }
 
   // Rivers and dry riverbeds, on the map (they run downhill).

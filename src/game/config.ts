@@ -1319,7 +1319,7 @@ export const CONFIG = {
 
   save: {
     /** Seconds between automatic saves (it also saves when the tab is closed or hidden). */
-    autosaveEvery: 60,
+    autosaveEvery: 180,
     /** Minutes between backups: the previous save is copied into a backup. */
     backupEveryMinutes: 30,
     /** How many backups to keep (the oldest is dropped). */

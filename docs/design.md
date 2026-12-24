@@ -135,6 +135,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - Opening the game loads the last save. If it's damaged, the newest working backup loads instead.
   - Every 30 minutes the previous save becomes a backup, and the 3 newest backups are kept.
   - The Options menu can restore a backup, which keeps the game being left as the newest backup.
+  - **Export and import** (Options; `saveFile.ts`): the whole game as one .json file: the save with the land inside, the expedition log, and a check code that shows if it's damaged. Phones get the share sheet where the browser can share the file, otherwise it downloads. Importing asks first, keeps the game being left as the newest backup, and joins the two expedition logs (each expedition once). Display and sound settings aren't in it. It's a copy, not a sync.
   - Time doesn't pass while the game is closed.
 
 - **Expeditions and the expedition log:**

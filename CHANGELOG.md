@@ -5,6 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Move your game to another device:** Options can now export your game as a file and import it on another phone or computer.
 - **Quicker saving:** the Save button now sits beside Options, and shows how long ago the game last saved. Saves are much smaller, your planet's land is kept in two copies, and the game saves by itself every 3 minutes, and whenever you leave the page.
 - **Smooth zooming everywhere:** the scroll wheel, trackpad and pinching now glide between zoom levels.
 - **Warnings take you there:** click or tap a slime or weather warning to jump to it. A red arrow at the edge of the screen points to warnings that are out of view, then fades.

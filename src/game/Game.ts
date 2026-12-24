@@ -27,8 +27,9 @@ import {
   buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
-import { VERSION, loadExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
+import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
+import { makeSaveFile, type ImportedGame } from './saveFile';
 import { PLANET_VERSION, backupStored, fromSaveText, listBackups, loadLatest, eraseSaves, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import { isWater, type PlanetTerrain } from './terrain';
@@ -926,10 +927,33 @@ export class Game {
     const loaded = text && fromSaveText(text);
     if (!loaded) return;
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
+    this.openGame(loaded);
+  }
+
+  /** Swaps in another game (a backup's, or an imported one). */
+  private openGame(loaded: NonNullable<ReturnType<typeof fromSaveText>>) {
     this.replaceWorld(loaded.world);
     if (loaded.view) this.setView({ ...loaded.view, zoomIndex: 0 });
     if (loaded.world.landing) this.waitToDeploy();
     this.save();
+  }
+
+  /** The game as the text of a file (saveFile.ts). Null while an expedition is ending: the next planet may not be made yet. */
+  exportGame(): string | null {
+    if (this.stage === 'signal' || this.stage === 'leaving') return null;
+    return makeSaveFile(this.world, this.view, this.lastBackupAt);
+  }
+
+  /** Plays on from an imported file. The game being left becomes the newest backup, and the two expedition logs are joined. Returns false (changing nothing) if there's no room for that backup. */
+  importGame(game: ImportedGame): boolean {
+    if (this.stage === 'signal' || this.stage === 'leaving') return false;
+    this.hudAt = 0;
+    if (!pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt))) return false;
+    mergeExpeditions(game.expeditions);
+    this.finished = null;
+    this.closeExpeditionLog();
+    this.openGame(game.loaded);
+    return true;
   }
 
   private replaceWorld(w: World) {

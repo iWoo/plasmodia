@@ -44,7 +44,16 @@ export const VERSION = `v${__BUILD__}`;
 /** All recorded expeditions, newest first. */
 export function loadExpeditions(): ExpeditionRecord[] {
   try {
-    const expeditions = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? '[]');
+    return parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+
+/** The records in a log's text (none if it can't be read). */
+function parse(text: string): ExpeditionRecord[] {
+  try {
+    const expeditions = JSON.parse(text);
     if (!Array.isArray(expeditions)) return [];
     return expeditions.map((r: ExpeditionRecord) => {
       const k = RESOURCE_UNITS / (r.units ?? 1);
@@ -52,6 +61,29 @@ export function loadExpeditions(): ExpeditionRecord[] {
     });
   } catch {
     return [];
+  }
+}
+
+/** The records in another log's text (an imported file's), leaving out any that aren't whole. */
+export function readExpeditions(text: string): ExpeditionRecord[] {
+  const numbers = ['endedAt', 'time', 'built', 'lost', 'highestTier', 'peakRate', 'gathered', 'chips'] as const;
+  return parse(text).filter(
+    (r) => typeof r.version === 'string' && ['overrun', 'ended', 'update', 'lost'].includes(r.how) && numbers.every((k) => Number.isFinite(r[k])) && (r.telemetry === undefined || Number.isFinite(r.telemetry)),
+  );
+}
+
+/** Adds another log's records to this one, each expedition once (they're told apart by when they ended). */
+export function mergeExpeditions(others: ExpeditionRecord[]) {
+  const all = new Map([...others, ...loadExpeditions()].map((r) => [r.endedAt, r]));
+  store([...all.values()].sort((a, b) => b.endedAt - a.endedAt));
+}
+
+function store(expeditions: ExpeditionRecord[]) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(expeditions.slice(0, MAX_EXPEDITIONS)));
+    localStorage.removeItem(OLD_KEY);
+  } catch {
+    // Storage full or blocked: they just aren't kept.
   }
 }
 
@@ -91,12 +123,6 @@ export function recordExpedition(w: World, how: ExpeditionRecord['how']): Expedi
     // (Between expeditions, the last one has been paid already.)
     telemetry: w.landing ? 0 : awardFor(w).total,
   };
-  const expeditions = [expedition, ...loadExpeditions()].slice(0, MAX_EXPEDITIONS);
-  try {
-    localStorage.setItem(KEY, JSON.stringify(expeditions));
-    localStorage.removeItem(OLD_KEY);
-  } catch {
-    // Storage full or blocked: the expedition just isn't kept.
-  }
+  store([expedition, ...loadExpeditions()]);
   return expedition;
 }

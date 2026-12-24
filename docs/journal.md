@@ -16,6 +16,12 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** planets of different sizes are added, or the far orbit statistics are next reworked.
 - **Where:** `SideLines` in `src/OrbitStats.tsx` (each line starts `reach` from the planet's middle); look settings in `CONFIG.ui.orbitStats`.
 
+### 2. Planets made from a seed
+- **Added:** 2026-12-24. **Status:** waiting
+- **Idea:** the same seed number always makes the same planet. Good for sharing an interesting planet ("try seed 48213"), a weekly challenge on the same planet for everyone, and finding bugs. Not for saves or moving between devices: those keep the actual land, because any change to the generator would make a different planet from the same seed.
+- **Bring up when:** sharing planets or challenges come up, a second planet is added, or the terrain generator is next reworked.
+- **Where:** `Math.random` in `src/game/terrain.ts` (5 places) becomes a small seeded generator, passed through `newTerrain` in `src/game/jobs.ts`; also `addHeatVents` and `addWrecks` in `src/game/world.ts` for matching vents and wrecks. Planets already started have no seed.
+
 ## Done
 
 (None yet.)

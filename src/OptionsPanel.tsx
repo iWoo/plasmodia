@@ -1,9 +1,10 @@
 // Top right, under the resources: the Save and Options buttons, and the Options menu
-// (expedition log, ending the expedition, erasing everything, interface size, frame rate, FPS meter, controls, backups).
+// (expedition log, ending the expedition, erasing everything, export and import, interface size, frame rate, FPS meter, controls, backups).
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Game, Hud } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
+import { readSaveFile, saveFileName } from './game/saveFile'
 
 /** The controls, listed in Options. */
 const KEYS: [string, string][] = [
@@ -186,9 +187,81 @@ export function OptionsPanel({
               </div>
             ))
           )}
+          <SaveFiles game={game} />
         </div>
       )}
     </div>
+  )
+}
+
+/** Export and import: the game as a file, to move it to another device. */
+function SaveFiles({ game }: { game: Game | null }) {
+  const picker = useRef<HTMLInputElement>(null)
+  /** How the last export or import went. */
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null)
+
+  const exportFile = async () => {
+    setNote(null)
+    const text = game?.exportGame()
+    if (!text) return
+    const file = new File([text], saveFileName(), { type: 'application/json' })
+    // Phones: the share sheet (AirDrop, Files, messages ...), where the browser has it for files.
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] })
+        return
+      } catch (e) {
+        // (Closed without choosing anything.)
+        if (e instanceof DOMException && e.name === 'AbortError') return
+      }
+    }
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = file.name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    setNote({ text: `Exported as ${file.name}` })
+  }
+
+  const importFile = async (file: File) => {
+    setNote(null)
+    let read: ReturnType<typeof readSaveFile>
+    try {
+      // (A real one is well under 2 MB.)
+      read = file.size > 20_000_000 ? "This isn't a Plasmodia save file." : readSaveFile(await file.text())
+    } catch {
+      read = 'The file could not be opened.'
+    }
+    if (typeof read === 'string') return setNote({ text: read, bad: true })
+    const n = read.expeditions.length
+    const about = `saved ${new Date(read.loaded.savedAt).toLocaleString()}, ${read.version}, ${n} finished expedition${n === 1 ? '' : 's'}`
+    if (!window.confirm(`Play on from this file (${about})? It replaces the game on this device, which is kept as the newest backup. The expedition logs are joined.`)) return
+    setNote(game?.importGame(read) ? { text: 'Imported.' } : { text: "Not imported: there's no room in the browser's storage to back up your current game.", bad: true })
+  }
+
+  return (
+    <>
+      <div className="title options-head">Move to another device</div>
+      <div className="save-line">
+        <button onClick={() => void exportFile()}>Export save</button>
+        <button onClick={() => picker.current?.click()}>Import save…</button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            // (Cleared, so the same file can be picked again.)
+            e.target.value = ''
+            if (file) void importFile(file)
+          }}
+        />
+      </div>
+      {note && <div className={note.bad ? 'problem' : 'dim'} role="status">{note.text}</div>}
+      <div className="dim small">The file is a copy: playing on here doesn't change it.</div>
+    </>
   )
 }
 

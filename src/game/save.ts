@@ -179,8 +179,8 @@ const landIds = new WeakMap<Uint8Array, string>();
 
 const packLand = (w: World): Land => ({ terrain: packRuns(w.terrain), poles: packRuns(w.poles), height: packRuns(w.planetHeight), coldSeed: w.coldSeed });
 
-/** A land's id: worked out from its text, so the same land always has the same one, and a damaged one doesn't match. */
-function landIdOf(text: string): string {
+/** A short id worked out from a text (a land's, or an exported file's): the same text always has the same one, and a damaged one doesn't match. */
+export function textId(text: string): string {
   let a = 0x811c9dc5;
   let b = 0x1234567;
   for (let i = 0; i < text.length; i++) {
@@ -196,7 +196,7 @@ function storeLand(w: World): string | null {
   const known = landIds.get(w.terrain);
   if (known && read(landKey(known)) !== null && read(landCopyKey(known)) !== null) return known;
   const text = JSON.stringify(packLand(w));
-  const id = landIdOf(text);
+  const id = textId(text);
   if (read(landKey(id)) !== text && !write(landKey(id), text)) return null;
   if (read(landCopyKey(id)) !== text) write(landCopyKey(id), text);
   landIds.set(w.terrain, id);
@@ -207,7 +207,7 @@ function storeLand(w: World): string | null {
 function readLand(id: string): Land | null {
   const names = [landKey(id), landCopyKey(id)];
   const texts = names.map(read);
-  const good = texts.find((t) => t !== null && landIdOf(t) === id);
+  const good = texts.find((t) => t !== null && textId(t) === id);
   if (!good) return null;
   names.forEach((name, i) => {
     if (texts[i] !== good) write(name, good);
@@ -235,9 +235,9 @@ function dropOldLands(text = '') {
   }
 }
 
-/** Turns the world into save text (its land is stored apart, if it isn't yet). */
-export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: number): string {
-  const landId = storeLand(w);
+/** Turns the world into save text. Its land is stored apart, if it isn't yet (`landInside`: it goes in the text instead, for a file). */
+export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: number, landInside = false): string {
+  const landId = landInside ? null : storeLand(w);
   const slime = packPatches(w.vents.map((v) => v.patch), w.slime, w.slimeFrom, MAP_W, MAP_H);
   const data: SaveData = {
     version: SAVE_VERSION,
@@ -331,14 +331,14 @@ export function eraseSaves(): boolean {
   }
 }
 
-/** Puts save text into backup.1, moving the others down one and dropping the oldest. */
-export function pushBackup(text: string) {
+/** Puts save text into backup.1, moving the others down one and dropping the oldest. Returns false if it couldn't be stored. */
+export function pushBackup(text: string): boolean {
   const kept = CONFIG.save.backupsKept;
   for (let n = kept; n > 1; n--) {
     const older = read(backupKey(n - 1));
     if (older) write(backupKey(n), older);
   }
-  write(backupKey(1), text);
+  return write(backupKey(1), text);
 }
 
 // ---------- Reading ----------

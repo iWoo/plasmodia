@@ -359,6 +359,22 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .look-reset { padding: 0 0.25rem; }
 .look-doc { grid-column: 1 / -1; margin: -2px 0 0.125rem; font-size: 0.6875rem; line-height: 1.25; white-space: pre-line; }
 
+/* A setting's tooltip: its name, where it lives in config.ts, and what it does (LookPanel.tsx places it). */
+.look-tip {
+  position: fixed;
+  box-sizing: border-box;
+  padding: 0.375rem 0.5rem;
+  background: var(--tip-bg, #10141cf0);
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  font-size: var(--tip-font, 0.8125rem);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  z-index: 30;
+}
+.look-path { margin-bottom: 0.25rem; color: #8a96a2; font-family: ui-monospace, Consolas, monospace; font-size: 0.6875rem; }
+
 /* ---------- Small screens (phones) ---------- */
 /* Phone held sideways, or any short screen: windows use the full height. */
 @media (max-height: 500px) {
@@ -675,7 +691,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 /* Hidden on the globe (idle, or switched off with the corner switch): fades out slowly, comes back quickly. */
 .ui, .ui-switch { transition: opacity 0.3s ease-out, visibility 0.3s; }
 body.ui-hidden .ui, .ui-switch.faded { opacity: 0; visibility: hidden; transition-duration: var(--ui-fade, 1.5s); }
-body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
+body.ui-hidden .slot-tip, body.ui-hidden .look-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
 /* The switch itself (bottom left): a white circle that slides over an orange track. See-through as a whole. */
 .ui-switch {
   position: fixed;

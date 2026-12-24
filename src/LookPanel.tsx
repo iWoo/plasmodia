@@ -5,9 +5,11 @@
 // src/game/config.ts. (The same message as the tuning page's "Copy for Claude".)
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CONFIG } from './game/config'
 import type { Game } from './game/Game'
 import configSource from './game/config.ts?raw'
+import { describe } from './tuning/descriptions'
 import { readDocs } from './tuning/docs'
 import { applyUiLook } from './uiLook'
 import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap } from './tuning/settings'
@@ -97,6 +99,11 @@ function groupsUnder(root: string): Group[] {
 
 function docOf(path: string): string {
   return docs.get(path) ?? ''
+}
+
+/** A setting's full description, for its tooltip (a list's settings share the list's). */
+function descriptionOf(path: string): string {
+  return describe(path) ?? (docOf(path) || docOf(path.replace(/\.\d+$/, '')))
 }
 
 /** A value in CONFIG by its path. */
@@ -214,6 +221,57 @@ export function LookPanel({ game, onClose }: { game: Game | null; onClose: () =>
   )
 }
 
+/** Where a setting's tooltip goes: beside the window if there's room, otherwise above its row (or below, near the top). */
+type TipPlace = React.CSSProperties
+const TIP_WIDTH = 18 // rem
+
+function placeTip(row: HTMLElement): TipPlace {
+  const r = row.getBoundingClientRect()
+  const panel = (row.closest('.look') ?? row).getBoundingClientRect()
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const gap = 0.5 * rem
+  const lowHalf = r.top > window.innerHeight / 2
+  if (window.innerWidth - panel.right >= TIP_WIDTH * rem + gap * 2)
+    return { left: panel.right + gap, ...(lowHalf ? { bottom: window.innerHeight - r.bottom } : { top: r.top }) }
+  return { left: r.left, ...(lowHalf ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) }
+}
+
+/**
+ * A setting's tooltip: its name, where it lives in config.ts, and what it does. Shows while the
+ * mouse is over its row; on touch screens, a tap on its name shows or hides it.
+ */
+function useSettingTip(s: Setting) {
+  const [place, setPlace] = useState<TipPlace | null>(null)
+  const rowProps = {
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse') setPlace(placeTip(e.currentTarget))
+    },
+    onPointerLeave: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse') setPlace(null)
+    },
+  }
+  const labelProps = {
+    // (A finger that scrolls the window instead never gets this far. tabIndex: so a tap elsewhere closes it.)
+    tabIndex: -1,
+    onClick: (e: React.MouseEvent<HTMLElement>) => {
+      if ((e.nativeEvent as PointerEvent).pointerType !== 'mouse') setPlace(place ? null : placeTip(e.currentTarget.parentElement!))
+    },
+    onBlur: () => setPlace(null),
+  }
+  const description = descriptionOf(s.path)
+  const tip =
+    place &&
+    createPortal(
+      <div className="look-tip" style={{ ...place, maxWidth: `min(${TIP_WIDTH}rem, calc(100vw - 2rem))` }}>
+        <b>{s.label}</b>
+        <div className="look-path">{s.path}</div>
+        {description && <div>{description}</div>}
+      </div>,
+      document.body,
+    )
+  return { rowProps, labelProps, tip }
+}
+
 /** A box to type a number in: what's typed is kept as it is while typing (so "0." isn't tidied away), and follows the slider otherwise. */
 function NumberBox({ value, step, onChange }: { value: number; step: number; onChange: (n: number) => void }) {
   const [text, setText] = useState<string | null>(null)
@@ -238,10 +296,12 @@ function NumberBox({ value, step, onChange }: { value: number; step: number; onC
 /** One setting: its name, a slider (or colour picker) and a box to type in, and a button back to config.ts's value. */
 function SettingRow({ s, value, change }: { s: Setting; value: number | string; change: (path: string, v: number | string) => void }) {
   const differs = value !== s.prev
+  const { rowProps, labelProps, tip } = useSettingTip(s)
   if (typeof s.prev === 'string') {
     return (
-      <div className={`look-row${differs ? ' changed' : ''}`} title={s.doc || s.path}>
-        <span className="look-label">{s.label}</span>
+      <div className={`look-row${differs ? ' changed' : ''}`} {...rowProps}>
+        {tip}
+        <span className="look-label" {...labelProps}>{s.label}</span>
         <input type="color" value={String(value)} onChange={(e) => change(s.path, e.target.value.toLowerCase())} />
         <span className="look-value">{String(value)}</span>
         <button className="look-reset" disabled={!differs} onClick={() => change(s.path, s.prev)} title={`Back to ${s.prev}`}>↺</button>
@@ -255,8 +315,9 @@ function SettingRow({ s, value, change }: { s: Setting; value: number | string; 
   const max = v > range.max ? niceCeil(v) : range.max
   const min = v < range.min ? -niceCeil(-v) : range.min
   return (
-    <div className={`look-row${differs ? ' changed' : ''}`} title={s.doc || s.path}>
-      <span className="look-label">{s.label}</span>
+    <div className={`look-row${differs ? ' changed' : ''}`} {...rowProps}>
+      {tip}
+      <span className="look-label" {...labelProps}>{s.label}</span>
       <input
         type="range"
         min={min}

@@ -168,8 +168,9 @@ canvas {
   color: #d8f070;
   background: #10141ce6;
   border: 1px solid #b6c944;
-  pointer-events: none;
+  pointer-events: auto;
 }
+@media (hover: hover) { .slime-alert:hover:not(:disabled) { background: #1e2632; } }
 .slime-alert-title { text-transform: uppercase; letter-spacing: 0.08em; color: #ffd24a; animation: alert-blink 1s steps(2, jump-none) infinite; }
 @keyframes alert-blink { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .slime-alert-title { animation: none; } }
@@ -450,6 +451,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 }
 .cc-arrow { width: 1.5rem; height: 1.5rem; fill: #ffd24a; stroke: #3a2a08; stroke-width: 1; }
 .cc-tiles { color: #e8eef4; font-variant-numeric: tabular-nums; }
+/* Toward a warning that's out of view: over everything at the edge, never in the way of a click. */
+.alert-arrow { position: fixed; z-index: 4; width: var(--alert-arrow-size, 1.5rem); height: var(--alert-arrow-size, 1.5rem); fill: var(--alert-arrow-color, #ff4a3a); stroke: #2a0806; stroke-width: 1; pointer-events: none; transition: opacity var(--alert-arrow-fade, 1s) linear; }
+.alert-arrow.fading { opacity: 0; }
 /* Zoomed far out: the Command Center's icon on the map. */
 .cc-icon {
   position: fixed;

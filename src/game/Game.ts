@@ -138,6 +138,8 @@ export interface BootReport {
 export interface Hud {
   /** The arrow toward the Command Center when it's off screen (see Game.commandPointer). */
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
+  /** Red arrows at the screen edge toward the warnings' spots that are off screen (see Game.alertArrows). */
+  alertArrows: { key: string; x: number; y: number; angle: number; fading: boolean }[];
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
@@ -339,14 +341,18 @@ export class Game {
   private orbitFly: { t: number; fromX: number; dx: number; fromTilt: number; toTilt: number } | null = null;
   /** Zooming between the flat map and the globe (t: 0 -> 1 as it plays). `fromCamX`/`fromTilt`: where the view started round the planet and how far it was tipped. `then`: what to do once it's over. */
   private morph: { toGlobe: boolean; t: number; fromCamX: number; fromTilt: number; then: (() => void) | null } | null = null;
-  /** A quick zoom homing in on a spot (x, y game pixels), from zoom `from` to step `to`. `offX`/`offY`: where the camera started, from the spot. */
-  private fly: { t: number; from: number; to: number; x: number; y: number; offX: number; offY: number } | null = null;
+  /** A quick zoom homing in on a spot (x, y game pixels), from zoom `from` to step `to`. `offX`/`offY`: where the camera started, from the spot. `hold`: the spot stays where it is on screen instead (the wheel, a pinch, the zoom list), and the map can be moved and clicked meanwhile. */
+  private fly: { t: number; from: number; to: number; x: number; y: number; offX: number; offY: number; hold: boolean; seconds: number } | null = null;
 
   /** Time running devFastForward times faster (F, only while developing). */
   private fastForward = false;
   /** Slime tiles of each vent's patch already checked for the warning, and the warning shown (until, in ms). */
   private alertSeen: number[] = [];
-  private alert = { text: '', until: 0 };
+  private alert = { text: '', until: 0, tx: 0, ty: 0 };
+  /** The weather warning's spot, and which warning it's for (as last seen, in ms). */
+  private weatherSpot: { key: string; tx: number; ty: number; seenAt: number } | null = null;
+  /** Warnings' spots to point at, until when (ms): by what raised them (one per slime patch, one for the weather). */
+  private alertSpots = new Map<string, { tx: number; ty: number; until: number }>();
 
   /** The expedition log window. The field station waits (no time passes) while it's open. */
   private expeditionLogOpen = false;
@@ -619,6 +625,9 @@ export class Game {
     this.far = false;
     this.farT = 0;
     this.drop = null;
+    // (A zoom still going on would end somewhere else.)
+    this.fly = null;
+    this.zoomWant = null;
     // On the globe: tipped to face the camera's latitude.
     if (this.zoomIndex === 0) {
       this.globeTilt = 0;
@@ -700,10 +709,18 @@ export class Game {
   private beginLanding(how: 'lost' | 'ended') {
     this.hudAt = 0;
     this.finished = null;
+    this.forgetAlerts();
     this.closePanels();
     this.fastForward = false;
     this.stage = 'signal';
     this.stageHow = how;
+  }
+
+  /** Another field station, or none: the old one's warnings are over. */
+  private forgetAlerts() {
+    this.alert.until = 0;
+    this.weatherSpot = null;
+    this.alertSpots.clear();
   }
 
   private closePanels() {
@@ -917,6 +934,7 @@ export class Game {
 
   private replaceWorld(w: World) {
     this.world = w;
+    this.forgetAlerts();
     forgetWires();
     this.stage = null;
     this.nextWorld = null;
@@ -967,13 +985,13 @@ export class Game {
     // Scroll with the keyboard (on the globe: turn it round, and tip it up or down).
     const speed = this.animating ? 0 : CONFIG.camera.panSpeed * dt * this.worldPerCssPixel();
     const across = (Number(i.isDown('KeyD', 'ArrowRight')) - Number(i.isDown('KeyA', 'ArrowLeft'))) * speed;
-    this.camX += across;
     const upDown = Number(i.isDown('KeyS', 'ArrowDown')) - Number(i.isDown('KeyW', 'ArrowUp'));
     if (this.globe) {
+      this.camX += across;
       // (Turning the globe by hand, like dragging.)
       this.dragX += across;
       this.tiltGlobe(this.animating ? 0 : -upDown * dt * 1.2, true);
-    } else this.camY += upDown * speed;
+    } else if (across || upDown) this.moveCamera(across, upDown * speed);
 
     this.keepCameraOnMap();
 
@@ -1085,9 +1103,20 @@ export class Game {
       return;
     }
     const k = this.worldPerCssPixel();
-    this.camX -= dx * k;
-    this.camY -= dy * k;
+    this.moveCamera(-dx * k, -dy * k);
     this.keepCameraOnMap();
+  }
+
+  /** Moves the camera over the flat map (game pixels), also in the middle of a zoom. */
+  private moveCamera(dx: number, dy: number) {
+    this.camX += dx;
+    this.camY += dy;
+    const f = this.fly;
+    if (!f) return;
+    // (The zoom goes on from the new place: as far on screen as it was moved.)
+    const k = this.flyZoom / f.from;
+    f.offX += dx * k;
+    f.offY += dy * k;
   }
 
   /** Tips the globe by `by` radians, no further than CONFIG.globe.maxTilt either way. `byHand`: the player did it (see dragTilt). */
@@ -1161,16 +1190,21 @@ export class Game {
       this.selected = there ?? null;
       this.selectedSalvage = wreck ?? null;
       // Zoomed far out, choosing a building zooms in on it.
-      if (there && this.overview) this.lookAt(tile.tx, tile.ty, this.zoomForTilePx(CONFIG.camera.selectTilePx));
+      if (there && this.overview) {
+        this.zoomWant = null;
+        this.flyTo((tile.tx + 0.5) * CONFIG.map.tileSize, (tile.ty + 0.5) * CONFIG.map.tileSize, this.zoomForTilePx(CONFIG.camera.selectTilePx));
+      }
       // Clicking the lab opens its window; the Command Center, the chips window.
       if (this.selected?.type === 'lab') this.toggleLab(true);
       if (this.selected?.type === CONFIG.startBuilding) this.toggleChips(true);
     }
   }
 
-  /** Zooms one step in (1) or out (-1), keeping the spot at `around` (CSS pixels; by default the mouse) in place. */
+  /** Glides one step in (1) or out (-1), keeping the spot at `around` (CSS pixels; by default the mouse) in place. */
   private zoom(direction: number, around = { x: this.input.mouseX, y: this.input.mouseY }) {
     if (this.animating || this.stage) return;
+    // Where it's heading already (turning the wheel again before it gets there goes on from that).
+    const heading = this.zoomWant !== null && this.zoomWant <= 0 ? 0 : this.zoomIndex;
     // (The wheel takes over from the zoom list.)
     this.zoomWant = null;
     // Between the globe and far orbit, only the planet's size changes.
@@ -1179,18 +1213,29 @@ export class Game {
       return;
     }
     const steps = CONFIG.camera.zoomSteps;
-    const next = clamp(this.zoomIndex + direction, 0, steps.length - 1);
-    if (next === this.zoomIndex) return;
-    // To or from the globe: keep the same part of the planet facing you.
-    if (next === 0) return this.toGlobe();
+    const next = clamp(heading + direction, 0, steps.length - 1);
+    // To or from the globe: keep the same part of the planet facing you. (To it: once the zoom has got to the furthest step of the flat map.)
+    if (next === 0) {
+      this.zoomWant = 0;
+      return;
+    }
     if (this.zoomIndex === 0) return this.fromGlobe(this.camX, yAtLatitude(this.globeTilt));
-    const before = this.mouseWorld(around.x, around.y);
-    this.zoomIndex = next;
-    this.renderer.setZoom(steps[next], true);
-    // Move the camera so the same spot stays under the mouse (or between the fingers).
-    const after = this.mouseWorld(around.x, around.y);
-    this.camX += before.x - after.x;
-    this.camY += before.y - after.y;
+    if (next === this.zoomIndex) return;
+    const spot = this.mouseWorld(around.x, around.y);
+    this.glideTo(next, spot.x, spot.y, CONFIG.camera.zoomSeconds);
+  }
+
+  /** Glides to a zoom step from wherever the zoom is now, while (x, y) game pixels stays where it is on screen. */
+  private glideTo(zoomIndex: number, x: number, y: number, seconds: number) {
+    const from = this.zoomNow();
+    this.flyZoom = from;
+    this.fly = { t: 0, from, to: zoomIndex, x, y, offX: this.camX - x, offY: this.camY - y, hold: true, seconds };
+    this.zoomIndex = zoomIndex;
+  }
+
+  /** How close the view is right now, also halfway through a zoom (as the renderer really shows it, after its rounding: no jumps). */
+  private zoomNow() {
+    return this.fly ? this.flyZoom : this.renderer.exactStep(CONFIG.camera.zoomSteps[this.zoomIndex]);
   }
 
   /**
@@ -1221,22 +1266,21 @@ export class Game {
       return;
     }
     if (want <= 0) {
-      // (Only once it has stopped flying: the globe curls up from where it is.)
-      if (!this.fly) this.toGlobe();
+      // Out to the furthest step of the flat map first, then the globe curls up from there.
+      if (this.zoomIndex !== 1) this.glideTo(1, this.camX, this.camY, CONFIG.camera.flySeconds);
+      else if (!this.fly) this.toGlobe();
       return;
     }
     if (this.zoomIndex === 0) return this.fromGlobe(this.camX, yAtLatitude(this.globeTilt));
     // A new fly from the zoom now, around the middle of the view.
-    const from = this.fly ? this.flyZoom : this.renderer.exactStep(CONFIG.camera.zoomSteps[this.zoomIndex]);
-    this.fly = { t: 0, from, to: want, x: this.camX, y: this.camY, offX: 0, offY: 0 };
-    this.zoomIndex = want;
+    this.glideTo(want, this.camX, this.camY, CONFIG.camera.flySeconds);
   }
 
   // ---------- Zoom animations ----------
 
-  /** A zoom animation is playing (the map can't be moved or clicked meanwhile). */
+  /** A zoom animation is playing that the map can't be moved or clicked during (gliding between the flat map's steps, it can). */
   private get animating() {
-    return this.flying || this.resizingGlobe;
+    return !!this.morph || !!this.orbitFly || (!!this.fly && !this.fly.hold) || this.resizingGlobe;
   }
   private get flying() {
     return !!this.morph || !!this.fly || !!this.orbitFly;
@@ -1271,9 +1315,9 @@ export class Game {
 
   /** Quickly zooms to a step, homing in on (x, y) game pixels (it ends in the middle of the view). */
   private flyTo(x: number, y: number, zoomIndex: number) {
-    const steps = CONFIG.camera.zoomSteps;
-    // (Zooms as the renderer really shows them, after its rounding: no jump at the end.)
-    this.fly = { t: 0, from: this.renderer.exactStep(steps[this.zoomIndex]), to: zoomIndex, x, y, offX: deltaX(x, this.camX, MAP_PX_W), offY: this.camY - y };
+    const from = this.zoomNow();
+    this.flyZoom = from;
+    this.fly = { t: 0, from, to: zoomIndex, x, y, offX: deltaX(x, this.camX, MAP_PX_W), offY: this.camY - y, hold: false, seconds: CONFIG.camera.flySeconds };
     this.zoomIndex = zoomIndex;
   }
 
@@ -1301,12 +1345,13 @@ export class Game {
     }
     const f = this.fly;
     if (f) {
-      f.t = Math.min(1, f.t + dt / cam.flySeconds);
-      const e = ease(f.t);
+      f.t = Math.min(1, f.t + dt / Math.max(0.01, f.seconds));
+      // (The wheel and pinches answer at once, then settle.)
+      const e = f.hold ? 1 - (1 - f.t) ** 3 : ease(f.t);
       const to = this.renderer.exactStep(cam.zoomSteps[f.to]);
-      // Zoom at an even pace (each moment the same times closer), while the spot glides steadily to the middle of the view.
+      // Zoom at an even pace (each moment the same times closer), while the spot glides steadily to the middle of the view (or stays where it is on screen).
       const zoom = f.from * (to / f.from) ** e;
-      const k = (1 - e) * (f.from / zoom);
+      const k = (f.hold ? 1 : 1 - e) * (f.from / zoom);
       this.camX = f.x + f.offX * k;
       this.camY = f.y + f.offY * k;
       this.keepCameraOnMap();
@@ -1435,15 +1480,11 @@ export class Game {
     return CONFIG.camera.zoomSteps[this.zoomIndex] * CONFIG.map.tileSize <= CONFIG.camera.overviewTilePx;
   }
 
-  /** Puts the camera over a tile, optionally zooming to a step. */
-  private lookAt(tx: number, ty: number, zoomIndex?: number) {
+  /** Puts the camera over a tile. */
+  private lookAt(tx: number, ty: number) {
     const ts = CONFIG.map.tileSize;
     this.camX = (tx + 0.5) * ts;
     this.camY = (ty + 0.5) * ts;
-    if (zoomIndex !== undefined && zoomIndex !== this.zoomIndex) {
-      this.zoomIndex = zoomIndex;
-      this.renderer.setZoom(CONFIG.camera.zoomSteps[zoomIndex], true);
-    }
   }
 
   /** The zoom step closest to this many pixels per tile. */
@@ -1513,7 +1554,7 @@ export class Game {
   private get frameRate() {
     const { fps, seconds } = CONFIG.frameBoost;
     if (this.frameCap >= fps) return this.frameCap;
-    const busy = this.animating || revealPlaying() || this.stage === 'leaving' || this.stage === 'dropping' || performance.now() - this.activeAt < seconds * 1000;
+    const busy = this.animating || !!this.fly || revealPlaying() || this.stage === 'leaving' || this.stage === 'dropping' || performance.now() - this.activeAt < seconds * 1000;
     return busy ? fps : this.frameCap;
   }
 
@@ -1576,15 +1617,30 @@ export class Game {
 
   centerOnCommand() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
-    if (!cc || this.animating || this.stage) return;
+    if (cc) this.goTo(cc.tx, cc.ty);
+  }
+
+  /** Clicking a warning: goes to its spot. */
+  goToAlert(which: 'slime' | 'weather') {
+    const spot = which === 'slime' ? this.alert : this.weatherSpot;
+    if (spot) this.goTo(spot.tx, spot.ty);
+  }
+
+  /** Moves the camera to a tile. Zoomed far out, it also zooms in. */
+  private goTo(tx: number, ty: number) {
+    if (this.animating || this.stage) return;
+    this.zoomWant = null;
+    // (A glide still going on ends here: it holds on to another spot.)
+    const midway = !!this.fly;
     const ts = CONFIG.map.tileSize;
-    const x = (cc.tx + 0.5) * ts;
-    const y = (cc.ty + 0.5) * ts;
+    const x = (tx + 0.5) * ts;
+    const y = (ty + 0.5) * ts;
     // Zoomed far out: a quick, smooth zoom in on it (from the globe: it unrolls onto it first).
     const zoomIn = () => this.flyTo(x, y, CONFIG.camera.startZoom);
     if (this.globe) this.fromGlobe(x, y, zoomIn);
     else if (this.overview) zoomIn();
-    else this.lookAt(cc.tx, cc.ty);
+    else if (midway) this.flyTo(x, y, this.zoomIndex);
+    else this.lookAt(tx, ty);
   }
 
   /** Zoomed far out: where the Command Center is on screen (CSS pixels, its nearest copy), for its clickable icon. */
@@ -1633,11 +1689,6 @@ export class Game {
   }
 
   /**
-   * Where the arrow to the Command Center goes (CSS pixels, at the screen edge in its direction),
-   * which way it points (degrees), and how many tiles away it is from the middle of the view.
-   * Null while the Command Center is on screen, or gone.
-   */
-  /**
    * The warning when slime grows within CONFIG.slime.alert.range tiles of a building: looks at
    * the tiles each patch grew since last time, and keeps the latest warning up for a while.
    */
@@ -1667,7 +1718,8 @@ export class Game {
         const dy = ty - near.ty;
         const way = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][(Math.round((Math.atan2(dy, dx) / (Math.PI * 2)) * 8) + 8) % 8];
         const tiles = Math.max(1, Math.round(best));
-        this.alert = { text: `${tiles} tile${tiles === 1 ? '' : 's'} ${way} of the ${CONFIG.buildings[near.type].name}`, until: now + seconds * 1000 };
+        this.alert = { text: `${tiles} tile${tiles === 1 ? '' : 's'} ${way} of the ${CONFIG.buildings[near.type].name}`, until: now + seconds * 1000, tx, ty };
+        this.pointAt(`slime ${n}`, tx, ty);
       }
       this.alertSeen[n] = from;
     });
@@ -1693,6 +1745,17 @@ export class Game {
     const harm = list.map((b) => (b.buildLeft > 0 ? '' : suffersAt(w, b, temperatureAt(b))));
     const hot = harm.filter((s) => s === 'hot').length;
     const cold = harm.filter((s) => s === 'cold').length;
+    // Its spot: the first building it harms.
+    const spot = (key: string, b: Building | undefined) => {
+      const old = this.weatherSpot;
+      // (The same warning, perhaps after a short break, isn't pointed at again.)
+      if (old?.key === key && now - old.seenAt < 30_000) old.seenAt = now;
+      else if (b) {
+        this.weatherSpot = { key, tx: b.tx, ty: b.ty, seenAt: now };
+        if (key !== 'rain') this.pointAt('weather', b.tx, b.ty);
+      }
+    };
+    if (hot) spot('hot', list[harm.indexOf('hot')]);
     if (hot) return (this.weatherShown = { kind: 'heat', title: 'Heatwave', text: `${count(hot)} overheating` });
     const lead = c.warnSeconds + (fitted(w, 'survey') ? c.surveyWarn : 0);
     const coming = w.weather.events.filter((e) => e.startedAt > w.time && e.startedAt - w.time <= lead).sort((a, b) => a.startedAt - b.startedAt);
@@ -1700,13 +1763,18 @@ export class Game {
       const tiles = list.map((b) => tileIndex(b.tx, b.ty));
       const degrees = forecast(e, tiles);
       if (!degrees) continue;
-      const n = list.filter((b, k) => suffersAt(w, b, climateTemperature(tiles[k]) + degrees[k]) === (e.kind === 'heat' ? 'hot' : 'cold')).length;
+      const harmed = list.filter((b, k) => suffersAt(w, b, climateTemperature(tiles[k]) + degrees[k]) === (e.kind === 'heat' ? 'hot' : 'cold'));
+      const n = harmed.length;
       if (!n) continue;
+      spot(`coming ${e.startedAt}`, harmed[0]);
       const left = Math.max(5, Math.ceil((e.startedAt - w.time) / 5) * 5);
       return (this.weatherShown = { kind: e.kind, title: `${e.kind === 'heat' ? 'Heatwave' : 'Cold snap'} in ${left}s`, text: `${count(n)} without ${e.kind === 'heat' ? 'a Heat Shield' : 'insulation'}` });
     }
+    if (cold) spot('cold', list[harm.indexOf('cold')]);
     if (cold) return (this.weatherShown = { kind: 'cold', title: 'Extreme cold', text: `${count(cold)} slowed` });
-    if (list.some((b) => rainingOn(w, b))) return (this.weatherShown = { kind: 'rain', title: 'Rainstorm', text: 'More water; slime washing away' });
+    const wet = list.find((b) => rainingOn(w, b));
+    if (wet) spot('rain', wet);
+    if (wet) return (this.weatherShown = { kind: 'rain', title: 'Rainstorm', text: 'More water; slime washing away' });
     return null;
   }
   private weatherShown: Hud['weatherAlert'] = null;
@@ -1717,31 +1785,59 @@ export class Game {
     return CONFIG.slime.alert.range + (fitted(this.world, 'survey') ? CONFIG.orbiter.surveyAlert : 0);
   }
 
+  /** Points an arrow at a warning's tile for a while (again, if there's one already). */
+  private pointAt(key: string, tx: number, ty: number) {
+    this.alertSpots.set(key, { tx, ty, until: performance.now() + CONFIG.ui.alertArrows.seconds * 1000 });
+  }
+
+  /** The arrows toward warnings' spots that are off screen (none on the globe). */
+  private alertArrows(): Hud['alertArrows'] {
+    const { fadeSeconds, inset } = CONFIG.ui.alertArrows;
+    const now = performance.now();
+    const list: Hud['alertArrows'] = [];
+    for (const [key, s] of this.alertSpots) {
+      if (now > s.until + fadeSeconds * 1000) this.alertSpots.delete(key);
+      else if (!this.globe && !this.animating && !this.stage) {
+        const at = this.edgeToward(s.tx, s.ty, inset, inset);
+        if (at) list.push({ key, x: at.x, y: at.y, angle: at.angle, fading: now > s.until });
+      }
+    }
+    return list;
+  }
+
+  /**
+   * Where the arrow to the Command Center goes (CSS pixels, at the screen edge in its direction),
+   * which way it points (degrees), and how many tiles away it is from the middle of the view.
+   * Null while the Command Center is on screen, or gone.
+   */
   private commandPointer(): Hud['commandPointer'] {
     if (this.globe || this.animating || this.stage) return null;
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
-    if (!cc) return null;
+    const at = cc && this.edgeToward(cc.tx, cc.ty, 56, 64);
+    if (!at) return null;
     const ts = CONFIG.map.tileSize;
-    const ccX = (cc.tx + 0.5) * ts;
-    const ccY = (cc.ty + 0.5) * ts;
+    return { ...at, tiles: Math.round(distance(this.camX / ts, this.camY / ts, cc.tx + 0.5, cc.ty + 0.5, MAP_PX_W / ts)) };
+  }
+
+  /** Where the line from the middle of the screen toward a tile meets a frame this far inside the edges (CSS pixels), and which way it goes (degrees). Null when the tile is on screen. */
+  private edgeToward(tx: number, ty: number, insetX: number, insetY: number) {
+    const ts = CONFIG.map.tileSize;
     // The short way round (the map wraps).
     const k = this.worldPerCssPixel();
-    const sx = deltaX(this.camX, ccX, MAP_PX_W) / k;
-    const sy = (ccY - this.camY) / k;
+    const sx = deltaX(this.camX, (tx + 0.5) * ts, MAP_PX_W) / k;
+    const sy = ((ty + 0.5) * ts - this.camY) / k;
     const rect = this.canvas.getBoundingClientRect();
     const halfW = rect.width / 2;
     const halfH = rect.height / 2;
     const size = ts / 2 / k;
     if (Math.abs(sx) < halfW - size && Math.abs(sy) < halfH - size) return null;
-    // Along the line from the middle of the screen toward it, as far as a frame a little inside the edges.
-    const edgeX = Math.max(10, halfW - 56);
-    const edgeY = Math.max(10, halfH - 64);
+    const edgeX = Math.max(10, halfW - insetX);
+    const edgeY = Math.max(10, halfH - insetY);
     const t = Math.min(edgeX / Math.max(1e-6, Math.abs(sx)), edgeY / Math.max(1e-6, Math.abs(sy)));
     return {
       x: Math.round(halfW + sx * t),
       y: Math.round(halfH + sy * t),
       angle: Math.round((Math.atan2(sy, sx) * 180) / Math.PI),
-      tiles: Math.round(distance(this.camX / ts, this.camY / ts, ccX / ts, ccY / ts, MAP_PX_W / ts)),
     };
   }
 
@@ -1867,7 +1963,7 @@ export class Game {
   private frameSignature(p: Pointer): string {
     const w = this.world;
     const r = this.renderer;
-    if (this.animating || this.drop) return String(Math.random());
+    if (this.animating || this.fly || this.drop) return String(Math.random());
     if (this.globe) return ['globe', this.canvas.width, this.canvas.height, r.settled ? '' : Math.random(), globeSignature(w, this.camX, this.globeTilt)].join('|');
     let tick = 0;
     let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;
@@ -1920,7 +2016,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.orbiterOpen, this.expeditionLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.fly ? this.flyZoom : 0, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.orbiterOpen, this.expeditionLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -2021,6 +2117,7 @@ export class Game {
       slimeAlert: this.slimeAlert(),
       weatherAlert: this.weatherAlert(),
       commandPointer: this.commandPointer(),
+      alertArrows: this.alertArrows(),
       commandIcon: this.commandIcon(),
       zoom: { labels: ZOOM_LABELS, current: this.far ? 0 : this.zoomIndex + 1 },
       orbit: this.orbitHud(),

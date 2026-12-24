@@ -266,6 +266,8 @@ export const CONFIG = {
     pinchStep: 40,
     /** Seconds the quick zoom in on the Command Center takes (clicking its icon when zoomed far out). */
     flySeconds: 0.6,
+    /** Seconds each step of the mouse wheel or a pinch takes to glide in or out (quick at first, then settling). */
+    zoomSeconds: 0.35,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */
     panSpeed: 700,
     /** The mouse must move this many screen pixels while held to count as dragging the map instead of a click. */
@@ -1615,6 +1617,12 @@ export const CONFIG = {
       sway: 2,
       chevrons: { silverAt: 0.5, goldAt: 1, bronze: '#c9824a', silver: '#c4d0dc', gold: '#ffd24a' },
     },
+    /**
+     * Arrows at the edge of the screen toward each warning's spot (slime, heat, cold) while it's out of view:
+     * how long each stays after the warning was last raised, how long it then takes to fade, how far
+     * in from the edge it is, its size (pixels), and its colour.
+     */
+    alertArrows: { seconds: 10, fadeSeconds: 1, inset: 22, size: 24, color: '#ff4a3a' },
     /** Resource amounts roll up to a higher number like an odometer, over this many seconds (going down is instant). */
     odometer: { seconds: 0.6 },
     /**

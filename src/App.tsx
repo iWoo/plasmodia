@@ -61,6 +61,8 @@ export default function App() {
   const [resCompact, setResCompact] = useState(() => loadSetting('resCompact') !== '0')
   useEffect(() => saveSetting('resCompact', resCompact ? '1' : '0'), [resCompact])
   const bootSeen = useRef(false)
+  /** The mouse wheel over a button on top of the map zooms the map. */
+  const wheelOver = (e: React.WheelEvent) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)
   const signalDone = useCallback(() => game.current?.signalDone(), [])
   const closeBoot = useCallback(() => setBootOpen(false), [])
   const bootReport = useCallback(() => game.current?.bootReport() ?? null, [])
@@ -284,6 +286,13 @@ export default function App() {
         </button>
       )}
 
+      {/* Warnings out of view: red arrows toward them, which fade by themselves (the warnings themselves are the buttons). */}
+      {!booting && hud?.alertArrows.map((a) => (
+        <svg key={a.key} className={`alert-arrow${a.fading ? ' fading' : ''}`} viewBox="0 0 16 16" style={{ left: a.x, top: a.y, transform: `translate(-50%, -50%) rotate(${a.angle}deg)` }} aria-hidden="true">
+          <path d="M15 8 L5 2 L7 8 L5 14 Z" />
+        </svg>
+      ))}
+
       {/* Top right: the resources (names, amounts and rates in lined-up columns), with the Options panel under them, the same width. */}
       <div className="top-right">
       <div className={`readouts${resCompact ? ' compact' : ''}`}>
@@ -344,20 +353,20 @@ export default function App() {
 
       {hud?.fastForward && !booting && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
 
-      {/* The field station's sensors: harmful weather, and slime growing near a building. */}
+      {/* The field station's sensors: harmful weather, and slime growing near a building. Click one to go there. */}
       {!booting && (hud?.weatherAlert || hud?.slimeAlert) && (
-        <div className={`alerts ${hud.orbit ? 'far' : ''}`}>
+        <div className={`alerts ${hud.orbit ? 'far' : ''}`} role="status">
           {hud.weatherAlert && (
-            <div className={`panel slime-alert ${hud.weatherAlert.kind}`} role="status">
+            <button className={`panel slime-alert ${hud.weatherAlert.kind}`} title="Click to go there" onClick={() => game.current?.goToAlert('weather')} onWheel={wheelOver}>
               <div className="slime-alert-title">{hud.weatherAlert.kind === 'rain' ? '' : '⚠ '}{hud.weatherAlert.title}</div>
               <div>{hud.weatherAlert.text}</div>
-            </div>
+            </button>
           )}
           {hud.slimeAlert && (
-            <div className="panel slime-alert" role="status">
+            <button className="panel slime-alert" title="Click to go there" onClick={() => game.current?.goToAlert('slime')} onWheel={wheelOver}>
               <div className="slime-alert-title">⚠ Slime advancement detected</div>
               <div>{hud.slimeAlert}</div>
-            </div>
+            </button>
           )}
         </div>
       )}

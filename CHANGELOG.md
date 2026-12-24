@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Smooth zooming everywhere:** the scroll wheel, trackpad and pinching now glide between zoom levels.
+- **Warnings take you there:** click or tap a slime or weather warning to jump to it. A red arrow at the edge of the screen points to warnings that are out of view, then fades.
 - **Battery saver:** the frame rate limit in Options now offers 15, 30 and 60. At 15, it goes up to 30 while you touch or move the view. Phones and tablets now start at 30, computers at 60. The 120 setting is gone.
 - **New players start in orbit:** your first expedition now begins at the orbiter, with your first Command Center ready to deploy, and a reminder that a lost field station isn't the end.
 

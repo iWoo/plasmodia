@@ -32,6 +32,10 @@ export function applyUiLook() {
   s.setProperty('--orbit-value', CONFIG.ui.orbitStats.valueColor)
   s.setProperty('--orbit-title', CONFIG.ui.orbitStats.titleColor)
   s.setProperty('--landing-gap', `${CONFIG.ui.landing.gap}px`)
+  const a = CONFIG.ui.alertArrows
+  s.setProperty('--alert-arrow-size', rem(a.size))
+  s.setProperty('--alert-arrow-color', a.color)
+  s.setProperty('--alert-arrow-fade', `${a.fadeSeconds}s`)
   s.setProperty('--odo-seconds', `${CONFIG.ui.odometer.seconds}s`)
   s.setProperty('--ui-fade', `${CONFIG.ui.idleHide.fadeSeconds}s`)
   const hex = Math.round(Math.min(1, Math.max(0, t.opacity)) * 255).toString(16).padStart(2, '0')

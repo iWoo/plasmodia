@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **New players start in orbit:** your first expedition now begins at the orbiter, with your first Command Center ready to deploy.
+- **New players start in orbit:** your first expedition now begins at the orbiter, with your first Command Center ready to deploy, and a reminder that a lost field station isn't the end.
 
 ## v166 (2026-12-24)
 

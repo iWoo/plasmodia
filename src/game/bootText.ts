@@ -20,6 +20,16 @@ export const FIRST_WELCOME_MESSAGES = [
   `Welcome aboard, Commander. The restoration of ${PLANET_NAME} starts here.`,
 ];
 
+/**
+ * Above the orbiter until the player has earned any Telemetry: losing a field station isn't the end.
+ * (Three short lines: on phones there's no room for more between the orbiter and the statistics.)
+ */
+export const FIRST_DEPLOY_LINES = [
+  `${PLANET_NAME} is hostile. Expect to lose field stations.`,
+  'Even a failed expedition sends back valuable data,',
+  'so the next can better adapt to this planet.',
+];
+
 /** The boot console's surface scan when there's no field station (between expeditions). */
 export const NO_STATION_SCAN = 'Surface scan: no active field station';
 

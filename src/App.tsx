@@ -12,6 +12,7 @@ import { FpsMeter } from './FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
 import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
+import { FIRST_DEPLOY_LINES } from './game/bootText'
 import { SignalConsole } from './SignalConsole'
 import { ZoomList } from './ZoomList'
 import { Odometer } from './Odometer'
@@ -221,9 +222,16 @@ export default function App() {
       )}
       {landing?.stage === 'waiting' && !booting && hud && (
         <div className="landing-hint" style={{ bottom: `calc(50% + ${landing.below}px + var(--landing-gap))` }}>
-          <img className="res-icon" src={hud.orbiter.icon} alt="" />
-          <span className="landing-count">{hud.orbiter.telemetry}</span> {CONFIG.orbiter.currency}:
-          <div>click the orbiter for upgrades</div>
+          {/* (Never earned any: none held, and none spent on upgrades.) */}
+          {hud.orbiter.telemetry === 0 && Object.values(hud.orbiter.levels).every((n) => n === 0) ? (
+            FIRST_DEPLOY_LINES.map((line) => <div key={line}>{line}</div>)
+          ) : (
+            <>
+              <img className="res-icon" src={hud.orbiter.icon} alt="" />
+              <span className="landing-count">{hud.orbiter.telemetry}</span> {CONFIG.orbiter.currency}:
+              <div>click the orbiter for upgrades</div>
+            </>
+          )}
         </div>
       )}
       {hud?.orbiter.open && <OrbiterWindow orbiter={hud.orbiter} game={game.current} />}

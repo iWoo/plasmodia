@@ -15,6 +15,10 @@
       .card { border: 1px solid #3a4656; border-radius: 6px; padding: 0.75rem; background: #0a0d14; }
       .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
       p { margin: 0.375rem 0; line-height: 1.4; }
+      #pick .card { max-width: 1100px; border-color: #ffb050; }
+      details { margin-top: 1rem; }
+      summary { cursor: pointer; padding: 0.5rem 0; color: #4ad0e0; }
+      select { font: inherit; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 4px; padding: 0.25rem; }
       canvas { display: block; width: 100%; aspect-ratio: 760 / 250; }
       button { font: inherit; color: inherit; background: #1e2632; border: 1px solid #ffb050; border-radius: 4px; padding: 0.375rem 0.75rem; cursor: pointer; }
     </style>
@@ -23,12 +27,19 @@
     <h1>Tally animations</h1>
     <p>Made-up numbers. Left: the expedition that just ended. Right: the whole program adding it on.</p>
     <div class="bar">
-      <button id="all">Play all</button>
+      <button id="all">Play</button>
       <label>Speed <input id="speed" type="range" min="0.25" max="2" step="0.25" value="1" /> <span id="speedText">1x</span></label>
-      <label><input id="record" type="checkbox" checked /> Gathered is a new record</label>
+      <label>Drones <select id="drones"><option value="each">one per line</option><option value="one">one for everything</option></select></label>
+      <label>Record icon <select id="icon"><option value="chevron">chevron</option><option value="star">star</option><option value="diamond">diamond</option></select></label>
+      <label>New records <select id="records"><option value="two">Time and Gathered</option><option value="one">Gathered</option><option value="none">none</option></select></label>
     </div>
-    <div class="grid" id="grid"></div>
-    <script>
+    <div id="pick"></div>
+    <details>
+      <summary>The five earlier ideas</summary>
+      <div class="grid" id="grid"></div>
+    </details>
+    <script type="module">
+      import { CONFIG } from '/src/game/config.ts';
       const W = 760, H = 250, BLUE = '#4ad0e0', WHITE = '#ffffff', ORANGE = '#ffb050', GOLD = '#ffd24a';
       const FONT = 13, STEP = 19, CW = FONT * 0.6;
       const two = (n) => String(Math.floor(n)).padStart(2, '0');
@@ -88,16 +99,6 @@
           });
         });
       }
-      /** The record mark beside Gathered on the left, from time `at`. */
-      function record(c, t, at) {
-        if (!recordOn.checked || t < at) return;
-        const p = out(part(t, at, 0.25));
-        c.save();
-        c.translate(LEFT - 188, rowY(2) - 5); c.rotate(-0.12); c.scale(3 - 2 * p, 3 - 2 * p); c.globalAlpha = p;
-        c.strokeStyle = c.fillStyle = Math.floor(t * 4) % 2 && t < at + 2 ? WHITE : GOLD;
-        c.strokeRect(-34, -10, 68, 19); c.textAlign = 'center'; c.fillText('RECORD', 0, 4);
-        c.restore();
-      }
       /** "+gain" drifting up from a program value. */
       function gain(c, f, at, p, length) {
         if (p <= 0 || p >= 1) return;
@@ -105,6 +106,98 @@
         letters(c, `+${f.f(f.last)}`, at.x + (length + 1) * CW, at.y - p * 12, ORANGE);
         c.globalAlpha = 1;
       }
+
+      // ---- The pick: signal decode, then a salvage drone's strike adds each result to the program ----
+      const NOISE = '#%&*+=/<>?0123456789';
+      const drone = new Image();
+      drone.src = '/assets/fx/drone.png';
+      /** Screen pixels per art pixel of the drones and sparks. */
+      const ART = 2;
+      const smooth = (u) => u * u * (3 - 2 * u);
+      const DECODE = (r) => 0.3 + r * 0.45;
+      const FLY = 1.1, HOLD = 0.35, HOME = 0.8;
+      const oneDrone = () => dronesOn.value === 'one';
+      const launch = (r) => 2.7 + (oneDrone() ? 0 : r * 0.6);
+      /** When a program line is added to (the last line goes with the last drone). */
+      const strike = (r) => (oneDrone() ? launch(0) + FLY + r * 0.12 : launch(Math.min(r, 3)) + FLY + (r > 3 ? 0.25 : 0));
+
+      /** The record icons, as pixel art. */
+      const ICONS = {
+        chevron: ['...#...', '..###..', '.##.##.', '##...##', '...#...', '..###..', '.##.##.', '##...##'],
+        star: ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'],
+        diamond: ['...#...', '..###..', '.#####.', '#######', '.#####.', '..###..', '...#...'],
+      };
+      function icon(c, x, y, alpha) {
+        c.globalAlpha = alpha; c.fillStyle = GOLD;
+        ICONS[iconOn.value].forEach((line, j) => [...line].forEach((ch, i) => ch === '#' && c.fillRect(x + i, y + j, 1, 1)));
+        c.globalAlpha = 1;
+      }
+      const isRecord = (r) => (recordsOn.value === 'none' ? false : r === 2 || (r === 0 && recordsOn.value === 'two'));
+
+      /** One burst of the drones' sparks, `t` seconds after the strike at x, y (the game's own numbers: CONFIG.drones.sparks). */
+      function sparks(c, x, y, t, seed) {
+        const cfg = CONFIG.drones.sparks;
+        if (t < 0 || t > cfg.life[1]) return;
+        const pick = (range, n) => range[0] + rnd(seed * 97 + n) * (range[1] - range[0]);
+        for (let k = 0; k < cfg.count[1]; k++) {
+          const life = pick(cfg.life, k * 5), age = t / life;
+          if (age >= 1) continue;
+          const a = rnd(seed * 97 + k * 5 + 1) * Math.PI * 2, speed = pick(cfg.speed, k * 5 + 2);
+          let sx = 0, sy = 0, z = 2, vx = Math.cos(a) * speed, vy = Math.sin(a) * speed * 0.7, vz = pick(cfg.rise, k * 5 + 3);
+          for (let at = 0; at < t; at += 1 / 60) {
+            vz -= cfg.gravity / 60; z += vz / 60; sx += vx / 60; sy += vy / 60;
+            if (z < 0) { z = 0; vz = -vz * cfg.bounce; vx *= 0.6; vy *= 0.6; }
+          }
+          c.globalAlpha = age < 0.7 ? 1 : 1 - (age - 0.7) / 0.3;
+          c.fillStyle = cfg.colors[Math.min(cfg.colors.length - 1, Math.floor(Math.min(1, age / 0.7) * (cfg.colors.length - 1)))];
+          c.fillRect(Math.round(x + sx * ART), Math.round(y + (sy - z) * ART), ART, ART);
+        }
+        c.globalAlpha = 1;
+      }
+      /** A drone flying from one spot to another, `u` of the way (0 to 1), as the salvage drones do: a gentle curve, lifting off and landing. */
+      function fly(c, t, x0, y0, x1, y1, u, alpha = 1) {
+        const e = smooth(u), dx = x1 - x0, dy = y1 - y0, bend = CONFIG.drones.curve * 1.6;
+        const cx = x0 + dx / 2 + dy * bend, cy = y0 + dy / 2 - Math.abs(dx) * bend;
+        const a = (1 - e) ** 2, b = 2 * (1 - e) * e, k = e * e;
+        const z = CONFIG.drones.height * ART * smooth(Math.min(1, u / 0.2)) * smooth(Math.min(1, (1 - u) / 0.2));
+        if (!drone.complete || !drone.naturalWidth) return;
+        c.imageSmoothingEnabled = false; c.globalAlpha = alpha;
+        const h = drone.naturalHeight;
+        c.drawImage(drone, (Math.floor(t * 24) % 2) * 9, 0, 9, h, Math.round(a * x0 + b * cx + k * x1 - 4.5 * ART), Math.round(a * y0 + b * cy + k * y1 - z - (h / 2) * ART), 9 * ART, h * ART);
+        c.globalAlpha = 1;
+      }
+
+      const PICK = {
+        name: 'Your pick: decode, then drone strike', length: 8.2,
+        text: "The last expedition's numbers arrive as a weak signal and lock in. Each turns orange as a salvage drone lifts off with it, flies over the planet and strikes once: sparks fly, and the program's total climbs. Then the drone heads home to the orbiter.",
+        draw(c, t) {
+          side(c, 0, (f, r) => ({ text: f.f(f.last), hidden: t < DECODE(r), draw: (at, end) => {
+            const lit = t >= launch(r) - 0.35 && t < strike(r);
+            for (let i = 0; i < end.length; i++) {
+              const lock = DECODE(r) + 0.35 + i * 0.09, x = at.x + i * CW;
+              if (t < lock) letters(c, NOISE[Math.floor(rnd(Math.floor(t * 24) * 31 + i * 7 + at.y) * NOISE.length)], x, at.y, BLUE);
+              else letters(c, end[i], x, at.y, lit || t < lock + 0.12 ? ORANGE : WHITE);
+            }
+          } }));
+          side(c, 1, (f, r) => { const p = part(t, strike(r), 0.45); return { text: f.f(f.before + f.last * out(p)), color: p > 0 && t < strike(r) + 0.8 ? ORANGE : WHITE }; });
+          // Records: a small icon left of the line's name, and what it means under the last line.
+          const shown = out(part(t, 2.2, 0.5));
+          if (shown > 0 && recordsOn.value !== 'none') {
+            ROWS.forEach((row, r) => { if (isRecord(r)) icon(c, layout(0, r, row.map((f) => f.f(f.last)))[0].lx - 13, rowY(r) - 8, shown); });
+            const words = 'new record', small = 0.8;
+            c.save(); c.globalAlpha = shown * 0.65; c.font = `${FONT * small}px ui-monospace, Consolas, monospace`; c.fillStyle = BLUE; c.textAlign = 'right';
+            c.fillText(words, LEFT, rowY(4) + 2); c.restore();
+            icon(c, LEFT - words.length * CW * small - 12, rowY(4) - 6, shown * 0.65);
+          }
+          for (let n = 0; n < (oneDrone() ? 1 : 4); n++) {
+            const from = [LEFT + 14, rowY(oneDrone() ? 1.5 : n) - 4], to = [RIGHT - 13, rowY(oneDrone() ? 1.5 : n) - 4];
+            const hit = launch(n) + FLY, away = hit + HOLD;
+            sparks(c, to[0], to[1], t - hit, n + 1);
+            if (t >= launch(n) - 0.35 && t < away) fly(c, t, ...from, ...to, part(t, launch(n), FLY), part(t, launch(n) - 0.35, 0.3));
+            else if (t >= away && t < away + HOME) { const u = part(t, away, HOME); fly(c, t, ...to, 380, 125, u, 1 - part(u, 0.8, 0.2)); }
+          }
+        },
+      };
 
       const WAYS = [
         {
@@ -114,7 +207,6 @@
           draw(c, t) {
             side(c, 0, (f, r) => { const p = out(part(t, 0.3 + r * 0.5, 0.7)); return { text: f.f(f.last * p), hidden: t < 0.3 + r * 0.5, color: p < 1 ? ORANGE : WHITE }; });
             side(c, 1, (f, r) => { const s = 2.7 + r * 0.35, p = part(t, s, 0.6), text = f.f(f.before + f.last * out(p)); return { text, draw: (at, end) => { letters(c, text.padStart(end.length), at.x, at.y, p > 0 && p < 1 ? ORANGE : WHITE); if (ROWS[r].length === 1) gain(c, f, at, part(t, s, 1.2), end.length); } }; });
-            record(c, t, 2.1);
           },
         },
         {
@@ -143,7 +235,6 @@
             };
             side(c, 0, (f, r) => { const end = f.f(f.last), zero = end.replace(/\d/g, '0'); return { text: end, draw: reel(zero, end, 0.3 + r * 0.4, r) }; });
             side(c, 1, (f, r) => { const end = f.f(f.before + f.last); return { text: end, draw: reel(f.f(f.before), end, 3 + r * 0.3, r) }; });
-            record(c, t, 2.6);
           },
         },
         {
@@ -163,7 +254,6 @@
             };
             side(c, 0, (f, r) => ({ text: f.f(f.last), hidden: t < 0.3 + r * 0.45, draw: decode(null, 0.3 + r * 0.45) }));
             side(c, 1, (f, r) => ({ text: f.f(f.before + f.last), draw: decode(f.f(f.before), 2.9 + r * 0.3) }));
-            record(c, t, 2.4);
           },
         },
         {
@@ -195,7 +285,6 @@
                 c.globalAlpha = 1;
               }
             });
-            record(c, t, 1.9);
           },
         },
         {
@@ -216,29 +305,32 @@
               c.globalAlpha = 1;
             }
             side(c, 1, (f, r) => { const s = 3 + r * 0.3, p = part(t, s, 0.3), text = f.f(t < s ? f.before : f.before + f.last); return { text, draw: (at, end) => scaled(text.padStart(end.length), at.x, at.y, 1 + (p > 0 ? 0.6 * (1 - p) : 0), p > 0 && p < 1 ? ORANGE : WHITE) }; });
-            record(c, t, 2.4);
             c.restore();
           },
         },
       ];
 
-      const recordOn = document.getElementById('record'), speed = document.getElementById('speed');
+      const dronesOn = document.getElementById('drones'), iconOn = document.getElementById('icon'), recordsOn = document.getElementById('records'), speed = document.getElementById('speed');
       speed.oninput = () => (document.getElementById('speedText').textContent = `${speed.value}x`);
-      const players = WAYS.map((way) => {
+      const make = (way, into) => {
         const card = document.createElement('section');
         card.className = 'card';
-        card.innerHTML = `<div class="head"><h2>${way.name}</h2><button>Play</button></div><p>${way.text}</p><canvas></canvas><p><b>Good:</b> ${way.good}</p><p><b>Less good:</b> ${way.bad}</p>`;
-        document.getElementById('grid').append(card);
+        card.innerHTML = `<div class="head"><h2>${way.name}</h2><button>Play</button></div><p>${way.text}</p><canvas></canvas>${way.good ? `<p><b>Good:</b> ${way.good}</p><p><b>Less good:</b> ${way.bad}</p>` : ''}`;
+        document.getElementById(into).append(card);
         const canvas = card.querySelector('canvas'), c = canvas.getContext('2d');
-        const k = 2;
+        const k = 3;
         canvas.width = W * k; canvas.height = H * k;
         const player = { t: way.length, show() { c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; base(c); way.draw(c, player.t); }, step(dt) { if (player.t >= way.length) return; player.t = Math.min(way.length, player.t + dt); player.show(); } };
         card.querySelector('button').onclick = () => (player.t = 0);
         player.show();
         return player;
-      });
-      recordOn.onchange = () => players.forEach((p) => p.show());
-      document.getElementById('all').onclick = () => players.forEach((p) => (p.t = 0));
+      };
+      const players = [make(PICK, 'pick'), ...WAYS.map((way) => make(way, 'grid'))];
+      // Changing a choice plays the pick again (the record choices only redraw it).
+      dronesOn.onchange = () => (players[0].t = 0);
+      iconOn.onchange = recordsOn.onchange = () => players[0].show();
+      document.getElementById('all').onclick = () => (players[0].t = 0);
+      players[0].t = 0;
       let then = performance.now();
       const frame = (now) => { const dt = Math.min(0.1, (now - then) / 1000) * Number(speed.value); then = now; players.forEach((p) => p.step(dt)); requestAnimationFrame(frame); };
       requestAnimationFrame(frame);

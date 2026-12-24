@@ -23,7 +23,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, salvageAt, salvageName, upkeepOf, working,
+  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
@@ -122,6 +122,9 @@ export interface BootReport {
   ice: number;
   water: number;
   land: number;
+  /** Buildings not working (overgrown, or switched off for want of upkeep), and whether slime is close enough to a building to set off the warning. */
+  offline: number;
+  slimeNear: boolean;
   /** The last finished run (null: none yet). */
   lastRun: RunRecord | null;
   /** All runs together, this one included: how many, seconds played, buildings built, resources gathered. */
@@ -1499,6 +1502,8 @@ export class Game {
       ice: ice / size,
       water: water / size,
       land: (size - ice - water) / size,
+      offline: w.buildings.filter((b) => b.status !== 'ok' || b.unpaid).length,
+      slimeNear: slimeNear(w, this.alertRange()),
       lastRun: runs[0] ?? null,
       total,
     };
@@ -1574,7 +1579,7 @@ export class Game {
   private slimeAlert(): string {
     const w = this.world;
     const { seconds } = CONFIG.slime.alert;
-    const range = CONFIG.slime.alert.range + (fitted(w, 'survey') ? CONFIG.orbiter.surveyAlert : 0);
+    const range = this.alertRange();
     const now = performance.now();
     w.vents.forEach((v, n) => {
       let from = this.alertSeen[n] ?? v.patch.length;
@@ -1603,6 +1608,11 @@ export class Game {
     });
     this.alertSeen.length = w.vents.length;
     return now < this.alert.until ? this.alert.text : '';
+  }
+
+  /** How close to a building slime is reported (tiles). */
+  private alertRange() {
+    return CONFIG.slime.alert.range + (fitted(this.world, 'survey') ? CONFIG.orbiter.surveyAlert : 0);
   }
 
   private commandPointer(): Hud['commandPointer'] {

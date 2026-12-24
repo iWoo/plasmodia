@@ -8,6 +8,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Orbiter upgrades:** click the ship in far orbit to see its Command Centers and a wheel of 36 upgrades: Hull, Repair, Reach, Laser, Cargo, Salvage drone, Fabrication and Survey. They're kept for good, even on new planets.
 - **Telemetry:** every run now pays Telemetry when it ends, for resources gathered, time survived, slime burned and firsts. Spend it on upgrades before you press Restart.
 - **Moved out of the lab:** Reinforced Hull and Autonomous Fabrication are now orbiter upgrades. If you had researched them, you keep them.
+- **Boot console:** it now reports ice, land and water coverage, and ends with your colony's real state: an orange warning if slime is close or structures are offline.
 - **Run times** in the statistics now count each run on its own, not from when the planet was made.
 - **Far orbit:** the current run's statistics above the planet are now level instead of curved. All three lists use the same order, and times show days, hours and minutes.
 - **Smoother sky:** the stars, nebula and sun glide as the planet turns, instead of moving in small jumps.

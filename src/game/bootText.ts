@@ -8,9 +8,16 @@ export const WELCOME_MESSAGES = [
   'Welcome back, Commander. The planet remembers you.',
   'Link stable. Good to have you back on watch, Commander.',
   'Commander on deck. Recovery operations resuming.',
-  'Welcome, Commander. Every tile reclaimed counts.',
+  'Welcome, Commander. This world can still be saved.',
   'Uplink green. The world is waiting, Commander.',
 ];
+
+/** The boot console's last line: how the colony is doing (the first that's true; warnings are orange). */
+export const STATUS_LINES = {
+  offline: (n: number) => `Warning: ${n} structure${n === 1 ? '' : 's'} offline`,
+  slime: 'Warning: xenocontamination near colony',
+  well: 'All systems nominal',
+};
 
 /** What the satellite checks for each kind of building in the colony (one is picked at random). */
 export const BUILDING_NOTES: Record<BuildingType, string[]> = {

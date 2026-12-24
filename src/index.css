@@ -454,6 +454,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .boot-console.folded { max-height: 1.35em; }
 .boot-console.fading { opacity: 0; }
 .boot-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boot-line.warn { color: #ffb050; }
 .boot-console.folded .boot-line { white-space: normal; }
 .boot-cursor {
   display: inline-block;

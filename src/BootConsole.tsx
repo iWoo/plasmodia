@@ -6,13 +6,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BootReport } from './game/Game'
 import { CONFIG } from './game/config'
-import { BUILDING_NOTES, WELCOME_MESSAGES } from './game/bootText'
+import { BUILDING_NOTES, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
 import { fmt } from './format'
 
 /** One line: its text, and for some a number that spins up to `to` (shown after the text). */
 interface Line {
   text: string
   spin?: { to: number; decimals: number; unit: string }
+  /** Something's wrong: shown in orange. */
+  warn?: boolean
 }
 
 /** Long times as 2H 05M, short ones as 4M 05S. */
@@ -59,7 +61,11 @@ function script(r: BootReport): Line[] {
     {
       text: `All-time: ${r.total.runs} runs / ${duration(r.total.time)} played / ${fmt(r.total.built)} built / ${fmt(r.total.gathered)} gathered`,
     },
-    { text: 'All systems nominal' },
+    r.offline > 0
+      ? { text: STATUS_LINES.offline(r.offline), warn: true }
+      : r.slimeNear
+        ? { text: STATUS_LINES.slime, warn: true }
+        : { text: STATUS_LINES.well },
   ]
 }
 
@@ -124,13 +130,13 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
     <ConsoleView
       folded={fold?.text ?? null}
       fading={fading}
-      lines={shown.slice(-cfg.shown).map(({ l, at }, i) => ({ key: at, text: text(l, at, i) }))}
+      lines={shown.slice(-cfg.shown).map(({ l, at }, i) => ({ key: at, text: text(l, at, i), warn: l.warn }))}
     />
   )
 }
 
 /** The console itself: its last lines (or, `folded`, one line on its own), with a blinking cursor at the end. */
-export function ConsoleView({ folded, fading, lines }: { folded: string | null; fading: boolean; lines: { key: number; text: string }[] }) {
+export function ConsoleView({ folded, fading, lines }: { folded: string | null; fading: boolean; lines: { key: number; text: string; warn?: boolean }[] }) {
   const cfg = CONFIG.bootConsole
   return (
     <div
@@ -145,7 +151,7 @@ export function ConsoleView({ folded, fading, lines }: { folded: string | null; 
         </div>
       ) : (
         lines.map((l, i) => (
-          <div className="boot-line" key={l.key}>
+          <div className={`boot-line${l.warn ? ' warn' : ''}`} key={l.key}>
             {l.text}
             {i === lines.length - 1 && <span className="boot-cursor" />}
           </div>

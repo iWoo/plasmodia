@@ -1237,6 +1237,17 @@ function slimeTouching(w: World, b: Building) {
   return n;
 }
 
+/** Whether there's slime within `range` tiles of any building. */
+export function slimeNear(w: World, range: number): boolean {
+  for (const b of w.buildings)
+    for (let dy = -range; dy <= range; dy++)
+      for (let dx = -range; dx <= range; dx++) {
+        const i = tileIndex(b.tx + dx, b.ty + dy);
+        if (i >= 0 && w.slime[i] && Math.hypot(dx, dy) <= range) return true;
+      }
+  return false;
+}
+
 /** Removes a building for good. Its tiles stay covered in slime. */
 function destroy(w: World, b: Building) {
   forTiles(b, (i) => (w.tiles[i] = undefined));

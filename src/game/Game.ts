@@ -21,11 +21,11 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  droneRange, labProgress, salvageRate, slotLock, isTech, newLife, placeProblem, salvageAt, salvageName, upkeepOf, working,
+  droneRange, labProgress, salvageRate, slotLock, isTech, newLife, printRack, printingSlot, takeFromRack, placeProblem, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
-import { podsLeft, type ShipView } from './shipRender';
+import type { ShipView } from './shipRender';
 import { RUN_VERSION, backupStored, fromSaveText, listBackups, loadLatest, pushBackup, readBackup, toSaveText, writeSave } from './save';
 import { newTerrain } from './jobs';
 import type { PlanetTerrain } from './terrain';
@@ -112,6 +112,13 @@ export interface Hud {
   temperature: { planet: number; icon: string; thermal: boolean };
   /** Far orbit: where the planet is on screen (CSS pixels), and the runs' statistics to write round it (last: null before any run has ended). Null at any other zoom. */
   orbit: { x: number; y: number; r: number; current: RunStats; last: RunStats | null; all: RunStats & { runs: number } } | null;
+  /**
+   * Between runs (null: a run is going on). signal: the console tells how the last one ended;
+   * leaving: pulling out to the ship; waiting: for the player to restart; dropping: the new
+   * Command Center is on its way. ready: how many the ship has; nextIn: seconds until the one
+   * being printed is ready; below: where the restart button goes (CSS pixels under the middle).
+   */
+  landing: { stage: Stage; how: 'lost' | 'ended'; ready: number; nextIn: number | null; below: number } | null;
   /** The zoom list, closest last ('Far orbit', 'Orbit' = the globe, then pixels per tile), and which one the view is at. */
   zoom: { labels: string[]; current: number };
   resources: {
@@ -239,8 +246,13 @@ export class Game {
   /** What the last drawn frame showed (see frameSignature): when nothing changed, drawing is skipped. */
   private lastFrame = '';
   private drawAgain = true;
-  /** A new planet is being made in the background (no time passes meanwhile). */
-  private starting = false;
+  /** Between runs: see Hud.landing (null: a run is going on). No time passes in the colony meanwhile. */
+  private stage: Stage | null = null;
+  private stageHow: 'lost' | 'ended' = 'lost';
+  /** The run was ended by the player: the next planet, once it's made in the background. */
+  private nextWorld: World | null = null;
+  /** How far below its spot the ship is drawn now (a share of globe.far.ship.offset): it waits in the middle of the view between runs. */
+  private shipOffset = 1;
   private onResize = () => this.renderer.resize();
   private assets: Assets;
   private sounds: Sounds;
@@ -255,8 +267,8 @@ export class Game {
   /** Far orbit: the globe view again, with the planet smaller (globe.far) and the ship in view. farT: how far out it is now (0 to 1). */
   private far = false;
   private farT = 0;
-  /** A new Command Center on its way from the ship: where the ship was, and the seconds since it set off (it waits while the run log is open). */
-  private drop: { fromTx: number; fromTy: number; t: number } | null = null;
+  /** A new Command Center on its way: where the ship and the camera were, the seconds since it set off, and which slot it's from. */
+  private drop: { fromTx: number; fromTy: number; fromCamX: number; fromTilt: number; t: number; slot: number } | null = null;
   /** The finished runs' statistics, for far orbit (null: to be worked out again). */
   private finished: { runs: number; last: RunStats | null; all: RunStats } | null = null;
 
@@ -358,6 +370,7 @@ export class Game {
     // The sky's nebula is made in the background, ready for the first zoom out.
     prepareSky();
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
+    if (this.world.landing) this.waitForRestart();
     window.addEventListener('resize', this.onResize);
     const enter = () => (this.mouseOnMap = true);
     const leave = () => (this.mouseOnMap = false);
@@ -395,6 +408,7 @@ export class Game {
 
   /** Pick a building to place (picking the same one again stops placing). */
   choose(type: BuildingType) {
+    if (this.stage) return;
     this.hudAt = 0;
     this.placing = this.placing === type ? null : type;
     if (this.placing) this.selected = null;
@@ -407,6 +421,7 @@ export class Game {
 
   /** Open or close the lab window (it only opens if the colony has a lab). */
   toggleLab(open = !this.labOpen) {
+    if (this.stage) return;
     this.hudAt = 0;
     this.labOpen = open && !!labOf(this.world);
     if (this.labOpen) this.chipsOpen = false;
@@ -414,6 +429,7 @@ export class Game {
 
   /** Open or close the chips window (fitting chips into building types' slots). */
   toggleChips(open = !this.chipsOpen) {
+    if (this.stage) return;
     this.hudAt = 0;
     this.chipsOpen = open;
     if (open) this.labOpen = false;
@@ -492,52 +508,177 @@ export class Game {
 
   /** Saves now, first making a backup of the previous save if one is due. */
   save() {
+    // (The player ended the run and the next planet is still being made: nothing to save yet.)
+    if ((this.stage === 'signal' || this.stage === 'leaving') && this.stageHow === 'ended' && !this.nextWorld) return;
     const now = Date.now();
     const backupDue = now - this.lastBackupAt >= CONFIG.save.backupEveryMinutes * 60_000;
     if (backupDue) this.lastBackupAt = now;
-    this.saveFailed = !writeSave(toSaveText(this.world, this.view, now, this.lastBackupAt), backupDue);
+    this.saveFailed = !writeSave(toSaveText(this.nextWorld ?? this.world, this.view, now, this.lastBackupAt), backupDue);
     if (!this.saveFailed) this.lastSavedAt = now;
     if (backupDue) this.backups = listBackups();
     this.saveIn = CONFIG.save.autosaveEvery;
   }
 
   /**
-   * Ends the run: records it in the run log, keeps the game as the newest backup,
-   * starts a new colony, and opens the run log.
+   * The player ends the run: it's recorded in the run log and the game is kept as the newest
+   * backup. The next planet is made in the background while the console plays.
    */
-  endRun(how: RunRecord['how'] = 'ended') {
-    if (this.starting) return;
-    this.justEnded = recordRun(this.world, how);
-    this.finished = null;
-    void this.newGame();
-    this.openRunLog();
+  endRun() {
+    if (this.stage) return;
+    recordRun(this.world, 'ended');
+    pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
+    this.beginLanding('ended');
+    const ship = { ...this.world.home };
+    void newTerrain().then((terrain) => {
+      if (this.stage !== 'signal' && this.stage !== 'leaving') return;
+      const w = createWorld(terrain);
+      // (Its first Command Center is still on the ship, until the player sends it down.)
+      w.rack.fill(1);
+      w.landing = ship;
+      this.nextWorld = w;
+      this.lastBackupAt = Date.now();
+      this.save();
+    });
   }
 
   /**
-   * The Command Center was lost: the run is recorded in the run log, the colony's buildings
-   * become ruins, and a new Command Center is set down on the same planet (newLife). It's shown
-   * from far orbit: once the run log is closed, the ship drops it there, and the view zooms in on it.
+   * The Command Center was lost: the run is recorded in the run log. After the console and the
+   * pull out to the ship, the colony's buildings become ruins, and a spot for a new Command
+   * Center is chosen on the same planet (newLife).
    */
   private loseCommand() {
-    if (this.starting) return;
-    this.justEnded = recordRun(this.world, 'lost');
+    recordRun(this.world, 'lost');
+    this.world.landing = { ...this.world.home };
+    this.beginLanding('lost');
+    this.save();
+  }
+
+  // ---------- Between runs: the console, out to the ship, restart, and the drop ----------
+
+  private beginLanding(how: 'lost' | 'ended') {
+    this.hudAt = 0;
     this.finished = null;
-    const before = this.world.home;
-    newLife(this.world);
-    forgetSlime();
+    this.closePanels();
+    this.fastForward = false;
+    this.stage = 'signal';
+    this.stageHow = how;
+  }
+
+  private closePanels() {
     this.selected = null;
     this.selectedSalvage = null;
     this.placing = null;
     this.labOpen = false;
     this.chipsOpen = false;
-    this.fastForward = false;
+  }
+
+  /** The console has had its say: pull out to far orbit. */
+  signalDone() {
+    if (this.stage !== 'signal') return;
+    this.stage = 'leaving';
+    if (!this.animating && this.zoomIndex > 1) this.flyTo(this.camX, this.camY, 1);
+    this.zoomWant = -1;
+  }
+
+  /** The old colony is gone, and a spot for the new Command Center is chosen (unless that's done already). */
+  private clearOldColony() {
+    if (this.world.buildings.some((b) => b.type === CONFIG.startBuilding)) return;
+    newLife(this.world);
+    forgetSlime();
+  }
+
+  /** A game that was saved between runs: straight to the ship, waiting for the player to restart. */
+  private waitForRestart() {
+    const at = this.world.landing!;
+    this.clearOldColony();
     const ts = CONFIG.map.tileSize;
-    this.setView({ camX: (this.world.home.tx + 0.5) * ts, camY: (this.world.home.ty + 0.5) * ts, zoomIndex: 0 });
+    this.setView({ camX: (at.tx + 0.5) * ts, camY: (at.ty + 0.5) * ts, zoomIndex: 0 });
     this.far = true;
     this.farT = 1;
-    this.drop = { fromTx: before.tx, fromTy: before.ty, t: 0 };
+    this.shipOffset = 0;
+    this.stage = 'waiting';
+  }
+
+  /** The restart button: the ship moves over the new spot and drops a Command Center, if one is ready. */
+  restart() {
+    if (this.stage !== 'waiting' || this.animating) return;
+    const slot = takeFromRack(this.world);
+    if (slot < 0) return;
+    const at = this.world.landing ?? this.world.home;
+    this.drop = { fromTx: at.tx, fromTy: at.ty, fromCamX: this.camX, fromTilt: this.globeTilt, t: 0, slot };
+    this.world.landing = null;
+    this.stage = 'dropping';
+    this.hudAt = 0;
     this.save();
-    this.openRunLog();
+  }
+
+  /** A game step between runs: only the ship's printing goes on. */
+  private updateLanding(dt: number) {
+    this.clicks.length = 0;
+    const i = this.input;
+    if (i.wasPressed('KeyM')) this.sounds.toggle();
+    if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
+    if (i.wasPressed('Escape') && this.runLogOpen) this.closeRunLog();
+    i.clearPresses();
+    if (this.stage === 'waiting' || this.stage === 'dropping') printRack(this.world, this.runLogOpen ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1));
+    this.saveIn -= dt;
+    if (this.saveIn <= 0) this.save();
+  }
+
+  /** Plays the stages between runs along (each frame). */
+  private animateLanding(dt: number) {
+    if (this.stage === 'leaving') {
+      // Out at the ship (and the next planet is ready, if it's to be a new one).
+      if (!this.far || this.animating || (this.stageHow === 'ended' && !this.nextWorld)) return;
+      if (this.nextWorld) this.replaceWorld(this.nextWorld);
+      else this.clearOldColony();
+      this.stage = 'waiting';
+      this.drawAgain = true;
+      this.save();
+      const at = this.world.landing ?? this.world.home;
+      this.flyOver(at.tx, at.ty);
+    }
+    if (this.stage === 'waiting') this.shipOffset = Math.max(0, this.shipOffset - dt / CONFIG.camera.orbitSeconds);
+    const d = this.drop;
+    if (this.stage !== 'dropping' || !d) return;
+    d.t += dt;
+    const c = CONFIG.globe.far.drop;
+    // The camera follows the ship to the new spot, and the ship moves down to its place below it.
+    const e = ease(clamp(d.t / Math.max(0.01, c.moveSeconds), 0, 1));
+    const ts = CONFIG.map.tileSize;
+    const { home } = this.world;
+    const max = (CONFIG.globe.maxTilt * Math.PI) / 180;
+    this.camX = wrapX(d.fromCamX + deltaX(d.fromCamX, (home.tx + 0.5) * ts, MAP_PX_W) * e, MAP_PX_W);
+    this.globeTilt = d.fromTilt + (clamp(latitudeAt((home.ty + 0.5) * ts), -max, max) - d.fromTilt) * e;
+    this.shipOffset = e;
+    if (d.t < c.moveSeconds + c.fallSeconds + c.flashSeconds + c.holdSeconds) return;
+    this.drop = null;
+    this.stage = null;
+    this.shipOffset = 1;
+    this.drawAgain = true;
+    this.centerOnCommand();
+  }
+
+  /** The new Command Center is down (its landing flash is still playing). */
+  private get landed() {
+    const c = CONFIG.globe.far.drop;
+    return !!this.drop && this.drop.t >= c.moveSeconds + c.fallSeconds;
+  }
+
+  private landingHud(): Hud['landing'] {
+    if (!this.stage) return null;
+    // (A new planet comes with a full rack.)
+    const rack = this.stageHow === 'ended' && this.stage !== 'waiting' && this.stage !== 'dropping' ? CONFIG.rack.size : this.world.rack.filter((p) => p >= 1).length;
+    const printing = printingSlot(this.world);
+    const art = this.assets.get('ship.rack').frames[0];
+    return {
+      // (The button comes once the camera is over the ship.)
+      stage: this.stage === 'waiting' && this.animating ? 'leaving' : this.stage,
+      how: this.stageHow,
+      ready: rack,
+      nextIn: printing < 0 ? null : Math.ceil((1 - this.world.rack[printing]) * CONFIG.rack.printSeconds),
+      below: ((art?.h ?? 0) / 2) * CONFIG.globe.far.ship.scale,
+    };
   }
 
   openRunLog() {
@@ -552,20 +693,6 @@ export class Game {
     this.justEnded = null;
   }
 
-  /** Starts over. The game being left is kept as the newest backup. */
-  private async newGame() {
-    pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
-    // (Nothing happens in the old colony while the new planet is made.)
-    this.starting = true;
-    const terrain = await newTerrain();
-    this.starting = false;
-    this.replaceWorld(createWorld(terrain));
-    const ts = CONFIG.map.tileSize;
-    this.setView({ camX: (START_TILE.tx + 0.5) * ts, camY: (START_TILE.ty + 0.5) * ts, zoomIndex: 0 });
-    this.lastBackupAt = Date.now();
-    this.save();
-  }
-
   /** Goes back to a backup (1 = newest). The game being left is kept as the newest backup. */
   restoreBackup(n: number) {
     this.hudAt = 0;
@@ -575,17 +702,18 @@ export class Game {
     pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
     this.replaceWorld(loaded.world);
     if (loaded.view) this.setView({ ...loaded.view, zoomIndex: 0 });
+    if (loaded.world.landing) this.waitForRestart();
     this.save();
   }
 
   private replaceWorld(w: World) {
     this.world = w;
     forgetWires();
-    this.selected = null;
-    this.selectedSalvage = null;
-    this.placing = null;
-    this.labOpen = false;
-    this.chipsOpen = false;
+    this.stage = null;
+    this.nextWorld = null;
+    this.drop = null;
+    this.shipOffset = 1;
+    this.closePanels();
     this.saveNotice = '';
     this.backups = listBackups();
   }
@@ -593,8 +721,7 @@ export class Game {
   // ---------- Each game step ----------
 
   private update(dt: number) {
-    // A new planet is being made: wait for it.
-    if (this.starting) return;
+    if (this.stage) return this.updateLanding(dt);
     const i = this.input;
     // Clicks first: they happened before any key handled in this same step.
     this.handleMouse();
@@ -734,7 +861,7 @@ export class Game {
 
   /** Moves the map by a drag of (dx, dy) CSS pixels. */
   private pan(dx: number, dy: number) {
-    if (this.animating) return;
+    if (this.animating || this.stage === 'dropping') return;
     if (this.globe) {
       // Dragging turns the globe: across its radius turns it by about a radian.
       const { fw, fh } = this.frameSize();
@@ -767,22 +894,26 @@ export class Game {
    */
   setGlobeCamera(mode: GlobeCamera, fly = true) {
     this.globeCamera = mode;
-    if (mode === 'colony' && fly && this.globe && !this.animating) this.flyOverColony();
+    if (mode === 'colony' && fly && this.globe && !this.animating && !this.stage) this.flyOverColony();
     this.drawAgain = true;
   }
 
   /** Flies the globe camera round to look straight down on the Command Center. */
   private flyOverColony() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
-    if (!cc) return;
+    if (cc) this.flyOver(cc.tx, cc.ty);
+  }
+
+  /** Flies the globe camera round to look straight down on a tile. */
+  private flyOver(tx: number, ty: number) {
     const ts = CONFIG.map.tileSize;
     const max = (CONFIG.globe.maxTilt * Math.PI) / 180;
     this.orbitFly = {
       t: 0,
       fromX: this.camX,
-      dx: deltaX(this.camX, (cc.tx + 0.5) * ts, MAP_PX_W),
+      dx: deltaX(this.camX, (tx + 0.5) * ts, MAP_PX_W),
       fromTilt: this.globeTilt,
-      toTilt: clamp(latitudeAt((cc.ty + 0.5) * ts), -max, max),
+      toTilt: clamp(latitudeAt((ty + 0.5) * ts), -max, max),
     };
   }
 
@@ -829,7 +960,7 @@ export class Game {
 
   /** Zooms one step in (1) or out (-1), keeping the spot at `around` (CSS pixels; by default the mouse) in place. */
   private zoom(direction: number, around = { x: this.input.mouseX, y: this.input.mouseY }) {
-    if (this.animating) return;
+    if (this.animating || this.stage) return;
     // (The wheel takes over from the zoom list.)
     this.zoomWant = null;
     // Between the globe and far orbit, only the planet's size changes.
@@ -858,6 +989,7 @@ export class Game {
    * over from wherever the zoom has got to. To or from the globe, its animation plays first.
    */
   zoomTo(index: number) {
+    if (this.stage) return;
     this.zoomWant = clamp(Math.round(index) - 1, -1, CONFIG.camera.zoomSteps.length - 1);
   }
   /** The zoom step the zoom list asked for (-1 = far orbit), until the view gets there (null: none). */
@@ -982,54 +1114,32 @@ export class Game {
       this.drawAgain = true;
     }
     setGlobeSize(1 + (CONFIG.globe.far.scale - 1) * ease(this.farT), this.resizingGlobe);
-    this.animateDrop(dt);
-  }
-
-  /** Plays the ship's drop of a new Command Center along, then zooms in on it. Leaving far orbit skips it. */
-  private animateDrop(dt: number) {
-    const d = this.drop;
-    if (!d) return;
-    if (!this.globe || !this.far) {
-      this.drop = null;
-      return;
-    }
-    if (this.runLogOpen) return;
-    d.t += dt;
-    const c = CONFIG.globe.far.drop;
-    if (d.t < c.moveSeconds + c.fallSeconds + c.flashSeconds + c.holdSeconds) return;
-    this.drop = null;
-    this.drawAgain = true;
-    // (Unless the player is busy with the view, or admiring it.)
-    if (!this.press && !this.viewOnly) this.centerOnCommand();
+    this.animateLanding(dt);
   }
 
   /** The ship in orbit as it is now (null: only seen in far orbit). */
   private shipView(): ShipView | null {
     if (!this.globe || this.farT === 0) return null;
     const w = this.world;
-    const ship = { tx: w.home.tx, ty: w.home.ty, pods: podsLeft(w.lives), alpha: ease(this.farT), screenWidth: this.canvas.getBoundingClientRect().width, drop: null };
+    const at = w.landing ?? w.home;
+    const ship: ShipView = { tx: at.tx, ty: at.ty, offset: this.shipOffset, rack: w.rack, alpha: ease(this.farT), screenWidth: this.canvas.getBoundingClientRect().width, drop: null };
     const d = this.drop;
     if (!d) return ship;
     const c = CONFIG.globe.far.drop;
     const share = (from: number, seconds: number) => clamp((d.t - from) / Math.max(0.01, seconds), 0, 1);
     // Gliding from over the old colony to over the new spot, the short way round.
     const e = ease(share(0, c.moveSeconds));
-    const pods = podsLeft(w.lives - 1);
     const released = d.t >= c.moveSeconds;
     return {
       ...ship,
       tx: wrapX(d.fromTx + deltaX(d.fromTx, w.home.tx) * e),
       ty: d.fromTy + (w.home.ty - d.fromTy) * e,
-      pods: released ? pods - 1 : pods,
+      // (It's off the rack already by the rules, but still on it until it's let go.)
+      rack: released ? w.rack : w.rack.map((p, i) => (i === d.slot ? 1 : p)),
       drop: released
-        ? { tx: w.home.tx, ty: w.home.ty, slot: pods - 1, fall: share(c.moveSeconds, c.fallSeconds), flash: share(c.moveSeconds + c.fallSeconds, c.flashSeconds) }
+        ? { tx: w.home.tx, ty: w.home.ty, slot: d.slot, fall: share(c.moveSeconds, c.fallSeconds), flash: share(c.moveSeconds + c.fallSeconds, c.flashSeconds) }
         : null,
     };
-  }
-  /** The new Command Center hasn't landed yet. */
-  private get dropping() {
-    const c = CONFIG.globe.far.drop;
-    return !!this.drop && this.drop.t < c.moveSeconds + c.fallSeconds;
   }
 
   /** What's written round the planet in far orbit. */
@@ -1217,7 +1327,7 @@ export class Game {
 
   centerOnCommand() {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
-    if (!cc || this.animating) return;
+    if (!cc || this.animating || this.stage) return;
     const ts = CONFIG.map.tileSize;
     const x = (cc.tx + 0.5) * ts;
     const y = (cc.ty + 0.5) * ts;
@@ -1255,7 +1365,7 @@ export class Game {
 
   private commandIcon(): Hud['commandIcon'] {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
-    if (!cc || !this.overview || this.animating || this.dropping) return null;
+    if (!cc || !this.overview || this.animating || (this.stage && !this.landed)) return null;
     if (this.globe) {
       // On the globe: where it is on the planet, unless it's round the far side.
       const { fw, fh } = this.frameSize();
@@ -1316,7 +1426,7 @@ export class Game {
   }
 
   private commandPointer(): Hud['commandPointer'] {
-    if (this.globe || this.animating) return null;
+    if (this.globe || this.animating || this.stage) return null;
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc) return null;
     const ts = CONFIG.map.tileSize;
@@ -1463,7 +1573,7 @@ export class Game {
   private frameSignature(p: Pointer): string {
     const w = this.world;
     const r = this.renderer;
-    if (this.animating || (this.drop && !this.runLogOpen)) return String(Math.random());
+    if (this.animating || this.drop) return String(Math.random());
     if (this.globe) return ['globe', this.canvas.width, this.canvas.height, r.settled ? '' : Math.random(), globeSignature(w, this.camX, this.globeTilt)].join('|');
     let tick = 0;
     let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;
@@ -1513,7 +1623,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.far, this.animating, this.dropping, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.runLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -1614,6 +1724,7 @@ export class Game {
       commandIcon: this.commandIcon(),
       zoom: { labels: ZOOM_LABELS, current: this.far ? 0 : this.zoomIndex + 1 },
       orbit: this.orbitHud(),
+      landing: this.landingHud(),
       globeCamera: this.globe
         ? { mode: this.globeCamera, icons: { colony: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
@@ -1718,6 +1829,8 @@ function upkeepWords(up: Amounts, cycle: number): string {
   const parts = RESOURCES.filter((r) => up[r]).map((r) => `${Math.max(1, Math.round(up[r]!))} ${RESOURCE_NAMES[r]}`);
   return parts.length ? `${parts.join(', ')} /${cycle}s` : '';
 }
+
+type Stage = 'signal' | 'leaving' | 'waiting' | 'dropping';
 
 /** The zoom list's labels: far orbit, the globe, then pixels per tile (CONFIG.camera.zoomSteps). */
 const ZOOM_LABELS = ['Far orbit', ...CONFIG.camera.zoomSteps.map((s, i) => (i === 0 ? 'Orbit' : `${Math.round(s * CONFIG.map.tileSize)}px`))];

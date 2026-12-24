@@ -97,6 +97,9 @@ interface SaveData {
     home?: { tx: number; ty: number };
     /** Command Centers this planet has had (older saves: 1). */
     lives?: number;
+    /** The ship's Command Centers, and where it waits between runs (older saves: a run is going on, one missing from the rack). */
+    rack?: number[];
+    landing?: { tx: number; ty: number } | null;
     /** How big a unit of resource is (older saves: 1; since amounts were made whole numbers, RESOURCE_UNITS). */
     units?: number;
     /** Each resource's income cycle. Older saves don't have it. */
@@ -183,6 +186,8 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       salvage: w.salvage,
       home: w.home,
       lives: w.lives,
+      rack: w.rack,
+      landing: w.landing,
       units: RESOURCE_UNITS,
       income: w.income,
     },
@@ -379,6 +384,8 @@ export function fromSaveText(text: string): Loaded | null {
     const command = w.buildings.find((b) => b.type === CONFIG.startBuilding);
     w.home = s.home && tileIndex(num(s.home.tx, -1), num(s.home.ty, -1)) >= 0 ? { tx: s.home.tx, ty: s.home.ty } : command ? { tx: command.tx, ty: command.ty } : { ...START_TILE };
     w.lives = Math.max(1, num(s.lives, 1));
+    if (Array.isArray(s.rack)) w.rack = w.rack.map((_, i) => Math.min(1, Math.max(0, num(s.rack![i], 0))));
+    w.landing = s.landing && tileIndex(num(s.landing.tx, -1), num(s.landing.ty, -1)) >= 0 ? { tx: s.landing.tx, ty: s.landing.ty } : null;
     // Wrecks and ruins: the saved ones on the saved surface; otherwise (older saves, or a new surface) new wrecks.
     if (terrain && height && poles && Array.isArray(s.salvage)) {
       const kinds = ['ruin', ...Object.keys(CONFIG.salvage.wrecks)];

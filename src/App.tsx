@@ -11,6 +11,7 @@ import { FpsMeter } from './FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
 import { RunLog } from './RunLog'
 import { BootConsole } from './BootConsole'
+import { SignalConsole } from './SignalConsole'
 import { ZoomList } from './ZoomList'
 import { OrbitStats } from './OrbitStats'
 import { Temperature, LocalTemperature } from './Temperature'
@@ -57,11 +58,15 @@ export default function App() {
   const [resCompact, setResCompact] = useState(() => loadSetting('resCompact') !== '0')
   useEffect(() => saveSetting('resCompact', resCompact ? '1' : '0'), [resCompact])
   const bootSeen = useRef(false)
+  const signalDone = useCallback(() => game.current?.signalDone(), [])
   const closeBoot = useCallback(() => setBootOpen(false), [])
   const bootReport = useCallback(() => game.current?.bootReport() ?? null, [])
   // While the planet loads in and the boot console runs, the other panels are hidden (body.booting
   // in index.css), then fade in. (The Command Center's icon stays: clicking it skips the boot.)
-  const booting = !hud || (!!hud.globeCamera && (hud.boot || bootOpen))
+  // The same while the console tells how a run ended, until the view is out at the ship.
+  const landing = hud?.landing ?? null
+  const signalling = landing?.stage === 'signal' || landing?.stage === 'leaving'
+  const booting = !hud || (!!hud.globeCamera && (hud.boot || bootOpen)) || signalling
   useEffect(() => {
     document.body.classList.toggle('booting', booting)
   }, [booting])
@@ -70,11 +75,12 @@ export default function App() {
   // the globe always brings it back.
   const onGlobe = !!hud?.globeCamera
   const [uiOff, setUiOff] = useState(false)
-  const idle = useIdleUi(onGlobe && !booting && !uiOff)
+  const idle = useIdleUi(onGlobe && !booting && !uiOff && !landing)
   useEffect(() => {
-    if (!onGlobe) setUiOff(false)
-  }, [onGlobe])
-  const uiHidden = onGlobe && (uiOff || idle)
+    // (Also between runs: there's something to read and a button to press.)
+    if (!onGlobe || landing) setUiOff(false)
+  }, [onGlobe, landing])
+  const uiHidden = onGlobe && !landing && (uiOff || idle)
   useEffect(() => {
     document.body.classList.toggle('ui-hidden', uiHidden)
     if (game.current) game.current.viewOnly = uiHidden
@@ -168,12 +174,24 @@ export default function App() {
   return (
     <>
       <canvas ref={canvas} />
-      {onGlobe && !booting && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
+      {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 
       {/* Everything but the switch: hidden together (body.ui-hidden in index.css). */}
       <div className="ui">
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
-      {hud && !hud.boot && !bootOpen && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
+      {hud && !hud.boot && !bootOpen && !landing && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
+      {/* A run has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
+      {landing?.stage === 'signal' && <SignalConsole how={landing.how} ready={landing.ready > 0} onDone={signalDone} />}
+      {landing?.stage === 'waiting' && !booting && (
+        <button className="restart" style={{ top: `calc(50% + ${landing.below}px + 0.75rem)` }} disabled={landing.ready === 0} onClick={() => game.current?.restart()}>
+          <div className="title">Restart</div>
+          <div className="restart-note">
+            {landing.ready > 0
+              ? `${landing.ready} Command Center${landing.ready === 1 ? '' : 's'} ready`
+              : `Next one printed in ${wait(landing.nextIn ?? 0)}`}
+          </div>
+        </button>
+      )}
       {/* Far orbit: the runs' statistics round the planet. */}
       {hud?.orbit && !booting && <OrbitStats orbit={hud.orbit} uiScale={uiScale} />}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
@@ -252,6 +270,7 @@ export default function App() {
           setSharp={setSharp}
           openLook={() => setLookOpen(true)}
           soundOn={hud.soundOn}
+          canEnd={!landing}
         />
       )}
       </div>
@@ -381,7 +400,7 @@ export default function App() {
       {lookOpen && <LookPanel game={game.current} onClose={() => setLookOpen(false)} />}
 
       {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}
-      {hud?.globeCamera ? (
+      {landing ? null : hud?.globeCamera ? (
         <div className="panel build cameras" ref={buildBarRef}>
           <button
             className={`camera-button${hud.globeCamera.mode === 'colony' ? ' active' : ''}`}

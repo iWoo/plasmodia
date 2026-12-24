@@ -115,25 +115,36 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
     const v = spinning(l.spin.to, p, Math.floor(t * 20) + i)
     return `${l.text} ${v.toFixed(l.spin.decimals)}${l.spin.unit}`
   }
-  const folding = fold !== null
   const fading = fold !== null && t - fold.at > cfg.fold + cfg.welcome - 0.4
 
   return (
+    <ConsoleView
+      folded={fold?.text ?? null}
+      fading={fading}
+      lines={shown.slice(-cfg.shown).map(({ l, at }, i) => ({ key: at, text: text(l, at, i) }))}
+    />
+  )
+}
+
+/** The console itself: its last lines (or, `folded`, one line on its own), with a blinking cursor at the end. */
+export function ConsoleView({ folded, fading, lines }: { folded: string | null; fading: boolean; lines: { key: number; text: string }[] }) {
+  const cfg = CONFIG.bootConsole
+  return (
     <div
-      className={`boot-console${folding ? ' folded' : ''}${fading ? ' fading' : ''}`}
+      className={`boot-console${folded !== null ? ' folded' : ''}${fading ? ' fading' : ''}`}
       style={{ ['--boot-lines' as string]: cfg.shown, ['--boot-fold' as string]: `${cfg.fold}s` }}
       aria-live="polite"
     >
-      {folding ? (
+      {folded !== null ? (
         <div className="boot-line">
-          {fold.text}
+          {folded}
           <span className="boot-cursor" />
         </div>
       ) : (
-        shown.slice(-cfg.shown).map(({ l, at }, i, list) => (
-          <div className="boot-line" key={at}>
-            {text(l, at, i)}
-            {i === list.length - 1 && <span className="boot-cursor" />}
+        lines.map((l, i) => (
+          <div className="boot-line" key={l.key}>
+            {l.text}
+            {i === lines.length - 1 && <span className="boot-cursor" />}
           </div>
         ))
       )}

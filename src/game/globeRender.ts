@@ -196,15 +196,6 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     const rv = revealNow(w, viewCol(camX));
     renderGlobe(size, w, camX, tilt, rv);
 
-    // The ship: behind the planet, or (further down) in front of it.
-    let shipAt: ReturnType<typeof globePoint> | null = null;
-    const unit = ship ? fw / Math.max(1, ship.screenWidth) : 1;
-    if (ship) {
-      shipAt = globePoint(ship.tx, ship.ty, fw, fh, camX, tilt, 1 + CONFIG.globe.far.ship.altitude);
-      shipAt.y += CONFIG.globe.far.ship.offset * unit;
-      if (shipAt.z <= 0) drawShip(ctx, assets, ship, shipAt, unit);
-    }
-
     // A thin haze of atmosphere around the edge.
     const haze = ctx.createRadialGradient(g.cx, g.cy, g.r * 0.96, g.cx, g.cy, g.r * 1.08);
     haze.addColorStop(0, 'rgba(120,150,255,0.18)');
@@ -216,11 +207,6 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(pic, 0, 0, size, size, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
     drawSunlight(ctx, fw, fh, turn, g, 1, 1);
-    if (ship && shipAt && shipAt.z > 0) drawShip(ctx, assets, ship, shipAt, unit);
-    if (ship?.drop && shipAt) {
-      const ground = globePoint(ship.drop.tx, ship.drop.ty, fw, fh, camX, tilt);
-      if (ground.z > 0) drawDrop(ctx, assets, ship.drop, shipAt, ground, unit);
-    }
     if (rv && rv.glitch > 0.005) {
       const gl = CONFIG.glitch;
       drawGlitch(ctx, fw, fh, rv.glitch * gl.strength, Math.floor((performance.now() / 1000) * gl.rate), gl);
@@ -228,6 +214,29 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     // On the camera's lens, over everything: flare and frost when the sun is at the planet's edge.
     drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null);
   }, true);
+  if (!ship) return;
+  // The ship, at the screen's full sharpness (the globe itself is drawn coarser).
+  r.drawSharp((ctx, sw, sh) => {
+    const unit = sw / Math.max(1, ship.screenWidth);
+    const far = CONFIG.globe.far.ship;
+    const at = globePoint(ship.tx, ship.ty, sw, sh, camX, tilt, 1 + far.altitude);
+    at.y += far.offset * ship.offset * unit;
+    ctx.save();
+    if (at.z <= 0) {
+      // Round the back: only what sticks out past the planet's edge.
+      const g = globeGeometry(sw, sh);
+      ctx.beginPath();
+      ctx.rect(0, 0, sw, sh);
+      ctx.arc(g.cx, g.cy, g.r, 0, Math.PI * 2);
+      ctx.clip('evenodd');
+    }
+    drawShip(ctx, assets, ship, at, unit);
+    ctx.restore();
+    if (ship.drop) {
+      const ground = globePoint(ship.drop.tx, ship.drop.ty, sw, sh, camX, tilt);
+      if (ground.z > 0) drawDrop(ctx, assets, ship.drop, at, ground, unit);
+    }
+  });
 }
 
 // ---------- Between the flat map and the globe ----------

@@ -229,6 +229,28 @@ export class PixelRenderer {
     }
   }
 
+  private sharp: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | null = null;
+  /**
+   * Draws over this frame at the screen's full sharpness, however small the frame itself is
+   * (farFrame): for small detailed art over a coarse backdrop. In canvas pixels (`w`, `h`: its
+   * size). (With the CRT effect on, it goes into the frame instead, to get the effect too.)
+   */
+  drawSharp(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
+    this.sharp = draw;
+  }
+  private runSharp(ctx: CanvasRenderingContext2D, scale: number) {
+    const draw = this.sharp;
+    this.sharp = null;
+    if (!draw) return;
+    ctx.save();
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    try {
+      draw(ctx, this.screen.width, this.screen.height);
+    } finally {
+      ctx.restore();
+    }
+  }
+
   /** Where a game-pixel position is in the frame (frame pixels). */
   toFrame(x: number, y: number) {
     const ws = this.worldScale;
@@ -630,6 +652,7 @@ export class PixelRenderer {
   end() {
     // With the CRT effect, the glows go into its picture (so they curve with it) instead of over it.
     const crt = this.crt?.params.enabled && this.crt.filter.supported ? this.crt : null;
+    if (crt) this.runSharp(this.ctx, 1 / this.bufferScale);
     this.glow.render(this.bufferScale, this.screenScale, !crt);
     if (crt && crt.filter.render(this.buffer, this.bufferScale, crt.params, this.glow)) return;
     if (crt) this.glow.render(this.bufferScale, this.screenScale);
@@ -647,6 +670,7 @@ export class PixelRenderer {
     this.sctx.globalCompositeOperation = covers ? 'copy' : 'source-over';
     this.sctx.drawImage(this.buffer, 0, 0, w, h);
     this.sctx.globalCompositeOperation = 'source-over';
+    this.runSharp(this.sctx, 1);
   }
 
   /** For the test bar: the monitor's real size, Windows display scaling, and screen pixels per art pixel. */

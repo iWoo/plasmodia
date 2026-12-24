@@ -36,6 +36,7 @@ export function OptionsPanel({
   setSharp,
   openLook,
   soundOn,
+  canEnd,
 }: {
   save: Hud['save']
   game: Game | null
@@ -51,6 +52,8 @@ export function OptionsPanel({
   setSharp: (full: boolean) => void
   openLook: () => void
   soundOn: boolean
+  /** A run is going on (not between runs). */
+  canEnd: boolean
 }) {
   const [open, setOpen] = useState(false)
 
@@ -72,12 +75,13 @@ export function OptionsPanel({
             <button onClick={() => game?.openRunLog()}>Run log</button>
             <button
               className="danger"
+              disabled={!canEnd}
               onClick={() => {
                 const sure = window.confirm(
-                  'End this run? It will be recorded in the run log and a new colony will start. (This game is kept as the newest backup.)',
+                  'End this run? It will be recorded in the run log and a new one will start on a new planet. (This game is kept as the newest backup.)',
                 )
                 if (sure) {
-                  game?.endRun('ended')
+                  game?.endRun()
                   setOpen(false)
                 }
               }}

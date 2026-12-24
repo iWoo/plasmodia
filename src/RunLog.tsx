@@ -27,23 +27,13 @@ export function RunLog({ log, game }: { log: Hud['runLog']; game: Game | null })
     <div className="panel runlog">
       <div className="lab-head">
         <span className="title runlog-title">Run log</span>
-        <button onClick={() => game?.closeRunLog()}>{ended ? (ended.how === 'lost' ? 'Carry on' : 'Start new colony') : 'Close (Esc)'}</button>
+        <button onClick={() => game?.closeRunLog()}>{ended ? 'Start new colony' : 'Close (Esc)'}</button>
       </div>
+      {/* (Only a new version that needs a new planet opens this by itself; other runs end with the console.) */}
       {ended && (
-        <div className={ended.how === 'overrun' || ended.how === 'lost' ? 'problem' : 'dim'}>
-          {ended.how === 'lost' ? (
-            <>
-              Your Command Center was lost, and the run is recorded below. A new Command Center has
-              landed elsewhere on this planet. The old colony's buildings are ruins now: Salvagers can
-              strip their metal. Resources start again, and so do the slime and the geothermal vents,
-              but everything the lab worked out is kept.
-            </>
-          ) : ended.how === 'overrun'
-            ? 'Your colony was overrun: slime destroyed every building. The run is recorded below.'
-            : ended.how === 'update'
-              ? 'This new version of the game makes a different kind of planet, so your colony ended as a run (recorded below).'
-              : 'Run ended and recorded below.'}
-          {ended.how !== 'lost' && ' A new colony is ready; the old game is kept as a backup.'}
+        <div className="dim">
+          This new version of the game makes a different kind of planet, so your colony ended as a run (recorded
+          below). A new colony is ready; the old game is kept as a backup.
         </div>
       )}
       {log.runs.length === 0 ? (

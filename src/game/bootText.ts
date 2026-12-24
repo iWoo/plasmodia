@@ -29,3 +29,35 @@ export const BUILDING_NOTES: Record<BuildingType, string[]> = {
   tank: ['Inspecting water tank seals for leaks', 'Testing water tank fill sensors'],
   silo: ['Checking biomass silo humidity', 'Venting biomass silo spore pressure'],
 };
+
+/**
+ * The console when a run ends (src/SignalConsole.tsx). Each line, in order: `upload` counts up from
+ * 0 to 100%. The orbiter's answer comes after a pause.
+ */
+export const SIGNAL_LINES: Record<'lost' | 'ended', { text: string; upload?: boolean }[]> = {
+  lost: [
+    { text: 'Warning: Command Center hull breached' },
+    { text: 'Reactor offline / life support offline' },
+    { text: 'Carrier signal degrading ...' },
+    { text: 'Connection to Command Center lost' },
+    { text: 'Colony stores gone: all resources lost' },
+    { text: 'Uploading research data', upload: true },
+    { text: 'Research archive safe in orbit' },
+    { text: 'Opening uplink to orbiter ... OK' },
+    { text: 'Requesting new Command Center drop ...' },
+  ],
+  ended: [
+    { text: 'Shutdown order received' },
+    { text: 'Command Center powering down' },
+    { text: 'Connection to Command Center closed' },
+    { text: 'Colony stores abandoned: all resources lost' },
+    { text: 'Uploading mission log', upload: true },
+    { text: 'Opening uplink to orbiter ... OK' },
+    { text: 'Setting course for a new planet' },
+    { text: 'Requesting new Command Center drop ...' },
+  ],
+};
+export const SIGNAL_ANSWER = {
+  ready: 'Orbiter: drop confirmed. Awaiting your order, Commander.',
+  printing: 'Orbiter: confirmed. Your next Command Center is still printing.',
+};

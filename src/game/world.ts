@@ -182,6 +182,13 @@ export interface World {
   home: { tx: number; ty: number };
   /** Command Centers this planet has had (1 = the first). */
   lives: number;
+  /** The ship's Command Centers: how far each is printed (0 to 1 = ready). */
+  rack: number[];
+  /**
+   * Between runs: the old Command Center is gone and the new one hasn't been sent down yet.
+   * Where the ship waits meanwhile (null: a run is going on).
+   */
+  landing: { tx: number; ty: number } | null;
   /** Each resource's income cycle. */
   income: Record<Resource, IncomeCycle>;
   /**
@@ -269,6 +276,8 @@ export function createWorld(planet?: PlanetTerrain): World {
     salvage: [],
     home: { ...START_TILE },
     lives: 1,
+    rack: startRack(),
+    landing: null,
     income: newIncome(),
     cache: newCache(START_PHASE, []),
     changed: [],
@@ -284,6 +293,38 @@ export function createWorld(planet?: PlanetTerrain): World {
   for (let i = 0; i < CONFIG.slime.startVents; i++) addVent(w);
   addColdSlime(w);
   return w;
+}
+
+/** The ship's rack at the start: full, but for the Command Center already sent down. */
+export function startRack(): number[] {
+  const rack = new Array<number>(CONFIG.rack.size).fill(1);
+  rack[rack.length - 1] = 0;
+  return rack;
+}
+
+/** Which Command Center is being printed (-1: they're all ready): the one furthest along. */
+export function printingSlot(w: World): number {
+  let best = -1;
+  w.rack.forEach((p, i) => {
+    if (p < 1 && (best < 0 || p > w.rack[best])) best = i;
+  });
+  return best;
+}
+
+/** The ship prints missing Command Centers, one at a time. */
+export function printRack(w: World, dt: number) {
+  const i = printingSlot(w);
+  if (i >= 0) w.rack[i] = Math.min(1, w.rack[i] + dt / CONFIG.rack.printSeconds);
+}
+
+/** Takes a ready Command Center off the rack to send down: which slot it was in (-1: none is ready). */
+export function takeFromRack(w: World): number {
+  for (let i = w.rack.length - 1; i >= 0; i--)
+    if (w.rack[i] >= 1) {
+      w.rack[i] = 0;
+      return i;
+    }
+  return -1;
 }
 
 export function newStats(): RunStats {
@@ -320,6 +361,7 @@ export const SLOW_STEP = 0.25;
 /** Runs the colony for `dt` seconds. */
 export function updateWorld(w: World, dt: number) {
   w.time += dt;
+  printRack(w, dt);
   w.dayPhase = (w.dayPhase + dt / CONFIG.day.length) % 1;
   w.slowTime += dt;
   while (w.slowTime >= SLOW_STEP) {

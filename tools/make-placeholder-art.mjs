@@ -1763,35 +1763,49 @@ icon('icons/temperature.png', [
   '................',
 ], { o: '#2a1c20', w: '#eef2f8', g: '#7a8696', r: '#e0483c', l: '#ffb0a0' });
 
-// ---------- The ship in orbit: a rack of undeployed Command Centers, seen from above ----------
-// (Where the pods sit: globe.far.ship.slots in src/game/config.ts.)
+// ---------- The ship in orbit: a rack for undeployed Command Centers, seen from above ----------
+// (The Command Centers on it are cut out of buildings/command-module.png by shipRender.ts. Where
+// they sit: globe.far.ship.slots in src/game/config.ts. Each well is 20 x 20.)
 {
-  const img = new Img(44, 23);
-  // Crew cabin on the left, engines on the right.
-  rect(img, 2, 7, 7, 9, C('#20242c'));
-  rect(img, 3, 8, 6, 7, C('#8a96a8'));
-  rect(img, 3, 8, 6, 2, C('#c4ceda'));
-  rect(img, 4, 10, 2, 3, C('#4ad0e0'));
-  rect(img, 35, 4, 5, 15, C('#20242c'));
-  rect(img, 36, 5, 3, 13, C('#5a6474'));
-  for (const y of [5, 10, 15]) {
-    rect(img, 40, y, 2, 3, C('#ffb040'));
-    rect(img, 42, y + 1, 1, 1, C('#d85a28'));
+  const img = new Img(92, 47);
+  const dark = C('#1c2028');
+  const box = (x, y, w, h, base, light, shade) => {
+    rect(img, x, y, w, h, dark);
+    rect(img, x + 1, y + 1, w - 2, h - 2, base);
+    rect(img, x + 1, y + 1, w - 2, 1, light);
+    rect(img, x + 1, y + 1, 1, h - 2, light);
+    rect(img, x + 1, y + h - 2, w - 2, 1, shade);
+    rect(img, x + w - 2, y + 1, 1, h - 2, shade);
+  };
+  const base = C('#6a7484');
+  const light = C('#aeb9c8');
+  const shade = C('#454d5a');
+  // Crew cabin on the left: a neck, the hull, its windows, and a docking light.
+  box(9, 17, 6, 13, shade, base, dark);
+  box(0, 13, 11, 21, C('#8a96a8'), C('#dbe3ec'), base);
+  rect(img, 2, 17, 3, 13, dark);
+  for (const y of [18, 21, 24, 27]) rect(img, 3, y, 2, 2, C('#4ad0e0'));
+  rect(img, 7, 16, 2, 1, light);
+  rect(img, 7, 30, 2, 1, light);
+  rect(img, 7, 22, 2, 3, C('#c8f8ff'));
+  // Engines on the right: fuel tanks and three nozzles, still warm.
+  box(77, 5, 9, 37, shade, base, dark);
+  for (const y of [7, 19, 31]) {
+    box(79, y, 6, 9, C('#8a96a8'), C('#dbe3ec'), base);
+    rect(img, 86, y + 1, 3, 7, dark);
+    rect(img, 86, y + 2, 3, 5, base);
+    rect(img, 89, y + 2, 1, 5, C('#ffb040'));
+    rect(img, 90, y + 3, 1, 3, C('#d85a28'));
   }
-  // The rack: six wells in a light frame.
-  rect(img, 8, 2, 28, 19, C('#20242c'));
-  rect(img, 9, 3, 26, 17, C('#7a8696'));
-  rect(img, 9, 3, 26, 1, C('#b8c4d0'));
-  for (const y of [3, 12]) for (const x of [9, 18, 27]) rect(img, x, y, 8, 8, C('#181c24'));
+  // The rack: a riveted frame round six dark wells, each with four clamps.
+  box(13, 1, 66, 45, base, light, shade);
+  for (const y of [3, 24])
+    for (const x of [15, 36, 57]) {
+      rect(img, x, y, 20, 20, C('#12151b'));
+      rect(img, x, y, 20, 1, C('#0a0c10'));
+      rect(img, x, y, 1, 20, C('#0a0c10'));
+      for (const [cx, cy] of [[0, 0], [17, 0], [0, 17], [17, 17]]) rect(img, x + cx, y + cy, 3, 3, shade);
+      for (const [cx, cy] of [[0, 0], [19, 0], [0, 19], [19, 19]]) rect(img, x + cx, y + cy, 1, 1, light);
+    }
   save('ship/rack.png', img);
 }
-icon('ship/pod.png', [
-  '..oaao..',
-  '.oggggo.',
-  'oglwllgo',
-  'aglllmga',
-  'agllmmga',
-  'oglmmmgo',
-  '.oggggo.',
-  '..oaao..',
-], { o: '#20242c', a: '#ffb040', g: '#6a7484', l: '#c4ceda', w: '#ffffff', m: '#9aa6b6' });

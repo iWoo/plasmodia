@@ -380,21 +380,27 @@ export const CONFIG = {
       scale: 0.5,
       seconds: 0.6,
       /**
-       * The ship the Command Centers come from, parked over the newest one (art: ship.rack, and
-       * ship.pod for each Command Center it still carries).
+       * The ship the Command Centers come from, parked over the newest one (art: ship.rack; the
+       * Command Centers on it are cut out of building.command, so they always match).
        * - offset: how far below the Command Center it's drawn (screen points). altitude: its height
        *   above the ground, in planet radiuses (it goes round behind the planet with its spot).
        * - scale: screen points per art pixel.
-       * - slots: where each pod sits, in art pixels from the middle of the rack. The last is dropped first.
+       * - pod: which part of the Command Center's picture is carried: the middle `size` pixels,
+       *   and of those the ones within `radius` of its middle (so not the four arms).
+       * - slots: where each one sits, in art pixels from the middle of the rack. The last is dropped first.
+       * - printShades: a new one is printed pixel by pixel: the foundation, walls and
+       *   infrastructure in these colours, then the dome, then its lights, clockwise.
        */
       ship: {
         offset: 50,
         altitude: 0.15,
-        scale: 2,
-        slots: [[-9, -4.5], [0, -4.5], [9, -4.5], [-9, 4.5], [0, 4.5], [9, 4.5]] as [number, number][],
+        scale: 1,
+        pod: { size: 18, radius: 10 },
+        slots: [[-21, -10.5], [0, -10.5], [21, -10.5], [-21, 10.5], [0, 10.5], [21, 10.5]] as [number, number][],
+        printShades: ['#20303c', '#3c5a6c', '#6f93a6'],
       },
       /**
-       * After a Command Center is lost, the ship moves over the new spot (moveSeconds), drops a new
+       * Restarting after a run: the ship moves over the new spot (moveSeconds), drops a new
        * one (fallSeconds), it lands with a flash (flashSeconds), and after holdSeconds the view
        * zooms in on it. colors: the falling pod's trail, hottest first (the first is also the flash).
        */
@@ -1245,6 +1251,18 @@ export const CONFIG = {
   bootConsole: { endEarly: 1.5, shown: 12, fold: 0.5, welcome: 3 },
 
   /**
+   * The console when a run ends (the boot console's looks): seconds between lines, how long the
+   * upload counts up, the pause before the orbiter answers, and how long the answer stays.
+   */
+  signalConsole: { lineSeconds: 0.9, uploadSeconds: 3, pauseSeconds: 1.8, holdSeconds: 2.2 },
+
+  /**
+   * The ship's Command Centers: how many it holds, and how long it takes to print a new one (one
+   * at a time). A lost Command Center can only be replaced by one that's ready.
+   */
+  rack: { size: 6, printSeconds: 600 },
+
+  /**
    * How the on-screen interface looks (Options → Look settings → Interface tunes these live).
    * Sizes are pixels at 100% interface size (they grow and shrink with it).
    */
@@ -1298,8 +1316,8 @@ export const CONFIG = {
       pulseSeconds: 1,
     },
     /**
-     * Far orbit: the runs' statistics round the planet: curved above and below it, level at its
-     * sides. Text size, space between the lines (times the text size), and between the planet and
+     * Far orbit: the runs' statistics round the planet: curved above it, level at its
+     * sides (or, on upright phones, below it). Text size, space between the lines (times the text size), and between the planet and
      * the curved text (gap) or the level text (sideGap); the colours of the labels, the numbers
      * and the headings. (The text shrinks if it wouldn't fit the screen.)
      */

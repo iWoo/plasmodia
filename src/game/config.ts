@@ -1586,9 +1586,9 @@ export const CONFIG = {
     /**
      * The orbiter's window: the size of each upgrade on the wheel, and from one to the next along
      * a spoke; the colours of the spokes, of upgrades you have, and of ones you can buy; and how
-     * dark the view behind it gets (0 to 1).
+     * dark the view behind it gets (0 to 1). holdSeconds: how long to press and hold an upgrade to buy it.
      */
-    orbiter: { node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', dim: 0.8 },
+    orbiter: { holdSeconds: 5, node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', dim: 0.8 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

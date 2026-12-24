@@ -611,12 +611,17 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .orbiter-ship { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
 .orbiter-spoke { position: absolute; height: 2px; margin-top: -1px; transform-origin: 0 50%; background: var(--orbiter-spoke); }
 .orbiter-node { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; width: var(--orbiter-node); height: var(--orbiter-node); padding: 0; display: grid; place-items: center; border: 2px solid var(--orbiter-spoke); border-radius: 50%; background: #10141c; }
-.orbiter-node img { width: 1rem; height: 1rem; image-rendering: pixelated; }
+.orbiter-node img { pointer-events: none; width: 1rem; height: 1rem; image-rendering: pixelated; }
 .orbiter-node.locked img, .orbiter-node.next img { filter: grayscale(1); opacity: 0.45; }
 .orbiter-node.next img { opacity: 0.75; }
 .orbiter-node.owned { border-color: var(--orbiter-owned); background: #33240f; }
 .orbiter-node.buy { border-color: var(--orbiter-buy); }
 .orbiter-node.picked { outline: 2px solid #fff; outline-offset: 1px; }
+/* Press and hold to buy: the construction timer's pie. What's left starts at the top and shrinks back
+   counterclockwise. (A circle whose outline is so thick that it fills it.) */
+.orbiter-clock { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.orbiter-clock circle { fill: none; stroke-width: 50; stroke-dasharray: 100 100; animation: orbiter-clock linear forwards; }
+@keyframes orbiter-clock { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
 .orbiter-name { position: absolute; font-size: 0.75rem; color: #4ad0e0; white-space: nowrap; text-shadow: 0 1px 2px #000; pointer-events: none; }
 /* (In pixels, like the ship: they have to fit over its slots at every interface size.) */
 .orbiter-slot { position: absolute; font-size: 11px; line-height: 1.2; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }

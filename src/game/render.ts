@@ -53,6 +53,8 @@ const COLORS = {
 };
 /** How solid the construction timer is (0.25 = mostly see-through). */
 const BUILDING_ALPHA = 0.25;
+/** The construction timer's look, for the same clock elsewhere (the orbiter's window). */
+export const BUILD_CLOCK = { color: COLORS.building, alpha: BUILDING_ALPHA };
 
 /** How thickly slime is drawn over a building that is overgrown, or being consumed. */
 const OVERGROWTH_ALPHA = { overgrown: 0.6, consumed: 0.85 };

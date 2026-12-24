@@ -152,6 +152,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'ui.orbitStats.labelColor': "The colour of the statistics' labels.",
   'ui.orbitStats.valueColor': "The colour of the statistics' numbers.",
   'ui.orbitStats.titleColor': "The colour of the statistics' headings.",
+  'ui.orbiter.holdSeconds': 'How long to press and hold an upgrade to buy it, in seconds.',
   'ui.orbiter.node': "The size of each upgrade on the orbiter's wheel, in pixels.",
   'ui.orbiter.step': 'The distance from one upgrade to the next along a spoke, in pixels.',
   'ui.orbiter.spokeColor': "The colour of the wheel's spokes.",

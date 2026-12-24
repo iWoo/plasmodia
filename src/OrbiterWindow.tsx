@@ -3,10 +3,12 @@
 // wheel: each kind is a spoke, its upgrades strung along it. Rules: game/orbiter.ts. Numbers and
 // words: CONFIG.orbiter. Looks: CONFIG.ui.orbiter. Drag anywhere (mouse or finger) to
 // move the wheel around, or use the mouse wheel.
+// Click or tap an upgrade to keep its details up (and use its button), or press and hold it to buy it.
 
 import { useEffect, useRef, useState } from 'react'
 import type { Game, OrbiterHud } from './game/Game'
 import { CONFIG } from './game/config'
+import { BUILD_CLOCK } from './game/render'
 import { SPOKES, levelsOf, type Spoke } from './game/orbiter'
 import { roughTime } from './format'
 
@@ -17,6 +19,12 @@ const INNER_PX = 118
 const INNER_REM = 1
 /** A press that moves further than this (pixels) is a drag, not a click. */
 const DRAG_FROM = 6
+/** ...but while the clock runs it takes this much: a finger never holds quite still. */
+const DRAG_FROM_HELD = 20
+/** A press this long (milliseconds) starts the clock, so that a quick click doesn't flash it. */
+const HOLD_AFTER = 200
+
+type Pick = { spoke: Spoke; n: number }
 
 export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Game | null }) {
   const ship = useRef<HTMLCanvasElement>(null)
@@ -26,7 +34,13 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
   const drag = useRef<{ id: number; x: number; y: number; moving: boolean } | null>(null)
   /** The press that just ended was a drag: the click that follows it doesn't count. */
   const wasDrag = useRef(false)
-  const [picked, setPicked] = useState<{ spoke: Spoke; n: number } | null>(null)
+  // The upgrade clicked, whose details stay up; without one, the last one pointed at.
+  const [chosen, setChosen] = useState<Pick | null>(null)
+  const [pointed, setPointed] = useState<Pick | null>(null)
+  const picked = chosen ?? pointed
+  /** The upgrade being held down, with its clock running. */
+  const [holding, setHolding] = useState<Pick | null>(null)
+  const holdTimer = useRef(0)
   const look = CONFIG.ui.orbiter
   const node = look.node / 16
   const step = look.step / 16
@@ -38,6 +52,32 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
     const id = setInterval(draw, 250)
     return () => clearInterval(id)
   }, [game])
+
+  const letGo = () => {
+    clearTimeout(holdTimer.current)
+    setHolding(null)
+  }
+  // (Also when the window closes, or the player switches to another one.)
+  useEffect(() => {
+    window.addEventListener('blur', letGo)
+    return () => {
+      window.removeEventListener('blur', letGo)
+      clearTimeout(holdTimer.current)
+    }
+  }, [])
+  /** An upgrade is pressed: if it can be bought, its clock starts, and it's bought when that runs out. */
+  const press = (e: React.PointerEvent, p: Pick, canBuy: boolean) => {
+    if (!canBuy || drag.current || (e.pointerType === 'mouse' && e.button !== 0)) return
+    clearTimeout(holdTimer.current)
+    holdTimer.current = window.setTimeout(() => {
+      setChosen(p)
+      setHolding(p)
+      holdTimer.current = window.setTimeout(() => {
+        setHolding(null)
+        game?.buyUpgrade(p.spoke)
+      }, look.holdSeconds * 1000)
+    }, HOLD_AFTER)
+  }
 
   // The spokes: at equal angles, clockwise from the top.
   const spokes = SPOKES.map((spoke, i) => {
@@ -74,7 +114,8 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
     const dx = e.clientX - d.x
     const dy = e.clientY - d.y
     if (!d.moving) {
-      if (Math.hypot(dx, dy) < DRAG_FROM) return
+      if (Math.hypot(dx, dy) < (holding ? DRAG_FROM_HELD : DRAG_FROM)) return
+      letGo()
       d.moving = wasDrag.current = true
       // (Keeps following it over the panels and past the window's edge.)
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -84,7 +125,9 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
     move(dx, dy)
   }
   const up = (e: React.PointerEvent) => {
-    if (drag.current?.id === e.pointerId) drag.current = null
+    if (drag.current?.id !== e.pointerId) return
+    drag.current = null
+    letGo()
   }
 
   const pick = picked && {
@@ -119,6 +162,9 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
           if (wasDrag.current && e.detail > 0) e.stopPropagation()
           wasDrag.current = false
         }}
+        // Clicking beside the upgrades lets go of the one chosen.
+        onClick={() => (setChosen(null), setPointed(null))}
+        onContextMenu={(e) => e.preventDefault()}
       >
         <div className="orbiter-wheel" ref={wheel}>
           {spokes.map((s) => (
@@ -137,10 +183,23 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                     className={`orbiter-node ${state}${isPicked ? ' picked' : ''}`}
                     style={at(s, step * n)}
                     aria-label={`${CONFIG.orbiter.spokes[s.spoke].name} ${n + 1}: ${level.effect}`}
-                    onPointerEnter={(e) => e.pointerType === 'mouse' && !drag.current && setPicked({ spoke: s.spoke, n })}
-                    onClick={() => setPicked({ spoke: s.spoke, n })}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && !drag.current && setPointed({ spoke: s.spoke, n })}
+                    onPointerDown={(e) => press(e, { spoke: s.spoke, n }, orbiter.canBuy && state === 'buy')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setChosen({ spoke: s.spoke, n })
+                    }}
                   >
                     <img src={orbiter.icons[s.spoke]} alt="" draggable={false} />
+                    {holding?.spoke === s.spoke && holding.n === n && (
+                      <svg className="orbiter-clock" viewBox="0 0 100 100">
+                        <circle
+                          cx="50" cy="50" r="25" pathLength="100"
+                          stroke={BUILD_CLOCK.color} strokeOpacity={BUILD_CLOCK.alpha}
+                          style={{ animationDuration: `${look.holdSeconds}s` }}
+                        />
+                      </svg>
+                    )}
                   </button>
                 )
               })}
@@ -203,6 +262,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                 <button disabled={!orbiter.canBuy || orbiter.telemetry < pick.level.cost} onClick={() => game?.buyUpgrade(pick.spoke)}>
                   Fit for <img className="res-icon" src={orbiter.icon} alt="" />{pick.level.cost}
                 </button>
+                {orbiter.canBuy && orbiter.telemetry >= pick.level.cost && <div className="dim">{holding ? 'Keep holding to fit it. Let go to cancel.' : 'Or press and hold the upgrade.'}</div>}
                 {!orbiter.canBuy && <div className="dim">Upgrades are fitted between runs.</div>}
               </>
             )}

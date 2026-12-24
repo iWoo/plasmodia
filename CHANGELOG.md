@@ -8,6 +8,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - Weather and slime warnings no longer cover your resources on phones, or the run statistics in far orbit, and they're easier to read.
 - All five chip slots fit on a phone screen.
 - The orbiter window no longer shows the run statistics behind its upgrades.
+- Orbiter upgrades: click or tap one to keep its details open, then use its button, or press and hold it for 5 seconds to buy it. Let go early to cancel.
 
 ## v149 (2026-12-24)
 

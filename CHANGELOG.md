@@ -5,9 +5,14 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Slime looks:** finer, smoother side branches, mostly at the growing edge, and slower, longer surges of fluid along the tubes. Fine threads now grow out of the tubes toward the slime's moving edge, so you can see where it's spreading.
-- **Far orbit statistics:** the last expedition and the whole Restoration Program show the Telemetry they paid (counted from this version on). Between expeditions, the statistics and the boot console say there's no active field station. Headings are orange.
+## v166 (2026-12-24)
+
+- **Expedition tally:** when an expedition ends, a salvage drone flies out from the orbiter, brings in its results and adds them to your totals. Click or tap to skip.
+- **Beat your last expedition:** chevrons mark what improved on the one before: bronze for any amount, silver for over 50%, gold for more than double.
+- **Rolling numbers:** resource amounts roll up like an odometer as they grow.
 - **New words for a scientific story:** runs are now **expeditions**, your colony is a **field station**, and all your expeditions together are the **Restoration Program** for this planet, named **Plasmodia**. The Restart button is now **Deploy**.
+- **Far orbit statistics:** they now show the Telemetry your expeditions paid, counted from this version on. Between expeditions, they say there's no active field station.
+- **Slime looks:** finer, smoother branches, and slower, longer surges along the tubes. Fine threads reach toward the slime's moving edge, so you can see where it's spreading.
 
 ## v153 (2026-12-24)
 

@@ -1,9 +1,10 @@
 // The orbiter's window (click the ship in far orbit): the ship twice as large in the middle of
 // the screen, each of its Command Centers' state beside it, and its upgrades round it like a
 // wheel: each kind is a spoke, its upgrades strung along it. Rules: game/orbiter.ts. Numbers and
-// words: CONFIG.orbiter. Looks: CONFIG.ui.orbiter. On small screens the wheel scrolls both ways.
+// words: CONFIG.orbiter. Looks: CONFIG.ui.orbiter. Drag anywhere (mouse or finger) to
+// move the wheel around, or use the mouse wheel.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Game, OrbiterHud } from './game/Game'
 import { CONFIG } from './game/config'
 import { SPOKES, levelsOf, type Spoke } from './game/orbiter'
@@ -14,10 +15,17 @@ const SHIP_SCALE = 2
 /** From the ship's middle to the first upgrades: past its corners and the text by its slots (pixels, plus rem). */
 const INNER_PX = 118
 const INNER_REM = 1
+/** A press that moves further than this (pixels) is a drag, not a click. */
+const DRAG_FROM = 6
 
 export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Game | null }) {
   const ship = useRef<HTMLCanvasElement>(null)
-  const scroll = useRef<HTMLDivElement>(null)
+  const wheel = useRef<HTMLDivElement>(null)
+  // How far the wheel has been moved (pixels), and the drag going on: which finger, where it was last, and whether it has moved enough.
+  const moved = useRef({ x: 0, y: 0 })
+  const drag = useRef<{ id: number; x: number; y: number; moving: boolean } | null>(null)
+  /** The press that just ended was a drag: the click that follows it doesn't count. */
+  const wasDrag = useRef(false)
   const [picked, setPicked] = useState<{ spoke: Spoke; n: number } | null>(null)
   const look = CONFIG.ui.orbiter
   const node = look.node / 16
@@ -31,14 +39,6 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
     return () => clearInterval(id)
   }, [game])
 
-  // Opens with the ship in the middle, however much of the wheel fits.
-  useLayoutEffect(() => {
-    const el = scroll.current
-    if (!el) return
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
-    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
-  }, [])
-
   // The spokes: at equal angles, clockwise from the top.
   const spokes = SPOKES.map((spoke, i) => {
     const a = (i / SPOKES.length) * Math.PI * 2 - Math.PI / 2
@@ -49,11 +49,42 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
     left: `calc(50% + ${s.x * INNER_PX}px + ${s.x * (INNER_REM + rem)}rem)`,
     top: `calc(50% + ${s.y * INNER_PX}px + ${s.y * (INNER_REM + rem)}rem)`,
   })
-  // How far the wheel reaches each way from its middle, with room for the names and the panels.
   const reach = (axis: 'x' | 'y') => Math.max(...spokes.map((s) => Math.abs(s[axis]) * (INNER_REM + step * s.count)))
-  const size = {
-    width: `max(100%, calc(${INNER_PX * 2}px + ${2 * reach('x') + 6}rem))`,
-    height: `max(100%, calc(${INNER_PX * 2}px + ${2 * reach('y') + 14}rem))`,
+
+  /** Moves the wheel, no further than brings its outermost upgrades to the middle of the screen. */
+  const move = (dx: number, dy: number) => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const within = (v: number, axis: 'x' | 'y') => {
+      const most = INNER_PX + reach(axis) * rem
+      return Math.min(most, Math.max(-most, v))
+    }
+    const m = moved.current
+    m.x = within(m.x + dx, 'x')
+    m.y = within(m.y + dy, 'y')
+    if (wheel.current) wheel.current.style.translate = `${m.x}px ${m.y}px`
+  }
+  const down = (e: React.PointerEvent) => {
+    if (drag.current || (e.pointerType === 'mouse' && e.button !== 0)) return
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: false }
+    wasDrag.current = false
+  }
+  const dragTo = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (!d.moving) {
+      if (Math.hypot(dx, dy) < DRAG_FROM) return
+      d.moving = wasDrag.current = true
+      // (Keeps following it over the panels and past the window's edge.)
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }
+    d.x = e.clientX
+    d.y = e.clientY
+    move(dx, dy)
+  }
+  const up = (e: React.PointerEvent) => {
+    if (drag.current?.id === e.pointerId) drag.current = null
   }
 
   const pick = picked && {
@@ -75,8 +106,21 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
         '--orbiter-buy': look.buyColor,
       } as React.CSSProperties}
     >
-      <div className="orbiter-scroll" ref={scroll}>
-        <div className="orbiter-wheel" style={size}>
+      <div
+        className="orbiter-area"
+        onPointerDown={down}
+        onPointerMove={dragTo}
+        onPointerUp={up}
+        onPointerCancel={up}
+        // (Let go outside the window before it counted as a drag: nothing is held any more.)
+        onPointerLeave={(e) => !drag.current?.moving && up(e)}
+        onWheel={(e) => move(-e.deltaX, -e.deltaY)}
+        onClickCapture={(e) => {
+          if (wasDrag.current && e.detail > 0) e.stopPropagation()
+          wasDrag.current = false
+        }}
+      >
+        <div className="orbiter-wheel" ref={wheel}>
           {spokes.map((s) => (
             <div key={s.spoke}>
               <div
@@ -93,7 +137,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                     className={`orbiter-node ${state}${isPicked ? ' picked' : ''}`}
                     style={at(s, step * n)}
                     aria-label={`${CONFIG.orbiter.spokes[s.spoke].name} ${n + 1}: ${level.effect}`}
-                    onPointerEnter={(e) => e.pointerType === 'mouse' && setPicked({ spoke: s.spoke, n })}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && !drag.current && setPicked({ spoke: s.spoke, n })}
                     onClick={() => setPicked({ spoke: s.spoke, n })}
                   >
                     <img src={orbiter.icons[s.spoke]} alt="" draggable={false} />

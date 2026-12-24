@@ -562,9 +562,10 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 
 /* The orbiter's window: the ship in the middle, its upgrades on spokes round it (OrbiterWindow.tsx). */
 .orbiter { position: fixed; inset: 0; z-index: 6; background: rgb(5 7 12 / var(--orbiter-dim, 0.8)); animation: zoom-list-in 0.3s ease-out; }
-.orbiter-scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.orbiter-scroll::-webkit-scrollbar { display: none; }
-.orbiter-wheel { position: relative; }
+/* Dragging moves the wheel (not the browser's own scrolling: a mouse can't drag that). */
+.orbiter-area { position: absolute; inset: 0; overflow: clip; touch-action: none; cursor: grab; }
+.orbiter-area:active { cursor: grabbing; }
+.orbiter-wheel { position: absolute; inset: 0; }
 .orbiter-ship { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
 .orbiter-spoke { position: absolute; height: 2px; margin-top: -1px; transform-origin: 0 50%; background: var(--orbiter-spoke); }
 .orbiter-node { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; width: var(--orbiter-node); height: var(--orbiter-node); padding: 0; display: grid; place-items: center; border: 2px solid var(--orbiter-spoke); border-radius: 50%; background: #10141c; }

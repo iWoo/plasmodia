@@ -993,7 +993,7 @@ export const CONFIG = {
      * - wobble: how much it wanders as it goes. width: the first branch's thickness, as a share
      *   of its tube's (never thinner than look.minWidth). most: the most pieces a patch gets.
      */
-    twigs: { chance: 0.35, oldShare: 0.3, frontAge: 250, depth: 3, length: [1.2, 2.6], shrink: 0.62, thin: 0.7, angle: [25, 50], lean: 0.25, wobble: 0.25, width: 0.55, most: 20000 },
+    twigs: { chance: 0.54, oldShare: 0.55, frontAge: 585, depth: 3, length: [1.2, 2.6], shrink: 0.2, thin: 1, angle: [25, 50], lean: 0, wobble: 1, width: 1, most: 15000 },
     /**
      * Surges of fluid along the tubes, like a heartbeat: a bulge of brighter, fatter tube runs
      * out from each vent (close up only, 32 pixels per tile or more).

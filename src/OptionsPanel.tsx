@@ -1,5 +1,5 @@
-// Top right, under the resources: the Options button and its menu
-// (saving, expedition log, ending the expedition, erasing everything, interface size, frame rate, FPS meter, controls, backups).
+// Top right, under the resources: the Save and Options buttons, and the Options menu
+// (expedition log, ending the expedition, erasing everything, interface size, frame rate, FPS meter, controls, backups).
 
 import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
@@ -58,19 +58,18 @@ export function OptionsPanel({
   const [open, setOpen] = useState(false)
 
   return (
-    // (Closed, with nothing to report: just the button, without a panel round it.)
+    // (Closed, with nothing to report: just the buttons, without a panel round it.)
     <div className={`panel save-panel${open || save.notice || save.failed ? '' : ' closed'}`}>
       {save.notice && <div className="problem">{save.notice}</div>}
       {save.failed && <div className="problem">Could not save: the browser's storage is full or blocked.</div>}
       <div className="save-line options-line">
+        <button className="save-button" onClick={() => game?.save()} title="Save now (it also saves by itself)">
+          {save.savedAgo === null ? 'Save' : `Save (Last: ${since(save.savedAgo)})`}
+        </button>
         <button className={open ? 'active' : ''} onClick={() => setOpen(!open)}>Options</button>
       </div>
       {open && (
         <div className="backups">
-          <div className="save-line">
-            <span className="dim">{save.savedAgo === null ? 'Not saved yet' : `Saved ${ago(save.savedAgo)}`}</span>
-            <button onClick={() => game?.save()}>Save now</button>
-          </div>
           <div className="save-line">
             <button onClick={() => game?.openExpeditionLog()}>Expedition log</button>
             <button
@@ -193,9 +192,10 @@ export function OptionsPanel({
   )
 }
 
-/** 5 → "5 s ago", 125 → "2 min ago". */
-function ago(seconds: number) {
-  if (seconds < 5) return 'just now'
-  if (seconds < 60) return `${seconds} s ago`
-  return `${Math.floor(seconds / 60)} min ago`
+/** How long ago, in its largest unit only: 59s, 4m, 2h, 3d. */
+function since(seconds: number) {
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`
+  return `${Math.floor(seconds / 86400)}d`
 }

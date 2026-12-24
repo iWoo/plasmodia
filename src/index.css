@@ -317,7 +317,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .backups { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .danger { border-color: #ff6060; }
 .options-head { margin-top: 0.5rem; }
-/* Closed: just the Options button. */
+/* (Digits all as wide, so the button doesn't wobble as the seconds go by.) */
+.save-button { font-variant-numeric: tabular-nums; }
+/* Closed: just the Save and Options buttons. */
 .options-line { margin-top: 0; justify-content: flex-end; }
 .save-panel.closed { padding: 0; border: none; background: none; align-self: flex-end; flex: none; }
 

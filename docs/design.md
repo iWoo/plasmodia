@@ -131,7 +131,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - Chips have their own strength, so found chips can be stronger.
 
 - **Saving and loading:**
-  - Saves go in the browser's storage every 60 s, and whenever the tab is hidden or closed.
+  - Saves go in the browser's storage every 60 s, and whenever the tab is hidden or closed. The Save button beside Options shows how long ago the last one was. Measured Dec 2026 on the dev computer (packing the text only, not storing it): a new planet 320k characters, 7 ms; a made-up worst case (half the map slime, 200 buildings) 1.1M characters, 33 ms. The land (height, terrain) never changes, and is over half of a new save.
   - Opening the game loads the last save. If it's damaged, the newest working backup loads instead.
   - Every 30 minutes the previous save becomes a backup, and the 3 newest backups are kept.
   - The Options menu can restore a backup, which keeps the game being left as the newest backup.

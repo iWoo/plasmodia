@@ -11,7 +11,7 @@
 
 import type { Frame } from '../engine/assets';
 import { CONFIG } from './config';
-import { focalLength, skyPixel, type SkyTurn } from './sky';
+import { focalLength, glideSkyPixels, skyPixel, type SkyTurn } from './sky';
 import { sunInCamera, sunOnScreen } from './skySun';
 import { freeWhenIdle } from './idle';
 
@@ -46,6 +46,8 @@ let flareLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | n
 let frostLayer: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 /** The whole frost picture (the tile repeated over the frame), made once and kept until its size or look changes. */
 let frostWhole: { canvas: HTMLCanvasElement; key: string } | null = null;
+/** The next one while it's being made: how many of its rows are done. */
+let frostNext: { key: string; img: ImageData; rows: number } | null = null;
 /** Whether the lens showed anything that moves quickly last frame (see lensBusy). */
 let busy = false;
 const usedFlare = freeWhenIdle(() => {
@@ -57,6 +59,7 @@ const usedFrost = freeWhenIdle(() => {
   frostLayer = null;
   if (frostWhole) frostWhole.canvas.width = 0;
   frostWhole = null;
+  frostNext = null;
 });
 
 /**
@@ -194,7 +197,9 @@ function offScreenFrost(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
     fh,
   );
   if (!box) return null;
-  const { c, area } = frostPicture(ctx, fw, fh, frost, box);
+  const picture = frostPicture(ctx, fw, fh, frost, box);
+  if (!picture) return null;
+  const { c, area } = picture;
   c.globalCompositeOperation = 'destination-in';
   const across = c.createLinearGradient(cx - (dx * width) / 2, cy - (dy * width) / 2, cx + (dx * width) / 2, cy + (dy * width) / 2);
   across.addColorStop(0, 'rgba(255,255,255,0)');
@@ -336,8 +341,8 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
   const mx = fw / 2 / P;
   const my = fh / 2 / P;
   flare.ghosts.forEach((g, i) => {
-    const gx = sx + (mx - sx) * g.at;
-    const gy = sy + (my - sy) * g.at;
+    const gx = sx + (mx - sun.x / P) * g.at;
+    const gy = sy + (my - sun.y / P) * g.at;
     c.globalAlpha = Math.min(1, k * g.strength);
     c.fillStyle = flare.ghostColors[i % flare.ghostColors.length];
     c.beginPath();
@@ -355,12 +360,13 @@ function drawFlare(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(flareLayer.canvas, 0, 0, bw, bh, 0, 0, bw * P, bh * P);
+  // (Moved by the part of a sky pixel the sun is past the grid, so it glides with it.)
+  glideSkyPixels(ctx, P);
+  ctx.drawImage(flareLayer.canvas, 0, 0, bw, bh, sun.x - (sx + 0.5) * P, sun.y - (sy + 0.5) * P, bw * P, bh * P);
   ctx.restore();
 }
 
-/** Fills the frost layer with the whole frost picture, covering the screen, ready to be cut down (draw on it with destination-in). */
+/** Fills the frost layer with the frost picture within `box`, ready to be cut down (draw on it with destination-in). Null: still being made. */
 function frostPicture(ctx: CanvasRenderingContext2D, fw: number, fh: number, frost: Frame, box: Box) {
   usedFrost();
   const W = ctx.canvas.width;
@@ -368,25 +374,29 @@ function frostPicture(ctx: CanvasRenderingContext2D, fw: number, fh: number, fro
   // The frame's own pixels per screen pixel (the globe's frame can be smaller than the screen).
   const m = ctx.getTransform();
   const lf = CONFIG.sun.lensFrost;
-  const key = [W, H, fw, fh, lf.tileScale, lf.secondScale, frost.sx, frost.sy, frost.w, frost.h].join();
-  if (!frostWhole || frostWhole.key !== key) {
-    const canvas = frostWhole?.canvas ?? document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const w = canvas.getContext('2d')!;
-    w.setTransform(m);
-    // The tile repeated over the screen, twice: the second layer bigger and turned a quarter, so
-    // between them the pattern only repeats over a far larger distance than either one.
-    const pattern = w.createPattern(frostTile(frost), 'repeat');
-    if (pattern) {
-      const s = (fh / 1080) * lf.tileScale;
-      w.fillStyle = pattern;
-      pattern.setTransform(new DOMMatrix().translate(fw / 2, fh / 2).scale(s));
-      w.fillRect(0, 0, fw, fh);
-      pattern.setTransform(new DOMMatrix().translate(fw / 2 + 97 * s, fh / 2 + 41 * s).rotate(90).scale(s * lf.secondScale));
-      w.fillRect(0, 0, fw, fh);
+  const key = [W, H, fw, fh, lf.tileScale, lf.secondScale, lf.dome, frost.sx, frost.sy, frost.w, frost.h].join();
+  if (frostWhole?.key !== key) {
+    // A few rows each frame, so making it never holds up the picture; the last one shows meanwhile, if it fits.
+    if (frostNext?.key !== key) frostNext = { key, img: new ImageData(W, H), rows: 0 };
+    const next = frostNext;
+    const until = performance.now() + 4;
+    const sizes = frostTile(frost);
+    while (next.rows < H && performance.now() < until) {
+      const to = Math.min(H, next.rows + 16);
+      paintFrost(next.img.data, W, H, sizes, (fh / 1080) * lf.tileScale * m.a, lf.secondScale, lf.dome, next.rows, to);
+      next.rows = to;
     }
-    frostWhole = { canvas, key };
+    if (next.rows >= H) {
+      const canvas = frostWhole?.canvas ?? document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      canvas.getContext('2d')!.putImageData(next.img, 0, 0);
+      frostWhole = { canvas, key };
+      frostNext = null;
+    } else {
+      busy = true;
+      if (frostWhole?.canvas.width !== W || frostWhole.canvas.height !== H) return null;
+    }
   }
   if (!frostLayer || frostLayer.canvas.width !== W || frostLayer.canvas.height !== H) {
     const canvas = frostLayer?.canvas ?? document.createElement('canvas');
@@ -405,12 +415,14 @@ function frostPicture(ctx: CanvasRenderingContext2D, fw: number, fh: number, fro
   c.globalCompositeOperation = 'source-over';
   c.clearRect(area.x, area.y, area.w, area.h);
   c.drawImage(frostWhole.canvas, area.x, area.y, area.w, area.h, area.x, area.y, area.w, area.h);
-  // Ready to be cut down, in screen pixels like the frame, only within the box.
+  // Ready to be cut down, in screen pixels like the frame, only within the box. (To the same
+  // whole pixels as the copy: a cut through the middle of a pixel would leave half its frost
+  // behind, as a thin broken line along the box's edge.)
   c.save();
-  c.setTransform(m);
   c.beginPath();
-  c.rect(box.x, box.y, box.w, box.h);
+  c.rect(area.x, area.y, area.w, area.h);
   c.clip();
+  c.setTransform(m);
   return { c, area };
 }
 
@@ -431,16 +443,118 @@ function boxAround(points: { x: number; y: number }[], fw: number, fh: number): 
   return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
 
-/** The frost tile on a canvas of its own (it's on the shared art sheet, and a repeating fill needs it alone). */
-let tileOf: { frame: Frame; canvas: HTMLCanvasElement } | null = null;
-function frostTile(frost: Frame) {
-  if (tileOf?.frame === frost) return tileOf.canvas;
+/** A square-on picture as numbers: red, green, blue (already times alpha) and alpha, for each pixel. */
+interface Tile {
+  w: number;
+  h: number;
+  px: Float32Array;
+}
+
+/** The frost tile (it repeats without a seam), then smaller and smaller halves of it, for drawing it small without it breaking up. */
+let tileOf: { frame: Frame; sizes: Tile[] } | null = null;
+function frostTile(frost: Frame): Tile[] {
+  if (tileOf?.frame === frost) return tileOf.sizes;
   const canvas = document.createElement('canvas');
   canvas.width = frost.w;
   canvas.height = frost.h;
-  canvas.getContext('2d')!.drawImage(frost.image, frost.sx, frost.sy, frost.w, frost.h, 0, 0, frost.w, frost.h);
-  tileOf = { frame: frost, canvas };
-  return canvas;
+  const c = canvas.getContext('2d')!;
+  c.drawImage(frost.image, frost.sx, frost.sy, frost.w, frost.h, 0, 0, frost.w, frost.h);
+  tileOf = { frame: frost, sizes: tileSizes(c.getImageData(0, 0, frost.w, frost.h).data, frost.w, frost.h) };
+  return tileOf.sizes;
+}
+
+export function tileSizes(data: Uint8ClampedArray, w: number, h: number): Tile[] {
+  const px = new Float32Array(w * h * 4);
+  for (let i = 0; i < px.length; i += 4) {
+    const a = data[i + 3] / 255;
+    for (let n = 0; n < 3; n++) px[i + n] = data[i + n] * a;
+    px[i + 3] = data[i + 3];
+  }
+  const sizes: Tile[] = [{ w, h, px }];
+  // (Only while it halves evenly, so each still repeats without a seam.)
+  while (sizes.length < 4 && sizes[sizes.length - 1].w % 2 === 0 && sizes[sizes.length - 1].h % 2 === 0) {
+    const from = sizes[sizes.length - 1];
+    const to: Tile = { w: from.w / 2, h: from.h / 2, px: new Float32Array(from.px.length / 4) };
+    for (let y = 0; y < to.h; y++)
+      for (let x = 0; x < to.w; x++)
+        for (let k = 0; k < 4; k++) {
+          const i = (y * 2 * from.w + x * 2) * 4 + k;
+          to.px[(y * to.w + x) * 4 + k] = (from.px[i] + from.px[i + 4] + from.px[i + from.w * 4] + from.px[i + from.w * 4 + 4]) / 4;
+        }
+    sizes.push(to);
+  }
+  return sizes;
+}
+
+/**
+ * Paints the frost on the lens (W x H pixels, into `out`), rows y0 up to y1: the tile repeated in two
+ * layers, the second bigger and turned a quarter, so between them the pattern only repeats
+ * over a far larger distance than either one. `scale`: pixels per tile pixel. The lens is a dome
+ * seen from the front (`dome`: 0 flat ... 1 half a ball): the frost lies evenly over its round
+ * surface, so toward the screen's corners it's seen more and more from the side, squeezed together.
+ */
+export function paintFrost(out: Uint8ClampedArray, W: number, H: number, sizes: Tile[], scale: number, secondScale: number, dome: number, y0 = 0, y1 = H) {
+  const reach = Math.hypot(W, H) / 2;
+  // (Not quite half a ball: at its very rim the frost would be squeezed to nothing.)
+  const k = Math.min(0.98, Math.max(0, dome));
+  // How much further out on the lens's surface a spot is than it looks, by its distance from the middle.
+  const STEPS = 1024;
+  const stretch = new Float32Array(STEPS + 2);
+  for (let i = 0; i < stretch.length; i++) {
+    const r = Math.min(1, i / STEPS) * k;
+    stretch[i] = r > 1e-4 ? Math.asin(r) / r : 1;
+  }
+  const layers = [
+    { scale, x: 0, y: 0, turned: false },
+    { scale: scale * secondScale, x: 97 * scale, y: 41 * scale, turned: true },
+  ].map((l) => {
+    // The size of tile nearest to how small it's drawn (never smaller than that).
+    const n = Math.min(sizes.length - 1, Math.max(0, Math.floor(Math.log2(1 / Math.max(1e-3, l.scale)))));
+    return { ...l, tile: sizes[n], per: 1 / (Math.max(1e-3, l.scale) * 2 ** n) };
+  });
+  const sum = new Float32Array(4);
+  for (let y = y0, o = y0 * W * 4; y < y1; y++)
+    for (let x = 0; x < W; x++, o += 4) {
+      const dx = x + 0.5 - W / 2;
+      const dy = y + 0.5 - H / 2;
+      const s = stretch[Math.round((Math.sqrt(dx * dx + dy * dy) / reach) * STEPS)];
+      sum.fill(0);
+      for (const l of layers) {
+        const lx = (dx * s - l.x) * l.per;
+        const ly = (dy * s - l.y) * l.per;
+        const { w, h, px } = l.tile;
+        // Blended from the 4 nearest pixels of the tile, going round from its edges to the other side.
+        const u = (l.turned ? ly : lx) - 0.5;
+        const v = (l.turned ? -lx : ly) - 0.5;
+        const u0 = Math.floor(u);
+        const v0 = Math.floor(v);
+        const fu = u - u0;
+        const fv = v - v0;
+        const ua = ((u0 % w) + w) % w;
+        const ub = ua + 1 === w ? 0 : ua + 1;
+        const va = (((v0 % h) + h) % h) * w;
+        const vb = va + w === w * h ? 0 : va + w;
+        const a = (va + ua) * 4;
+        const b = (va + ub) * 4;
+        const c = (vb + ua) * 4;
+        const d = (vb + ub) * 4;
+        const ka = (1 - fu) * (1 - fv);
+        const kb = fu * (1 - fv);
+        const kc = (1 - fu) * fv;
+        const kd = fu * fv;
+        const alpha = px[a + 3] * ka + px[b + 3] * kb + px[c + 3] * kc + px[d + 3] * kd;
+        // (Laid over the layer before.)
+        const under = 1 - alpha / 255;
+        for (let n = 0; n < 3; n++) sum[n] = sum[n] * under + px[a + n] * ka + px[b + n] * kb + px[c + n] * kc + px[d + n] * kd;
+        sum[3] = sum[3] * under + alpha;
+      }
+      if (sum[3] <= 0) continue;
+      const un = 255 / sum[3];
+      out[o] = sum[0] * un;
+      out[o + 1] = sum[1] * un;
+      out[o + 2] = sum[2] * un;
+      out[o + 3] = sum[3];
+    }
 }
 
 /** Adds what's left on the frost layer (within `area`, in the frame's own pixels) to the picture, as light (`k`: how much). */
@@ -476,7 +590,9 @@ function frostBand(ctx: CanvasRenderingContext2D, fw: number, fh: number, sun: {
     fh,
   );
   if (!box) return;
-  const { c, area } = frostPicture(ctx, fw, fh, frost, box);
+  const picture = frostPicture(ctx, fw, fh, frost, box);
+  if (!picture) return;
+  const { c, area } = picture;
   c.translate(sun.x + out.x * drift, sun.y + out.y * drift);
   c.rotate(Math.atan2(out.y, out.x) + Math.PI / 2);
   c.translate(at, 0);

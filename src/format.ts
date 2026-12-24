@@ -13,6 +13,13 @@ export function wait(seconds: number) {
   return `${h}:${clock(s % 3600).padStart(5, '0')}`
 }
 
+/** A long time in days, hours and minutes: 00d 02h 05m. */
+export function longTime(seconds: number) {
+  const m = Math.max(0, Math.floor(seconds / 60))
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${two(Math.floor(m / 1440))}d ${two(Math.floor(m / 60) % 24)}h ${two(m % 60)}m`
+}
+
 /** Short number: whole numbers below 1000 (12, 456), then 7.8K, 1.2M ... */
 export function fmt(n: number): string {
   const units = ['', 'K', 'M', 'B', 'T']

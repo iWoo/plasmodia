@@ -373,11 +373,11 @@ export const CONFIG = {
      */
     frameScale: 2,
     /**
-     * How often a still globe is redrawn (times a second) for its twinkling stars and the sun's
-     * flicker; busyFps while the reveal plays or the lens shows a flare, frost or glints.
+     * How often a still globe is redrawn (times a second), for the sky slowly turning behind it,
+     * its twinkling stars and the sun's flicker (fewer: less smooth, but lighter on phones); busyFps while the reveal plays or the lens shows a flare, frost or glints.
      * Turning or tipping it redraws it at once anyway.
      */
-    idleFps: 10,
+    idleFps: 20,
     busyFps: 30,
     /**
      * Far orbit, one zoom step further out: the planet is drawn at `scale` of its usual size (the
@@ -581,6 +581,11 @@ export const CONFIG = {
        */
       tileScale: 1,
       secondScale: 1.3,
+      /**
+       * The lens is a dome, not flat: how much the frost bends round it, from the middle of the
+       * screen out (0 = flat, 1 = half a ball reaching the screen's corners).
+       */
+      dome: 0.8,
       /** Shows while the sun is this close to the planet's edge; strongest right at it. */
       range: 40,
       /** Overall strength: 1 = the crystals as painted; above 1 shines them extra bright (up to 3). */
@@ -826,8 +831,8 @@ export const CONFIG = {
     temperature: 0,
     shift: 0,
     poleCold: 60,
-    polePower: 2.2,
-    peakCold: 38,
+    polePower: 1.6,
+    peakCold: 28,
     roughness: 5,
     freezeAt: 34,
     glacier: { length: 2.5, reach: 12, width: 1.5 },
@@ -1392,9 +1397,10 @@ export const CONFIG = {
      * Far orbit: the runs' statistics round the planet, in level text: above it and at its
      * sides (or, on upright phones, below it). Text size, space between the lines (times the text size), and between the planet and
      * the text above and below it (gap) or at its sides (sideGap); the colours of the labels, the numbers
-     * and the headings. (The text shrinks if it wouldn't fit the screen.)
+     * and the headings. (The text shrinks if it wouldn't fit the screen.) The current run's are
+     * brought up to date every updateSeconds.
      */
-    orbitStats: { font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffffff' },
+    orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffffff' },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

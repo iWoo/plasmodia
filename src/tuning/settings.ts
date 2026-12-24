@@ -36,6 +36,8 @@ export const RANGES: Record<string, { min: number; max: number; step: number }> 
   'thermal.anchors.*.degrees': { min: -250, max: 500, step: 1 },
   'thermal.anchors.*.colour': { min: 1, max: 38, step: 0.5 },
   'sky.nebula.brightness': { min: 0, max: 2, step: 0.1 },
+  'sun.lensFrost.dome': { min: 0, max: 1, step: 0.05 },
+  'ui.orbitStats.updateSeconds': { min: 1, max: 60, step: 1 },
   'sun.lensFrost.offScreen.fade': { min: 0, max: 0.5, step: 0.1 },
   'sun.lensFrost.glints.from': { min: 1, max: 60, step: 1 },
   'sun.lensFrost.glints.to': { min: 0, max: 30, step: 1 },

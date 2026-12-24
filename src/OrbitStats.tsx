@@ -3,7 +3,7 @@
 
 import type { Hud } from './game/Game'
 import { CONFIG } from './game/config'
-import { fmt, wait } from './format'
+import { fmt, longTime } from './format'
 
 type Orbit = NonNullable<Hud['orbit']>
 /** A line: a heading, or labels with their values. */
@@ -13,12 +13,14 @@ type Line = string | [label: string, value: string][]
 const LETTER = 0.6
 const SPACE = '\u00a0'
 
+// (The same order in each, so they can be compared line by line.)
 function runLines(title: string, r: Orbit['last']): Line[] {
   if (!r) return [title, [['None yet', '']]]
   return [
     title,
-    [['Time', wait(Math.floor(r.time))], ['Built', String(r.built)]],
-    [['Lost', String(r.lost)], ['Gathered', fmt(r.gathered)]],
+    [['Time', longTime(r.time)]],
+    [['Built', String(r.built)], ['Lost', String(r.lost)]],
+    [['Gathered', fmt(r.gathered)]],
     [['Chips', String(r.chips)]],
   ]
 }
@@ -26,9 +28,10 @@ function runLines(title: string, r: Orbit['last']): Line[] {
 function allLines(r: Orbit['all']): Line[] {
   return [
     'All runs',
-    [['Runs', String(r.runs)], ['Time', wait(Math.floor(r.time))]],
+    [['Time', longTime(r.time)]],
     [['Built', String(r.built)], ['Lost', String(r.lost)]],
     [['Gathered', fmt(r.gathered)]],
+    [['Runs', String(r.runs)]],
   ]
 }
 

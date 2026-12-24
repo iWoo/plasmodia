@@ -11,7 +11,8 @@
 // thing in front of a far background. The sun (skySun.ts) is part of the same sky.
 //
 // It's pixel art: everything is drawn in chunky "sky pixels" (CONFIG.sky.pixel screen pixels
-// each), on one grid, in a few flat colours, with no blur.
+// each), in a few flat colours. The sky turns slowly, only a few sky pixels a second, so things
+// aren't held to a grid (they'd visibly jump from one pixel to the next): they glide between.
 //
 // How it's drawn: the screen is a window with a wide-angle lens (CONFIG.sky.fieldOfView).
 // Stars and galaxies are points on their ball, turned and then projected onto the screen. The
@@ -73,6 +74,9 @@ let nebulaView: {
   /** What the picture now shows ('' = nothing yet), and what's being painted (null = nothing). */
   drawnKey: string;
   painting: string | null;
+  /** How the sky was turned in the picture it now shows (radians). */
+  yaw: number;
+  pitch: number;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   img: ImageData;
@@ -171,7 +175,7 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
       const twinkle = 1 - tw + tw * (0.5 + 0.5 * Math.sin(now * s[j + 5] + s[j + 6]));
       ctx.globalAlpha = alpha * s[j + 3] * twinkle;
       ctx.fillStyle = TINTS[s[j + 7]];
-      drawStar(ctx, Math.floor(sx / P) * P, Math.floor(sy / P) * P, s[j + 4], P);
+      drawStar(ctx, sx - P / 2, sy - P / 2, s[j + 4], P);
     }
   }
   ctx.restore();
@@ -180,6 +184,15 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
 /** Screen pixels per sky pixel. */
 export function skyPixel() {
   return Math.max(1, Math.round(CONFIG.sky.pixel));
+}
+
+/**
+ * Gets ready to draw a picture made of sky pixels (P screen pixels each) at a spot between two
+ * pixels: blended when each is one pixel of the frame or less, so it glides; left sharp when
+ * they're bigger (blending would blur them).
+ */
+export function glideSkyPixels(ctx: CanvasRenderingContext2D, P: number) {
+  ctx.imageSmoothingEnabled = ctx.getTransform().a * P <= 1.01;
 }
 
 /** Lens: frame pixels per unit of distance at depth 1, so the wider side shows fieldOfView degrees. */
@@ -271,8 +284,9 @@ function drawGalaxies(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: 
     const y = g[o + 1] * cp - z1 * sp;
     const z = g[o + 1] * sp + z1 * cp;
     if (z <= 0.05) continue;
-    const gx = Math.floor((cx + (f * x) / z) / P);
-    const gy = Math.floor((cy - (f * y) / z) / P);
+    // (In sky pixels, between two of them as well: see the top of this file.)
+    const gx = (cx + (f * x) / z) / P - 0.5;
+    const gy = (cy - (f * y) / z) / P - 0.5;
     const half = g[o + 3] / 2;
     const width = g[o + 4];
     const ca = Math.cos(g[o + 5]);
@@ -295,6 +309,9 @@ function drawGalaxies(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: 
 
 // ---------- The nebula ----------
 
+/** Sky pixels the nebula's picture reaches past each edge of the screen, so it can slide without a gap. */
+const MARGIN = 3;
+
 function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, yaw: number, pitch: number) {
   const neb = CONFIG.sky.nebula;
   if (!fields) {
@@ -303,8 +320,8 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
     ctx.fillRect(0, 0, fw, fh);
     return;
   }
-  const bw = Math.max(1, Math.ceil(fw / P));
-  const bh = Math.max(1, Math.ceil(fh / P));
+  const bw = Math.max(1, Math.ceil(fw / P)) + 2 * MARGIN;
+  const bh = Math.max(1, Math.ceil(fh / P)) + 2 * MARGIN;
   const key = `${bw}x${bh}|${f}|${P}`;
   usedNebula();
   if (!nebulaView || nebulaView.key !== key) {
@@ -312,13 +329,13 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
     canvas.width = bw;
     canvas.height = bh;
     const c = canvas.getContext('2d')!;
-    nebulaView = { key, drawnKey: '', painting: null, canvas, ctx: c, img: c.createImageData(bw, bh) };
+    nebulaView = { key, drawnKey: '', painting: null, yaw: 0, pitch: 0, canvas, ctx: c, img: c.createImageData(bw, bh) };
   }
   const v = nebulaView;
   // Tipped in whole steps of about a sky pixel (so it isn't worked out again for tiny changes).
   const step = P / f;
   const pitchQ = Math.round(pitch / step) * step;
-  // Turned in whole steps of a sky pixel, so it moves like pixel art (and is worked out again less often).
+  // Turned in whole steps of a sky pixel, so it's worked out again less often (slid in between, below).
   const texelsPerPixel = (step / (2 * Math.PI)) * NEB_W;
   const shift = Math.round((yaw / (2 * Math.PI)) * NEB_W / texelsPerPixel) * texelsPerPixel;
   const palette = nebulaPalette();
@@ -327,13 +344,15 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
   if (v.drawnKey !== want && v.painting === null) {
     v.painting = want;
     const look = { gasRange: [neb.gasRange[0], neb.gasRange[1]] as [number, number], gasShades: neb.gas.shades, dustShades: neb.dust.shades, hotFrom: [neb.hotFrom[0], neb.hotFrom[1]] as [number, number] };
-    void nebulaPaintJob({ bw, bh, fw, fh, f, P, pitch: pitchQ, shift, colours: palette.colours, look }, fields, fieldsVersion).then((px) => {
+    void nebulaPaintJob({ bw, bh, fw: fw + 2 * MARGIN * P, fh: fh + 2 * MARGIN * P, f, P, pitch: pitchQ, shift, colours: palette.colours, look }, fields, fieldsVersion).then((px) => {
       v.painting = null;
       // (Thrown away if the screen changed size meanwhile.)
       if (nebulaView !== v || px.length !== bw * bh) return;
       new Uint32Array(v.img.data.buffer).set(px);
       v.ctx.putImageData(v.img, 0, 0);
       v.drawnKey = want;
+      v.yaw = (shift / NEB_W) * 2 * Math.PI;
+      v.pitch = pitchQ;
     });
   }
   if (!v.drawnKey) {
@@ -342,8 +361,12 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
     ctx.fillRect(0, 0, fw, fh);
     return;
   }
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(v.canvas, 0, 0, bw, bh, 0, 0, bw * P, bh * P);
+  // Slid by how far the sky has turned since that picture, so it moves smoothly between them.
+  const slide = (d: number) => Math.min(MARGIN * P, Math.max(-MARGIN * P, d));
+  const dx = slide(-(yaw - v.yaw) * Math.cos(pitch) * f);
+  const dy = slide((pitch - v.pitch) * f);
+  glideSkyPixels(ctx, P);
+  ctx.drawImage(v.canvas, 0, 0, bw, bh, dx - MARGIN * P, dy - MARGIN * P, bw * P, bh * P);
 }
 
 /**

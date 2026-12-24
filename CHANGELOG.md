@@ -5,7 +5,11 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Far orbit:** the current run's statistics above the planet are now level instead of curved.
+- **Far orbit:** the current run's statistics above the planet are now level instead of curved. All three lists use the same order, and times show days, hours and minutes.
+- **Smoother sky:** the stars, nebula and sun glide as the planet turns, instead of moving in small jumps.
+- **Clear view:** hiding the interface on the globe now hides the ship too.
+- **Camera lens:** the frost on the lens curves like a real, domed lens, and no longer shows thin broken lines. Look settings has a slider for the curve ("Dome").
+- **Climate:** planets now cool steadily from the equator to the poles, and mountains are less extreme. Ice on your planet will slowly shift to match.
 
 ## v126 (2026-12-23)
 

@@ -11,7 +11,7 @@
 
 import type { Frame } from '../engine/assets';
 import { CONFIG } from './config';
-import { ballTurn, focalLength, skyPixel, type SkyTurn } from './sky';
+import { ballTurn, focalLength, glideSkyPixels, skyPixel, type SkyTurn } from './sky';
 
 /** The sun's direction from the camera, 1 long: X right, Y up, Z ahead (into the screen; below 0 = behind the camera). */
 export function sunInCamera(turn: SkyTurn) {
@@ -52,9 +52,9 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   if (s.Z <= 0.05) return;
   const P = skyPixel();
   const f = focalLength(fw, fh);
-  // Where it is, in whole sky pixels.
-  const gx = Math.floor((fw / 2 + (f * s.X) / s.Z) / P);
-  const gy = Math.floor((fh / 2 - (f * s.Y) / s.Z) / P);
+  // Where it is, in sky pixels (between two of them as well, so it glides: see sky.ts).
+  const gx = (fw / 2 + (f * s.X) / s.Z) / P - 0.5;
+  const gy = (fh / 2 - (f * s.Y) / s.Z) / P - 0.5;
   const size = Math.max(0.1, CONFIG.sun.size);
   const glow = glowPicture();
   const reach = glow.width / 2;
@@ -63,7 +63,7 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   if (gx < -reach || gy < -reach || gx > bw + reach || gy > bh + reach) return;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  glideSkyPixels(ctx, P);
   // The glow, added as light.
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = alpha;
@@ -77,8 +77,7 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
     const h = Math.round(frame.h * size);
     const fx = gx - Math.floor(w / 2);
     const fy = gy - Math.floor(h / 2);
-    const disc = tintedSun(frame);
-    ctx.drawImage(disc, 0, 0, frame.w, frame.h, fx * P, fy * P, w * P, h * P);
+    ctx.drawImage(tintedSun(frame, w, h), fx * P, fy * P, w * P, h * P);
   }
   // The flares: rising off the edge, curling, cooling from pale yellow to red as they fade.
   const cfg = CONFIG.sun.flares;
@@ -201,8 +200,8 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: numb
   if (s.Z > 0.05) {
     const P = skyPixel();
     const f0 = focalLength(fw, fh);
-    const gx = Math.floor((fw / 2 + (f0 * s.X) / s.Z) / P);
-    const gy = Math.floor((fh / 2 - (f0 * s.Y) / s.Z) / P);
+    const gx = (fw / 2 + (f0 * s.X) / s.Z) / P - 0.5;
+    const gy = (fh / 2 - (f0 * s.Y) / s.Z) / P - 0.5;
     const past = (Math.hypot(gx * P - globe.cx, gy * P - globe.cy) - globe.r) / (fh / 1080);
     const t = Math.min(1, Math.max(0, past / Math.max(1, sun.glowOverFade)));
     const k = t * t * (3 - 2 * t) * alpha;
@@ -213,7 +212,7 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: numb
       ctx.beginPath();
       ctx.arc(globe.cx, globe.cy, globe.r, 0, Math.PI * 2);
       ctx.clip();
-      ctx.imageSmoothingEnabled = false;
+      glideSkyPixels(ctx, P);
       ctx.globalAlpha = k;
       ctx.drawImage(glow, (gx - half) * P, (gy - half) * P, glow.width * P, glow.height * P);
       ctx.restore();
@@ -253,19 +252,19 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, fw: number, fh: numb
   ctx.restore();
 }
 
-/** The sun's picture with its colours shifted by CONFIG.sun.hue (made again when either changes). */
+/** The sun's picture enlarged to w x h sky pixels, with its colours shifted by CONFIG.sun.hue (made again when any of them changes). */
 let tinted: { frame: Frame; hue: number; canvas: HTMLCanvasElement } | null = null;
-function tintedSun(frame: Frame): HTMLCanvasElement {
+function tintedSun(frame: Frame, w: number, h: number): HTMLCanvasElement {
   const hue = CONFIG.sun.hue;
-  if (tinted && tinted.frame === frame && tinted.hue === hue) return tinted.canvas;
+  if (tinted && tinted.frame === frame && tinted.hue === hue && tinted.canvas.width === w && tinted.canvas.height === h) return tinted.canvas;
   const canvas = tinted?.canvas ?? document.createElement('canvas');
-  canvas.width = frame.w;
-  canvas.height = frame.h;
+  canvas.width = w;
+  canvas.height = h;
   const c = canvas.getContext('2d')!;
-  c.clearRect(0, 0, frame.w, frame.h);
-  c.drawImage(frame.image, frame.sx, frame.sy, frame.w, frame.h, 0, 0, frame.w, frame.h);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(frame.image, frame.sx, frame.sy, frame.w, frame.h, 0, 0, w, h);
   if (hue % 360 !== 0) {
-    const img = c.getImageData(0, 0, frame.w, frame.h);
+    const img = c.getImageData(0, 0, w, h);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) [d[i], d[i + 1], d[i + 2]] = shiftRgb(d[i], d[i + 1], d[i + 2], hue);
     c.putImageData(img, 0, 0);

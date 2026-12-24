@@ -271,6 +271,8 @@ export class Game {
   private drop: { fromTx: number; fromTy: number; fromCamX: number; fromTilt: number; t: number; slot: number } | null = null;
   /** The finished runs' statistics, for far orbit (null: to be worked out again). */
   private finished: { runs: number; last: RunStats | null; all: RunStats } | null = null;
+  /** The current run's statistics as last shown in far orbit, for which life, and when. */
+  private current: { stats: RunStats; lives: number; at: number } | null = null;
 
   /** Real seconds until the next autosave. */
   private saveIn = CONFIG.save.autosaveEvery;
@@ -1124,14 +1126,17 @@ export class Game {
     }
     setGlobeSize(1 + (CONFIG.globe.far.scale - 1) * ease(this.farT), this.resizingGlobe);
     this.animateLanding(dt);
+    // The ship fades away with the interface, and back with it.
+    // (Back quickly, like the rest of the interface.)
+    this.shipShown = clamp(this.shipShown + (this.viewOnly ? -dt / Math.max(0.01, CONFIG.ui.idleHide.fadeSeconds) : dt / 0.3), 0, 1);
   }
 
   /** The ship in orbit as it is now (null: only seen in far orbit). */
   private shipView(): ShipView | null {
-    if (!this.globe || this.farT === 0) return null;
+    if (!this.globe || this.farT === 0 || this.shipShown === 0) return null;
     const w = this.world;
     const at = w.landing ?? w.home;
-    const ship: ShipView = { tx: at.tx, ty: at.ty, offset: this.shipOffset, rack: w.rack, alpha: ease(this.farT), screenWidth: this.canvas.getBoundingClientRect().width, drop: null };
+    const ship: ShipView = { tx: at.tx, ty: at.ty, offset: this.shipOffset, rack: w.rack, alpha: ease(this.farT) * this.shipShown, screenWidth: this.canvas.getBoundingClientRect().width, drop: null };
     const d = this.drop;
     if (!d) return ship;
     const c = CONFIG.globe.far.drop;
@@ -1153,16 +1158,22 @@ export class Game {
 
   /** What's written round the planet in far orbit. */
   private orbitHud(): Hud['orbit'] {
-    if (!this.globe || !this.far || this.animating) return null;
+    if (!this.globe || !this.far || this.animating) {
+      this.current = null;
+      return null;
+    }
     if (!this.finished) {
       const runs = loadRuns();
       const all: RunStats = { time: 0, built: 0, lost: 0, highestTier: 0, peakRate: 0, gathered: 0, chips: 0 };
       for (const r of runs) addRun(all, r);
       this.finished = { runs: runs.length, last: runs[0] ?? null, all };
     }
-    // (Whole seconds, so the screen isn't told about every moment.)
-    const now = runStats(this.world);
-    const current = { ...now, time: Math.floor(now.time) };
+    // (Only now and then, or at once for a new run: nothing in it needs to be to the second.)
+    const now = performance.now();
+    if (!this.current || this.current.lives !== this.world.lives || now - this.current.at >= CONFIG.ui.orbitStats.updateSeconds * 1000) {
+      this.current = { stats: runStats(this.world), lives: this.world.lives, at: now };
+    }
+    const current = this.current.stats;
     const all = { ...this.finished.all, runs: this.finished.runs + 1 };
     addRun(all, current);
     const rect = this.canvas.getBoundingClientRect();
@@ -1503,6 +1514,8 @@ export class Game {
 
   /** The interface is hidden to admire the globe: dragging still turns it, but a click doesn't zoom in on the planet. */
   viewOnly = false;
+  /** How much of the ship shows (0 to 1): it's hidden with the interface. */
+  private shipShown = 1;
 
   /** Clicking the temperature readout: Thermal View on or off (thermal.ts). */
   toggleThermal() {

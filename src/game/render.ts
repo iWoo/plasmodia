@@ -15,7 +15,7 @@ import { drawFadingWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
 import { canPlace, defOf, deployRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeSpills, drawSlimeStandIn, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
-import { icePicture, paintIce } from './iceRender';
+import { icePicture } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
 import { drawLaser } from './laserRender';
@@ -288,8 +288,7 @@ function paintObjects(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0:
   // it's a separate picture instead, so these pictures don't need making again when it grows.
   // Overgrown buildings draw their own slime on top of themselves.
   // The wires between buildings go under the slime.
-  // Ice and snow first (iceRender.ts): nothing else is on the same tiles.
-  paintIce(ctx, w, tx0, ty0, p);
+  // (The ice and snow are under them already: terrainRender.ts.)
   paintWires(ctx, tx0, ty0, CHUNK, p);
   if (p >= ts) paintSlime(ctx, w, tx0, ty0, p);
 }

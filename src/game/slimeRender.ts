@@ -860,7 +860,7 @@ export function drawSlimeSpills(r: PixelRenderer, w: World, copies: number[]) {
   const o = ownersOf(w);
   // Ones that are done stay up until the pictures show them (made again over the next frame or so).
   const now = performance.now();
-  o.settling = o.settling.filter((s) => now - s.at < 500 && w.slime[s.i] && chunkWaiting(s.i % MAP_W, Math.floor(s.i / MAP_W)));
+  o.settling = o.settling.filter((s) => now - s.at < 3000 && w.slime[s.i] && chunkWaiting(s.i % MAP_W, Math.floor(s.i / MAP_W)));
   cellFrame++;
   if (o.young.length || o.settling.length) {
     const ts = CONFIG.map.tileSize;

@@ -13,7 +13,10 @@
 //     the map (it wraps). Buildings and slime are drawn on top by render.ts.
 //   - Closer in: pictures of 16x16 tiles ("chunks") at 8, 16 or 32 pixels per tile, made
 //     when first needed and kept, with the buildings and slime already painted in. When
-//     something on a chunk's tiles changes (World.changed), just that chunk is made again.
+//     something on a chunk's tiles changes (World.changed), just that chunk is made again,
+//     a piece at a time over several frames (the old picture shows until it's done). Chunks that
+//     have changed keep a second picture (their base: ground and ice, nothing on it), so
+//     that only the tiles whose ice changed need painting again.
 //     Until a chunk is ready, the whole-map picture shows in its place.
 //   - Old chunks are forgotten when over a memory budget (smaller on phones).
 
@@ -21,6 +24,7 @@ import type { Assets, Frame, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
+import { iceDifference, iceGrid, paintIce, paintIceArea, type IceGrid } from './iceRender';
 import { mapStripJob, wholeMapJob } from './jobs';
 import { slimeBlocksChanged } from './slimeRender';
 import { LAYERS, artSizes, coldPass, compose, type ArtSizes, type Pixels, type TerrainArt } from './terrainPixels';
@@ -34,6 +38,10 @@ export const CHUNK = 16;
 const PIXEL_BUDGET = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 8_000_000 : 24_000_000;
 /** Milliseconds per frame that may be spent making chunks (at least one is made each frame). */
 const TIME_BUDGET = 5;
+/** Of PIXEL_BUDGET, how much more may go on the chunks' bases. */
+const BASE_SHARE = 0.4;
+/** A chunk made again in full is done about this many pixels at a time (whole rows of tiles). */
+const PIECE_PIXELS = 32768;
 /** Things on a tile can stick out this many tiles past it (bigger art), so changes near a chunk's edge redo the next chunk too. */
 export const OVERHANG = 2;
 
@@ -47,7 +55,12 @@ interface Chunk {
   usedFrame: number;
   /** Something on its tiles changed: make it again (the old picture shows until then). */
   dirty: boolean;
+  /** Its ground and ice, and the ice that's painted on it (only for chunks that have changed). */
+  base?: { ctx: CanvasRenderingContext2D; ice: IceGrid; used: number };
+  /** Being made again: the areas of its base still to paint (tiles in the chunk: x, y, width, height). */
+  todo?: Area[];
 }
+type Area = [x: number, y: number, w: number, h: number];
 
 /** The art at every size (made again only if the art changes). */
 let art: { key: Frame[]; full: TerrainArt; sizes: ArtSizes; id: number } | null = null;
@@ -67,6 +80,7 @@ let map: {
 } | null = null;
 const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
+let basePixels = 0;
 let frameNo = 0;
 
 /** What drawTerrain did. */
@@ -114,13 +128,18 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
       const real = wrapX(cx, MAP_W / CHUNK);
       const key = `${real},${cy},${p}`;
       let chunk = chunks.get(key);
-      if ((!chunk || chunk.dirty) && timeLeft()) {
-        chunk = makeChunk(m.terrain, m.height, real, cy, p, paint, chunk);
+      if (!chunk && timeLeft()) {
+        chunk = makeChunk(w, real, cy, p, paint);
         chunks.set(key, chunk);
         made++;
       }
+      while (chunk && (chunk.dirty || chunk.todo) && timeLeft()) {
+        made++;
+        // (Changed again already: that's for the next frame, so the others get their turn.)
+        if (remakePiece(chunk, w, real, cy, p, paint)) break;
+      }
       if (chunk) ready.push([chunk, cx, cy]);
-      if (!chunk || chunk.dirty) unfinished = true;
+      if (!chunk || chunk.dirty || chunk.todo) unfinished = true;
     }
   // Chunks not made yet: the whole-map picture shows through until they are.
   if (ready.length < (cx1 - cx0 + 1) * (cy1 - cy0 + 1)) drawStrips(r, m);
@@ -199,8 +218,10 @@ export function markSlimeChunks(tiles: Iterable<number>) {
 /** Whether a close-up picture showing this tile (or its edges) is still waiting to be made again. */
 export function chunkWaiting(tx: number, ty: number): boolean {
   for (const dy of [-1, 1])
-    for (const dx of [-1, 1])
-      if (chunks.get(`${Math.floor(wrapX(tx + dx) / CHUNK)},${Math.floor((ty + dy) / CHUNK)},32`)?.dirty) return true;
+    for (const dx of [-1, 1]) {
+      const chunk = chunks.get(`${Math.floor(wrapX(tx + dx) / CHUNK)},${Math.floor((ty + dy) / CHUNK)},32`);
+      if (chunk?.dirty || chunk?.todo) return true;
+    }
   return false;
 }
 
@@ -266,6 +287,7 @@ function forgetOld() {
     if (pixelsKept <= PIXEL_BUDGET) break;
     chunks.delete(key);
     pixelsKept -= c.pixels;
+    if (c.base) basePixels -= c.pixels;
   }
 }
 
@@ -295,7 +317,7 @@ function prepareArt(assets: Assets) {
   // The map pictures were made from the old art.
   map = null;
   chunks.clear();
-  pixelsKept = 0;
+  pixelsKept = basePixels = 0;
 }
 
 /** A terrain sheet's pixels (4 x 3 tiles). */
@@ -325,7 +347,7 @@ function prepareMap(w: World) {
   const m: NonNullable<typeof map> = { terrain, height: w.height, coldSeed: w.coldSeed, strips: new Map(), asked: new Set(), whole2: null, whole1: null, planet: null };
   map = m;
   chunks.clear();
-  pixelsKept = 0;
+  pixelsKept = basePixels = 0;
   void wholeMapJob(art!.full, terrain, w.poles, w.planetHeight, w.coldSeed).then((pics) => {
     // (Another map may have appeared while it was being made.)
     if (map !== m) return;
@@ -335,25 +357,90 @@ function prepareMap(w: World) {
   });
 }
 
-/** Makes a chunk's picture: terrain first, then the buildings and slime on it. Reuses the old chunk's canvas if there is one. */
-function makeChunk(terrain: Uint8Array, height: Uint8Array, cx: number, cy: number, p: number, paint: PaintObjects, old?: Chunk): Chunk {
-  // (With the cold on it, toward the poles.)
-  const px = coldPass(compose(art!.sizes, terrain, height, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK), cx * CHUNK, cy * CHUNK + POLE_ROWS, p, map!.coldSeed);
-  let chunk = old;
-  if (!chunk) {
-    const made = toCanvasSprite(px);
-    chunk = { ...made, pixels: px.w * px.h, usedFrame: frameNo, dirty: false };
-    pixelsKept += chunk.pixels;
-  } else {
-    putPixels(chunk.ctx, px);
-    chunk.dirty = false;
-  }
+/** The ground on tw x th tiles from (tx0, ty0), with the cold on it, toward the poles. */
+function ground(p: number, tx0: number, ty0: number, tw: number, th: number): Pixels {
+  return coldPass(compose(art!.sizes, map!.terrain, map!.height, p, tx0, ty0, tw, th), tx0, ty0 + POLE_ROWS, p, map!.coldSeed);
+}
+
+/** Makes a new chunk's picture, all at once: terrain and ice first, then the slime on it. */
+function makeChunk(w: World, cx: number, cy: number, p: number, paint: PaintObjects): Chunk {
+  const px = ground(p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
+  const chunk: Chunk = { ...toCanvasSprite(px), pixels: px.w * px.h, usedFrame: frameNo, dirty: false };
+  pixelsKept += chunk.pixels;
+  paintIce(chunk.ctx, w, cx * CHUNK, cy * CHUNK, p);
   paint(chunk.ctx, cx * CHUNK, cy * CHUNK, p);
   return chunk;
 }
 
-function putPixels(ctx: CanvasRenderingContext2D, px: Pixels) {
-  ctx.putImageData(new ImageData(px.data as Uint8ClampedArray<ArrayBuffer>, px.w, px.h), 0, 0);
+/** Does the next piece of making a changed chunk again. True when it's done (and showing). */
+function remakePiece(chunk: Chunk, w: World, cx: number, cy: number, p: number, paint: PaintObjects): boolean {
+  const tx0 = cx * CHUNK;
+  const ty0 = cy * CHUNK;
+  if (!chunk.todo) {
+    // Starting: which tiles' ice is different from what's on its base? (Without one: all of it.)
+    chunk.dirty = false;
+    const ice = iceGrid(w, tx0, ty0);
+    if (chunk.base) {
+      chunk.todo = areasOf(iceDifference(chunk.base.ice, ice), p);
+      chunk.base.ice = ice;
+    } else {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = CHUNK * p;
+      chunk.base = { ctx: canvas.getContext('2d')!, ice, used: frameNo };
+      basePixels += chunk.pixels;
+      chunk.todo = areasOf(null, p);
+    }
+  }
+  const base = chunk.base!;
+  base.used = frameNo;
+  const area = chunk.todo.pop();
+  if (area) {
+    const [x, y, tw, th] = area;
+    putPixels(base.ctx, ground(p, tx0 + x, ty0 + y, tw, th), x * p, y * p);
+    // (All from the ice as it was at the start, so the pieces fit together.)
+    paintIceArea(base.ctx, base.ice, tx0, ty0, p, 0, 0, x, y, tw, th);
+    return false;
+  }
+  chunk.ctx.drawImage(base.ctx.canvas, 0, 0);
+  paint(chunk.ctx, tx0, ty0, p);
+  chunk.todo = undefined;
+  forgetBases();
+  return true;
+}
+
+/** Splits the marked tiles of a chunk into areas to paint one at a time: strips along each row, or (most of them, or null: all) whole rows. */
+function areasOf(marked: Uint8Array | null, p: number): Area[] {
+  const out: Area[] = [];
+  if (!marked || marked.reduce((n, v) => n + v, 0) > marked.length / 2) {
+    const rows = Math.min(CHUNK, Math.max(1, Math.floor(PIECE_PIXELS / (CHUNK * p * p))));
+    for (let y = 0; y < CHUNK; y += rows) out.push([0, y, CHUNK, Math.min(rows, CHUNK - y)]);
+    return out;
+  }
+  for (let y = 0; y < CHUNK; y++)
+    for (let x = 0; x < CHUNK; x++) {
+      if (!marked[y * CHUNK + x]) continue;
+      const from = x;
+      while (x < CHUNK && marked[y * CHUNK + x]) x++;
+      out.push([from, y, x - from, 1]);
+    }
+  return out;
+}
+
+/** Drops the longest-unused bases while over their budget (never ones being painted). */
+function forgetBases() {
+  const most = PIXEL_BUDGET * BASE_SHARE;
+  if (basePixels <= most) return;
+  const old = [...chunks.values()].filter((c) => c.base && !c.todo).sort((a, b) => a.base!.used - b.base!.used);
+  for (const c of old) {
+    if (basePixels <= most) break;
+    c.base!.ctx.canvas.width = 0;
+    c.base = undefined;
+    basePixels -= c.pixels;
+  }
+}
+
+function putPixels(ctx: CanvasRenderingContext2D, px: Pixels, x = 0, y = 0) {
+  ctx.putImageData(new ImageData(px.data as Uint8ClampedArray<ArrayBuffer>, px.w, px.h), x, y);
 }
 
 function toCanvasSprite(px: Pixels): { sprite: Sprite; ctx: CanvasRenderingContext2D } {

@@ -39,7 +39,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
   const [pointed, setPointed] = useState<Pick | null>(null)
   const picked = chosen ?? pointed
   /** The upgrade being held down, with its clock running. */
-  const [holding, setHolding] = useState<Pick | null>(null)
+  const [holding, setHolding] = useState<(Pick & { touch: boolean }) | null>(null)
   const holdTimer = useRef(0)
   const look = CONFIG.ui.orbiter
   const node = look.node / 16
@@ -69,9 +69,10 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
   const press = (e: React.PointerEvent, p: Pick, canBuy: boolean) => {
     if (!canBuy || drag.current || (e.pointerType === 'mouse' && e.button !== 0)) return
     clearTimeout(holdTimer.current)
+    const touch = e.pointerType !== 'mouse'
     holdTimer.current = window.setTimeout(() => {
       setChosen(p)
-      setHolding(p)
+      setHolding({ ...p, touch })
       holdTimer.current = window.setTimeout(() => {
         setHolding(null)
         game?.buyUpgrade(p.spoke)
@@ -144,6 +145,8 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
       style={{
         '--orbiter-dim': look.dim,
         '--orbiter-node': `${node}rem`,
+        '--orbiter-ring': `${look.ring / 16}rem`,
+        '--orbiter-hold': `${look.holdSeconds}s`,
         '--orbiter-spoke': look.spokeColor,
         '--orbiter-owned': look.ownedColor,
         '--orbiter-buy': look.buyColor,
@@ -192,13 +195,19 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                   >
                     <img src={orbiter.icons[s.spoke]} alt="" draggable={false} />
                     {holding?.spoke === s.spoke && holding.n === n && (
-                      <svg className="orbiter-clock" viewBox="0 0 100 100">
-                        <circle
-                          cx="50" cy="50" r="25" pathLength="100"
-                          stroke={BUILD_CLOCK.color} strokeOpacity={BUILD_CLOCK.alpha}
-                          style={{ animationDuration: `${look.holdSeconds}s` }}
-                        />
-                      </svg>
+                      <>
+                        <svg className="orbiter-clock" viewBox="0 0 100 100">
+                          <circle className="left" cx="50" cy="50" r="25" pathLength="100" strokeWidth="50" stroke={BUILD_CLOCK.color} strokeOpacity={BUILD_CLOCK.alpha} />
+                        </svg>
+                        {/* Touch: a finger covers that one, so a ring round it as well. */}
+                        {holding.touch && (
+                          <svg className="orbiter-clock ring" viewBox={`0 0 ${look.ring} ${look.ring}`}>
+                            {['back', 'left'].map((part) => (
+                              <circle key={part} className={part} cx={look.ring / 2} cy={look.ring / 2} r={(look.ring - look.ringWidth) / 2} pathLength="100" strokeWidth={look.ringWidth} stroke={BUILD_CLOCK.color} />
+                            ))}
+                          </svg>
+                        )}
+                      </>
                     )}
                   </button>
                 )

@@ -5,7 +5,7 @@
 // from the light are shaded, in a few flat tones like pixel art.
 //
 // - Close up (8, 16 and 32 pixels per tile) it's painted into the terrain pictures
-//   (render.ts paintObjects -> paintIce), which are made again where it changes.
+//   (terrainRender.ts), which are made again where it changes.
 // - Zoomed far out: one picture of the whole map at 2 pixels per tile (icePicture), changed
 //   a block at a time where the ice changed.
 // - The globe colours its tiles itself (globeRender.ts, iceColour).
@@ -57,15 +57,22 @@ export function iceColour(w: World, i: number): [number, number, number] | null 
 const scratch = document.createElement('canvas');
 const scratchCtx = scratch.getContext('2d')!;
 
-/**
- * Paints the ice on a block of tiles (tx0, ty0, ICE_BLOCK square) at p pixels per tile into
- * ctx, with its top-left corner at (ox, oy). Nothing is painted where there's no ice.
- */
-export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ox = 0, oy = 0) {
-  const look = CONFIG.ice.look;
-  const B = ICE_BLOCK;
-  // The block and one tile more each side: ice, pools, how snowy (1) or glacier (0), height.
-  const G = B + 2;
+/** The ice on a block of tiles and one tile more each side, as it was when this was made: ice, pools, how snowy (1) or glacier (0), height. */
+export interface IceGrid {
+  ice: Float32Array;
+  pool: Float32Array;
+  snowy: Float32Array;
+  high: Float32Array;
+  /** There's some ice or a pool on the block. */
+  any: boolean;
+  /** Which look settings it's for (changes when they do). */
+  look: number;
+}
+const B = ICE_BLOCK;
+const G = B + 2;
+let lookNo = 0;
+
+export function iceGrid(w: World, tx0: number, ty0: number): IceGrid {
   const ice = new Float32Array(G * G);
   const pool = new Float32Array(G * G);
   const snowy = new Float32Array(G * G);
@@ -83,13 +90,50 @@ export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, t
       if (i > 0 && j > 0 && i <= B && j <= B && (w.ice[t] || w.pools[t])) any = true;
     }
   }
-  if (!any) return;
-  const N = B * p;
-  if (scratch.width < N || scratch.height < N) {
-    scratch.width = Math.max(scratch.width, N);
-    scratch.height = Math.max(scratch.height, N);
+  return { ice, pool, snowy, high, any, look: lookNo };
+}
+
+/** Which of a block's tiles (ICE_BLOCK x ICE_BLOCK) look different from one grid to another: ones that changed, and their neighbours (edges blend). */
+export function iceDifference(from: IceGrid, to: IceGrid): Uint8Array {
+  const out = new Uint8Array(B * B);
+  if (from.look !== to.look) return out.fill(1);
+  for (let j = 1; j <= B; j++)
+    for (let i = 1; i <= B; i++) {
+      let changed = false;
+      let icy = false;
+      let snow = false;
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          const k = (j + dj) * G + i + di;
+          changed ||= from.ice[k] !== to.ice[k] || from.pool[k] !== to.pool[k];
+          icy ||= to.ice[k] > 0;
+          snow ||= from.snowy[k] !== to.snowy[k];
+        }
+      if (changed || (icy && snow)) out[(j - 1) * B + i - 1] = 1;
+    }
+  return out;
+}
+
+/**
+ * Paints the ice on a block of tiles (tx0, ty0, ICE_BLOCK square) at p pixels per tile into
+ * ctx, with its top-left corner at (ox, oy). Nothing is painted where there's no ice.
+ */
+export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ox = 0, oy = 0) {
+  paintIceArea(ctx, iceGrid(w, tx0, ty0), tx0, ty0, p, ox, oy, 0, 0, B, B);
+}
+
+/** The same, for only some of the block's tiles: tw x th of them from (ax, ay) in it. */
+export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: number, ty0: number, p: number, ox: number, oy: number, ax: number, ay: number, tw: number, th: number) {
+  if (!grid.any) return;
+  const look = CONFIG.ice.look;
+  const { ice, pool, snowy, high } = grid;
+  const W = tw * p;
+  const H = th * p;
+  if (scratch.width < W || scratch.height < H) {
+    scratch.width = Math.max(scratch.width, W);
+    scratch.height = Math.max(scratch.height, H);
   }
-  const img = scratchCtx.createImageData(N, N);
+  const img = scratchCtx.createImageData(W, H);
   const out = new Uint32Array(img.data.buffer);
   const snow = rgbOf(look.snow);
   const glacier = rgbOf(look.glacier);
@@ -104,13 +148,13 @@ export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, t
       slope[k] = (high[k - 1] - high[k + 1] + high[k - G] - high[k + G]) / 4;
     }
   const pack = (r: number, g: number, b: number) => ((255 << 24) | (Math.max(0, Math.min(255, Math.round(b))) << 16) | (Math.max(0, Math.min(255, Math.round(g))) << 8) | Math.max(0, Math.min(255, Math.round(r)))) >>> 0;
-  for (let y = 0; y < N; y++) {
-    const v = (y + 0.5) / p;
+  for (let y = 0; y < H; y++) {
+    const v = ay + (y + 0.5) / p;
     const fy = v - 0.5;
     const j0 = Math.floor(fy);
     const wy = fy - j0;
-    for (let x = 0; x < N; x++) {
-      const u = (x + 0.5) / p;
+    for (let x = 0; x < W; x++) {
+      const u = ax + (x + 0.5) / p;
       const fx = u - 0.5;
       const i0 = Math.floor(fx);
       const wx = fx - i0;
@@ -124,7 +168,7 @@ export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, t
       const gy = ty0 + v;
       let c = mix(ice);
       if (c > 0 && c < 1) c += (noise(gx, gy, 0.6, 5) - 0.5) * look.roughness + (noise(gx, gy, 0.2, 9) - 0.5) * look.roughness * 0.4;
-      const k = y * N + x;
+      const k = y * W + x;
       if (c >= 0.5) {
         // (In flat tones: snow, glacier, and one between.)
         const s = Math.round(mix(snowy) * 2) / 2;
@@ -150,9 +194,9 @@ export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, t
       out[k] = pack(deep[0], deep[1], deep[2]);
     }
   }
-  scratchCtx.clearRect(0, 0, N, N);
+  // (Replaces what was there, see-through parts too.)
   scratchCtx.putImageData(img, 0, 0);
-  ctx.drawImage(scratch, 0, 0, N, N, ox, oy, N, N);
+  ctx.drawImage(scratch, 0, 0, W, H, ox + ax * p, oy + ay * p, W, H);
 }
 
 // ---------- The far-out picture ----------
@@ -197,6 +241,7 @@ export function icePicture(w: World): Sprite {
 
 /** The look settings changed (Look settings → Ice): everything with ice on it is painted again. */
 export function iceLookChanged(w: World) {
+  lookNo++;
   for (let i = 0; i < w.ice.length; i++) if (w.ice[i] || w.pools[i]) w.changed.push(i);
   w.version++;
 }

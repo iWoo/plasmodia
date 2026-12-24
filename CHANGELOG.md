@@ -11,6 +11,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Boot console:** it now reports ice, land and water coverage, and ends with your colony's real state: an orange warning if slime is close or structures are offline.
 - **Smaller saves:** saves take about a third of the space, which fixes the "browser's storage is full" warning. Your existing saves still load.
 - **Cleaner loading:** only the boot console shows while the planet loads in.
+- **Slime** now spreads like a pool of liquid: its edge pushes forward smoothly instead of filling in square by square.
 - **Run times** in the statistics now count each run on its own, not from when the planet was made.
 - **Far orbit:** the current run's statistics above the planet are now level instead of curved. All three lists use the same order, and times show days, hours and minutes.
 - **Smoother sky:** the stars, nebula and sun glide as the planet turns, instead of moving in small jumps.

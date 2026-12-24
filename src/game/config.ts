@@ -972,16 +972,15 @@ export const CONFIG = {
       twigLength: [0.3, 0.9],
     },
     /**
-     * A tile the slime has just grown onto: it spills in from the side it came from, like
-     * liquid settling (over look.creepSeconds). lobes: how wobbly its front is (0 = straight);
-     * spread: how much it fans out sideways from where it came in (0 = straight across, 1 = a
-     * round puddle); rim: the colour of its bright front edge.
+     * A tile the slime has just grown onto: the slime's edge pushes forward onto it, like a
+     * pool of liquid spreading (over look.creepSeconds). ease: how much it slows as it settles
+     * (1 = an even pace); fps: how many times a second the edge moves.
      *
      * The lace near the front points the way the slime is advancing: laceTurn is how many
      * degrees its threads wander from that way; laceStrands how many threads (per 4 tiles
      * square, close up); laceFork the chance a thread forks at each step (lightning-like).
      */
-    spill: { lobes: 0.35, spread: 0.45, rim: '#eef39a', laceTurn: 12, laceStrands: 22, laceFork: 0.025 },
+    spill: { ease: 1.6, fps: 20, laceTurn: 12, laceStrands: 22, laceFork: 0.025 },
     /**
      * Smaller tubes branching off the tubes, and off those again (like a tree, or lightning):
      * worked out with the tubes, so they cost nothing to draw.

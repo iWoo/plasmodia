@@ -9,9 +9,9 @@
 //   smoothed, so the tubes bend gradually rather than in right angles. Worked out again
 //   every few tiles a patch grows. The slime reaching in from the cold poles gets roughly
 //   parallel tubes coming in from the map's edge instead.
-// - A solid band runs along the growing edge, joining it all up. A tile the slime has just
-//   grown onto spills in from the side it came from, with a wobbly front that slows as it
-//   settles, like liquid on a surface (drawn each frame until it's done; CONFIG.slime.spill).
+// - A solid band runs along the growing edge, joining it all up. When the slime grows onto a
+//   tile, that edge pushes smoothly forward onto it, slowing as it settles, like a pool of
+//   liquid spreading (drawn each frame until it's done; CONFIG.slime.spill).
 // - Behind the edge: a fine lace between the tubes, its threads pointing the way the slime is
 //   advancing (a few degrees either way, forking like lightning), fading in the older parts.
 // - Close up, the slime is painted into the terrain pictures (terrainRender.ts chunks). At 8
@@ -24,7 +24,7 @@ import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, deltaX, wrapX } from './grid';
 import { isObstacle } from './terrain';
-import { markSlimeChunks } from './terrainRender';
+import { chunkWaiting, markSlimeChunks } from './terrainRender';
 import { SLIME_FROM, type World } from './world';
 
 /** Tiles per block (the same as terrainRender's chunks). */
@@ -51,14 +51,14 @@ interface Seg {
 /**
  * For each tile: the vent whose patch it's in (-1: none, or the cold's slime) and its place in
  * that patch (the order it grew in); when tiles were seen growing (World.time), and those still
- * filling in.
+ * filling in (young), or done but maybe not in the pictures yet (settling).
  */
-let owners: { burned: number; terrain: Uint8Array; owner: Int16Array; rank: Int32Array; seen: number[]; grown: Float32Array; young: number[]; lastSeen: number } | null = null;
+let owners: { burned: number; terrain: Uint8Array; owner: Int16Array; rank: Int32Array; seen: number[]; grown: Float32Array; young: number[]; settling: { i: number; at: number }[]; lastSeen: number } | null = null;
 
 function ownersOf(w: World) {
   if (!owners || owners.terrain !== w.terrain) {
     const size = MAP_W * MAP_H;
-    owners = { burned: w.burned, terrain: w.terrain, owner: new Int16Array(size).fill(-1), rank: new Int32Array(size), seen: [], grown: new Float32Array(size).fill(-1e9), young: [], lastSeen: -1e9 };
+    owners = { burned: w.burned, terrain: w.terrain, owner: new Int16Array(size).fill(-1), rank: new Int32Array(size), seen: [], grown: new Float32Array(size).fill(-1e9), young: [], settling: [], lastSeen: -1e9 };
     veins = null;
   }
   const o = owners;
@@ -118,6 +118,7 @@ export function slimeFront(w: World) {
   for (const i of o.young) {
     if (young(o, w, i)) still.push(i);
     else {
+      if (w.slime[i]) o.settling.push({ i, at: performance.now() });
       w.changed.push(i);
       w.version++;
     }
@@ -468,6 +469,15 @@ function noise(x: number, y: number, cell: number, seed: number) {
   return top + (bot - top) * sy;
 }
 
+/** How ragged the slime's outline is at a spot (added to how much slime is there). */
+function edgeRoughness(x: number, y: number) {
+  const { roughness } = CONFIG.slime.look;
+  return (noise(x, y, 0.5, 11) - 0.5) * roughness + (noise(x, y, 0.125, 23) - 0.5) * roughness * 0.5;
+}
+
+/** A colour as one 32-bit pixel. */
+const pack = (c: [number, number, number], a: number) => ((Math.round(a * 255) << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
+
 /**
  * The fine lace between the veins: pictures that repeat every 4 tiles (at 32 pixels per tile),
  * 1 where a thread is. One per direction (LACE_DIRS round the circle): threads mostly pointing
@@ -580,6 +590,7 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
   const own = new Int16Array(G * G).fill(-1);
   const age = new Float32Array(G * G).fill(1e9);
   const o = ownersOf(w);
+  const standIn = p < 8;
   let any = false;
   for (let j = 0; j < G; j++)
     for (let i = 0; i < G; i++) {
@@ -587,10 +598,13 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
       if (ty < 0 || ty >= MAP_H) continue;
       const t = ty * MAP_W + wrapX(tx0 + i - 1);
       const k = j * G + i;
-      if (w.slime[t] && !w.tiles[t] && !young(o, w, t)) {
+      const growing = !!w.slime[t] && !w.tiles[t] && young(o, w, t);
+      if (w.slime[t] && !w.tiles[t] && !growing) {
         has[k] = 1;
         any = true;
-      } else if (!w.tiles[t] && !isObstacle(w.terrain[t])) open[k] = 1;
+        // (Close up, the band along an edge that's moving is drawn with it: drawSlimeSpills.)
+      } else if (growing && !standIn) continue;
+      else if (!w.tiles[t] && !isObstacle(w.terrain[t])) open[k] = 1;
       own[k] = o.owner[t];
       if (own[k] >= 0) age[k] = o.seen[own[k]] - o.rank[t];
     }
@@ -646,12 +660,10 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
   }
   const img = scratchCtx.createImageData(N, N);
   const out = new Uint32Array(img.data.buffer);
-  const pack = (c: [number, number, number], a: number) => ((Math.round(a * 255) << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
   const veinC = pack(rgbOf(look.vein), 1);
   const bandC = pack(rgbOf(look.band), 1);
   const meshRgb = rgbOf(look.mesh);
   const coreC = pack(rgbOf(look.core), 1);
-  const standIn = p < 8;
   const meshC = pack(rgbOf(look.mesh), look.meshAlpha);
   const fillC = pack(rgbOf(look.fill), standIn ? look.standInFill : look.fillAlpha);
   // The lace: which way it points on each tile (none in the stand-in).
@@ -679,7 +691,7 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
       const bot = has[a + G] + (has[a + G + 1] - has[a + G]) * wx;
       let c = top + (bot - top) * wy;
       if (c <= 0) continue;
-      if (c < 1) c += (noise(tx0 + u, ty0 + v, 0.5, 11) - 0.5) * look.roughness + (noise(tx0 + u, ty0 + v, 0.125, 23) - 0.5) * look.roughness * 0.5;
+      if (c < 1) c += edgeRoughness(tx0 + u, ty0 + v);
       if (c < 0.5) continue;
       const k = y * N + x;
       // The band along the growing edge: near tiles it could still grow onto.
@@ -789,101 +801,150 @@ export function drawSlimeStandIn(r: PixelRenderer, w: World, copies: number[]) {
   });
 }
 
-// ---------- New tiles spilling in ----------
+// ---------- The edge pushing forward onto new tiles ----------
+//
+// The slime's outline is where "how much slime is here", blended between the tiles' middles,
+// passes a half (see paintSlime). So a new tile whose amount rises smoothly from 0 to 1 makes
+// that outline swell forward onto it, the way a pool of liquid spreads, joining up with
+// whatever is beside it. The pictures leave new tiles out (and the band along the edge there);
+// this draws what's different, a cell at a time: a tile-sized square between four tiles' middles.
 
-/** Steps a spill is drawn in, and how many different shapes each way. */
-const SPILL_STEPS = 16;
-const SPILL_SHAPES = 3;
-/** Spill pictures: [from (SLIME_FROM)][shape][step], made once. */
-let spillPics: Sprite[][][] | null = null;
+/** A cell being drawn: its picture, and the outline's roughness at each of its pixels (it doesn't change). */
+interface Cell {
+  sprite: Sprite;
+  ctx: CanvasRenderingContext2D;
+  img: ImageData;
+  out: Uint32Array;
+  rough: Float32Array;
+  used: number;
+}
+const cells = new Map<number, Cell>();
+let cellFrame = 0;
 
-function spillSprites(): Sprite[][][] {
-  if (spillPics) return spillPics;
-  const spill = CONFIG.slime.spill;
-  const look = CONFIG.slime.look;
-  const ts = CONFIG.map.tileSize;
-  const band = rgbOf(look.band);
-  const rim = rgbOf(spill.rim);
-  spillPics = [];
-  for (let from = 0; from <= 4; from++) {
-    const shapes: Sprite[][] = [];
-    for (let shape = 0; shape < SPILL_SHAPES; shape++) {
-      // When each pixel gets covered (0 to 1): further from where it came in is later, with
-      // a wobble so the front comes in lobes.
-      const when = new Float32Array(ts * ts);
-      let lo = Infinity;
-      let hi = -Infinity;
-      for (let y = 0; y < ts; y++)
-        for (let x = 0; x < ts; x++) {
-          const u = (x + 0.5) / ts;
-          const v = (y + 0.5) / ts;
-          // Turned so it always comes in from the top: `along` is how far in, `side` how far off the middle.
-          const [along, side] = from === SLIME_FROM.north ? [v, u - 0.5] : from === SLIME_FROM.south ? [1 - v, u - 0.5] : from === SLIME_FROM.west ? [u, v - 0.5] : from === SLIME_FROM.east ? [1 - u, v - 0.5] : [0, 0];
-          const base = from === SLIME_FROM.none ? Math.hypot(u - 0.5, v - 0.5) * 1.4 : (1 - spill.spread) * along + spill.spread * Math.hypot(along, side);
-          const t = base + (noise(x / ts + shape * 7, y / ts, 0.3, 50 + from) - 0.5) * spill.lobes + (noise(x / ts + shape * 7, y / ts, 0.12, 90 + from) - 0.5) * spill.lobes * 0.4;
-          when[y * ts + x] = t;
-          lo = Math.min(lo, t);
-          hi = Math.max(hi, t);
-        }
-      const steps: Sprite[] = [];
-      for (let step = 1; step <= SPILL_STEPS; step++) {
-        const reach = lo + ((hi - lo) * step) / SPILL_STEPS;
-        const edge = ((hi - lo) / SPILL_STEPS) * 0.9;
-        const canvas = document.createElement('canvas');
-        canvas.width = ts;
-        canvas.height = ts;
-        const ctx = canvas.getContext('2d')!;
-        const img = ctx.createImageData(ts, ts);
-        for (let k = 0; k < ts * ts; k++) {
-          const t = when[k];
-          if (t > reach) continue;
-          // The front: a bright rim (none once it has settled).
-          const c = step < SPILL_STEPS && reach - t < edge ? rim : band;
-          img.data[k * 4] = c[0];
-          img.data[k * 4 + 1] = c[1];
-          img.data[k * 4 + 2] = c[2];
-          img.data[k * 4 + 3] = 255;
-        }
-        ctx.putImageData(img, 0, 0);
-        steps.push({ frames: [{ image: canvas, sx: 0, sy: 0, w: ts, h: ts }], fps: 0, loop: true, anchorX: 0, anchorY: 0 });
-      }
-      shapes.push(steps);
-    }
-    spillPics.push(shapes);
+function cellOf(cx: number, cy: number): Cell {
+  const key = (cy + 1) * MAP_W + cx;
+  let cell = cells.get(key);
+  if (!cell) {
+    const ts = CONFIG.map.tileSize;
+    const canvas = document.createElement('canvas');
+    canvas.width = ts;
+    canvas.height = ts;
+    const ctx = canvas.getContext('2d')!;
+    const img = ctx.createImageData(ts, ts);
+    const rough = new Float32Array(ts * ts);
+    for (let y = 0; y < ts; y++) for (let x = 0; x < ts; x++) rough[y * ts + x] = edgeRoughness(wrapX(cx + 0.5 + (x + 0.5) / ts), cy + 0.5 + (y + 0.5) / ts);
+    cell = { sprite: { frames: [{ image: canvas, sx: 0, sy: 0, w: ts, h: ts }], fps: 0, loop: true, anchorX: 0, anchorY: 0 }, ctx, img, out: new Uint32Array(img.data.buffer), rough, used: 0 };
+    cells.set(key, cell);
   }
-  return spillPics;
+  cell.used = cellFrame;
+  return cell;
 }
 
-/** Changes while tiles are spilling in (so the frame is drawn again for each step). */
+/** How much slime a new tile counts as having (0 to 1), so that the edge moves at the pace of CONFIG.slime.spill. */
+function amountOn(o: NonNullable<typeof owners>, w: World, i: number): number {
+  const t = Math.min(1, Math.max(0, (w.time - o.grown[i]) / Math.max(0.01, CONFIG.slime.look.creepSeconds)));
+  // How far the edge has got: from halfway between the two tiles' middles (0) to one tile on (1).
+  const far = 1 - Math.pow(1 - t, CONFIG.slime.spill.ease);
+  // The amount that puts the half-way point there (blending in a straight line from middle to middle).
+  return far <= 0.5 ? 1 - 0.5 / (0.5 + far) : 0.5 / (1.5 - far);
+}
+
+/** Changes while an edge is moving (so the frame is drawn again for each step). */
 export function slimeSpillSignature(w: World): number {
   if (!owners?.young.length) return 0;
-  return Math.floor((w.time * SPILL_STEPS) / CONFIG.slime.look.creepSeconds);
+  return Math.floor(w.time * CONFIG.slime.spill.fps);
 }
 
-/** Close up: tiles the slime has just grown onto, spilling in from the side they came from (each copy of the map on screen). */
+/** Close up: the slime's edge pushing forward onto the tiles it has just grown onto (each copy of the map on screen). */
 export function drawSlimeSpills(r: PixelRenderer, w: World, copies: number[]) {
   const o = ownersOf(w);
-  if (!o.young.length) return;
-  const ts = CONFIG.map.tileSize;
-  const v = r.view;
-  const pics = spillSprites();
-  for (const i of o.young) {
-    const t = Math.min(1, (w.time - o.grown[i]) / CONFIG.slime.look.creepSeconds);
-    if (t <= 0) continue;
-    // Quick at first, slowing as it settles.
-    const f = 1 - Math.pow(1 - t, 2.5);
-    const step = Math.min(SPILL_STEPS - 1, Math.floor(f * SPILL_STEPS));
-    const tx = i % MAP_W;
-    const ty = Math.floor(i / MAP_W);
-    const pic = pics[w.slimeFrom[i]]?.[hash2(i, 5) % SPILL_SHAPES]?.[step];
-    if (!pic) continue;
-    for (const off of copies) {
-      const x = tx * ts + off;
-      const y = ty * ts;
-      if (x + ts < v.x || y + ts < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-      r.drawSprite(pic, x, y);
+  // Ones that are done stay up until the pictures show them (made again over the next frame or so).
+  const now = performance.now();
+  o.settling = o.settling.filter((s) => now - s.at < 500 && w.slime[s.i] && chunkWaiting(s.i % MAP_W, Math.floor(s.i / MAP_W)));
+  cellFrame++;
+  if (o.young.length || o.settling.length) {
+    const ts = CONFIG.map.tileSize;
+    const v = r.view;
+    const amounts = new Map<number, number>();
+    for (const i of o.young) amounts.set(i, amountOn(o, w, i));
+    for (const s of o.settling) amounts.set(s.i, 1);
+    const seen = new Set<number>();
+    for (const i of amounts.keys()) {
+      const tx = i % MAP_W;
+      const ty = Math.floor(i / MAP_W);
+      // The four cells it's a corner of (each once, however many new tiles share it).
+      for (let cy = ty - 1; cy <= ty; cy++)
+        for (let cx = tx - 1; cx <= tx; cx++) {
+          const x = wrapX(cx);
+          const key = (cy + 1) * MAP_W + x;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const at = copies.map((off) => (x + 0.5) * ts + off).concat(x === MAP_W - 1 ? copies.map((off) => off - ts / 2) : []);
+          const y = (cy + 0.5) * ts;
+          const shown = at.filter((px) => px + ts >= v.x && px <= v.x + v.w && y + ts >= v.y && y <= v.y + v.h);
+          if (!shown.length) continue;
+          const cell = cellOf(x, cy);
+          paintCell(cell, w, o, x, cy, amounts);
+          for (const px of shown) r.drawSprite(cell.sprite, px, y);
+        }
     }
   }
+  for (const [key, cell] of cells) if (cell.used !== cellFrame) cells.delete(key);
+}
+
+/** Paints what the moving edge changes in a cell: the band along it, and the slime behind it that the pictures don't have yet. */
+function paintCell(cell: Cell, w: World, o: NonNullable<typeof owners>, cx: number, cy: number, amounts: Map<number, number>) {
+  const ts = CONFIG.map.tileSize;
+  const look = CONFIG.slime.look;
+  const band = pack(rgbOf(look.band), 1);
+  const mesh = pack(rgbOf(look.mesh), look.meshAlpha);
+  const fill = pack(rgbOf(look.fill), look.fillAlpha);
+  // Its four corners (the tiles' middles): slime now, slime in the pictures, and where it could still grow.
+  const has = [0, 0, 0, 0];
+  const had = [0, 0, 0, 0];
+  const open = [0, 0, 0, 0];
+  const lace: (Uint8Array | null)[] = [null, null, null, null];
+  for (let k = 0; k < 4; k++) {
+    const tx = wrapX(cx + (k & 1));
+    const ty = cy + (k >> 1);
+    if (ty < 0 || ty >= MAP_H) continue;
+    const t = ty * MAP_W + tx;
+    const amount = amounts.get(t);
+    if (w.slime[t] && !w.tiles[t]) {
+      has[k] = amount ?? 1;
+      had[k] = amount === undefined ? 1 : 0;
+      open[k] = 1 - has[k];
+      lace[k] = lacePicture(advanceDir(w, o.owner[t], tx, ty));
+    } else if (!w.tiles[t] && !isObstacle(w.terrain[t])) open[k] = 1;
+  }
+  const at = (a: number[], u: number, v: number) => {
+    const top = a[0] + (a[1] - a[0]) * u;
+    const bottom = a[2] + (a[3] - a[2]) * u;
+    return top + (bottom - top) * v;
+  };
+  const { out, rough } = cell;
+  out.fill(0);
+  for (let y = 0; y < ts; y++) {
+    const v = (y + 0.5) / ts;
+    for (let x = 0; x < ts; x++) {
+      const u = (x + 0.5) / ts;
+      const k = y * ts + x;
+      const c = at(has, u, v);
+      if (c <= 0 || (c < 1 && c + rough[k] < 0.5)) continue;
+      if (at(open, u, v) > 0.5 - look.bandDepth) {
+        out[k] = band;
+        continue;
+      }
+      // Behind the band: only where the pictures have no slime yet.
+      const before = at(had, u, v);
+      if (before >= 1 || (before > 0 && before + rough[k] >= 0.5)) continue;
+      const threads = lace[(v < 0.5 ? 0 : 2) + (u < 0.5 ? 0 : 1)];
+      const px = ((cx * ts + ts / 2 + x) % MESH) | 0;
+      const py = ((((cy * ts + ts / 2 + y) % MESH) + MESH) % MESH) | 0;
+      out[k] = threads?.[py * MESH + px] ? mesh : fill;
+    }
+  }
+  cell.ctx.putImageData(cell.img, 0, 0);
 }
 
 // ---------- Surges along the tubes ----------

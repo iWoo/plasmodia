@@ -196,6 +196,14 @@ export function markSlimeChunks(tiles: Iterable<number>) {
   }
 }
 
+/** Whether a close-up picture showing this tile (or its edges) is still waiting to be made again. */
+export function chunkWaiting(tx: number, ty: number): boolean {
+  for (const dy of [-1, 1])
+    for (const dx of [-1, 1])
+      if (chunks.get(`${Math.floor(wrapX(tx + dx) / CHUNK)},${Math.floor((ty + dy) / CHUNK)},32`)?.dirty) return true;
+  return false;
+}
+
 /**
  * The zoomed-out map at 4 pixels per tile: the bands on screen, asking for any not made yet
  * (the 2-pixel picture shows under them until they're ready). Returns whether all were there.

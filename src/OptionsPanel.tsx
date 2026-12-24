@@ -1,11 +1,9 @@
-// Top right, under the resources: when the game last saved, and the Options menu
-// (run log, ending the run, interface size, frame rate, FPS meter, controls, backups).
+// Top right, under the resources: the Options button and its menu
+// (saving, run log, ending the run, interface size, frame rate, FPS meter, controls, backups).
 
 import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
 import { CONFIG } from './game/config'
-
-const UI_SCALE = CONFIG.uiScale
 
 /** The controls, listed in Options. */
 const KEYS: [string, string][] = [
@@ -57,16 +55,19 @@ export function OptionsPanel({
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="panel save-panel">
+    // (Closed, with nothing to report: just the button, without a panel round it.)
+    <div className={`panel save-panel${open || save.notice || save.failed ? '' : ' closed'}`}>
       {save.notice && <div className="problem">{save.notice}</div>}
       {save.failed && <div className="problem">Could not save: the browser's storage is full or blocked.</div>}
-      <div className="save-line">
-        <span className="dim">{save.savedAgo === null ? 'Not saved yet' : `Saved ${ago(save.savedAgo)}`}</span>
-        <button onClick={() => game?.save()}>Save now</button>
+      <div className="save-line options-line">
         <button className={open ? 'active' : ''} onClick={() => setOpen(!open)}>Options</button>
       </div>
       {open && (
         <div className="backups">
+          <div className="save-line">
+            <span className="dim">{save.savedAgo === null ? 'Not saved yet' : `Saved ${ago(save.savedAgo)}`}</span>
+            <button onClick={() => game?.save()}>Save now</button>
+          </div>
           <div className="save-line">
             <button onClick={() => game?.openRunLog()}>Run log</button>
             <button
@@ -85,18 +86,13 @@ export function OptionsPanel({
             </button>
           </div>
           <div className="title options-head">Interface size</div>
-          <label className="ui-size">
-            <input
-              type="range"
-              min={UI_SCALE.min}
-              max={UI_SCALE.max}
-              step={UI_SCALE.step}
-              value={uiScale}
-              // Rounded to whole 10% steps (sliders can give 0.7000000001).
-              onChange={(e) => setUiScale(Math.round(Number(e.target.value) * 10) / 10)}
-            />
-            <span>{Math.round(uiScale * 100)}%</span>
-          </label>
+          <div className="save-line">
+            {CONFIG.uiScales.map((scale) => (
+              <button key={scale} className={scale === uiScale ? 'active' : ''} onClick={() => setUiScale(scale)}>
+                {Math.round(scale * 100)}%
+              </button>
+            ))}
+          </div>
           <div className="title options-head">Frame rate limit</div>
           <div className="save-line">
             {[...CONFIG.frameCaps].sort((a, b) => a - b).map((fps) => (

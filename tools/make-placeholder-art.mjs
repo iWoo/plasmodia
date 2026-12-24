@@ -1743,3 +1743,22 @@ icon('icons/food.png', [
   'ol..............',
   '................',
 ], { o: '#0e2a10', g: '#5ac85a', l: '#a8f0a0' });
+// Temperature: a thermometer.
+icon('icons/temperature.png', [
+  '................',
+  '......oooo......',
+  '.....owggwo.....',
+  '.....owggwooo...',
+  '.....owggwo.....',
+  '.....owrrwooo...',
+  '.....owrrwo.....',
+  '.....owrrwooo...',
+  '.....owrrwo.....',
+  '....oowrrwoo....',
+  '....owrrrrwo....',
+  '...owrlrrrrwo...',
+  '...owrrrrrrwo...',
+  '....owrrrrwo....',
+  '.....oooooo.....',
+  '................',
+], { o: '#2a1c20', w: '#eef2f8', g: '#7a8696', r: '#e0483c', l: '#ffb0a0' });

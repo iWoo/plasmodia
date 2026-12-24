@@ -67,7 +67,7 @@ const TABS: Tab[] = [
   },
   {
     title: 'Interface',
-    note: 'The build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
+    note: 'The compact resources\' bars, the globe\'s idle fade, the build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
     groups: groupsUnder('ui'),
   },
 ]

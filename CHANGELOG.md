@@ -3,6 +3,14 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Sit back and watch:** on the globe, the whole interface fades away after a minute without input, leaving just the planet, the nebula and the sun. Click, tap, press a key, scroll or drag to bring it back. A small switch at the bottom left hides everything else until you switch it back on, so you can turn the planet with a clear view.
+- **Compact resources everywhere:** click the resources at any zoom level to switch to the compact view, which now has a bar behind each amount showing how full your storage is. Full resources glow with a gentle pulse.
+- **Thermometer:** the planet's average temperature now has a thermometer icon, and a tooltip with the temperature colour scale. In Thermal View, the local temperature floats beside your cursor.
+- **Tidier corner:** "Save now" and the time of the last save are now inside Options.
+- **Interface size buttons:** choose 50%, 75%, 100% or 125% instead of dragging a slider that could jump to an extreme on phones.
+
 ## v117 (2026-12-23)
 
 - **Much lighter on phones:** the globe view now uses a fraction of the processor it did (on an iPhone-sized screen in testing: about 11% of one core when still, was 64%; about 40% while turning, was 90%). A still globe redraws 10 times a second instead of 30, its picture is drawn at half resolution (it's chunky pixels anyway), the sky's background is painted in the background on another core, and the camera frost does far less work. "Lighter" sharpness also draws the planet in less detail.

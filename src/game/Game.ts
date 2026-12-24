@@ -8,7 +8,7 @@ import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
 import {
-  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
+  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
@@ -107,8 +107,8 @@ export interface Hud {
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
-  /** Temperatures (degrees, freezing at 0): the planet's average, and around the pointer (null: not over the planet). */
-  temperature: { planet: number; here: number | null; thermal: boolean };
+  /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
+  temperature: { planet: number; icon: string; thermal: boolean };
   /** The zoom steps, closest last ('Orbit' = the globe, then pixels per tile), and which one the view is at. */
   zoom: { labels: string[]; current: number };
   resources: {
@@ -303,7 +303,7 @@ export class Game {
   /** Fingers (or the mouse button) down on the map: where each is now, in CSS pixels on the canvas. */
   private pointers = new Map<number, { x: number; y: number }>();
   /** The current press: where it started, and whether it became a drag or pinch (so it isn't a tap). */
-  private press: { x: number; y: number; dragging: boolean } | null = null;
+  private press: { x: number; y: number; dragging: boolean; viewOnly: boolean } | null = null;
   /** While pinching: how far apart the two fingers were at the last zoom step. */
   private pinchDistance = 0;
   /** What was last used on the map: 'mouse', 'touch' or 'pen'. Only the mouse shows a hover outline. */
@@ -660,7 +660,7 @@ export class Game {
     this.canvas.setPointerCapture?.(e.pointerId);
     this.pointers.set(e.pointerId, this.at(e));
     if (this.pointers.size === 1) {
-      this.press = { ...this.at(e), dragging: false };
+      this.press = { ...this.at(e), dragging: false, viewOnly: this.viewOnly };
     } else if (this.pointers.size === 2) {
       // A second finger: this is a pinch, not a tap.
       if (this.press) this.press.dragging = true;
@@ -704,7 +704,7 @@ export class Game {
 
   private onUp = (e: PointerEvent) => {
     if (!this.pointers.has(e.pointerId)) return;
-    const tap = e.type === 'pointerup' && this.pointers.size === 1 && this.press && !this.press.dragging;
+    const tap = e.type === 'pointerup' && this.pointers.size === 1 && this.press && !this.press.dragging && !this.press.viewOnly;
     if (tap) this.clicks.push(this.at(e));
     this.pointers.delete(e.pointerId);
     if (this.pointers.size === 0) this.press = null;
@@ -1255,12 +1255,20 @@ export class Game {
     const now = performance.now();
     if (this.temperature && now - this.temperatureAt < c.seconds * 1000) return this.temperature;
     this.temperatureAt = now;
-    const tile = this.pointerTile();
-    this.temperature = { planet: averageTemperature(), here: tile ? temperatureAround(tile.tx, tile.ty, c.around) : null, thermal: thermalOn() };
+    this.temperature = { planet: averageTemperature(), icon: this.fileFor(TEMPERATURE_ICON), thermal: thermalOn() };
     // Thermal View's picture, made again at the same time.
     refreshThermal();
     return this.temperature;
   }
+
+  /** The average temperature of the tiles around the mouse (null: it isn't over the planet). For the label beside the cursor in Thermal View. */
+  localTemperature(): number | null {
+    const tile = this.pointerTile();
+    return tile ? temperatureAround(tile.tx, tile.ty, CONFIG.ui.temperature.around) : null;
+  }
+
+  /** The interface is hidden to admire the globe: dragging still turns it, but a click doesn't zoom in on the planet. */
+  viewOnly = false;
 
   /** Clicking the temperature readout: Thermal View on or off (thermal.ts). */
   toggleThermal() {

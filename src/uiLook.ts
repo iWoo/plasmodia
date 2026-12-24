@@ -10,6 +10,7 @@ export function applyUiLook() {
   const s = document.documentElement.style
   const b = CONFIG.ui.buildBar
   const t = CONFIG.ui.tips
+  const r = CONFIG.ui.resourceBar
   s.setProperty('--build-icon', rem(b.iconSize))
   s.setProperty('--build-pad', rem(b.padding))
   s.setProperty('--build-gap', rem(b.gap))
@@ -20,6 +21,14 @@ export function applyUiLook() {
   s.setProperty('--tip-cost-font', rem(t.costFont))
   s.setProperty('--tip-cost-gap', rem(t.costGap))
   s.setProperty('--tip-above', rem(t.aboveBar))
+  s.setProperty('--res-bar-width', rem(r.width))
+  s.setProperty('--res-bar-height', rem(r.height))
+  s.setProperty('--res-bar-end', rem(r.endGap))
+  s.setProperty('--res-bar-bg', r.background)
+  s.setProperty('--res-bar-fill', r.fill)
+  s.setProperty('--res-glow', r.glow)
+  s.setProperty('--res-pulse', `${r.pulseSeconds}s`)
+  s.setProperty('--ui-fade', `${CONFIG.ui.idleHide.fadeSeconds}s`)
   const hex = Math.round(Math.min(1, Math.max(0, t.opacity)) * 255).toString(16).padStart(2, '0')
   s.setProperty('--tip-bg', t.background + hex)
 }

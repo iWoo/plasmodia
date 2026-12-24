@@ -55,7 +55,10 @@ canvas {
 }
 .top-right { right: calc(0.75rem + env(safe-area-inset-right)); align-items: stretch; }
 .top-left { left: calc(0.75rem + env(safe-area-inset-left)); align-items: flex-start; }
-.top-right > .panel, .top-left > .panel { position: static; }
+.top-right > .panel, .top-left > .panel, .readouts > .panel { position: static; }
+/* The resources and the temperature: always the same width, so their icons line up. */
+.readouts { position: relative; display: flex; flex-direction: column; gap: 0.5rem; flex: none; }
+.readouts.compact { align-self: flex-end; }
 .resources {
   /* One row per resource; the columns line the numbers up (room for 9,999,999). */
   display: grid;
@@ -295,8 +298,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .backups { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .danger { border-color: #ff6060; }
 .options-head { margin-top: 0.5rem; }
-.ui-size { display: flex; align-items: center; gap: 0.5rem; }
-.ui-size input { flex: 1; }
+/* Closed: just the Options button. */
+.options-line { margin-top: 0; justify-content: flex-end; }
+.save-panel.closed { padding: 0; border: none; background: none; align-self: flex-end; flex: none; }
 
 /* ---------- Run log ---------- */
 .runlog {
@@ -532,23 +536,115 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 @keyframes zoom-list-in { from { opacity: 0; } }
 .zoom-list .current { color: #fff; font-weight: bold; }
 
-/* Temperature readout under the resources: label on the left, degrees on the right. */
-.temperature > div { display: flex; justify-content: space-between; gap: 0.75rem; }
+/* The planet's temperature, under the resources: a thermometer lined up with their icons, degrees on the right. */
+.temperature { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; font-variant-numeric: tabular-nums; }
 /* Clicking it switches Thermal View on and off; framed in its colours while on. */
 .temperature { cursor: pointer; user-select: none; }
 .temperature.on { border-color: #c38a52; }
-
-/* On the globe the resources can be clicked to switch to compact: just each icon and amount
-   (orange when full), with no frame or background. */
-.resources.on-globe { cursor: pointer; user-select: none; }
-.resources.compact {
-  grid-template-columns: auto auto;
-  align-self: flex-end;
-  background: none; border-color: transparent;
-  text-shadow: 0 1px 2px #000;
+/* Its tooltip, just below: never wider than the screen. */
+.temp-tip {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  box-sizing: border-box;
+  width: min(18rem, calc(100vw - 1.5rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  background: var(--tip-bg, #10141cf0);
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  font-size: var(--tip-font, 0.8125rem);
+  pointer-events: none;
+  z-index: 1;
 }
-.resources.compact .res { background: none; }
-.resources.compact .res-label, .resources.compact .cap, .resources.compact .rate { display: none; }
+.temp-scale { height: 0.375rem; border-radius: 0.1875rem; }
+.temp-labels { position: relative; height: 1em; margin-top: 0.1875rem; font-size: 0.6875rem; line-height: 1; color: #c8d0d8; }
+.temp-labels span { position: absolute; transform: translateX(-50%); }
+.temp-labels span:first-child { transform: none; }
+.temp-labels span:last-child { transform: translateX(-100%); }
+/* Thermal View: the temperature around the mouse, left of it (LocalTemperature moves it). */
+.local-temp {
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 0.125rem 0.375rem;
+  background: var(--tip-bg, #10141cf0);
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  font-size: var(--tip-font, 0.8125rem);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Clicking the resources switches them to compact: just each icon, and its amount on a bar of
+   how full it is, with no frame or background. (Bar sizes and colours: CONFIG.ui.resourceBar.) */
+.resources { cursor: pointer; user-select: none; }
+.res-bar { display: none; }
+.compact .resources {
+  grid-template-columns: auto minmax(var(--res-bar-width, 8.125rem), auto);
+  background: none; border-color: transparent;
+}
+.compact .res { background: none; }
+.compact .res-label, .compact .cap, .compact .rate { display: none; }
+.compact .res-amount { position: relative; padding-right: var(--res-bar-end, 1.25rem); }
+.compact .res-bar {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--res-bar-height, 0.375rem);
+  transform: translateY(-50%);
+  background: var(--res-bar-bg, #3a3d42);
+}
+.res-bar > span { display: block; height: 100%; background: var(--res-bar-fill, #fff); }
+/* The amount, on top of the bar: outlined in black, to read on white as well as on the map. */
+.res-number { position: relative; isolation: isolate; }
+.compact .res-number { text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 3px #000; }
+/* Full: a soft glow pulses round it. (Only the copy's opacity changes, which costs phones next to nothing.) */
+.res-amount.full .res-number::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: transparent;
+  text-shadow: 0 0 4px var(--res-glow, #ffb050), 0 0 9px var(--res-glow, #ffb050);
+  pointer-events: none;
+  animation: res-glow var(--res-pulse, 1s) ease-in-out infinite;
+}
+@keyframes res-glow { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .res-amount.full .res-number::after { animation: none; opacity: 0.4; } }
+
+/* Hidden on the globe (idle, or switched off with the corner switch): fades out slowly, comes back quickly. */
+.ui, .ui-switch { transition: opacity 0.3s ease-out, visibility 0.3s; }
+body.ui-hidden .ui, .ui-switch.faded { opacity: 0; visibility: hidden; transition-duration: var(--ui-fade, 1.5s); }
+body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
+/* The switch itself (bottom left): a white circle that slides over an orange track. See-through as a whole. */
+.ui-switch {
+  position: fixed;
+  left: calc(0.25rem + env(safe-area-inset-left));
+  bottom: calc(0.25rem + env(safe-area-inset-bottom));
+  /* (Bigger than it looks, to be easy to tap.) */
+  padding: 0.625rem;
+  background: none;
+  border: none;
+  opacity: 0.5;
+  animation: zoom-list-in 0.4s ease-out;
+}
+.ui-switch:hover:not(:disabled) { background: none; }
+.ui-switch-track { display: block; position: relative; box-sizing: border-box; width: 2.25rem; height: 1.125rem; border: 1px solid #fff; border-radius: 1rem; overflow: hidden; }
+/* The orange reaches from the left end to under the circle, so the circle covers it all when it slides left. */
+.ui-switch-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0.5rem; background: #ff9a30; transition: width 0.2s ease-out; }
+.ui-switch-knob { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; border-radius: 50%; background: #fff; transition: transform 0.2s ease-out; }
+.ui-switch.on .ui-switch-fill { width: 1.625rem; }
+.ui-switch.on .ui-switch-knob { transform: translateX(1.125rem); }
+/* Narrow screens: the camera buttons fill the bottom, so it sits just above them. */
+@media (max-width: 700px) {
+  .ui-switch { bottom: var(--build-clear, 5rem); }
+}
 
 /* While booting (App.tsx), the panels are hidden; they fade in once the boot console closes. */
 .top-right, .top-left, .build, .tips, .zoom-list { transition: opacity 0.6s ease-out, visibility 0.6s; }

@@ -18,6 +18,9 @@ export const RESOURCE_ICONS: Record<Resource, string> = {
   food: 'icon.food',
 };
 
+/** The thermometer beside the planet's temperature, by manifest name (same size and style as the resource icons). */
+export const TEMPERATURE_ICON = 'icon.temperature';
+
 /** An amount of some resources, e.g. { metal: 10, energy: 5 }. */
 export type Amounts = Partial<Record<Resource, number>>;
 
@@ -1152,8 +1155,8 @@ export const CONFIG = {
     backupsKept: 3,
   },
 
-  /** The interface size slider in Options: smallest, largest, and step (0.1 = 10%). */
-  uiScale: { min: 0.5, max: 2, step: 0.1 },
+  /** The interface sizes offered in Options (1 = 100%, the default). */
+  uiScales: [0.5, 0.75, 1, 1.25],
 
   /** Frame rate limits offered in Options (frames drawn per second). The first is the default. */
   frameCaps: [60, 30, 120],
@@ -1249,10 +1252,25 @@ export const CONFIG = {
   },
   ui: {
     /**
-     * The temperature readout (under the resources): the planet's average, and the average
-     * of the tiles within `around` tiles of the pointer. Freezing is 0. Updated every `seconds`.
+     * The planet's average temperature (under the resources), updated every `seconds`. In
+     * Thermal View, the temperature beside the cursor is the average of the tiles within
+     * `around` tiles of it (1 = 3x3 = 9 tiles). Freezing is 0.
      */
     temperature: { seconds: 1, around: 1 },
+    /** Compact resources: the bar behind each amount, filling from left to right as storage fills up. */
+    resourceBar: {
+      width: 130,
+      height: 6,
+      /** Space between the amount and the bar's right end, so the end stays visible. */
+      endGap: 20,
+      background: '#3a3d42',
+      fill: '#ffffff',
+      /** A full resource's amount glows in this colour, once every pulseSeconds. */
+      glow: '#ffb050',
+      pulseSeconds: 1,
+    },
+    /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
+    idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */
     buildBar: {
       /** Size of each building's picture. */

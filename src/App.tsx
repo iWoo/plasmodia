@@ -12,14 +12,11 @@ import { loadSetting, saveSetting } from './engine/settings'
 import { RunLog } from './RunLog'
 import { BootConsole } from './BootConsole'
 import { ZoomList } from './ZoomList'
+import { Temperature, LocalTemperature } from './Temperature'
+import { UiSwitch } from './UiSwitch'
+import { useIdleUi } from './useIdleUi'
 import { applyUiLook } from './uiLook'
 import { createPortal } from 'react-dom'
-
-/** A temperature for the readout: whole degrees, with a minus sign below freezing. */
-function degrees(d: number) {
-  const r = Math.round(d);
-  return `${r < 0 ? '−' : ''}${Math.abs(r)}°`;
-}
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -55,7 +52,7 @@ export default function App() {
 
   // The boot console: opens once, when the planet first loads in on the globe; closes on leaving the globe.
   const [bootOpen, setBootOpen] = useState(false)
-  // On the globe, the resources can be shown compact (just icons and amounts): click them to switch.
+  // The resources can be shown compact (just icons, and amounts on a bar of how full they are): click them to switch.
   const [resCompact, setResCompact] = useState(() => loadSetting('resCompact') !== '0')
   useEffect(() => saveSetting('resCompact', resCompact ? '1' : '0'), [resCompact])
   const bootSeen = useRef(false)
@@ -67,6 +64,20 @@ export default function App() {
   useEffect(() => {
     document.body.classList.toggle('booting', booting)
   }, [booting])
+  // Admiring the view: on the globe, the interface fades out when nothing has been touched for a
+  // while (CONFIG.ui.idleHide), or the player hides it with the switch in the corner. Leaving
+  // the globe always brings it back.
+  const onGlobe = !!hud?.globeCamera
+  const [uiOff, setUiOff] = useState(false)
+  const idle = useIdleUi(onGlobe && !booting && !uiOff)
+  useEffect(() => {
+    if (!onGlobe) setUiOff(false)
+  }, [onGlobe])
+  const uiHidden = onGlobe && (uiOff || idle)
+  useEffect(() => {
+    document.body.classList.toggle('ui-hidden', uiHidden)
+    if (game.current) game.current.viewOnly = uiHidden
+  }, [uiHidden])
   const onHud = useCallback((h: Hud) => {
     setHud(h)
     if (h.boot && !bootSeen.current) {
@@ -85,8 +96,9 @@ export default function App() {
   }
   // Interface size (Options): 1 = normal. Remembered in this browser.
   const [uiScale, setUiScale] = useState(() => {
-    const saved = Number(loadSetting('uiScale'))
-    return saved >= CONFIG.uiScale.min && saved <= CONFIG.uiScale.max ? saved : 1
+    const saved = Number(loadSetting('uiScale')) || 1
+    // The nearest size on offer (it used to be a slider, with sizes in between).
+    return CONFIG.uiScales.reduce((best, s) => (Math.abs(s - saved) < Math.abs(best - saved) ? s : best))
   })
   useEffect(() => {
     document.documentElement.style.setProperty('--ui', String(uiScale))
@@ -155,7 +167,10 @@ export default function App() {
   return (
     <>
       <canvas ref={canvas} />
+      {onGlobe && !booting && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 
+      {/* Everything but the switch: hidden together (body.ui-hidden in index.css). */}
+      <div className="ui">
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
       {hud && !hud.boot && !bootOpen && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
@@ -194,17 +209,21 @@ export default function App() {
 
       {/* Top right: the resources (names, amounts and rates in lined-up columns), with the Options panel under them, the same width. */}
       <div className="top-right">
+      <div className={`readouts${resCompact ? ' compact' : ''}`}>
       <div
-        className={`panel resources${hud?.globeCamera ? ' on-globe' : ''}${hud?.globeCamera && resCompact ? ' compact' : ''}`}
-        title={hud?.globeCamera ? (resCompact ? 'Click to show capacity and income' : 'Click to show just the amounts') : undefined}
-        onClick={() => hud?.globeCamera && setResCompact((c) => !c)}
+        className="panel resources"
+        title={resCompact ? 'Click to show capacity and income' : 'Click to show just the amounts'}
+        onClick={() => setResCompact((c) => !c)}
       >
         {hud?.resources.map((r) => (
           // The row fills from left to right in the resource's colour as its income cycle goes by.
           <div key={r.id} className={`res res-${r.id}`} style={{ '--p': `${r.progress}%` } as React.CSSProperties}>
             <span className="res-name"><img className="res-icon" src={r.icon} alt={r.name} /><span className="res-label">{r.name}</span></span>
             <span className={`res-amount${r.amount >= r.cap ? ' full' : ''}`} title={r.amount >= r.cap ? 'Full: build storage to hold more' : `Holds up to ${whole(r.cap)}`}>
-              {whole(r.amount)}<span className="cap">/{whole(r.cap)}</span>
+              {/* (Compact only: how full it is.) */}
+              <span className="res-bar"><span style={{ width: `${Math.min(100, (r.amount / Math.max(1, r.cap)) * 100)}%` }} /></span>
+              {/* (data-text: the glow of a full one is a copy of the number, drawn behind it.) */}
+              <span className="res-number" data-text={whole(r.amount)}>{whole(r.amount)}</span><span className="cap">/{whole(r.cap)}</span>
             </span>
             <span className={`rate${r.perCycle < 0 ? ' falling' : ''}`} title={`Paid every ${r.cycle} seconds, after upkeep`}>
               {r.perCycle < 0 ? '−' : '+'}{fmt(Math.abs(r.perCycle))} /{r.cycle}s
@@ -212,16 +231,8 @@ export default function App() {
           </div>
         ))}
       </div>
-      {hud && (
-        <div
-          className={`panel temperature${hud.temperature.thermal ? ' on' : ''}`}
-          title={`Click to ${hud.temperature.thermal ? 'hide' : 'show'} Thermal View: every tile coloured by its temperature (updated every second).\nFreezing is 0°: ice grows below it and melts above it.`}
-          onClick={() => game.current?.toggleThermal()}
-        >
-          <div><span className="dim">Planet avg temp</span><span>{degrees(hud.temperature.planet)}</span></div>
-          {hud.temperature.here !== null && <div><span className="dim">Here</span><span>{degrees(hud.temperature.here)}</span></div>}
-        </div>
-      )}
+      {hud && <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />}
+      </div>
       {hud && (
         <OptionsPanel
           save={hud.save}
@@ -241,6 +252,9 @@ export default function App() {
         />
       )}
       </div>
+
+      {/* In Thermal View: the temperature around the mouse, beside it. */}
+      {hud?.temperature.thermal && !uiHidden && <LocalTemperature game={game.current} />}
 
       {/* Problems (missing art or sound) show on every screen size. */}
       {(error || !!hud?.problems.length) && (
@@ -430,6 +444,7 @@ export default function App() {
           document.body,
         )
       })()}
+      </div>
     </>
   )
 }

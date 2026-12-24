@@ -222,6 +222,9 @@
     },
     "icon.food": {
       "file": "icons/food.png"
+    },
+    "icon.temperature": {
+      "file": "icons/temperature.png"
     }
   },
   "sounds": {

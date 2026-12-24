@@ -76,7 +76,8 @@ function SideLines({ orbit, lines, left, reach, down, font, step }: { orbit: Orb
   })
 }
 
-export function OrbitStats({ orbit, uiScale }: { orbit: Orbit; uiScale: number }) {
+/** `clear`: pixels below the planet's middle to keep free for the restart button (upright phones, where text goes there). */
+export function OrbitStats({ orbit, uiScale, clear }: { orbit: Orbit; uiScale: number; clear: number }) {
   const cfg = CONFIG.ui.orbitStats
   const current = currentLines(orbit.current, orbit.all.runs)
   const last = lastLines(orbit.last)
@@ -104,7 +105,7 @@ export function OrbitStats({ orbit, uiScale }: { orbit: Orbit; uiScale: number }
       {tall ? (
         [last, all].map((lines, side) =>
           lines.map((line, i) => (
-            <text key={`${side}-${i}`} x={orbit.x * (side ? 1.5 : 0.5)} y={orbit.y + start + font + i * step} textAnchor="middle">
+            <text key={`${side}-${i}`} x={orbit.x * (side ? 1.5 : 0.5)} y={orbit.y + Math.max(start, clear) + font + i * step} textAnchor="middle">
               <LineText line={line} />
             </text>
           )),

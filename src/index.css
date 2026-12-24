@@ -596,7 +596,10 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .landing-sites button { background: #10141ce0; font-size: 0.75rem; }
 .landing-sites button.active { background: #1e3226e0; }
 /* Above the ship while it waits. */
-.landing-hint { position: fixed; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 0.75rem; text-shadow: 0 1px 2px #000; pointer-events: none; animation: zoom-list-in 0.4s ease-out; }
+.landing-hint { position: fixed; left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; font-size: 0.75rem; line-height: 1; color: var(--orbit-label, #4ad0e0); text-shadow: 0 1px 2px #000; pointer-events: none; animation: zoom-list-in 0.4s ease-out; }
+/* (Lines no taller than their letters, so the gap to the ship is as wide as it says.) */
+.landing-hint div { margin-top: 0.25rem; }
+.landing-count { color: var(--orbit-value, #fff); }
 @media (max-width: 700px) { .landing-sites { flex-direction: column; } }
 /* The ship itself, as a button: only a frame when it's pointed at. */
 .ship-button { position: fixed; transform: translate(-50%, -50%); box-sizing: content-box; padding: 0.25rem; background: none; border: 1px solid transparent; border-radius: 0.375rem; }

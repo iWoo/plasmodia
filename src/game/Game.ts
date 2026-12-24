@@ -148,7 +148,7 @@ export interface Hud {
    * Between runs (null: a run is going on). signal: the console tells how the last one ended;
    * leaving: pulling out to the ship; waiting: for the player to restart; dropping: the new
    * Command Center is on its way. ready: how many the ship has; nextIn: seconds until the one
-   * being printed is ready; below: where the restart button goes (CSS pixels under the middle).
+   * being printed is ready; below: from the ship's middle to the edge of its hull, above or below (CSS pixels).
    * award: the Telemetry the run paid. sites: what's around each landing site there is to choose
    * from, in words (empty: no choice).
    */
@@ -818,7 +818,7 @@ export class Game {
       how: this.stageHow,
       ready: rack,
       nextIn: printing < 0 ? null : Math.ceil((1 - this.world.rack[printing]) * printSeconds(this.world)),
-      below: ((art?.h ?? 0) / 2) * CONFIG.globe.far.ship.scale,
+      below: ((art?.h ?? 0) / 2 - CONFIG.globe.far.ship.margin) * CONFIG.globe.far.ship.scale,
       award: this.award,
       sites: this.stage === 'waiting' ? this.sitesHud() : [],
     };

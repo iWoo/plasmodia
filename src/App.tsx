@@ -185,7 +185,7 @@ export default function App() {
       {/* A run has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
       {landing?.stage === 'signal' && <SignalConsole how={landing.how} ready={landing.ready > 0} award={landing.award} onDone={signalDone} />}
       {landing?.stage === 'waiting' && !booting && (
-        <div className="landing-panel" style={{ top: `calc(50% + ${landing.below}px + 0.75rem)` }}>
+        <div className="landing-panel" style={{ top: `calc(50% + ${landing.below}px + var(--landing-gap))` }}>
         {/* (With the orbiter's survey upgrade: a choice of where to land.) */}
         {landing.sites.length > 0 && (
           <div className="landing-sites">
@@ -219,14 +219,22 @@ export default function App() {
         />
       )}
       {landing?.stage === 'waiting' && !booting && hud && (
-        <div className="landing-hint" style={{ bottom: `calc(50% + ${landing.below}px + 0.5rem)` }}>
+        <div className="landing-hint" style={{ bottom: `calc(50% + ${landing.below}px + var(--landing-gap))` }}>
           <img className="res-icon" src={hud.orbiter.icon} alt="" />
-          {hud.orbiter.telemetry} {CONFIG.orbiter.currency}: click the orbiter for upgrades
+          <span className="landing-count">{hud.orbiter.telemetry}</span> {CONFIG.orbiter.currency}:
+          <div>click the orbiter for upgrades</div>
         </div>
       )}
       {hud?.orbiter.open && <OrbiterWindow orbiter={hud.orbiter} game={game.current} />}
       {/* Far orbit: the runs' statistics round the planet. */}
-      {hud?.orbit && !booting && !hud.orbiter.open && !(landing?.sites.length && window.innerWidth <= 700) && <OrbitStats orbit={hud.orbit} uiScale={uiScale} />}
+      {hud?.orbit && !booting && !hud.orbiter.open && !(landing?.sites.length && window.innerWidth <= 700) && (
+        <OrbitStats
+          orbit={hud.orbit}
+          uiScale={uiScale}
+          // (While the restart button is up: from the planet's middle to just under it, for upright phones.)
+          clear={landing?.stage === 'waiting' ? landing.below + CONFIG.ui.landing.gap + 64 * uiScale : 0}
+        />
+      )}
       {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}

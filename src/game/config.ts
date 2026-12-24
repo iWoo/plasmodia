@@ -396,7 +396,8 @@ export const CONFIG = {
        * Command Centers on it are cut out of building.command, so they always match).
        * - offset: how far below the Command Center it's drawn (screen points). altitude: its height
        *   above the ground, in planet radiuses (it goes round behind the planet with its spot).
-       * - scale: screen points per art pixel.
+       * - scale: screen points per art pixel. margin: empty art pixels above and below the hull
+       *   in its picture (so things can be placed from the hull itself).
        * - pod: which part of the Command Center's picture is carried: the middle `size` pixels,
        *   and of those the ones within `radius` of its middle (so not the four arms).
        * - slots: where each one sits, in art pixels from the middle of the rack. The last is dropped first.
@@ -407,6 +408,7 @@ export const CONFIG = {
         offset: 50,
         altitude: 0.15,
         scale: 1,
+        margin: 1,
         pod: { size: 18, radius: 10 },
         slots: [[-21, -10.5], [0, -10.5], [21, -10.5], [-21, 10.5], [0, 10.5], [21, 10.5]] as [number, number][],
         printShades: ['#20303c', '#3c5a6c', '#6f93a6'],
@@ -1582,10 +1584,10 @@ export const CONFIG = {
      * sides (or, on upright phones, below it). Text size, space between the lines (times the text size), and between the planet and
      * the text above and below it (gap) or at its sides (sideGap); the colours of the labels, the numbers
      * and the headings; and the space between the headings' letters (titleSpacing, times the
-     * text size: 0.4 = 40%). (The text shrinks if it wouldn't fit the screen.) The current run's are
+     * text size: 0.2 = 20%). (The text shrinks if it wouldn't fit the screen.) The current run's are
      * brought up to date every updateSeconds.
      */
-    orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffb050', titleSpacing: 0.4 },
+    orbitStats: { updateSeconds: 5, font: 12, lineHeight: 1.35, gap: 18, sideGap: 56, labelColor: '#4ad0e0', valueColor: '#ffffff', titleColor: '#ffb050', titleSpacing: 0.2 },
     /**
      * The orbiter's window: the size of each upgrade on the wheel, and from one to the next along
      * a spoke; the colours of the spokes, of upgrades you have, and of ones you can buy; and how
@@ -1593,6 +1595,11 @@ export const CONFIG = {
      * on touch screens a ring round it shows the time left too, clear of the finger: ring (its size across) and ringWidth.
      */
     orbiter: { holdSeconds: 5, ring: 104, ringWidth: 8, node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', dim: 0.8 },
+    /**
+     * Between runs, round the ship: the space (screen pixels, at every interface size) from its
+     * hull to the Telemetry line above it, and to the restart button (or the landing sites) below it.
+     */
+    landing: { gap: 30 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

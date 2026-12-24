@@ -578,7 +578,16 @@ export class Game {
 
   /** The saved game if there is one (or the newest working backup), otherwise a new one. */
   private loadOnStart(loaded: Loaded, terrain: PlanetTerrain | null, orbiter?: Orbiter): World {
-    if (!loaded) return createWorld(terrain ?? undefined, orbiter);
+    if (!loaded) {
+      const w = createWorld(terrain ?? undefined, orbiter);
+      // A new player starts in far orbit: the first Command Center is still on the ship, until they deploy it.
+      // (With an orbiter, it's an older save's: its expedition was just ended by an update.)
+      if (!orbiter) {
+        w.rack.fill(1);
+        w.landing = { ...w.home };
+      }
+      return w;
+    }
     // (The zoom isn't kept: a game always opens on the globe, facing where the camera was.)
     if (loaded.view) this.setView({ ...loaded.view, zoomIndex: 0 });
     this.lastSavedAt = loaded.savedAt;
@@ -714,7 +723,7 @@ export class Game {
     forgetSlime();
   }
 
-  /** A game that was saved between expeditions: straight to the ship, waiting for the player to deploy. */
+  /** A new player, or a game that was saved between expeditions: straight to the ship, waiting for the player to deploy. */
   private waitToDeploy() {
     const at = this.world.landing!;
     this.clearOldStation();

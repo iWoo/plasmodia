@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **New players start in orbit:** your first expedition now begins at the orbiter, with your first Command Center ready to deploy.
+
 ## v166 (2026-12-24)
 
 - **Expedition tally:** when an expedition ends, a salvage drone flies out from the orbiter, brings in its results and adds them to your totals. Click or tap to skip.

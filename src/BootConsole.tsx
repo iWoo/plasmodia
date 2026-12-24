@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BootReport } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
-import { BUILDING_NOTES, NO_STATION_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
+import { BUILDING_NOTES, FIRST_WELCOME_MESSAGES, NO_STATION_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
 import { fmt } from './format'
 
 /** One line: its text, and for some a number that spins up to `to` (shown after the text). */
@@ -30,6 +30,9 @@ const HOW: Record<string, string> = { overrun: 'OVERRUN', ended: 'ENDED', update
 function pick<T>(list: T[]): T {
   return list[Math.floor(Math.random() * list.length)]
 }
+
+/** A new player: no expedition yet, now or before. */
+const isFirst = (r: BootReport) => !r.underway && r.total.expeditions === 0
 
 /** The lines to type out, from the real numbers. */
 function script(r: BootReport): Line[] {
@@ -63,7 +66,7 @@ function script(r: BootReport): Line[] {
       text: `Program total: ${duration(r.total.time)} played / ${fmt(r.total.built)} built / ${fmt(r.total.gathered)} gathered`,
     },
     !r.underway
-      ? { text: STATUS_LINES.noStation }
+      ? { text: isFirst(r) ? STATUS_LINES.first : STATUS_LINES.noStation }
       : r.offline > 0
         ? { text: STATUS_LINES.offline(r.offline), warn: true }
         : r.slimeNear
@@ -95,6 +98,7 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
   useEffect(() => {
     const start = performance.now()
     let made = false
+    let welcomes = WELCOME_MESSAGES
     let foldAt: number | null = null
     const id = setInterval(() => {
       const now = (performance.now() - start) / 1000
@@ -104,11 +108,12 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
         if (r) {
           made = true
           setLines(script(r))
+          if (isFirst(r)) welcomes = FIRST_WELCOME_MESSAGES
         }
       }
       if (foldAt === null && doneNow.current) {
         foldAt = now
-        setFold({ at: now, text: pick(WELCOME_MESSAGES) })
+        setFold({ at: now, text: pick(welcomes) })
       }
       if (foldAt !== null && now - foldAt > cfg.fold + cfg.welcome) closeNow.current()
     }, 50)

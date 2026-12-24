@@ -13,6 +13,13 @@ export const WELCOME_MESSAGES = [
   'Uplink green. The world is waiting, Commander.',
 ];
 
+/** The same, for a new player who hasn't deployed yet. */
+export const FIRST_WELCOME_MESSAGES = [
+  `Welcome, Commander. ${PLANET_NAME} awaits its first expedition.`,
+  'Orbit reached, Commander. Deploy when ready.',
+  `Welcome aboard, Commander. The restoration of ${PLANET_NAME} starts here.`,
+];
+
 /** The boot console's surface scan when there's no field station (between expeditions). */
 export const NO_STATION_SCAN = 'Surface scan: no active field station';
 
@@ -23,6 +30,8 @@ export const STATUS_LINES = {
   well: 'All systems nominal',
   /** Between expeditions: no Command Center is down there. */
   noStation: 'Command Center drop on standby',
+  /** A new player: nothing has been deployed yet. */
+  first: 'First Command Center ready to deploy',
 };
 
 /** What the satellite checks for each kind of building in the field station (one is picked at random). */

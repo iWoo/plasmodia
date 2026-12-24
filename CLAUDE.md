@@ -39,5 +39,5 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - To test slow things (slime), press F to toggle 20x time (dev and published builds).
 - Tuning page: http://localhost:5173/tuning.html (dev only); in-game, Options → Look settings tunes the nebula, CRT, sun & lens live (`src/LookPanel.tsx`; describe new settings in `src/tuning/descriptions.ts`). An attached `plasmodia-tuning-*.json`, or a pasted "Apply these tuning changes" list, means: apply the changes to `config.ts` (check `from`/`was` still matches).
 - Map wraps left-right (800 across x 128 down). Positions, neighbours, ranges, projectile aim and enemy paths must use `src/game/grid.ts` (wrapX, deltaX, distance, neighbours), never plain subtraction.
-- Saves: `src/game/save.ts`. When adding to `World`, also save and load it there (old saves must still load).
+- Saves: `src/game/save.ts`. When adding to `World`, also save and load it there. Changes that affect old saves or force a new planet are fine for now (the user is the only player); convert when it's simple.
 - Terrain with height levels: built and in play. Notes: `docs/plans/terrain-heights.md`.

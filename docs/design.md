@@ -112,8 +112,12 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
   - **Technologies** (`techs`, `World.techs`, saved): one-off research that unlocks something (so far: Geothermal Power → the Geothermal Generator). Buildings that need one only show in the build bar once it's done.
   - Research stops while the lab is overgrown.
   - The lab window's chip-making section is **Chip Fabrication**. Its "Install or modify chips" button (or C, or selecting the Command Center) opens the separate **Chips window** (`ChipsWindow.tsx`): the chip store and every type's slots. Slots are square, showing the chip's picture; pointing at one (or tapping it once) shows a tooltip: the fitted chip, or how a dark slot opens.
-  - Chips go into slots for a *building type* (Solar Panels, Mines, Water Generators, Bioreactors, Salvagers, Geothermal Generators) and affect every building of that type. On Salvagers, output chips make their drones carry more.
-  - Chip kinds: Yield (+25% output), Cost (−15% build and upgrade prices), Durability (+50% hit points), Insulated (full speed below 0°, −10% upkeep), Heat Shield (no damage over 75°, −10% upkeep).
+  - Chips go into slots for a *building type* (Solar Panels, Mines, Water Generators, Bioreactors, Salvagers, Geothermal Generators) and affect every building of that type. On Salvagers, chips that change output change what their drones carry.
+  - **Chip kinds** (`chips`; each kind counts once per building type, a second adds nothing, so stacking doesn't pay):
+    - **Cluster:** +8% output for each working building of the same type touching it (corners too), up to 4.
+    - **Learning:** +1% output for each minute it's fitted while one of its buildings works, up to 40%; moving it starts it again (so swapping doesn't pay). Kept through a lost Command Center.
+    - **Armoured:** +100% hit points, −20% output. **Efficient:** −30% upkeep, −10% output.
+    - **Insulated:** full speed below 0°, −10% upkeep. **Heat Shield:** no damage over 75°, −10% upkeep.
   - Changing durability keeps each building's damage taken the same.
   - Each type shows **5 slots** (`chipSlots.shown`), starting with 1 open; the rest are dark until opened. The 2nd opens the first time one of that type is upgraded to tier 5 (`tierFor2nd`); the 3rd once that type has made 100,000 resources in all on this planet (`resourcesFor3rd`, one setting for every type; `World.madeBy`, saved). The 4th and 5th have no way to open yet. Opened slots are kept through a lost Command Center. Chips can be swapped or taken out freely.
   - Chips have their own strength, so found chips can be stronger.
@@ -150,14 +154,6 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
 ## Decided, not built yet
 - **Recovery Index** (0% -> 100%), made of four parts: Atmosphere, Temperature, Water and Biomass. Raising it unlocks new tiers of upgrades. At 100% the world is stable and the player can move on to a new planet.
 - **Failure state, the rest:** keep the planet's recovery progress (once the Recovery Index exists), and reset enemy waves and other hazards (once there are any).
-- **New chip set** (replaces Yield, Cost and Durability, which reward stacking and constant swapping; numbers are first guesses):
-  - **Cluster:** more output for each neighbour of the same type, up to a limit.
-  - **Armoured:** +100% hit points, −20% output.
-  - **Efficient:** −30% upkeep, −10% output.
-  - **Learning:** starts at nothing and gains about 1% output a minute, up to 40%; moving it starts it again. (Suggested: one per building type.)
-  - **Insulated** and **Heat Shield:** built (made in the lab like the others; a second one adds nothing; −10% upkeep each).
-- **Weather, the rest** (heatwaves, cold snaps, their two chips and rainstorms are built: see Weather):
-  - The other four chips.
 - **Chips renamed:** chips may be renamed and reimagined so they don't seem like physical items (they're knowledge, kept through a lost Command Center).
 - **Wrecks, more:** refining (not just raw metal), other resources from wrecks, and more kinds of remnant.
 - **Hazards by planet:** slime may not be on every planet; other hazards and enemies (working war drones, earthquakes) may appear on different planets.

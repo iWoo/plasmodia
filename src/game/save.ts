@@ -22,6 +22,9 @@ function isDrone(d: unknown): d is Drone {
     [x.start, x.dur, x.toX, x.toY, x.bend, x.load].every((v) => typeof v === 'number' && Number.isFinite(v));
 }
 
+/** Kinds of chip there used to be, and the kind each is now. */
+const OLD_CHIPS: Record<string, ChipKind> = { yield: 'learning', cost: 'efficient', durability: 'armoured' };
+
 /** Raise this when the save format changes in a way old saves need converting for (see fromSave). */
 const SAVE_VERSION = 1;
 /**
@@ -428,6 +431,13 @@ export function fromSaveText(text: string): Loaded | null {
       addWrecks(w);
     }
 
+    // (Chips of a kind there used to be: the closest one now.)
+    const kindNow = (k: unknown) => OLD_CHIPS[String(k)] ?? k;
+    for (const c of [...(s.chips ?? []), ...Object.values(s.sockets ?? {}).flat()] as (Chip | null)[]) {
+      const kind = c && OLD_CHIPS[c.kind];
+      if (kind) Object.assign(c, { kind, strength: CONFIG.chips[kind].strength });
+    }
+    if (s.research) s.research.kind = kindNow(s.research.kind) as ChipKind | TechKind;
     const isChip = (c: unknown): c is Chip =>
       !!c && typeof c === 'object' && CHIP_KINDS.includes((c as Chip).kind) && typeof (c as Chip).id === 'number';
     w.chips = (s.chips ?? []).filter(isChip);
@@ -455,7 +465,7 @@ export function fromSaveText(text: string): Loaded | null {
     w.sites = w.landing && Array.isArray(s.sites) ? s.sites.map((p) => ({ tx: num(p?.tx, -1), ty: num(p?.ty, -1) })).filter((p) => tileIndex(p.tx, p.ty) >= 0) : [];
     // (A building may have had more hit points when it was saved than its type has now.)
     for (const b of w.buildings) b.hp = Math.min(b.hp, maxHp(w, b));
-    for (const k of CHIP_KINDS) w.researched[k as ChipKind] = num(s.researched?.[k], 0);
+    for (const k of CHIP_KINDS) w.researched[k] = num(s.researched?.[k], 0) + Object.keys(OLD_CHIPS).reduce((n, old) => n + (OLD_CHIPS[old] === k ? num((s.researched as Record<string, number> | undefined)?.[old], 0) : 0), 0);
     const highestId = Math.max(0, ...w.chips.map((c) => c.id), ...CHIP_TYPES.flatMap((t) => (w.sockets[t as BuildingType] ?? []).map((c) => c?.id ?? 0)));
     w.nextChipId = Math.max(num(s.nextChipId, 1), highestId + 1);
     // (Saves from before the run log have no stats: they start from zero.)

@@ -1464,9 +1464,10 @@ function chip(file, core) {
   outline(img);
   save(file, img);
 }
-chip('chips/yield.png', '#ffd24a');
-chip('chips/cost.png', '#7dff8a');
-chip('chips/durability.png', '#4aa8ff');
+chip('chips/cluster.png', '#c07aff');
+chip('chips/learning.png', '#ffd24a');
+chip('chips/efficient.png', '#7dff8a');
+chip('chips/armoured.png', '#4aa8ff');
 chip('chips/insulated.png', '#e4f6ff');
 chip('chips/heatshield.png', '#ff6a3a');
 

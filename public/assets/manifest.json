@@ -196,14 +196,17 @@
     "geo.vent.dormant": {
       "file": "geothermal/vent-dormant.png"
     },
-    "chip.yield": {
-      "file": "chips/yield.png"
+    "chip.cluster": {
+      "file": "chips/cluster.png"
     },
-    "chip.cost": {
-      "file": "chips/cost.png"
+    "chip.learning": {
+      "file": "chips/learning.png"
     },
-    "chip.durability": {
-      "file": "chips/durability.png"
+    "chip.efficient": {
+      "file": "chips/efficient.png"
+    },
+    "chip.armoured": {
+      "file": "chips/armoured.png"
     },
     "chip.insulated": {
       "file": "chips/insulated.png"

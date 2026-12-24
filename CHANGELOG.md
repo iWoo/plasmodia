@@ -14,7 +14,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Slime** now spreads like a pool of liquid: its edge pushes forward smoothly instead of filling in square by square.
 - **Weather:** heatwaves and cold snaps now settle over parts of the planet for a few minutes, filling the low ground and melting or growing ice. Over 75°, buildings slowly lose hit points; below 0°, they work at half speed. The Command Center is immune. You get a minute's warning (two with the orbiter's Survey), and Thermal View shows where it is.
 - **Rainstorms** drift over the planet: under one, Water Generators make 50% more, slime washes back at its edges, and heatwaves break.
-- **Two new chips:** Heat Shield and Insulated protect a building type from the heat or the cold, and take 10% off its upkeep.
+- **New chips:** Cluster (more output for neighbours of the same type), Learning (output grows the longer it stays fitted), Armoured (double hit points, less output) and Efficient (less upkeep, a little less output) replace Yield, Cost and Durability. Heat Shield and Insulated protect a building type from the heat or the cold, and take 10% off its upkeep. Only one of each kind counts per building type. Your old chips turn into the closest new ones.
 - **Look settings:** point at a setting (or tap its name) to see what it does.
 - **Run times** in the statistics now count each run on its own, not from when the planet was made.
 - **Far orbit:** the current run's statistics above the planet are now level instead of curved. All three lists use the same order, and times show days, hours and minutes.

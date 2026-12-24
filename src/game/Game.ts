@@ -24,7 +24,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
+  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newLife, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
 import { VERSION, loadRuns, recordRun, type RunRecord, runStats, type RunStats } from './runlog';
@@ -1881,7 +1881,7 @@ export class Game {
     const cycle = cycleSeconds();
     const perCycle = (a: Amounts) => list(Object.fromEntries(RESOURCES.filter((r) => a[r]).map((r) => [r, a[r]! * cycle])));
     const s = this.selected;
-    const up = s && upgradeCost(w, s);
+    const up = s && upgradeCost(s);
     const hud: Hud = {
       // Rounded, so React only redraws when a shown number changes.
       resources: RESOURCES.map((r) => {
@@ -1928,7 +1928,7 @@ export class Game {
         output: perCycle(outputOf(w, s)),
         cycle,
         stores: list(storedBy({ ...s, buildLeft: 0, status: 'ok', unpaid: false })),
-        terrain: terrainEffect(w, s.type, s.tx, s.ty).notes,
+        terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes, ...chipNotes(w, s)],
         upkeep: upkeepWords(Object.fromEntries(Object.entries(upkeepOf(w, s, true)).map(([r, v]) => [r, v * cycle])), cycle),
         unpaid: s.unpaid,
         weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : suffersAt(w, s, temperatureAt(s)) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
@@ -2027,17 +2027,21 @@ export class Game {
 
   private chipsHud(): ChipsHud {
     const w = this.world;
-    const view = (c: Chip): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: this.fileFor(chipDef(c.kind).sprite), effect: chipEffect(c.kind, c.strength) });
+    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: this.fileFor(chipDef(c.kind).sprite), effect: chipEffect(c.kind, c.strength, fitted ? (c.learned ?? 0) : undefined) });
     return {
       open: this.chipsOpen,
-      store: w.chips.map(view),
+      store: w.chips.map((c) => view(c)),
       slots: CHIP_TYPES.map((type) => ({
         type,
         name: defOf(type).name,
         icon: this.fileFor(defOf(type).sprite),
         slots: Array.from({ length: CONFIG.chipSlots.shown }, (_, i) => {
           const c = w.sockets[type]?.[i];
-          return { chip: c ? view(c) : null, locked: slotLock(w, type, i) };
+          // (Only the first of a kind counts.)
+          const spare = !!c && w.sockets[type]!.findIndex((x) => x?.kind === c.kind) < i;
+          const chip = c ? view(c, true) : null;
+          if (chip && spare) chip.effect = 'No effect: this type already has one. Only one of each kind counts.';
+          return { chip, locked: slotLock(w, type, i) };
         }),
       })),
     };
@@ -2053,15 +2057,31 @@ export class Game {
   }
 }
 
-/** What a chip does, in words: "+25% output". */
-function chipEffect(kind: ChipKind, strength: number) {
-  const pct = Math.round(strength * 100);
-  if (kind === 'yield') return `+${pct}% output`;
-  if (kind === 'cost') return `-${pct}% build and upgrade prices`;
+/** What a chip does, in words. `learned`: what a fitted Learning chip has learned so far. */
+function chipEffect(kind: ChipKind, strength: number, learned?: number) {
+  const pct = (share: number) => `${Math.round(share * 100)}%`;
+  const def = chipDef(kind);
   const { harm } = CONFIG.weather;
-  if (kind === 'insulated') return `Full speed in the cold (below ${harm.coldBelow}°), -${pct}% upkeep`;
-  if (kind === 'heatshield') return `No damage from heat (over ${harm.hotFrom}°), -${pct}% upkeep`;
-  return `+${pct}% hit points`;
+  const less = def.lessOutput ? `, -${pct(def.lessOutput)} output` : '';
+  if (kind === 'cluster') return `+${pct(strength)} output for each building of the same type touching it (up to ${def.most})`;
+  if (kind === 'learning') return `${learned === undefined ? '' : `+${pct(learned)} output so far. `}Learns +${pct(def.perMinute ?? 0)} output a minute while fitted, up to ${pct(strength)}. Moving it starts it again`;
+  if (kind === 'armoured') return `+${pct(strength)} hit points${less}`;
+  if (kind === 'efficient') return `-${pct(strength)} upkeep${less}`;
+  if (kind === 'insulated') return `Full speed in the cold (below ${harm.coldBelow}°), -${pct(strength)} upkeep`;
+  return `No damage from heat (over ${harm.hotFrom}°), -${pct(strength)} upkeep`;
+}
+
+/** How chips that depend on the building change its output, in words (for its panel). */
+function chipNotes(w: World, b: World['buildings'][number]): string[] {
+  const notes: string[] = [];
+  const cluster = bestChip(w, b.type, 'cluster');
+  if (cluster) {
+    const n = clusterOf(w, b);
+    notes.push(`+${Math.round(cluster * n * 100)}%: Cluster chip, ${n} neighbour${n === 1 ? '' : 's'}`);
+  }
+  const learning = w.sockets[b.type]?.find((c) => c?.kind === 'learning');
+  if (learning) notes.push(`+${Math.round((learning.learned ?? 0) * 100)}%: Learning chip`);
+  return notes;
 }
 
 /** Smooth start and end: 0 -> 1 as t goes 0 -> 1. */

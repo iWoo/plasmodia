@@ -135,18 +135,25 @@ export interface TechDef {
   droneCarry?: number;
 }
 
-export type ChipKind = 'yield' | 'cost' | 'durability' | 'insulated' | 'heatshield';
+export type ChipKind = 'cluster' | 'learning' | 'armoured' | 'efficient' | 'insulated' | 'heatshield';
 
 export interface ChipDef {
   name: string;
   /** Art, by manifest name. */
   sprite: string;
   /**
-   * How strong a researched chip is: yield +0.25 = 25% more output; cost 0.15 = 15% cheaper;
-   * durability 0.5 = 50% more hit points; insulated, heatshield: upkeep saved, 0.1 = 10% (their
-   * protection is all or nothing, and a second one adds nothing). (Chips found later can be stronger.)
+   * How strong a researched chip is. cluster: more output for each neighbour (0.08 = 8%);
+   * learning: the most it can learn (0.4 = 40% more output); armoured: more hit points (1 =
+   * twice as many); efficient, insulated, heatshield: upkeep saved (0.1 = 10%; the last two
+   * protect in full, however strong). (Chips found later can be stronger.)
    */
   strength: number;
+  /** Its price in output (0.2 = 20% less). */
+  lessOutput?: number;
+  /** cluster: at most this many neighbours count. */
+  most?: number;
+  /** learning: more output for each minute it's been fitted, while one of its buildings works (0.01 = 1%). */
+  perMinute?: number;
   /** Price of the first one. Each further one of this kind costs more (researchCostGrowth). */
   researchCost: Amounts;
   /** Seconds the lab takes to make one. */
@@ -1107,26 +1114,38 @@ export const CONFIG = {
     consumeTime: 300,
   },
 
+  /** Computer chips. Each kind counts once for a building type: a second of the same kind adds nothing. */
   chips: {
-    yield: {
-      name: 'Yield Chip',
-      sprite: 'chip.yield',
-      strength: 0.25,
+    cluster: {
+      name: 'Cluster Chip',
+      sprite: 'chip.cluster',
+      strength: 0.08,
+      most: 4,
       researchCost: { energy: 800, metal: 600 },
       researchTime: 60,
     },
-    cost: {
-      name: 'Cost Chip',
-      sprite: 'chip.cost',
-      strength: 0.15,
-      researchCost: { metal: 800, water: 600 },
+    learning: {
+      name: 'Learning Chip',
+      sprite: 'chip.learning',
+      strength: 0.4,
+      perMinute: 0.01,
+      researchCost: { energy: 800, water: 600 },
       researchTime: 60,
     },
-    durability: {
-      name: 'Durability Chip',
-      sprite: 'chip.durability',
-      strength: 0.5,
+    armoured: {
+      name: 'Armoured Chip',
+      sprite: 'chip.armoured',
+      strength: 1,
+      lessOutput: 0.2,
       researchCost: { metal: 800, food: 600 },
+      researchTime: 60,
+    },
+    efficient: {
+      name: 'Efficient Chip',
+      sprite: 'chip.efficient',
+      strength: 0.3,
+      lessOutput: 0.1,
+      researchCost: { metal: 800, water: 600 },
       researchTime: 60,
     },
     insulated: {
@@ -1288,8 +1307,6 @@ export const CONFIG = {
    * together, on this planet; not what's lost to full storage). The rest have no way to open yet.
    */
   chipSlots: { shown: 5, tierFor2nd: 5, resourcesFor3rd: 100000 },
-  /** Cost chips can never make something cheaper than this fraction of its price. */
-  minCostFraction: 0.1,
 
   save: {
     /** Seconds between automatic saves (it also saves when the tab is closed or hidden). */
@@ -1862,4 +1879,4 @@ export const WRECK_KINDS = Object.keys(CONFIG.salvage.wrecks) as WreckKind[];
 /** Building types that have chip slots, in the order the lab window shows them. */
 export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'geo'];
 /** Chips the lab can research, in the order it shows them. */
-export const CHIP_KINDS: ChipKind[] = ['yield', 'cost', 'durability', 'insulated', 'heatshield'];
+export const CHIP_KINDS: ChipKind[] = ['cluster', 'learning', 'armoured', 'efficient', 'insulated', 'heatshield'];

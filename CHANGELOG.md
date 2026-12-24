@@ -5,26 +5,18 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Orbiter upgrades:** click the ship in far orbit to see its Command Centers and a wheel of 36 upgrades: Hull, Repair, Reach, Laser, Cargo, Salvage drone, Fabrication and Survey. They're kept for good, even on new planets.
-- **Telemetry:** every run now pays Telemetry when it ends, for resources gathered, time survived, slime burned and firsts. Spend it on upgrades before you press Restart.
-- **Moved out of the lab:** Reinforced Hull and Autonomous Fabrication are now orbiter upgrades. If you had researched them, you keep them.
-- **Boot console:** it now reports ice, land and water coverage, and ends with your colony's real state: an orange warning if slime is close or structures are offline.
-- **Smaller saves:** saves take about a third of the space, which fixes the "browser's storage is full" warning. Your existing saves still load.
-- **Cleaner loading:** only the boot console shows while the planet loads in.
-- **Slime** now spreads like a pool of liquid: its edge pushes forward smoothly instead of filling in square by square.
-- **Weather:** heatwaves and cold snaps now settle over parts of the planet for a few minutes, filling the low ground and melting or growing ice. Over 75°, buildings slowly lose hit points; below 0°, they work at half speed. The Command Center is immune. You get a minute's warning (two with the orbiter's Survey), and Thermal View shows where it is.
-- **Rainstorms** drift over the planet: under one, Water Generators make 50% more, slime washes back at its edges, and heatwaves break.
-- **New chips:** Cluster (more output for neighbours of the same type), Learning (output grows the longer it stays fitted), Armoured (double hit points, less output) and Efficient (less upkeep, a little less output) replace Yield, Cost and Durability. Heat Shield and Insulated protect a building type from the heat or the cold, and take 10% off its upkeep. Only one of each kind counts per building type. Your old chips turn into the closest new ones.
-- **Erase Data** in Options starts the game over from the very beginning.
-- **Look settings:** point at a setting (or tap its name) to see what it does.
-- **Run times** in the statistics now count each run on its own, not from when the planet was made.
-- **Far orbit:** the current run's statistics above the planet are now level instead of curved. All three lists use the same order, and times show days, hours and minutes.
-- **Smoother sky:** the stars, nebula and sun glide as the planet turns, instead of moving in small jumps.
-- **Clear view:** hiding the interface on the globe now hides the ship too.
-- **Camera lens:** the frost on the lens curves strongly, like a real, domed lens, and no longer shows thin broken lines. Look settings has a slider for the curve ("Dome").
-- **Chip slots:** resources lost because storage is full no longer count toward opening a building's third chip slot.
-- **Building on mountains:** the two lowest mountain levels can now be built on, so a Command Center is far less likely to be cut off. Slime can climb them too, slowly.
-- **Climate:** planets now cool steadily from the equator to the poles. Mountains lose far less heat with height, so there's little or no ice near the equator. Ice on your planet will slowly shift to match.
+## v149 (2026-12-24)
+
+- **Orbiter upgrades:** click the ship in far orbit for a wheel of 36 permanent upgrades, kept even on new planets. Reinforced Hull and Autonomous Fabrication moved there from the lab.
+- **Telemetry:** every run pays Telemetry when it ends. Spend it on those upgrades.
+- **Heatwaves and cold snaps:** over 75°, buildings slowly lose hit points; below 0°, they work at half speed. The Command Center is immune. You get a minute's warning, and Thermal View shows where it is.
+- **Rainstorms:** Water Generators make 50% more, slime washes back at its edges, and heatwaves break.
+- **New chips:** Cluster, Learning, Armoured and Efficient replace Yield, Cost and Durability (yours are converted). Heat Shield and Insulated protect against the weather. Only one of each kind counts per building type.
+- **Terrain and climate:** you can build on the two lowest mountain levels, and slime can climb them slowly. Planets cool steadily toward the poles, with little ice near the equator.
+- **Slime** spreads like a pool of liquid.
+- **Chip slots:** resources lost to full storage no longer count toward the third slot.
+- **Saves** are a third of the size, which fixes the "storage is full" warning. **Erase Data** in Options starts over from the very beginning.
+- **Looks:** a smoother sky, a domed camera lens, tidier far orbit statistics, a boot console that reports your colony's real state, and descriptions for every Look setting.
 
 ## v126 (2026-12-23)
 

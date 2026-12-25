@@ -5,7 +5,7 @@ import { clock, fmt, roughTime, wait, whole } from './format'
 import { LabWindow } from './LabWindow'
 import { ChipsWindow } from './ChipsWindow'
 import { OrbiterWindow } from './OrbiterWindow'
-import { LookPanel } from './devtools/LookPanel'
+import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
 import { Price, Upkeep } from './Price'
 import { OptionsPanel } from './OptionsPanel'
@@ -170,6 +170,9 @@ export default function App() {
   // Sharpness (Options, on very sharp screens): full unless the player chose lighter.
   const [sharp, setSharp] = useSavedSwitch('sharp', true)
   const [lookOpen, setLookOpen] = useState(false)
+  // On computers the Look settings are a drawer with a tab on the right edge; elsewhere a window opened from Options.
+  const lookTab = useMedia('(hover: hover) and (pointer: fine) and (min-width: 701px)')
+  const lookChanged = useCallback((path: string) => (path.startsWith('ui.') ? applyUiLook() : game.current?.lookChanged(path)), [])
   const sharpNow = useRef(sharp)
   useEffect(() => {
     sharpNow.current = sharp
@@ -222,7 +225,7 @@ export default function App() {
       setCrt={setCrt}
       sharp={sharp}
       setSharp={setSharp}
-      openLook={() => setLookOpen(true)}
+      openLook={lookTab ? null : () => setLookOpen(true)}
       leave={closeMenu}
       sound={hud.sound}
       canEnd={!landing}
@@ -521,7 +524,13 @@ export default function App() {
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
       {hud?.chips.open && <ChipsWindow chips={hud.chips} game={game.current} />}
-      {lookOpen && <LookPanel look={LOOK} onChange={(path) => (path.startsWith('ui.') ? applyUiLook() : game.current?.lookChanged(path))} onClose={() => setLookOpen(false)} />}
+      {lookTab ? (
+        <LookDrawer open={lookOpen} setOpen={setLookOpen} title="Look settings">
+          <LookPanel look={LOOK} onChange={lookChanged} />
+        </LookDrawer>
+      ) : (
+        lookOpen && <LookPanel look={LOOK} onChange={lookChanged} onClose={() => setLookOpen(false)} />
+      )}
 
       {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}
       {!hud || landing ? null : hud.globeCamera ? (

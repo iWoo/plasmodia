@@ -53,7 +53,8 @@ export function OptionsPanel({
   setCrt: (on: boolean) => void
   sharp: boolean
   setSharp: (full: boolean) => void
-  openLook: () => void
+  /** Opens the Look settings (null: they have a tab of their own on the screen's edge). */
+  openLook: (() => void) | null
   /** Closes the drawer it's in, for what opens a window of its own. */
   leave: () => void
   sound: Hud['sound']
@@ -94,16 +95,18 @@ export function OptionsPanel({
               <Switch on={crt} set={setCrt} title="An old tube screen look: glow, scanlines, colour stripes, curved glass">CRT screen</Switch>
             )}
           </FrameRateLimit>
-          <OptionsSection title="Look settings" note="Try out how things look, live, and copy the changes to send to Claude.">
-            <button
-              onClick={() => {
-                openLook()
-                leave()
-              }}
-            >
-              Nebula, CRT, sun & lens…
-            </button>
-          </OptionsSection>
+          {openLook && (
+            <OptionsSection title="Look settings" note="Try out how things look, live, and copy the changes to send to Claude.">
+              <button
+                onClick={() => {
+                  openLook()
+                  leave()
+                }}
+              >
+                Nebula, CRT, sun & lens…
+              </button>
+            </OptionsSection>
+          )}
           <Sharpness lighter={CONFIG.lighterSharpness} full={sharp} setFull={setSharp} />
           <Controls keys={KEYS} touch={TOUCH} />
           <Backups backups={save.backups} minutes={CONFIG.save.backupEveryMinutes} restore={(n) => game?.restoreBackup(n)} />

@@ -1,4 +1,4 @@
-// The Look window's tabs for this game (Options → Look settings; the window itself is
+// The Look window's tabs for this game (the tab on the right edge, or on phones Options → Look settings; the window itself is
 // devtools/LookPanel.tsx), and the parts of CONFIG each shows. Describe new settings in descriptions.ts.
 
 import { lookSettings } from '../devtools/look';

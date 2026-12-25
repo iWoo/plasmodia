@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Look settings** on computers are now a drawer with a tab on the right edge of the screen. It stays open while you move and zoom, and no longer covers the FPS graph. On phones, they're still in Options.
+
 ## v210 (2026-12-25)
 
 - **Sound on phones:** fixed the game staying silent on iPhones while stopping your own music. Your music can now play along with the game.

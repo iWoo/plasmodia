@@ -4,13 +4,44 @@
 // game's config file. (The same message as the tuning page's "Copy for Claude".) What's in it comes
 // from the game (look.ts lookSettings).
 
-import { useState } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Look, Setting } from './look'
 import { fmt, getAt as valueAt, niceCeil, setAt, sliderRange, snap, type SliderHints } from './settings'
 
-/** `onChange`: a setting was changed (its new value is in the config already), so the game can show it. */
-export function LookPanel({ look, onChange, onClose }: { look: Look; onChange: (path: string) => void; onClose: () => void }) {
+/**
+ * A drawer on the right edge of the screen, with a tab halfway up that opens and closes it. Clicking
+ * anywhere else leaves it open, so the game can be moved and zoomed to look at a change.
+ */
+export function LookDrawer({ open, setOpen, title, children }: { open: boolean; setOpen: (open: boolean) => void; title: string; children: ReactNode }) {
+  // (Kept once it has been opened, so it opens again as it was left.)
+  const [used, setUsed] = useState(open)
+  return (
+    <div className={`look-drawer${open ? ' open' : ''}`}>
+      <button
+        className="look-tab"
+        aria-expanded={open}
+        title={open ? `Close ${title.toLowerCase()}` : `Open ${title.toLowerCase()}`}
+        onClick={(e) => {
+          setUsed(true)
+          setOpen(!open)
+          // (Not left selected: the space bar would press it again.)
+          e.currentTarget.blur()
+        }}
+      >
+        {title}
+      </button>
+      <div className="look-drawer-inside">{used && children}</div>
+    </div>
+  )
+}
+
+/**
+ * `onChange`: a setting was changed (its new value is in the config already), so the game can show it.
+ * `onClose`: for a close button (none in a LookDrawer: its tab closes it).
+ * (memo: the game's page is drawn again many times a second, this only when something in it changes.)
+ */
+export const LookPanel = memo(function LookPanel({ look, onChange, onClose }: { look: Look; onChange: (path: string) => void; onClose?: () => void }) {
   const tabs = look.tabs
   const getAt = (path: string) => valueAt(look.config, path)
   const [tabIndex, setTabIndex] = useState(0)
@@ -63,7 +94,7 @@ export function LookPanel({ look, onChange, onClose }: { look: Look; onChange: (
             </button>
           ))}
         </div>
-        <button onClick={onClose} title="Close">✕</button>
+        {onClose && <button onClick={onClose} title="Close">✕</button>}
       </div>
       <div className="dim small">{tab.note} Changes last until the page is reloaded: copy them first.</div>
       <div className="look-actions">
@@ -100,9 +131,9 @@ export function LookPanel({ look, onChange, onClose }: { look: Look; onChange: (
       })}
     </div>
   )
-}
+})
 
-/** Where a setting's tooltip goes: beside the window if there's room, otherwise above its row (or below, near the top). */
+/** Where a setting's tooltip goes: beside the window (right or left) if there's room, otherwise above its row (or below, near the top). */
 type TipPlace = React.CSSProperties
 const TIP_WIDTH = 18 // rem
 
@@ -114,6 +145,10 @@ function placeTip(row: HTMLElement): TipPlace {
   const lowHalf = r.top > window.innerHeight / 2
   if (window.innerWidth - panel.right >= TIP_WIDTH * rem + gap * 2)
     return { left: panel.right + gap, ...(lowHalf ? { bottom: window.innerHeight - r.bottom } : { top: r.top }) }
+  // (In the drawer: clear of its tab too.)
+  const left = row.closest('.look-drawer')?.querySelector('.look-tab')?.getBoundingClientRect().left ?? panel.left
+  if (left >= TIP_WIDTH * rem + gap * 2)
+    return { right: window.innerWidth - left + gap, ...(lowHalf ? { bottom: window.innerHeight - r.bottom } : { top: r.top }) }
   return { left: r.left, ...(lowHalf ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) }
 }
 
@@ -204,6 +239,8 @@ function SettingRow({ s, hints, description, value, change }: { s: Setting; hint
         step={range.step}
         value={v}
         onChange={(e) => change(s.path, snap(Number(e.target.value), range.step))}
+        // (Not left selected: the game's keys would go to the slider.)
+        onPointerUp={(e) => e.currentTarget.blur()}
       />
       <NumberBox value={v} step={range.step} onChange={(n) => change(s.path, n)} />
       <button className="look-reset" disabled={!differs} onClick={() => change(s.path, s.prev)} title={`Back to ${fmt(s.prev)}`}>↺</button>

@@ -16,10 +16,9 @@ are separated in Plasmodia first, so it keeps proving that they work. Nothing in
 Everything planned is separated.
 
 ## The template: built (2026-12-24)
-`pixel-game-starter/` in this folder, a project of its own with its own git history (Plasmodia ignores it). It has a tiny example game (windmills on a field), the reusable folders, the dev container, workflows, tools, a CLAUDE.md with the working rules, and `START-HERE.md`. Not on GitHub yet; to be private.
+`pixel-game-starter/` in this folder, a project of its own with its own git history (Plasmodia ignores it). It has a tiny example game (windmills on a field), the reusable folders, the dev container, workflows, tools, a CLAUDE.md with the working rules, and `START-HERE.md`. On GitHub: https://github.com/iWoo/pixel-game-starter (private, marked as a template).
 
-**Keeping it up to date:** `src/engine/`, `src/devtools/` and `src/kit/` are the same files in both, except `GAME_ID` in `src/engine/settings.ts`. After improving one here, copy it over (not `settings.ts`) and build there.
+**Keeping it up to date:** `src/engine/`, `src/devtools/` and `src/kit/` are the same files in both, except `GAME_ID` in `src/engine/settings.ts`. After improving one here, copy it over (not `settings.ts`), build there, and push it when asked.
 
 ## Still to do
 - Try it on a real phone. (Checked in a test browser at desktop and phone sizes, 2026-12-24: all passed.)
-- Put it on GitHub (private), with Settings > General > Template repository switched on.

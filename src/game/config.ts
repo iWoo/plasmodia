@@ -1129,9 +1129,10 @@ export const CONFIG = {
     surge: { speed: 1.1, every: 30, length: 6, bulge: 0.7, strength: 0.55, color: '#f6fab8', minWidth: 0.06, fps: 15 },
     /**
      * The on-screen warning when slime grows within `range` tiles of a building (the field station's
-     * sensors): shown for `seconds` after the last time it was seen.
+     * sensors): shown for `seconds` after the last time it was seen. Its sound plays at most once every
+     * `soundEvery` seconds.
      */
-    alert: { range: 8, seconds: 8 },
+    alert: { range: 8, seconds: 8, soundEvery: 60 },
     /**
      * Slime senses heat and grows toward it (world.ts):
      * - reach: tiles out from a steaming geothermal vent that its heat can be sensed (around

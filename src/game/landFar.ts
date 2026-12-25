@@ -4,9 +4,9 @@
 // about 1 MB and almost no time to draw, and when ice changes only those blocks are coloured again.
 // (Closer in, terrainRender.ts draws the land in detail; this shows until its pictures are ready.)
 
-import type { PixelRenderer } from '../engine/renderer';
 import { coldAt, toPoleAt } from './cold';
 import { CONFIG } from './config';
+import { farChanged, forgetCells, type GroundView } from './farCells';
 import { MAP_H, MAP_W, POLE_ROWS } from './grid';
 import { ICE_BLOCK, takeIceChanges } from './ice';
 import { iceColour } from './iceRender';
@@ -110,8 +110,8 @@ function colour(f: FarLand, w: World, layers: Pixels[], x0: number, y0: number, 
   f.ctx.putImageData(img, x0, y0);
 }
 
-/** The picture, up to date with the world. */
-function update(w: World, layers: Pixels[]): FarLand {
+/** The picture, up to date with the world (and the cells it's in told what changed: farCells.ts). */
+export function updateFarLand(w: World, layers: Pixels[]): FarLand {
   const { colors, stepShift, edgeShadow, edgeLight, far: cfg } = CONFIG.terrain;
   const { snow, glacier, pool } = CONFIG.ice.look;
   const look = JSON.stringify([colors, stepShift, edgeShadow, edgeLight, cfg.ridges, snow, glacier, pool]);
@@ -128,7 +128,9 @@ function update(w: World, layers: Pixels[]): FarLand {
     far.settled = settled;
     far.look = look;
     colour(far, w, layers, 0, 0, MAP_W, MAP_H);
+    forgetCells();
   } else {
+    farChanged(blocks);
     const across = MAP_W / ICE_BLOCK;
     for (const b of blocks) colour(far, w, layers, (b % across) * ICE_BLOCK, Math.floor(b / across) * ICE_BLOCK, ICE_BLOCK, ICE_BLOCK);
   }
@@ -139,7 +141,7 @@ function update(w: World, layers: Pixels[]): FarLand {
  * How much of the zoomed-out land shows (1 = only it, 0 = only the detailed land): it changes
  * with the zoom, so they fade into each other as it glides.
  */
-export function farLandShown(r: PixelRenderer): number {
+export function farLandShown(r: Pick<GroundView, 'worldScale' | 'worldScaleForStep'>): number {
   const [all, none] = CONFIG.terrain.far.fade;
   // Pixels per tile the way the zoom list counts them, whatever the screen.
   const step = 1 / 8;
@@ -149,8 +151,8 @@ export function farLandShown(r: PixelRenderer): number {
 }
 
 /** Draws it, on each copy of the map on screen (it wraps left-right). */
-export function drawFarLand(r: PixelRenderer, w: World, layers: Pixels[], copies: number[], alpha: number) {
-  const { canvas } = update(w, layers);
+export function drawFarLand(r: GroundView, w: World, layers: Pixels[], copies: number[], alpha: number) {
+  const { canvas } = updateFarLand(w, layers);
   const ts = CONFIG.map.tileSize;
   r.drawRaw((ctx) => {
     ctx.globalAlpha = alpha;

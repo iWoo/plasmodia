@@ -22,7 +22,9 @@ import type { Sprite } from '../engine/assets';
 import { freeWhenIdle } from '../engine/idle';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
+import { farChanged, forgetCells, type GroundView } from './farCells';
 import { MAP_H, MAP_W, deltaX, wrapX } from './grid';
+import { farLandShown } from './landFar';
 import { isObstacle } from './terrain';
 import { chunkWaiting, markSlimeChunks } from './terrainRender';
 import { SLIME_FROM, type World } from './world';
@@ -104,6 +106,7 @@ export function forgetSlime() {
   veins = null;
   far = null;
   tubePaths.clear();
+  forgetCells();
 }
 
 /** Whether a slime tile is still filling in (not painted into the pictures yet). */
@@ -743,6 +746,7 @@ const usedTubes = freeWhenIdle(() => tubePaths.clear());
 
 /** Blocks of 16 x 16 tiles whose slime changed (terrainRender.ts's markChanged tells this). */
 export function slimeBlocksChanged(blocks: Iterable<number>) {
+  farChanged(blocks);
   for (const b of blocks) {
     far?.dirty.add(b);
     tubePaths.delete(b);
@@ -756,7 +760,9 @@ function blockOf(s: Seg) {
 
 /** A block's tubes have a new shape: they're made ready again when next seen. */
 function forgetTubes(segs: Seg[]) {
-  if (tubePaths.size) for (const s of segs) tubePaths.delete(blockOf(s));
+  const blocks = new Set(segs.map(blockOf));
+  farChanged(blocks);
+  for (const b of blocks) tubePaths.delete(b);
 }
 
 function newPicture(): Picture {
@@ -764,6 +770,21 @@ function newPicture(): Picture {
   canvas.width = MAP_W;
   canvas.height = MAP_H;
   return { canvas, ctx: canvas.getContext('2d')! };
+}
+
+/**
+ * How much of the zoomed-out slime shows: all of it up to 16 pixels per tile. Past that the
+ * detailed land has the slime painted in, so only as much as the simple land hides of it (on sharp screens
+ * that land goes on to more than 16 pixels per tile).
+ */
+export function farSlimeShown(r: PixelRenderer): number {
+  return CONFIG.map.tileSize * r.worldScale <= 16 ? 1 : farLandShown(r);
+}
+
+/** Works out what changed since the last frame, before any of it is drawn. */
+export function prepareSlimeFar(w: World) {
+  veinsOf(w);
+  updateFar(w);
 }
 
 /** Brings the small pictures up to date: only the blocks that changed. */
@@ -880,7 +901,7 @@ function paintFarBlock(f: NonNullable<typeof far>, w: World, byBlock: Map<number
 }
 
 /** Lays a small picture over the map, smoothly enlarged: the part with slime, on each copy of the map. */
-function layOver(ctx: CanvasRenderingContext2D, r: PixelRenderer, picture: Picture, area: Area, copies: number[], mode: GlobalCompositeOperation, alpha: number) {
+function layOver(ctx: CanvasRenderingContext2D, r: GroundView, picture: Picture, area: Area, copies: number[], mode: GlobalCompositeOperation, alpha: number) {
   if (alpha <= 0 || !area.w) return;
   ctx.globalCompositeOperation = mode;
   ctx.globalAlpha = Math.min(1, alpha);
@@ -920,7 +941,7 @@ function tubesOf(w: World, segs: Seg[], b: number): (Path2D | undefined)[] {
 }
 
 /** How much of the finer branches shows (0 = only the trunks, 1 = all): it changes with the zoom, so they fade as it glides. */
-function branchesShown(r: PixelRenderer): number {
+function branchesShown(r: GroundView): number {
   const [none, all] = CONFIG.slime.far.branches;
   // Pixels per tile the way the zoom list counts them, whatever the screen.
   const step = 1 / 8;
@@ -929,8 +950,8 @@ function branchesShown(r: PixelRenderer): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Zoomed out: the slime's stain in the ground, and its tubes. */
-export function drawSlimeFar(r: PixelRenderer, w: World, copies: number[]) {
+/** Zoomed out: the slime's stain in the ground, and its tubes. `shown`: how much of it (0 to 1). */
+export function drawSlimeFar(r: GroundView, w: World, copies: number[], shown: number) {
   const cfg = CONFIG.slime.far;
   const pictures = updateFar(w);
   const vs = veinsOf(w);
@@ -945,13 +966,13 @@ export function drawSlimeFar(r: PixelRenderer, w: World, copies: number[]) {
   const lines = Array.from({ length: WIDTHS }, (_, g) => {
     const width = ((g + 0.5) / WIDTHS) * most;
     const trunk = width < cfg.trunk ? 0 : Math.min(1, 0.35 + (width - cfg.trunk) / 0.08);
-    return { width: Math.max(1 / px, width), alpha: (trunk + (1 - trunk) * branches) * Math.min(1, width * px) };
+    return { width: Math.max(1 / px, width), alpha: (trunk + (1 - trunk) * branches) * Math.min(1, width * px) * shown };
   });
   r.drawRaw((ctx) => {
     // The ground keeps its light and dark and takes the slime's colour, then a little of the slime's own.
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'color', cfg.stain * 1.3);
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'overlay', cfg.stain * 0.4);
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'source-over', cfg.stain * 0.35);
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'color', cfg.stain * 1.3 * shown);
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'overlay', cfg.stain * 0.4 * shown);
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'source-over', cfg.stain * 0.35 * shown);
     ctx.strokeStyle = CONFIG.slime.look.vein;
     // The blocks on screen, and those a tile past it (block columns not wrapped: the map's copies next door too).
     const bx0 = Math.floor((v.x / ts - 1) / BLOCK);
@@ -983,11 +1004,11 @@ export function drawSlimeFar(r: PixelRenderer, w: World, copies: number[]) {
 }
 
 /** Zoomed out: a faint light along the slime's growing edge. Call after the night is drawn, so it shows in the dark. */
-export function drawSlimeGlow(r: PixelRenderer, w: World, copies: number[]) {
+export function drawSlimeGlow(r: PixelRenderer, w: World, copies: number[], shown: number) {
   const { glow } = CONFIG.slime.far;
   if (glow <= 0) return;
   const { edge, area } = updateFar(w);
-  r.drawRaw((ctx) => layOver(ctx, r, edge, area, copies, 'screen', glow));
+  r.drawRaw((ctx) => layOver(ctx, r, edge, area, copies, 'screen', glow * shown));
 }
 
 // ---------- The edge pushing forward onto new tiles ----------
@@ -1201,6 +1222,7 @@ export function drawSlimeSurges(r: PixelRenderer, w: World) {
 export function slimeLookChanged(w: World) {
   veins = null;
   far = null;
+  forgetCells();
   const tiles: number[] = [];
   for (let i = 0; i < w.slime.length; i++) if (w.slime[i]) tiles.push(i);
   markSlimeChunks(tiles);

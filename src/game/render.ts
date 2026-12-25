@@ -14,7 +14,7 @@ import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
 import { canPlace, climateNow, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
-import { drawSlimeFar, drawSlimeGlow, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
+import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
 import { drawLaser } from './laserRender';
@@ -96,21 +96,33 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   updateWires(w);
   // Close up, the terrain pictures already have the buildings and slime painted in
   // (terrainRender.ts); only things that move or count down are drawn here each frame.
-  const drawn = drawTerrain(r, assets, w, (ctx, tx0, ty0, px) => paintObjects(ctx, w, tx0, ty0, px));
+  const tilePx = ts * r.worldScale;
+  /** Too small, zoomed far out, for wires and lights to be seen. */
+  const small = tilePx <= 4;
+  // Zoomed out, the slime is a stain in the ground with its tubes as lines (slimeRender.ts).
+  const slimeFar = farSlimeShown(r);
+  if (slimeFar > 0) prepareSlimeFar(w);
+  const drawn = drawTerrain(
+    r,
+    assets,
+    w,
+    (ctx, tx0, ty0, px) => paintObjects(ctx, w, tx0, ty0, px),
+    (to, at) => {
+      if (!small) drawWires(to, at, 1);
+      drawSlimeFar(to, w, at, 1);
+    },
+  );
 
   // Only draw what is on screen (the map is big). The map wraps left-right, so near the seam
   // things are drawn again on the copy of the map next door (each copy is an x offset).
   const v = r.view;
   const copies = copiesInView(v.x, v.w, ts * 2);
-  const tilePx = ts * r.worldScale;
-  /** Too small, zoomed far out, for wires and lights to be seen. */
-  const small = tilePx <= 4;
-  if (!small) drawWires(r, copies, drawn.far);
-  const slimeFar = tilePx <= 16;
-  if (slimeFar) {
-    // Zoomed out: the slime as a stain in the ground, with its tubes as lines (slimeRender.ts).
-    drawSlimeFar(r, w, copies);
-  } else {
+  // (When only the simple land shows, they're on it already.)
+  if (drawn.far < 1) {
+    if (!small) drawWires(r, copies, drawn.far);
+    if (slimeFar > 0) drawSlimeFar(r, w, copies, slimeFar);
+  }
+  if (slimeFar === 0) {
     // Close up: tiles the slime has just grown onto, spilling in; surges along its tubes.
     drawSlimeSpills(r, w, copies);
     drawSlimeSurges(r, w);
@@ -210,7 +222,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   // Night on the dark side, with the field station's lights (too small to see when zoomed far out).
   drawNight(r, w, !small);
   // (After the night, so it glows in the dark.)
-  if (slimeFar) drawSlimeGlow(r, w, copies);
+  if (slimeFar > 0) drawSlimeGlow(r, w, copies, slimeFar);
   // (After the night, so the beam glows in the dark.)
   if (!small) drawLaser(r, w, copies);
 

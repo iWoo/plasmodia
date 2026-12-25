@@ -21,8 +21,9 @@ import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
 import { iceDifference, iceGrid, paintIce, paintIceArea, type IceGrid } from './iceRender';
+import { drawCells, type GroundView } from './farCells';
 import { planetJob } from './jobs';
-import { drawFarLand, farLandShown } from './landFar';
+import { drawFarLand, farLandShown, updateFarLand } from './landFar';
 import { slimeBlocksChanged } from './slimeRender';
 import { LAYERS, artSizes, coldPass, compose, type ArtSizes, type Pixels, type TerrainArt } from './terrainPixels';
 import type { World } from './world';
@@ -81,7 +82,11 @@ export interface TerrainDrawn {
   unfinished: boolean;
 }
 
-export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: PaintObjects): TerrainDrawn {
+/**
+ * `paint`: puts the wires and slime in the detailed pictures. `overFar`: draws them on the simple
+ * land when only that shows; it's kept with them on it (farCells.ts).
+ */
+export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: PaintObjects, overFar: (to: GroundView, copies: number[]) => void): TerrainDrawn {
   const ts = CONFIG.map.tileSize;
   prepareArt(assets);
   if (map?.terrain !== w.terrain) prepareMap(w);
@@ -91,8 +96,13 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
   const copies = copiesInView(v.x, v.w, ts * 2);
   const far = farLandShown(r);
   if (far === 1) {
-    drawFarLand(r, w, art!.full.layers, copies, 1);
-    return { far, unfinished: false };
+    const { layers } = art!.full;
+    updateFarLand(w, layers);
+    const done = drawCells(r, copies, (to, at) => {
+      drawFarLand(to, w, layers, at, 1);
+      overFar(to, at);
+    });
+    return { far, unfinished: !done };
   }
 
   const ws = r.worldScale;

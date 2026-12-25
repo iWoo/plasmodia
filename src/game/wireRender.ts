@@ -8,6 +8,7 @@
 
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
+import { blockAt, farChanged, type GroundView } from './farCells';
 import { MAP_W, deltaX, tileIndex } from './grid';
 import { defOf, buildRadius, tilesApart, type Building, type World } from './world';
 
@@ -97,6 +98,9 @@ function touchWire(w: World, wire: Wire) {
     const i = tileIndex(Math.floor(wire.ax + (wire.bx - wire.ax) * t), Math.floor(wire.ay + (wire.by - wire.ay) * t));
     if (i >= 0) w.changed.push(i);
   }
+  // (Zoomed out: every block along it.)
+  const steps = Math.ceil(Math.hypot(wire.bx - wire.ax, wire.by - wire.ay)) + 1;
+  farChanged(Array.from({ length: steps + 1 }, (_, k) => blockAt(wire.ax + ((wire.bx - wire.ax) * k) / steps, wire.ay + ((wire.by - wire.ay) * k) / steps)));
   w.version++;
 }
 
@@ -172,7 +176,7 @@ export function paintWires(ctx: CanvasRenderingContext2D, tx0: number, ty0: numb
 }
 
 /** Zoomed out: the wires over the simple land. `shown`: how much of that land shows (0 to 1). */
-export function drawWires(r: PixelRenderer, copies: number[], shown: number) {
+export function drawWires(r: GroundView, copies: number[], shown: number) {
   if (!net?.wires.length || shown <= 0) return;
   const { wires } = net;
   const p = CONFIG.map.tileSize * r.worldScale;

@@ -16,8 +16,9 @@ import {
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
+import { forgetCells } from './farCells';
 import { iceLookChanged } from './iceRender';
-import { forgetSlime, slimeLookChanged, slimeSpillSignature, slimeSurgeSignature } from './slimeRender';
+import { farSlimeShown, forgetSlime, slimeLookChanged, slimeSpillSignature, slimeSurgeSignature } from './slimeRender';
 import { rainSignature } from './rainRender';
 import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
@@ -761,6 +762,7 @@ export class Game {
   private forgetAlerts() {
     this.alert.until = 0;
     this.weatherHeard = -Infinity;
+    this.slimeHeard = -Infinity;
     this.weatherSpot = null;
     this.alertSpots.clear();
     this.announced = [];
@@ -1661,6 +1663,7 @@ export class Game {
   lookChanged(path: string) {
     if (path.startsWith('crt.') && this.renderer.crt) this.renderer.crt.params = { ...CONFIG.crt, enabled: this.renderer.crt.params.enabled };
     if (path.startsWith('sky.nebula.shape.')) remakeNebula();
+    forgetCells();
     if (path.startsWith('ice.look.')) iceLookChanged(this.world);
     if (path.startsWith('slime.twigs.') || path.startsWith('slime.threads.') || path.startsWith('slime.far.')) slimeLookChanged(this.world);
     // (Thermal View's colours: its picture made again at once.)
@@ -1876,6 +1879,11 @@ export class Game {
         const tiles = Math.max(1, Math.round(best));
         this.alert = { text: `${tiles} tile${tiles === 1 ? '' : 's'} ${way} of the ${CONFIG.buildings[near.type].name}`, until: now + seconds * 1000, tx, ty };
         this.pointAt(`slime ${n}`, tx, ty);
+        // (Steady growth keeps the warning up; its sound comes back only now and then.)
+        if (now >= this.slimeHeard + CONFIG.slime.alert.soundEvery * 1000) {
+          this.slimeHeard = now;
+          this.sounds.play('sfx.slime');
+        }
       }
       this.alertSeen[n] = from;
     });
@@ -1942,6 +1950,8 @@ export class Game {
   private weatherAlertAt = 0;
   /** The start of the latest weather event whose warning has sounded. */
   private weatherHeard = -Infinity;
+  /** When the slime warning last sounded (performance.now()). */
+  private slimeHeard = -Infinity;
 
   /** How close to a building slime is reported (tiles). */
   private alertRange() {
@@ -2159,8 +2169,8 @@ export class Game {
       nightSignature(r, w),
       sunlightSignature(r, w, buildingsOnScreen(r, w), this.assets),
       waterSignature(w),
-      slimeSpillSignature(w),
-      slimeSurgeSignature(CONFIG.map.tileSize * r.worldScale),
+      // (Close up only.)
+      farSlimeShown(r) > 0 ? '' : `${slimeSpillSignature(w)},${slimeSurgeSignature(CONFIG.map.tileSize * r.worldScale)}`,
       steamSignature(w),
       rainSignature(w),
       droneSignature(w),

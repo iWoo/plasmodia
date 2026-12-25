@@ -1,7 +1,5 @@
 // The game's short sounds, as recipes (engine/synth.ts), picked on the preview page (previews/sounds/).
 // A sound file in the manifest with the same name replaces one.
-//
-// Not chosen yet, so silent: sfx.place (a building placed) and sfx.slot (a chip slot opened).
 
 import type { Recipe, Voice } from '../engine/synth';
 
@@ -43,7 +41,50 @@ function tune({ play, echo, room }: Instrument, level: number, notes: Note[]): R
   return { voices: notes.flatMap(([n, at, gain, length]) => play(293.66 * 2 ** (n / 12), at, gain, length)), echo, room, loudness: 0.1 * level };
 }
 
+/** Two small, dry taps, like fitted tiles. */
+const CERAMIC: Recipe = {
+  voices: [
+    [0, 640, 0.7],
+    [0.085, 480, 1],
+  ].flatMap(([at, freq, gain]): Voice[] => [
+    { wave: 'sine', freq, at, attack: 0.002, decay: 0.1, gain, fm: { ratio: 1.47, depth: 0.7, decay: 0.05 } },
+    { wave: 'noise', at, attack: 0.001, decay: 0.02, gain: gain * 0.4, band: { from: 3000, to: 1800, q: 1.2 } },
+  ]),
+  room: { mix: 0.14, seconds: 0.6 },
+  loudness: 0.07,
+};
+
+/** A scatter of tiny glints, left to right. */
+const CRYSTAL: Recipe = {
+  voices: [1175, 1480, 1319, 1760, 1976].map((freq, i) => ({
+    wave: 'sine',
+    freq,
+    at: i * 0.07 + (i % 2) * 0.02,
+    attack: 0.006,
+    decay: 0.55,
+    gain: 0.55 - i * 0.05,
+    fm: { ratio: 2.76, depth: 0.35, decay: 0.12 },
+    pan: -0.6 + i * 0.3,
+  })),
+  room: { mix: 0.35, seconds: 2.2 },
+  loudness: 0.095,
+};
+
+/** One ping that sags, with a fading echo. */
+const SONAR: Recipe = {
+  voices: [
+    { wave: 'sine', freq: 622, to: 554, glide: 0.5, at: 0, attack: 0.012, hold: 0.05, decay: 0.6, gain: 0.9 },
+    { wave: 'sine', freq: 311, to: 277, glide: 0.5, at: 0, attack: 0.02, decay: 0.5, gain: 0.35 },
+  ],
+  echo: { time: 0.38, feedback: 0.4, mix: 0.35 },
+  room: { mix: 0.25, seconds: 1.8 },
+  loudness: 0.1,
+};
+
 export const SOUNDS: Record<string, Recipe> = {
+  'sfx.place': CERAMIC,
+  'sfx.slot': CRYSTAL,
+  'sfx.slime': SONAR,
   'sfx.upgrade': tune(SIGNAL, 0.85, [[0, 0, 0.8, 1], [4, 0.09, 0.8, 1], [7, 0.18, 0.8, 1], [12, 0.27, 1, 1.4]]),
   'sfx.research': tune(GLASS, 1, [[0, 0, 0.8, 1], [7, 0.17, 0.8, 1], [14, 0.34, 0.8, 1], [16, 0.55, 0.7, 1.6]]),
   'sfx.chip': tune(SIGNAL, 0.9, [[14, 0, 0.8, 0.7], [14, 0.08, 0.8, 0.7], [21, 0.16, 0.8, 1.3]]),

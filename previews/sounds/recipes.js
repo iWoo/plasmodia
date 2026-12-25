@@ -1,5 +1,7 @@
 // The game's sounds as recipes (synth.js), to choose from on the sound preview page: five versions of each
-// (FAMILIES), and for the sounds where none of those fitted, newer ones (MORE). `chosen`: the version in the game.
+// (FAMILIES), and for the sounds where none of those fitted, newer ones (MORE). `chosen`: the version in the
+// game, as event:version. Nothing is thrown away: unused ones can be picked for any sound on the page,
+// and a new sound only needs a new entry in SOUND_EVENTS (its own versions can go in MORE).
 //
 // Each version has its own instrument, so one version of everything sounds like one family. All notes
 // come from one scale, counted in semitones from the D above low C on a piano's middle octave. Nothing
@@ -59,7 +61,7 @@ export const FAMILIES = [
 ];
 export const SOUND_EVENTS = [
   {
-    id: 'place', name: 'Building placed', when: 'Each time you put a building down. Heard most often, so it is the shortest and quietest.', level: 0.7,
+    id: 'place', chosen: 'place:9', name: 'Building placed', when: 'Each time you put a building down. Heard most often, so it is the shortest and quietest.', level: 0.7,
     tunes: [
       [[0, 0, 1, 0.45], [7, 0.06, 0.4, 0.4]],
       [[-5, 0, 1, 0.4], [2, 0, 0.6, 0.4]],
@@ -69,7 +71,7 @@ export const SOUND_EVENTS = [
     ],
   },
   {
-    id: 'upgrade', chosen: 4, name: 'Building upgraded', when: 'When an upgrade is bought: a small step up.', level: 0.85,
+    id: 'upgrade', chosen: 'upgrade:4', name: 'Building upgraded', when: 'When an upgrade is bought: a small step up.', level: 0.85,
     tunes: [
       [[0, 0, 0.8, 0.6], [7, 0.1, 0.8, 0.7], [14, 0.21, 0.7, 0.9]],
       [[-5, 0, 0.9, 0.6], [2, 0.13, 0.9, 0.7], [9, 0.26, 0.8, 0.9]],
@@ -79,7 +81,7 @@ export const SOUND_EVENTS = [
     ],
   },
   {
-    id: 'research', chosen: 0, name: 'Research complete', when: 'A technology is finished: the longest and most rewarding.', level: 1,
+    id: 'research', chosen: 'research:0', name: 'Research complete', when: 'A technology is finished: the longest and most rewarding.', level: 1,
     tunes: [
       [[0, 0, 0.8], [7, 0.17, 0.8], [14, 0.34, 0.8], [16, 0.55, 0.7, 1.6]],
       [[-5, 0, 0.8, 1.5], [2, 0.1, 0.8, 1.6], [9, 0.2, 0.7, 1.7], [14, 0.32, 0.6, 1.8]],
@@ -89,7 +91,7 @@ export const SOUND_EVENTS = [
     ],
   },
   {
-    id: 'chip', chosen: 4, name: 'Chip finished', when: 'The lab has made a chip: small and precise.', level: 0.9,
+    id: 'chip', chosen: 'chip:4', name: 'Chip finished', when: 'The lab has made a chip: small and precise.', level: 0.9,
     tunes: [
       [[12, 0, 0.8, 0.5], [19, 0.09, 0.8, 0.8]],
       [[7, 0, 0.9, 0.5], [12, 0.12, 0.9, 0.8]],
@@ -99,7 +101,7 @@ export const SOUND_EVENTS = [
     ],
   },
   {
-    id: 'slot', name: 'Chip slot unlocked', when: 'A new chip slot opens: something unfolding.', level: 0.95,
+    id: 'slot', chosen: 'slot:9', name: 'Chip slot unlocked', when: 'A new chip slot opens: something unfolding.', level: 0.95,
     tunes: [
       [[0, 0, 0.8, 0.7], [12, 0.2, 0.7, 1.2], [19, 0.22, 0.5, 1.3]],
       [[-5, 0, 0.9, 0.7], [7, 0.24, 0.8, 1.3], [12, 0.26, 0.6, 1.3]],
@@ -109,7 +111,7 @@ export const SOUND_EVENTS = [
     ],
   },
   {
-    id: 'orbiter', chosen: 1, name: 'Orbiter upgraded', when: 'A permanent upgrade in far orbit: lower and wider, for something big and far away.', level: 1,
+    id: 'orbiter', chosen: 'orbiter:1', name: 'Orbiter upgraded', when: 'A permanent upgrade in far orbit: lower and wider, for something big and far away.', level: 1,
     tunes: [
       [[-5, 0, 0.9, 1.6], [2, 0.05, 0.7, 1.6], [9, 0.4, 0.6, 1.7]],
       [[-5, 0, 0.9, 2], [2, 0.1, 0.7, 2], [4, 0.45, 0.6, 1.9]],
@@ -119,7 +121,7 @@ export const SOUND_EVENTS = [
     ],
   },
   {
-    id: 'slime', name: 'Slime warning', when: 'Slime is growing near a building: a falling, slightly uneasy pair. Noticeable, not an alarm.', level: 1,
+    id: 'slime', chosen: 'slime:7', name: 'Slime warning', when: 'Slime is growing near a building: a falling, slightly uneasy pair. Noticeable, not an alarm.', level: 1,
     tunes: [
       [[8, 0, 0.9, 0.7], [3, 0.24, 0.9, 1.1]],
       [[3, 0, 0.9, 0.9], [2, 0.34, 0.9, 1.3]],
@@ -129,7 +131,7 @@ export const SOUND_EVENTS = [
     ],
   },
   {
-    id: 'weather', chosen: 1, name: 'Weather warning', when: 'A heatwave or cold snap is on its way: two slow, level calls.', level: 1,
+    id: 'weather', chosen: 'weather:1', name: 'Weather warning', when: 'A heatwave or cold snap is on its way: two slow, level calls.', level: 1,
     tunes: [
       [[2, 0, 0.9, 0.9], [9, 0.02, 0.4, 0.9], [2, 0.42, 0.8, 1.3], [9, 0.44, 0.4, 1.3]],
       [[-3, 0, 0.9, 1.2], [4, 0, 0.6, 1.2], [-3, 0.6, 0.9, 1.4], [4, 0.6, 0.6, 1.4]],
@@ -254,6 +256,10 @@ export const MORE = {
 };
 /** What an event's version is called: 0 to 4 are FAMILIES, then MORE. */
 export const versionsOf = (event) => [...FAMILIES, ...(MORE[event.id] ?? [])];
+/** Every sound made so far, by key (event:version). */
+export const LIBRARY = new Map(SOUND_EVENTS.flatMap((event) => versionsOf(event).map(({ name, about }, version) => [`${event.id}:${version}`, { event, version, name, about }])));
+/** The recipe of a sound in the library, as loud as the event it's used for should be. */
+export const recipeFor = (key, event) => ({ ...recipeOf(LIBRARY.get(key).event, LIBRARY.get(key).version), loudness: 0.1 * event.level });
 /** The recipe of an event's version. */
 export function recipeOf(event, version) {
   if (version >= FAMILIES.length) {

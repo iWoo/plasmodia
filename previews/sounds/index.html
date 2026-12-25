@@ -21,16 +21,16 @@
       .version button { border: none; border-radius: 0; background: none; padding: 0.625rem 0.5rem; text-align: center; }
       .version button + button { border-top: 1px solid #3a4656; font-size: 0.8125rem; color: #8a96a2; }
       .version.picked button + button { color: #ffb050; }
-      .versions.new { grid-template-columns: repeat(3, 1fr); }
       .version > button:first-child { flex: 1; }
       .about { display: block; margin-top: 0.25rem; font-size: 0.8125rem; color: #8a96a2; }
-      .chosen { padding: 0.375rem; border-top: 1px solid #3a4656; text-align: center; font-size: 0.8125rem; color: #ffb050; }
-      .part { margin-top: 3rem; } details { margin-top: 0.5rem; } summary { cursor: pointer; color: #8a96a2; }
-      @media (max-width: 40rem) { .versions, .versions.new { grid-template-columns: repeat(2, 1fr); } }
+      .chosen-now { color: #ffb050; } [hidden] { display: none; }
+      select { font: inherit; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; padding: 0.4375rem; width: 18rem; max-width: 100%; }
+      details { margin-top: 0.5rem; } summary { cursor: pointer; color: #8a96a2; }
+      @media (max-width: 40rem) { .versions { grid-template-columns: repeat(2, 1fr); } }
     </style>
   </head>
   <body>
-    <!-- The sound preview page: hear the versions in recipes.js and pick. It uses nothing from the game: synth.js and stream.js are copies of the ones in src/engine. -->
+    <!-- The sound preview page: hear the sounds in recipes.js and pick. It uses nothing from the game: synth.js and stream.js are copies of the ones in src/engine. -->
     <div id="sounds"></div>
     <script type="module" src="./page.js"></script>
   </body>

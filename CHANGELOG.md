@@ -16,9 +16,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Drag to build on touch screens:** drag a building up from the build bar to see where it can go, and let go to build it. Drag it back over the bar to cancel.
 - **Smoother slime from afar:** zoomed out, slime now stains the ground and its tubes are sharp lines instead of blocky pixels, with a faint light along the growing edge. The finer branches fade in as you zoom closer.
 - **Music:** one track plays during expeditions, and a calmer one in orbit between them.
-- **New sounds:** upgrades, finished research, finished chips, orbiter upgrades and weather warnings each have their own soft sound, in place of the old coin sound.
+- **New sounds:** placing and upgrading buildings, finished research, finished chips, new chip slots, orbiter upgrades, and slime and weather warnings each have their own soft sound, in place of the old coin sound.
 - **Zoom levels:** on screens where the 48px and 64px levels looked the same, the zoom list now skips 48px.
-- **Faster when zoomed out:** the land at the 4px and 8px zooms is now drawn much more simply, with one flat colour for each tile, and fades into the detailed land as you zoom in. The 16px zoom is faster too.
+- **Faster when zoomed out:** the land at the 4px and 8px zooms is now drawn much more simply, with one flat colour for each tile, and fades into the detailed land as you zoom in. The slime there is only drawn again where it changes, and the 16px zoom is faster too.
 - **Clearer prices:** if a depot stops working, you keep what it held and can still spend it. Prices you can afford that way are no longer marked as more than you can hold.
 
 ## v184 (2026-12-24)

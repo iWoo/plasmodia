@@ -23,5 +23,5 @@ export default defineConfig({
     watch: { usePolling: true, interval: 300, ignored: ['**/pixel-game-starter/**'] },
   },
   // (Only this game's pages: not the starter template's, in its own folder in here.)
-  optimizeDeps: { entries: ['index.html', 'tuning.html', 'sounds.html'] },
+  optimizeDeps: { entries: ['index.html', 'tuning.html'] },
 })

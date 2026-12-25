@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/png" href="/assets/buildings/command-module.png" />
+    <link rel="icon" type="image/png" href="./icon.png" />
     <title>Tally animations: preview</title>
-    <!-- Kept as a record of the choice (the game's own version is src/tally.ts). It uses nothing from the game but two pictures, so it stays as it was. -->
+    <!-- Kept as a record of the choice (the game's own version is src/tally.ts). It uses nothing from the game, so it stays as it was. -->
     <!-- A preview of ways to animate the far orbit statistics after an expedition ends. Only in npm run dev
          (the build leaves it out). Made-up numbers; it doesn't touch the game or its save. Delete it once one is chosen. -->
     <style>
@@ -116,9 +116,9 @@
       // ---- The pick: signal decode, then a salvage drone's strike adds each result to the program ----
       const NOISE = '#%&*+=/<>?0123456789';
       const drone = new Image();
-      drone.src = '/assets/fx/drone.png';
+      drone.src = './drone.png';
       const orbiter = new Image();
-      orbiter.src = '/assets/ship/rack.png';
+      orbiter.src = './orbiter.png';
       orbiter.onload = () => players[0].show();
       /** Screen pixels per art pixel of the drones and sparks. */
       const ART = 2;

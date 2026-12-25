@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="./assets/buildings/command-module.png" />
+    <link rel="icon" type="image/png" href="./icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Plasmodia sounds</title>
     <style>
@@ -25,8 +25,8 @@
     </style>
   </head>
   <body>
-    <!-- The sound preview page: hear the versions in src/game/soundRecipes.ts and pick. Only in npm run dev. -->
+    <!-- The sound preview page: hear the versions in recipes.js and pick. It uses nothing from the game: synth.js and stream.js are copies of the ones in src/engine. -->
     <div id="sounds"></div>
-    <script type="module" src="/src/tuning/soundPreview.ts"></script>
+    <script type="module" src="./page.js"></script>
   </body>
 </html>

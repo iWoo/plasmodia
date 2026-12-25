@@ -1,26 +1,11 @@
-// The game's sounds as recipes (engine/synth.ts): five versions of each, to choose from on the sound
-// preview page (http://localhost:5173/sounds.html). The game doesn't play them yet.
+// The game's sounds as recipes (synth.js): five versions of each, to choose from on the sound
+// preview page. The game doesn't play them yet.
 //
 // Each version has its own instrument, so one version of everything sounds like one family. All notes
 // come from one scale, counted in semitones from the D above low C on a piano's middle octave. Nothing
 // relies on notes below about 200 Hz: phone speakers can't play them.
-
-import type { Recipe, Voice } from '../engine/synth';
-
-/** A note: semitones from D, when (seconds), how strong (0 to 1), how long it rings (times the usual). */
-type Note = [semitones: number, at: number, gain?: number, length?: number];
-
-const pitch = (semitones: number) => 293.66 * 2 ** (semitones / 12);
-
-interface Instrument {
-  name: string;
-  about: string;
-  play: (freq: number, at: number, gain: number, length: number) => Voice[];
-  echo?: Recipe['echo'];
-  room: Recipe['room'];
-}
-
-export const FAMILIES: Instrument[] = [
+const pitch = (semitones) => 293.66 * 2 ** (semitones / 12);
+export const FAMILIES = [
   {
     name: 'Glass',
     about: 'Clear, soft bells in a large room',
@@ -72,18 +57,7 @@ export const FAMILIES: Instrument[] = [
     room: { mix: 0.14, seconds: 1.4 },
   },
 ];
-
-export interface SoundEvent {
-  id: string;
-  name: string;
-  when: string;
-  /** Its loudness against the others (1 = a notification's). */
-  level: number;
-  /** Its tune in each family's version, in the order of FAMILIES. */
-  tunes: Note[][];
-}
-
-export const SOUND_EVENTS: SoundEvent[] = [
+export const SOUND_EVENTS = [
   {
     id: 'place', name: 'Building placed', when: 'Each time you put a building down. Heard most often, so it is the shortest and quietest.', level: 0.7,
     tunes: [
@@ -165,9 +139,8 @@ export const SOUND_EVENTS: SoundEvent[] = [
     ],
   },
 ];
-
 /** The recipe of an event's version (0 to 4: FAMILIES). */
-export function recipeOf(event: SoundEvent, version: number): Recipe {
+export function recipeOf(event, version) {
   const { play, echo, room } = FAMILIES[version];
   return { voices: event.tunes[version].flatMap(([n, at, gain = 1, length = 1]) => play(pitch(n), at, gain, length)), echo, room, loudness: 0.1 * event.level };
 }

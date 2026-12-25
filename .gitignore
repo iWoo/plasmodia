@@ -23,6 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 screenshots
+# The starter template, its own project (docs/plans/starter-template.md)
+pixel-game-starter
 
 
 # Windows folder files

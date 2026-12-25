@@ -33,7 +33,7 @@ export function unpackFile<K extends string>(text: string, game: string, names: 
   return { version: String(file.version ?? ''), parts: Object.fromEntries(names.map((n, i) => [n, texts[i]])) as Record<K, string> };
 }
 
-/** A file name with the date and time, e.g. plasmodia-2026-12-24-1530.json. */
+/** A file name with the date and time, e.g. my-game-2026-12-24-1530.json. */
 export function fileName(game: string, at = new Date()): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return `${game}-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}.json`;

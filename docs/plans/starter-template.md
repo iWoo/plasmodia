@@ -15,7 +15,11 @@ are separated in Plasmodia first, so it keeps proving that they work. Nothing in
 
 Everything planned is separated.
 
-## Then, the template itself
-- A tiny example game: one map, one building, saving, Options, one Look tab.
-- The dev container, deploy and Discord workflows, changelog habit, `tools/screenshot.mjs`, and a CLAUDE.md with the working rules but nothing of Plasmodia's.
-- A "start here" list: name, `GAME_ID` (must differ for every game at the same web address, or they overwrite each other's saves; they also share its storage limit), web address, Discord secret.
+## The template: built (2026-12-24)
+`pixel-game-starter/` in this folder, a project of its own with its own git history (Plasmodia ignores it). It has a tiny example game (windmills on a field), the reusable folders, the dev container, workflows, tools, a CLAUDE.md with the working rules, and `START-HERE.md`. Not on GitHub yet; to be private.
+
+**Keeping it up to date:** `src/engine/`, `src/devtools/` and `src/kit/` are the same files in both, except `GAME_ID` in `src/engine/settings.ts`. After improving one here, copy it over (not `settings.ts`) and build there.
+
+## Still to do
+- Try it in the browser, on a computer and a phone.
+- Put it on GitHub (private), with Settings > General > Template repository switched on.

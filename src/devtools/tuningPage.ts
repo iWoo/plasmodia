@@ -8,7 +8,7 @@ import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap, type Sli
 import './tuning.css';
 
 interface Row {
-  /** Where the number lives in CONFIG, e.g. "slime.startVents" or "buildings.solar.cost.metal". */
+  /** Where the number lives in CONFIG, e.g. "windmill.cost" or "buildings.solar.cost.metal". */
   path: string;
   /** Its value in config.ts right now (a colour is text like "#5a7a8a"). */
   prev: number | string;

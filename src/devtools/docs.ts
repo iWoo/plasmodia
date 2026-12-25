@@ -1,5 +1,5 @@
 // Reads the descriptions (the /** ... */ comments) out of config.ts, so the tuning page can show them.
-// Keys are setting paths like "slime.startVents". Fields described in an interface (like a
+// Keys are setting paths like "windmill.cost". Fields described in an interface (like a
 // building's "cost") are stored as "*.cost" and used for every building.
 
 export function readDocs(source: string): Map<string, string> {

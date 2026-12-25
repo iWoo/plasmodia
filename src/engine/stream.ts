@@ -14,7 +14,7 @@ const FADE_IN = Float32Array.from({ length: 33 }, (_, i) => Math.sin((i / 32) * 
 
 export class StreamLoop {
   /** Two players of the same file, taking turns. */
-  private players: { el: HTMLAudioElement; gain: GainNode }[];
+  private players: { el: HTMLAudioElement; gain: GainNode; unlocked: boolean }[];
   private now = 0;
   private out: GainNode;
   private volume: number;
@@ -43,16 +43,22 @@ export class StreamLoop {
       el.addEventListener('timeupdate', () => n === this.now && this.playing && this.left() <= this.overlap() && this.turn());
       // (In case the browser was too busy to notice in time.)
       el.addEventListener('ended', () => n === this.now && this.playing && this.turn());
-      return { el, gain };
+      return { el, gain, unlocked: false };
     });
     document.addEventListener('visibilitychange', this.shown);
   }
 
-  /** Call from the first click or key press: phones only let a player start by itself later if a press has started it once. */
+  /** Call from clicks, key presses and lifted fingers: phones only let a player start by itself later if one of those has started it once. */
   unlock() {
-    for (const { el } of this.players) {
-      if (!el.paused) continue;
-      el.play().then(() => (this.playing && el === this.players[this.now].el ? undefined : el.pause()), () => {});
+    for (const p of this.players) {
+      if (p.unlocked) continue;
+      p.el.play().then(
+        () => {
+          p.unlocked = true;
+          if (!this.playing || p !== this.players[this.now]) p.el.pause();
+        },
+        () => {},
+      );
     }
   }
 

@@ -224,7 +224,7 @@ export default function App() {
       setSharp={setSharp}
       openLook={() => setLookOpen(true)}
       leave={closeMenu}
-      soundOn={hud.soundOn}
+      sound={hud.sound}
       canEnd={!landing}
     />
   )

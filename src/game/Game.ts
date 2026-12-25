@@ -8,7 +8,7 @@ import { Redraw } from '../engine/redraw';
 import { clamp } from '../engine/math';
 import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
-import { Sounds } from '../engine/sound';
+import { Sounds, type SoundKind, type SoundLevel } from '../engine/sound';
 import { SOUNDS } from './sounds';
 import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
@@ -272,7 +272,8 @@ export interface Hud {
     /** The expedition that just ended (marked in the list), if the log opened because an expedition ended. */
     justEnded: ExpeditionRecord | null;
   };
-  soundOn: boolean;
+  /** How loud the sound effects and the music are, and whether they're muted. */
+  sound: Record<SoundKind, SoundLevel>;
   /** Time is fast-forwarded (F, only while developing). */
   fastForward: boolean;
   /** Art or sound that failed to load. */
@@ -2059,6 +2060,16 @@ export class Game {
   /** How much of the ship shows (0 to 1): it's hidden with the interface. */
   private shipShown = 1;
 
+  /** Options → Sound. */
+  setSound(kind: SoundKind, change: Partial<SoundLevel>) {
+    this.sounds.setLevel(kind, change);
+    this.hudAt = 0;
+  }
+  /** Plays a sound effect, to hear how loud they are now. */
+  trySound() {
+    this.sounds.play('sfx.upgrade');
+  }
+
   /** Clicking the temperature readout: Thermal View on or off (thermal.ts). */
   toggleThermal() {
     setThermal(!thermalOn());
@@ -2314,7 +2325,7 @@ export class Game {
         backups: this.backups,
       },
       expeditionLog: { open: this.expeditionLogOpen, expeditions: this.expeditionLogOpen ? this.expeditions : [], justEnded: this.justEnded },
-      soundOn: this.sounds.enabled,
+      sound: { effects: { ...this.sounds.levels.effects }, music: { ...this.sounds.levels.music } },
       fastForward: this.fastForward,
       problems: [...this.assets.problems, ...this.sounds.problems],
     };

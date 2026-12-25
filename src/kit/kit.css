@@ -99,6 +99,16 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .keys dt { color: #ffd24a; white-space: nowrap; }
 .keys dd { margin: 0; color: #c8d0d8; text-align: right; }
 .toggle { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; cursor: pointer; }
+/* A volume slider with its mute button (Volume in options.tsx). */
+.volume, .volume label { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.volume { flex: 1 0 100%; }
+.volume label { flex: 1; }
+.volume svg { display: block; width: 1.25em; height: 1.25em; }
+.volume button.muted { opacity: 0.6; }
+.save-line .volume span { flex: none; width: 8.5em; }
+.save-line .volume .volume-number { width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.volume input { flex: 1; min-width: 0; height: 2em; margin: 0; accent-color: #ffb050; cursor: pointer; touch-action: pan-y; }
+.save-line:has(.volume) { flex-wrap: wrap; }
 /* Touch screens get the touch controls instead of the keyboard ones. */
 .help-touch-block { display: none; }
 @media (hover: none) {

@@ -3,6 +3,12 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Sound on phones:** fixed the game staying silent on iPhones while stopping your own music. Your music can now play along with the game.
+- **Volume controls:** Options now has a volume slider and a mute button for the sound effects and for the music.
+- **Erase Data** is now at the very end of Options.
+
 ## v205 (2026-12-25)
 
 - **A new top line:** your resources and the temperature now sit in one line along the top. Click the three-line button, or drag or swipe down on the line, for all the options. Click outside to close it.

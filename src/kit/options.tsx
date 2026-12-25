@@ -65,6 +65,65 @@ export function Switch({ on, set, title, children }: { on: boolean; set: (on: bo
   )
 }
 
+/**
+ * A volume slider, with its mute button on the left. Moving the slider unmutes it. `done`: the slider was let go
+ * (to play a sound at the new volume, for example).
+ */
+export function Volume({ name, level, set, done }: { name: string; level: { on: boolean; volume: number }; set: (change: { on?: boolean; volume?: number }) => void; done?: () => void }) {
+  // (While it's being moved: its own value, as the game's arrives a moment later.)
+  const [moving, setMoving] = useState<number | null>(null)
+  // (Letting go can arrive twice, as the slider also loses focus: only the first counts.)
+  const held = useRef(false)
+  const volume = moving ?? level.volume
+  const heard = level.on && volume > 0
+  const release = () => {
+    if (!held.current) return
+    held.current = false
+    setMoving(null)
+    done?.()
+  }
+  return (
+    <div className="volume">
+      <button
+        className={level.on ? '' : 'muted'}
+        aria-pressed={!level.on}
+        aria-label={`Mute ${name.toLowerCase()}`}
+        title={level.on ? 'Mute' : 'Unmute'}
+        onClick={() => set(level.on ? { on: false } : { on: true, volume: level.volume || 0.5 })}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1 5h3l4-4v14l-4-4H1z" fill="currentColor" />
+          <path d={heard ? 'M10.5 5v6M13.5 3v10' : 'M10.5 5.5l5 5M15.5 5.5l-5 5'} stroke="currentColor" strokeWidth="1.5" fill="none" />
+        </svg>
+      </button>
+      <label>
+        <span>{name}</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={volume}
+          onChange={(e) => {
+            const v = Number(e.target.value)
+            held.current = true
+            setMoving(v)
+            set({ volume: v, on: true })
+          }}
+          // (Not left selected: the game's keys would go to the slider.)
+          onPointerUp={(e) => {
+            e.currentTarget.blur()
+            release()
+          }}
+          onKeyUp={release}
+          onBlur={release}
+        />
+        <span className="volume-number">{level.on ? `${Math.round(volume * 100)}%` : 'Muted'}</span>
+      </label>
+    </div>
+  )
+}
+
 /** A button for something that can't simply be undone: red, and it asks `question` first. */
 export function DangerButton({ question, disabled, onSure, children }: { question: string; disabled?: boolean; onSure: () => void; children: ReactNode }) {
   return (

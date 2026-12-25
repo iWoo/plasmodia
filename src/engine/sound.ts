@@ -59,13 +59,23 @@ export interface PlayOptions {
 
 const ASSET_ROOT = `${import.meta.env.BASE_URL}assets/`;
 const CACHE_BUST = import.meta.env.DEV ? `?t=${Date.now()}` : '';
-const STORAGE_KEY = `${GAME_ID}.soundOn`;
+/** The two kinds of sound the player sets apart: short ones (effects), and long tracks (music). */
+export type SoundKind = 'effects' | 'music';
+export interface SoundLevel {
+  on: boolean;
+  /** 0 to 1, as on a slider (1 = as loud as the game was made). */
+  volume: number;
+}
 
-function readSavedOn(): boolean {
+/** A kind's level as remembered from the last visit. */
+function savedLevel(kind: SoundKind): SoundLevel {
   try {
-    return localStorage.getItem(STORAGE_KEY) !== 'off';
+    const volume = parseFloat(localStorage.getItem(`${GAME_ID}.${kind}Volume`) ?? '1');
+    // (soundOn: one switch for everything, before there were two.)
+    const on = localStorage.getItem(`${GAME_ID}.${kind}On`) ?? localStorage.getItem(`${GAME_ID}.soundOn`);
+    return { on: on !== 'off', volume: volume >= 0 && volume <= 1 ? volume : 1 };
   } catch {
-    return true;
+    return { on: true, volume: 1 };
   }
 }
 
@@ -79,8 +89,10 @@ export class Sounds {
   /** Long tracks, by name, and the one that should play now. */
   private streams = new Map<string, StreamLoop>();
   private stream: string | null = null;
-  /** Is sound switched on (the M key / speaker button)? Remembered between visits. */
-  enabled = readSavedOn();
+  /** How loud each kind is, and whether it's muted. Remembered between visits: see setLevel. */
+  readonly levels: Record<SoundKind, SoundLevel> = { effects: savedLevel('effects'), music: savedLevel('music') };
+  /** Each kind's own volume, on its way to `master`. */
+  private outputs: Record<SoundKind, GainNode> | null = null;
   /** Human-readable list of anything that failed to load. Shown on screen. */
   problems: string[] = [];
 
@@ -89,14 +101,26 @@ export class Sounds {
     const sounds = new Sounds();
     sounds.masterVolume = masterVolume;
     try {
+      // On phones: play along with the player's own music instead of stopping it (Safari 16.4 and later).
+      // (The phone's silent switch then mutes the game, as with other games.)
+      const session = (navigator as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = 'ambient';
       sounds.ctx = new AudioContext();
       sounds.master = sounds.ctx.createGain();
       sounds.master.connect(sounds.ctx.destination);
+      const output = (kind: SoundKind) => {
+        const gain = sounds.ctx!.createGain();
+        gain.gain.value = sounds.gainOf(kind);
+        gain.connect(sounds.master!);
+        return gain;
+      };
+      const outputs = (sounds.outputs = { effects: output('effects'), music: output('music') });
+      sounds.ctx.addEventListener('statechange', () => sounds.playStream());
       sounds.applyVolume();
-      sounds.unlockOnFirstInput();
+      sounds.listen();
       const res = await fetch(ASSET_ROOT + 'manifest.json', { cache: 'no-store' });
       const manifest = (await res.json()) as { sounds?: Record<string, SoundEntry>; streams?: Record<string, StreamEntry> };
-      for (const [name, e] of Object.entries(manifest.streams ?? {})) sounds.streams.set(name, new StreamLoop(sounds.ctx, sounds.master, ASSET_ROOT + e.file, e));
+      for (const [name, e] of Object.entries(manifest.streams ?? {})) sounds.streams.set(name, new StreamLoop(sounds.ctx, outputs.music, ASSET_ROOT + e.file, e));
       await Promise.all(Object.entries(manifest.sounds ?? {}).map(([name, e]) => sounds.loadSound(name, e)));
     } catch (e) {
       sounds.problems.push(`sound: ${(e as Error).message}`);
@@ -146,21 +170,43 @@ export class Sounds {
     }
   }
 
-  /** Browsers only allow sound after the player clicks or presses a key. */
-  private unlockOnFirstInput() {
-    const unlock = () => {
-      void this.ctx?.resume();
-      for (const s of this.streams.values()) s.unlock();
-      window.removeEventListener('keydown', unlock);
-      window.removeEventListener('pointerdown', unlock);
-    };
-    window.addEventListener('keydown', unlock);
-    window.addEventListener('pointerdown', unlock);
+  /**
+   * Browsers only let sound start while the player clicks, presses a key, or lifts a finger (not yet
+   * as it touches down). It keeps listening: a phone call or another app can stop the sound later.
+   */
+  private listen() {
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, this.wake, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void this.ctx?.suspend();
+      else this.wake();
+    });
+  }
+
+  /** Starts the sound output if it's off and may be on. */
+  private wake = () => {
+    if (!this.ctx || !this.enabled || document.hidden) return;
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
+    if (this.heard('music')) for (const s of this.streams.values()) s.unlock();
+  };
+
+  /** Whether a kind can be heard: not muted, and its slider not at 0. */
+  private heard(kind: SoundKind) {
+    return this.levels[kind].on && this.levels[kind].volume > 0;
+  }
+  /** Whether anything can be heard. */
+  get enabled() {
+    return this.heard('effects') || this.heard('music');
+  }
+  /** (Squared: ears hear loudness that way, so the slider feels even.) */
+  private gainOf(kind: SoundKind) {
+    return this.heard(kind) ? this.levels[kind].volume ** 2 : 0;
   }
 
   private applyVolume() {
-    if (this.master && this.ctx)
-      this.master.gain.setTargetAtTime(this.enabled ? this.masterVolume : 0, this.ctx.currentTime, 0.02);
+    if (!this.ctx || !this.master || !this.outputs) return;
+    const now = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.masterVolume, now, 0.02);
+    for (const kind of ['effects', 'music'] as const) this.outputs[kind].gain.setTargetAtTime(this.gainOf(kind), now, 0.02);
     this.playStream();
   }
 
@@ -171,30 +217,39 @@ export class Sounds {
     this.playStream(seconds);
   }
 
-  /** (Switched off, they stop, to save battery.) */
+  /**
+   * (Switched off, they stop, to save battery. And they never play while the sound output is asleep:
+   * nothing would be heard, but a phone would stop the player's own music for it.)
+   */
   private playStream(seconds = 0.5) {
+    const awake = this.ctx?.state === 'running';
     for (const [name, s] of this.streams) {
-      const on = this.enabled && name === this.stream;
+      const on = awake && this.heard('music') && name === this.stream;
       if (on && !s.playing) s.start(seconds);
-      else if (!on) s.stop(seconds);
+      else if (!on) s.stop(awake ? seconds : 0);
     }
   }
 
-  /** Switch all sound on or off (and remember it). */
+  /** Mutes everything, or unmutes it again. */
   toggle() {
-    this.enabled = !this.enabled;
-    this.applyVolume();
-    try {
-      localStorage.setItem(STORAGE_KEY, this.enabled ? 'on' : 'off');
-    } catch {
-      // Storage blocked (private window): the setting just isn't remembered.
-    }
+    const on = !(this.levels.effects.on || this.levels.music.on);
+    this.setLevel('effects', { on });
+    this.setLevel('music', { on });
   }
 
-  /** Switch sound on or off without remembering it (ShipArt always plays). */
-  setEnabled(on: boolean) {
-    this.enabled = on;
+  /** Mutes or unmutes a kind of sound, or sets how loud it is (and remembers it). */
+  setLevel(kind: SoundKind, change: Partial<SoundLevel>) {
+    const level = Object.assign(this.levels[kind], change);
+    try {
+      localStorage.setItem(`${GAME_ID}.${kind}On`, level.on ? 'on' : 'off');
+      localStorage.setItem(`${GAME_ID}.${kind}Volume`, String(level.volume));
+    } catch {
+      // Storage blocked (private window): it just isn't remembered.
+    }
     this.applyVolume();
+    if (this.enabled) this.wake();
+    // Nothing to hear: once it has faded out, let go of the phone's audio altogether.
+    else setTimeout(() => !this.enabled && void this.ctx?.suspend(), 900);
   }
 
   /**
@@ -271,7 +326,7 @@ export class Sounds {
       source.loop = true;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      source.connect(gain).connect(this.master);
+      source.connect(gain).connect(this.outputs!.effects);
       // Start somewhere in the loop, so it doesn't always begin the same way.
       source.start(now, Math.random() * s.buffer.duration);
       loop = { source, gain };
@@ -285,7 +340,7 @@ export class Sounds {
   play(name: string, opts: PlayOptions = {}) {
     const ctx = this.ctx;
     const s = this.sounds.get(name);
-    if (!ctx || !this.master || !s || !this.enabled || ctx.state !== 'running') return;
+    if (!ctx || !this.master || !s || !this.heard('effects') || ctx.state !== 'running') return;
     const volume = s.volume * (opts.volume ?? 1);
     if (volume <= 0.001) return;
     const now = ctx.currentTime;
@@ -298,7 +353,7 @@ export class Sounds {
     gain.gain.value = volume;
     const panner = ctx.createStereoPanner();
     panner.pan.value = Math.max(-1, Math.min(1, opts.pan ?? 0));
-    source.connect(gain).connect(panner).connect(this.master);
+    source.connect(gain).connect(panner).connect(this.outputs!.effects);
     s.playing++;
     s.lastStart = now;
     source.onended = () => s.playing--;

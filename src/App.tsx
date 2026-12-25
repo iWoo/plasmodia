@@ -11,6 +11,7 @@ import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
+import { saveFrameCap, startingFrameCap } from './engine/frameRate'
 import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
 import { FIRST_DEPLOY_LINES } from './game/bootText'
@@ -120,17 +121,14 @@ export default function App() {
   }, [uiScale])
 
   // Frame rate limit and the FPS meter (Options). Remembered in this browser.
-  // (Only the player's own choice is saved. Older versions saved the default too, as 'frameCap':
-  // a 60 there probably wasn't chosen, so it's left out.)
+  // (Older versions saved the default too, as 'frameCap': a 60 there probably wasn't chosen, so it's left out.)
   const [frameCap, setFrameCap] = useState(() => {
     const old = Number(loadSetting('frameCap'))
-    const saved = Number(loadSetting('frameLimit') ?? (old < 60 ? old : 0))
-    if (CONFIG.frameCaps.includes(saved)) return saved
-    return matchMedia('(pointer: coarse)').matches ? CONFIG.touchFrameCap : CONFIG.frameCaps[0]
+    return startingFrameCap(CONFIG.frameCaps, CONFIG.touchFrameCap, old < 60 ? old : 0)
   })
   const chooseFrameCap = (fps: number) => {
     setFrameCap(fps)
-    saveSetting('frameLimit', String(fps))
+    saveFrameCap(fps)
   }
   const frameCapNow = useRef(frameCap)
   useEffect(() => {

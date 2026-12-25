@@ -13,7 +13,7 @@ import type { Frame } from '../engine/assets';
 import { CONFIG } from './config';
 import { focalLength, glideSkyPixels, skyPixel, type SkyTurn } from './sky';
 import { sunInCamera, sunOnScreen } from './skySun';
-import { freeWhenIdle } from './idle';
+import { freeWhenIdle } from '../engine/idle';
 
 /** The sun's art is this many sky pixels across, near enough (for how much of it peeks past the planet). */
 const SUN_SIZE = 23;

@@ -2,27 +2,13 @@
 // keeps running smoothly while they happen. jobs.ts sends the jobs and gets the results.
 // Only rules and pixel maths here: a worker can't draw on the page.
 
+import { answerJobs } from '../engine/jobs';
 import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
 import { makeNebula, paintNebulaView, type NebulaLookCache } from './nebula';
 import { makeTerrain } from './terrain';
 import { artSizes, cachedArtSizes, mapStrip, wholeMapPictures } from './terrainPixels';
 import type { Job, JobResult } from './jobs';
-
-const me = self as unknown as {
-  onmessage: (e: MessageEvent<{ id: number; job: Job }>) => void;
-  postMessage: (msg: { id: number; result?: JobResult; error?: string }, transfer: Transferable[]) => void;
-};
-
-me.onmessage = (e) => {
-  const { id, job } = e.data;
-  try {
-    const [result, transfer] = run(job);
-    me.postMessage({ id, result }, transfer);
-  } catch (err) {
-    me.postMessage({ id, error: String(err) }, []);
-  }
-};
 
 /** The nebula's shapes (kept: nebulaPaint jobs only send them when they change), and where each sky pixel looks. */
 let nebulaFields: { version: number; data: Uint8Array } | null = null;
@@ -55,3 +41,5 @@ function run(job: Job): [JobResult, Transferable[]] {
   const dist = computeFlowField(job.cost, job.targets);
   return [{ kind: 'flowField', dist }, [dist.buffer]];
 }
+
+answerJobs(run);

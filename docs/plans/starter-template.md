@@ -9,8 +9,9 @@ are separated in Plasmodia first, so it keeps proving that they work. Nothing in
 - **Saves** (`src/engine/`): `saves.ts` (latest save, backups, damaged saves kept, things that never change stored once in two copies, room made when storage is full), `pack.ts` (small packing, check codes), `saveFile.ts` (export, import, the phone's share sheet). The game supplies two functions: world to text, and text to world.
 - **Developer settings** (`src/devtools/`): the Look window (`LookPanel.tsx`, `look.ts`), the tuning page (`tuningPage.ts`), slider guessing (`settings.ts`), descriptions read from the config's comments (`docs.ts`), the FPS meter. The game supplies its `CONFIG` and, in `src/tuning/`, its tabs (`look.ts`), slider exceptions (`hints.ts`), descriptions, and tuning page (`tuning.ts`).
 
+- **Battery and speed** (`src/engine/`): `frameRate.ts` (the player's limit, a lower start on phones, the boost while something moves or they're active), `redraw.ts` (draw only when the picture would change), `idle.ts` (free big pictures when unused), `jobs.ts` (slow work in background workers), `loop.ts` (fixed game steps, `LoopMeter` for the FPS meter). The game supplies its limits, whether its view is moving, a signature of what the picture depends on, and its worker file.
+
 ## Still to separate
-- **Battery and speed:** the frame rate limit with its boost while the view moves (`frameRate` in Game.ts, the choice in App.tsx), drawing only when something changed (`frameSignature`), freeing big pictures when unused (`idle.ts`), work in background workers (`jobs.ts`).
 - **Options:** a menu of ready-made sections (save, export and import, backups, frame rate, interface size, sharpness, erase), to which a game adds its own (`OptionsPanel.tsx`).
 - **Interface:** the fade when idle (`useIdleUi.ts`), rolling numbers (`Odometer.tsx`), the styles for these and the Look window (in `index.css`).
 

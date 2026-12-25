@@ -2,7 +2,9 @@
 
 import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
-import { loopStats, startLoop } from '../engine/loop';
+import { FrameRate } from '../engine/frameRate';
+import { LoopMeter, startLoop } from '../engine/loop';
+import { Redraw } from '../engine/redraw';
 import { clamp } from '../engine/math';
 import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
@@ -37,7 +39,7 @@ import { sunlightSignature } from './buildingLight';
 import { prepareSky, remakeNebula } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
-import { freeIdle } from './idle';
+import { freeIdle } from '../engine/idle';
 import { averageTemperature, climateTemperature, temperatureAround } from './ice';
 import { forecast, type WeatherKind } from './weather';
 import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
@@ -276,9 +278,10 @@ export class Game {
   private input: Input;
   private renderer: PixelRenderer;
   /** Most frames drawn per second (Options). The mouse pointer and the panels aren't drawn by the game, so they stay smooth. */
-  private frameCap = CONFIG.frameCaps[0];
+  /** How often it draws: the limit chosen in Options, or more while the view moves or the player is doing something. */
+  private frameRate = new FrameRate(CONFIG.frameCaps[0], () => CONFIG.frameBoost, () => this.animating || !!this.fly || revealPlaying() || this.stage === 'leaving' || this.stage === 'dropping');
   /** The loop's totals at the last performance reading (see readPerformance). */
-  private perfLast = { at: performance.now(), frames: 0, ms: 0 };
+  private meter = new LoopMeter();
   private canvas: HTMLCanvasElement;
   private stopLoop: () => void;
   private lastHud = '';
@@ -286,8 +289,7 @@ export class Game {
   private hudAt = 0;
   private hudState = '';
   /** What the last drawn frame showed (see frameSignature): when nothing changed, drawing is skipped. */
-  private lastFrame = '';
-  private drawAgain = true;
+  private redraw = new Redraw();
   /** Between expeditions: see Hud.landing (null: an expedition is going on). No time passes in the field station meanwhile. */
   private stage: Stage | null = null;
   private stageHow: 'lost' | 'ended' = 'lost';
@@ -429,13 +431,7 @@ export class Game {
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
     if (this.world.landing) this.waitToDeploy();
     window.addEventListener('resize', this.onResize);
-    // (Heard before anything else, wherever it happens: see frameRate.)
-    const active = () => (this.activeAt = performance.now());
-    const signs = ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown'];
-    for (const s of signs) window.addEventListener(s, active, { capture: true, passive: true });
-    this.cleanup.push(() => {
-      for (const s of signs) window.removeEventListener(s, active, { capture: true });
-    });
+    this.cleanup.push(() => this.frameRate.destroy());
     const enter = () => (this.mouseOnMap = true);
     const leave = () => (this.mouseOnMap = false);
     canvas.addEventListener('pointerenter', enter);
@@ -472,7 +468,7 @@ export class Game {
     this.stopLoop = startLoop(
       (dt) => this.update(dt),
       (dt) => this.render(dt),
-      () => 1 / this.frameRate,
+      () => 1 / this.frameRate.now,
     );
   }
 
@@ -803,7 +799,7 @@ export class Game {
       else this.clearOldStation();
       this.stage = 'waiting';
       findSites(this.world);
-      this.drawAgain = true;
+      this.redraw.ask();
       this.save();
       const at = this.world.landing ?? this.world.home;
       this.flyOver(at.tx, at.ty);
@@ -825,7 +821,7 @@ export class Game {
     this.drop = null;
     this.stage = null;
     this.shipOffset = 1;
-    this.drawAgain = true;
+    this.redraw.ask();
     this.centerOnCommand();
   }
 
@@ -1158,7 +1154,7 @@ export class Game {
   setGlobeCamera(mode: GlobeCamera, fly = true) {
     this.globeCamera = mode;
     if (mode === 'station' && fly && this.globe && !this.animating && !this.stage) this.flyOverStation();
-    this.drawAgain = true;
+    this.redraw.ask();
   }
 
   /** Flies the globe camera round to look straight down on the Command Center. */
@@ -1390,7 +1386,7 @@ export class Game {
       const step = dt / Math.max(0.01, CONFIG.globe.far.seconds);
       this.farT = clamp(this.farT + (this.far ? step : -step), 0, 1);
       // (Its last frame at rest has a picture of its own size.)
-      this.drawAgain = true;
+      this.redraw.ask();
     }
     setGlobeSize(1 + (CONFIG.globe.far.scale - 1) * ease(this.farT), this.resizingGlobe);
     this.animateLanding(dt);
@@ -1536,7 +1532,7 @@ export class Game {
   setCrt(on: boolean) {
     if (!this.renderer.crt) return;
     this.renderer.crt.params.enabled = on;
-    this.drawAgain = true;
+    this.redraw.ask();
   }
 
   /** Whether this browser can show the CRT effect (it needs WebGL 2). */
@@ -1555,7 +1551,7 @@ export class Game {
     if (path.startsWith('slime.twigs.') || path.startsWith('slime.threads.')) slimeLookChanged(this.world);
     // (Thermal View's colours: its picture made again at once.)
     if (path.startsWith('thermal.')) this.temperature = null;
-    this.drawAgain = true;
+    this.redraw.ask();
   }
 
   /** Options → Sharpness: full (the screen's own) or lighter (CONFIG.lighterSharpness), for older phones. */
@@ -1563,36 +1559,17 @@ export class Game {
     this.renderer.maxCanvasDpr = full ? Infinity : CONFIG.lighterSharpness;
     setGlobeLighter(!full);
     this.renderer.resize();
-    this.drawAgain = true;
+    this.redraw.ask();
   }
 
   /** Sets the most frames drawn per second. */
   setFrameCap(fps: number) {
-    this.frameCap = fps;
+    this.frameRate.cap = fps;
   }
 
-  /** When the player last touched, clicked, scrolled, typed or moved the mouse (performance.now). */
-  private activeAt = -Infinity;
-
-  /** The most frames per second now: the chosen limit, or more while the view moves or the player is doing something (CONFIG.frameBoost). */
-  private get frameRate() {
-    const { fps, seconds } = CONFIG.frameBoost;
-    if (this.frameCap >= fps) return this.frameCap;
-    const busy = this.animating || !!this.fly || revealPlaying() || this.stage === 'leaving' || this.stage === 'dropping' || performance.now() - this.activeAt < seconds * 1000;
-    return busy ? fps : this.frameCap;
-  }
-
-  /**
-   * Frames drawn per second since the last reading, and how busy the game's own code kept the
-   * computer's processor (CPU) meanwhile, as a percentage of the time.
-   */
+  /** Frames per second and CPU use since the last reading, for the FPS meter. */
   readPerformance() {
-    const now = performance.now();
-    const ms = loopStats.updateMs + loopStats.renderMs;
-    const last = this.perfLast;
-    const elapsed = Math.max(1, now - last.at);
-    this.perfLast = { at: now, frames: loopStats.frames, ms };
-    return { fps: ((loopStats.frames - last.frames) * 1000) / elapsed, cpu: ((ms - last.ms) / elapsed) * 100 };
+    return this.meter.read();
   }
 
   /** The mouse wheel turned (or a touchpad pinch, `pinch`) over something on top of the map (the Command Center's icon or arrow): zoom as if over the map. `x`, `y`: where, in CSS pixels on the page. */
@@ -1914,7 +1891,7 @@ export class Game {
     setThermal(!thermalOn());
     // (Worked out again straight away, with the picture.)
     this.temperature = null;
-    this.drawAgain = true;
+    this.redraw.ask();
   }
   private temperature: Hud['temperature'] | null = null;
   private temperatureAt = 0;
@@ -1940,7 +1917,7 @@ export class Game {
   // ---------- Drawing and the on-screen text ----------
 
   private render(frameDt: number) {
-    freeIdle();
+    freeIdle(CONFIG.memory.idleSeconds);
     const w = this.world;
     this.animate(frameDt);
     // The planet's turning, as a running total.
@@ -1969,25 +1946,23 @@ export class Game {
       selectedSalvage: this.selectedSalvage,
     };
     // Only draw when something on screen has changed (an idle field station is mostly still).
-    const frame = this.frameSignature(pointer);
-    if (this.drawAgain || frame !== this.lastFrame) {
+    if (this.redraw.needed(this.frameSignature(pointer))) {
       const globe = this.globe && !morph ? { camX: this.camX, tilt: this.globeTilt, sky: this.skyAngles(), ship: this.shipView() } : null;
       // The globe view is drawn on a smaller frame, then enlarged (globe.frameScale).
       this.renderer.farFrame = globe ? CONFIG.globe.frameScale : 1;
-      this.drawAgain = drawWorld(this.renderer, this.assets, w, pointer, frameDt, globe, morph ?? undefined).unfinished;
-      this.lastFrame = frame;
+      this.redraw.drawn(drawWorld(this.renderer, this.assets, w, pointer, frameDt, globe, morph ?? undefined).unfinished);
     }
     this.updateHud(hover);
   }
 
   /**
    * Everything a frame's picture depends on, in one string. The same string as last frame
-   * means the picture would be the same, so it isn't drawn again.
+   * means the picture would be the same, so it isn't drawn again. Null: something moves all the time.
    */
-  private frameSignature(p: Pointer): string {
+  private frameSignature(p: Pointer): string | null {
     const w = this.world;
     const r = this.renderer;
-    if (this.animating || this.fly || this.drop) return String(Math.random());
+    if (this.animating || this.fly || this.drop) return null;
     if (this.globe) return ['globe', this.canvas.width, this.canvas.height, r.settled ? '' : Math.random(), globeSignature(w, this.camX, this.globeTilt)].join('|');
     let tick = 0;
     let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;

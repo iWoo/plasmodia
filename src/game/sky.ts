@@ -27,7 +27,7 @@
 import { CONFIG } from './config';
 import { nebulaJob, nebulaPaintJob } from './jobs';
 import { NEB_W } from './nebula';
-import { freeWhenIdle } from './idle';
+import { freeWhenIdle } from '../engine/idle';
 
 /**
  * Where the camera is, round the planet, in space. yaw: its angle round from the sun

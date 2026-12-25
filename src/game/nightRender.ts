@@ -17,7 +17,7 @@ import { fitted } from './orbiter';
 import { MAP_PX_H, MAP_PX_W, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
 import { daylight, lightFromHeight, noonX } from './sun';
 import { defOf, working, type Building, type World } from './world';
-import { freeWhenIdle } from './idle';
+import { freeWhenIdle } from '../engine/idle';
 import { sparkGlow } from './droneRender';
 
 /** The night strip: column x = how dark it is x columns east of noon. Made again when the day settings change. */

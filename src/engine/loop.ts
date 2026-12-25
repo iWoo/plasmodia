@@ -7,10 +7,27 @@
 export const STEP = 1 / 60;
 
 /**
- * Time spent so far (milliseconds) in game steps and in drawing, and how many of each: for
- * performance tests (tools/perf.mjs reads and resets them through the dev-only window.__fleet).
+ * Time spent so far (milliseconds) in game steps and in drawing, and how many of each (see LoopMeter).
  */
 export const loopStats = { updateMs: 0, steps: 0, renderMs: 0, frames: 0 };
+
+/** Measures the loop between one reading and the next. */
+export class LoopMeter {
+  private last = { at: performance.now(), frames: 0, ms: 0 };
+
+  /**
+   * Frames per second since the last reading, and how busy the game's own code kept the
+   * computer's processor (CPU) meanwhile, as a percentage of the time.
+   */
+  read(): { fps: number; cpu: number } {
+    const now = performance.now();
+    const ms = loopStats.updateMs + loopStats.renderMs;
+    const last = this.last;
+    const elapsed = Math.max(1, now - last.at);
+    this.last = { at: now, frames: loopStats.frames, ms };
+    return { fps: ((loopStats.frames - last.frames) * 1000) / elapsed, cpu: ((ms - last.ms) / elapsed) * 100 };
+  }
+}
 
 export function startLoop(
   update: (dt: number) => void,

@@ -41,7 +41,7 @@ import { drawSun, drawSunlight } from './skySun';
 import { drawLens, lensBusy } from './lens';
 import { drawDrop, drawShip, type ShipView } from './shipRender';
 import type { World } from './world';
-import { freeWhenIdle } from './idle';
+import { freeWhenIdle } from '../engine/idle';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
 const TW = MAP_W;

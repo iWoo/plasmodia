@@ -10,7 +10,7 @@ import { LOOK } from './tuning/look'
 import { Price, Upkeep } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
-import { loadSetting, saveSetting } from './engine/settings'
+import { loadSetting } from './engine/settings'
 import { useFrameCap, useSavedSwitch, useUiScale } from './kit/useSaved'
 import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
@@ -135,11 +135,11 @@ export default function App() {
     if (!h.globeCamera) setBootOpen(false)
   }, [])
   const [error, setError] = useState('')
-  // The globe's camera (buttons on the globe view): over the field station, unless the player chose otherwise.
-  const globeCameraNow = useRef<GlobeCamera>(loadSetting('globeCamera') === 'space' ? 'space' : 'station')
+  // The globe's camera (buttons on the globe and far orbit views). Every visit starts over the field station
+  // (Geostationary): the choice isn't remembered.
+  const globeCameraNow = useRef<GlobeCamera>('station')
   const chooseGlobeCamera = (mode: GlobeCamera) => {
     globeCameraNow.current = mode
-    saveSetting('globeCamera', mode)
     game.current?.setGlobeCamera(mode)
   }
   // Interface size (Options): 1 = normal. Remembered in this browser.

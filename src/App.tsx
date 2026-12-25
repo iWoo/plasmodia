@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
-import { CONFIG, RESOURCE_NAMES } from './game/config'
+import { CONFIG, RESOURCE_NAMES, type BuildingType } from './game/config'
 import { clock, fmt, roughTime, wait, whole } from './format'
 import { LabWindow } from './LabWindow'
 import { ChipsWindow } from './ChipsWindow'
@@ -57,6 +57,33 @@ export default function App() {
     const half = Math.min(9 * parseFloat(getComputedStyle(document.documentElement).fontSize) + 6, window.innerWidth / 2)
     const x = Math.min(Math.max(r.left + r.width / 2, half), window.innerWidth - half)
     setBuildTip({ type, x, y: top, touch })
+  }
+
+  // On touch screens, a building can be dragged from the bar onto the map: up off its button (sideways
+  // scrolls the bar). It shows where it would go, and letting go builds it; back over the bar cancels.
+  const drag = useRef<{ id: number; type: BuildingType; x: number; y: number; moving: boolean } | null>(null)
+  const dragged = useRef(false)
+  const startCarry = (e: React.PointerEvent, type: BuildingType) => {
+    dragged.current = false
+    if (e.pointerType !== 'mouse' && !drag.current) drag.current = { id: e.pointerId, type, x: e.clientX, y: e.clientY, moving: false }
+  }
+  const moveCarry = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    if (!d.moving) {
+      const up = d.y - e.clientY
+      if (up < 10 || up < Math.abs(e.clientX - d.x) / 2) return
+      d.moving = dragged.current = true
+      setBuildTip(null)
+    }
+    const bar = e.currentTarget.closest('.build')?.getBoundingClientRect().top ?? window.innerHeight
+    game.current?.carry(d.type, e.clientX, e.clientY, e.clientY < bar)
+  }
+  const endCarry = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    if (d.moving) game.current?.putDown(e.type === 'pointerup')
   }
 
   // The boot console: opens once, when the planet first loads in on the globe; closes on leaving the globe.
@@ -423,7 +450,15 @@ export default function App() {
           {sel.stores.length > 0 && (
             <div>Holds: {sel.stores.map((o) => `+${whole(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')}</div>
           )}
-          {!sel.isLab && sel.stores.length === 0 && <div>
+          {sel.climate && (
+            <>
+              <div>{sel.climate.does}</div>
+              <button className={`climate-mode ${sel.climate.mode}`} title={`Switch to ${sel.climate.next}`} onClick={() => game.current?.switchClimate()}>
+                Mode: <span>{sel.climate.mode}</span>
+              </button>
+            </>
+          )}
+          {!sel.isLab && !sel.climate && sel.stores.length === 0 && <div>
             Makes:{' '}
             {sel.status !== 'ok'
               ? 'nothing (switched off)'
@@ -437,9 +472,9 @@ export default function App() {
           {sel.unpaid && (
             <div className="problem">Switched off: the field station can't pay its upkeep. Decaying until it can.</div>
           )}
-          {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Cooler protects it.</div>}
+          {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Climate Regulator set to cool protects it.</div>}
           {sel.weather === 'rain' && <div className="dim">Rain: making more water</div>}
-          {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Heater protects it.</div>}
+          {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Climate Regulator set to heat protects it.</div>}
           </div>
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">
@@ -525,10 +560,16 @@ export default function App() {
               aria-label={b.name}
               onPointerEnter={(e) => e.pointerType === 'mouse' && tipAt(b.type, e.currentTarget, false)}
               onPointerLeave={(e) => e.pointerType === 'mouse' && setBuildTip(null)}
-              onPointerDown={(e) => e.pointerType !== 'mouse' && tipAt(b.type, e.currentTarget, true)}
-              onClick={() => game.current?.choose(b.type)}
+              onPointerDown={(e) => {
+                if (e.pointerType !== 'mouse') tipAt(b.type, e.currentTarget, true)
+                startCarry(e, b.type)
+              }}
+              onPointerMove={moveCarry}
+              onPointerUp={endCarry}
+              onPointerCancel={endCarry}
+              onClick={() => !dragged.current && game.current?.choose(b.type)}
             >
-              <img className="build-icon" src={b.icon} alt="" />
+              <img className="build-icon" src={b.icon} alt="" draggable={false} />
               <span className="build-key">{b.key}</span>
             </button>
           ))}

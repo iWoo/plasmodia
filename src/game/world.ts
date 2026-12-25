@@ -3,7 +3,7 @@
 import { fitted, newOrbiter, nextLevel, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
-  CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind,
+  CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode,
   type Resource, type TechDef, type TechKind, type WreckKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
@@ -29,6 +29,8 @@ export interface Building {
   buildLeft: number;
   /** Switched off: the field station couldn't pay its upkeep. It makes nothing and slowly decays until it can be paid again. */
   unpaid: boolean;
+  /** A Climate Regulator: what it's set to (none: warming). */
+  mode?: ClimateMode;
   /** Metal spent building and upgrading it (its ruin holds a share of this). */
   spent: number;
   /** A Salvager's drones (made when first needed; see updateDrones). */
@@ -495,7 +497,7 @@ export function updateWorld(w: World, dt: number) {
 /** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. (Weather chips take a little off.) */
 export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
-  if (!def.upkeep || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
+  if (!def.upkeep || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
   return perSecond(def.upkeep, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - bestChip(w, b.type, 'efficient') - bestChip(w, b.type, 'insulated') - bestChip(w, b.type, 'heatshield')));
 }
 
@@ -840,12 +842,35 @@ function scale(a: Amounts, k: number, whole = false): Amounts {
 
 // ---------- Ice ----------
 
-/** The Heaters and Coolers at work now (ice.ts). */
+/** What a Climate Regulator is set to (null: another kind of building). */
+export function climateMode(b: Building): ClimateMode | null {
+  return defOf(b.type).climate ? b.mode ?? 'heat' : null;
+}
+
+/** What a Climate Regulator is really doing: 'off' too while it's being built, overgrown or switched off for want of upkeep. */
+export function climateNow(b: Building): ClimateMode | null {
+  const mode = climateMode(b);
+  return mode && !working(b) ? 'off' : mode;
+}
+
+/** The setting after each one, going round. */
+export const NEXT_MODE: Record<ClimateMode, ClimateMode> = { heat: 'cool', cool: 'off', off: 'heat' };
+
+/** Sets a Climate Regulator to its next setting: warming, cooling, off, and round again. */
+export function nextClimateMode(w: World, b: Building) {
+  const mode = climateMode(b);
+  if (!mode) return;
+  b.mode = NEXT_MODE[mode];
+  buildingChanged(w, b);
+}
+
+/** The Climate Regulators at work now (ice.ts). */
 export function climateOf(w: World): ClimateSource[] {
   const list = [];
   for (const b of w.buildings) {
     const climate = defOf(b.type).climate;
-    if (climate && working(b)) list.push({ tx: b.tx, ty: b.ty, tier: b.tier, climate });
+    const mode = climateNow(b);
+    if (climate && mode && mode !== 'off') list.push({ tx: b.tx, ty: b.ty, tier: b.tier, climate: { ...climate, degrees: mode === 'cool' ? -climate.degrees : climate.degrees } });
   }
   return climateSources(list);
 }
@@ -1030,7 +1055,7 @@ export function placeProblem(w: World, type: BuildingType, tx: number, ty: numbe
   for (let y = ty; y < ty + def.tilesHigh; y++)
     for (let x = tx; x < tx + def.tilesWide; x++) {
       const i = tileIndex(x, y);
-      if (i >= 0 && w.ice[i]) return 'Ice: nothing can be built on it until it melts (a Heater melts it back)';
+      if (i >= 0 && w.ice[i]) return 'Ice: nothing can be built on it until it melts (a Climate Regulator can melt it back)';
       if (i >= 0 && w.pools[i]) return 'Meltwater pool: nothing can be built on it';
     }
   return '';

@@ -164,6 +164,12 @@
    the tooltip). Every picture sits at the same place. Dimmed when it can't be afforded. */
 .build { gap: var(--build-gap, 0.375rem); }
 .build-button { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: var(--build-pad, 0.25rem); flex: none; }
+/* (Up off a button drags the building onto the map; sideways scrolls the bar.) */
+.build-button { touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.climate-mode { margin: 0.25rem 0; }
+.climate-mode.heat span { color: #ff8060; }
+.climate-mode.cool span { color: #60b8ff; }
+.climate-mode.off span { color: #8a96a2; }
 .build-button.poor { background: var(--build-poor-bg, #16181c); color: var(--build-poor-text, #6e7680); }
 .build-key { font-size: var(--build-key-font, 0.6875rem); color: #8a96a2; line-height: 1; text-align: center; }
 .build-icon { width: var(--build-icon, 2rem); height: var(--build-icon, 2rem); image-rendering: pixelated; flex: none; }

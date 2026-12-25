@@ -3,14 +3,14 @@
 // Every tile has a coldness, in degrees: colder toward the poles (CONFIG.ice.poleCold) and
 // higher up (peakCold), with a little random unevenness. Ice wants to be wherever that is more
 // than `freezeAt` above the planet's temperature (World.temperature + ice.shift, plus any
-// Heater, Cooler or weather (weather.ts) there): that's snow. From its edges it flows the steepest way down the
+// Climate Regulator or weather (weather.ts) there): that's snow. From its edges it flows the steepest way down the
 // slopes as glaciers, onto ground a little too warm to freeze (glacier.reach), gathering in the
 // valleys below the snowy peaks like water draining.
 //
 // The ice doesn't jump to where it wants to be: every few seconds (ice.seconds) its edges may
 // move a tile, melting back from ground that has got too warm (sometimes leaving a meltwater
 // pool in a hollow) or growing onto ground that has got cold enough. Just past freezing that's
-// a slow creep; only well past it (ice.fastAt: a Heater or Cooler close by, or a big change in
+// a slow creep; only well past it (ice.fastAt: a Climate Regulator close by, or a big change in
 // the planet's temperature) is it quick.
 
 import { fbm } from './cold';
@@ -23,7 +23,7 @@ import type { World } from './world';
 /** What the ice wants on each tile now: none, snow (forms there) or glacier (flowed there). */
 export const ICE_WANT = { none: 0, snow: 1, glacier: 2 } as const;
 
-/** A Heater or Cooler at work: where, and how many degrees it adds at its middle (fading to 0 at `radius` tiles). */
+/** A Climate Regulator at work: where, and how many degrees it adds at its middle (fading to 0 at `radius` tiles). */
 export interface ClimateSource {
   tx: number;
   ty: number;
@@ -41,9 +41,9 @@ interface Field {
   cold: Float32Array;
   /** The height levels blurred into smooth slopes, for the way glaciers flow down into the valleys. */
   smooth: Float32Array;
-  /** What the target was worked out for (temperature, settings, Heaters and Coolers). */
+  /** What the target was worked out for (temperature, settings, Climate Regulators). */
   wantKey: string;
-  /** Degrees each tile is warmed (or cooled, below 0) by Heaters and Coolers. */
+  /** Degrees each tile is warmed (or cooled, below 0) by Climate Regulators. */
   warmth: Float32Array;
   /** How much colder than freezing each tile is (below 0: warmer). */
   margin: Float32Array;
@@ -198,7 +198,7 @@ function around(i: number, out: number[]) {
 /**
  * Works out where the ice wants to be (Field.want), if anything it depends on has changed. In
  * two parts, as the first goes through the whole planet and the second only through the tiles
- * under the weather: the climate (the planet, Heaters and Coolers), then the weather on top.
+ * under the weather: the climate (the planet, Climate Regulators), then the weather on top.
  */
 function wantOf(w: World, sources: ClimateSource[]): Field {
   const f = fieldOf(w);
@@ -228,7 +228,7 @@ function climate(w: World, f: Field, sources: ClimateSource[]) {
   const c = CONFIG.ice;
   const t = temperatureOf(w);
   const { warmth, baseMargin: margin, baseWant: want } = f;
-  // Heaters and Coolers: their warmth (or cold) fading out to their edge.
+  // Climate Regulators: their warmth (or cold) fading out to their edge.
   warmth.fill(0);
   for (const s of sources) {
     const r = Math.ceil(s.radius);
@@ -358,7 +358,7 @@ export function stepIce(w: World, sources: ClimateSource[], part = 0, parts = 1)
   const dry: number[] = [];
   const next: number[] = [];
   // How quickly a tile changes: a crawl just past freezing, full speed `fastAt` degrees past it
-  // (a Heater or Cooler close by, or a big change in the planet's temperature).
+  // (a Climate Regulator close by, or a big change in the planet's temperature).
   const speed = (degrees: number) => Math.max(c.slowest, Math.min(1, degrees / Math.max(0.01, c.fastAt)));
   // (Whole blocks, so a picture of a block isn't made again twice in one step.)
   const row = (p: number) => Math.floor((p * (MAP_H / ICE_BLOCK)) / parts) * ICE_BLOCK * MAP_W;
@@ -402,14 +402,14 @@ export function stepIce(w: World, sources: ClimateSource[], part = 0, parts = 1)
   return changed;
 }
 
-/** The Heaters and Coolers at work, from a list of buildings that work (and their climate). */
+/** The Climate Regulators at work, from a list of buildings that work (and their climate). */
 export function climateSources(list: { tx: number; ty: number; tier: number; climate: { degrees: number; radius: number; perTier: number } }[]): ClimateSource[] {
   return list.map((b) => ({ tx: b.tx, ty: b.ty, degrees: b.climate.degrees * (1 + b.climate.perTier * (b.tier - 1)), radius: b.climate.radius }));
 }
 
 /**
  * A tile's temperature (degrees, freezing at 0), as last worked out: the planet's, plus any
- * Heater, Cooler or weather there, less how cold its spot is (latitude, height). It's how far from
+ * Climate Regulator or weather there, less how cold its spot is (latitude, height). It's how far from
  * freezing the ice rules see it.
  */
 export function tileTemperature(i: number): number {

@@ -100,12 +100,16 @@ export interface BuildingDef {
   /** Has to be researched in the lab before it can be built (a key of CONFIG.techs). */
   tech?: TechKind;
   /**
-   * Warms (degrees above 0) or cools (below 0) the land around it while it works, fading to
-   * nothing at `radius` tiles: ice melts back from warmed land, and grows onto cooled land
-   * (CONFIG.ice). Each tier above the first adds `perTier` of that (0.25 = 25%).
+   * Warms or cools the land around it by this many degrees while it works, whichever it's set to
+   * (ClimateMode), fading to nothing at `radius` tiles: ice melts back from warmed land, and grows
+   * onto cooled land (CONFIG.ice). Each tier above the first adds `perTier` of that (0.25 = 25%).
+   * Its usual picture is the warming one; coolSprite and offSprite: cooling, and switched off.
    */
-  climate?: { degrees: number; radius: number; perTier: number };
+  climate?: { degrees: number; radius: number; perTier: number; coolSprite: string; offSprite: string };
 }
+
+/** What a Climate Regulator is set to. */
+export type ClimateMode = 'heat' | 'cool' | 'off';
 
 /** One-off research in the lab that unlocks something (CONFIG.techs). */
 export type TechKind =
@@ -766,6 +770,16 @@ export const CONFIG = {
   },
 
   /**
+   * The circle round a Climate Regulator while it's being placed or selected, as wide as the land
+   * it affects: warming, cooling, or neither (off, being placed or built, or not working).
+   * fillAlpha, lineAlpha: how solid the circle and its edge are.
+   */
+  climateCircle: { heat: '#ff5040', cool: '#40a0ff', off: '#5a5e66', fillAlpha: 0.14, lineAlpha: 0.9 },
+
+  /** Dragging a building from the build bar with a finger: it shows this far above the fingertip (CSS pixels), so the finger doesn't cover it. */
+  dragLift: 56,
+
+  /**
    * Wires along the ground joining the buildings into one network (each to its nearest
    * neighbour within build range), in gentle S curves (wireRender.ts).
    */
@@ -893,7 +907,7 @@ export const CONFIG = {
    * Ice and snow (ice.ts, drawn by iceRender.ts): on the cold poles and the highest peaks, with
    * glaciers flowing down into the valleys. Every tile has a coldness, in degrees: colder toward
    * the poles and higher up. Ice forms where that's more than `freezeAt` above the planet's
-   * temperature (plus any Heater or Cooler nearby). When it warms, ice melts back from its
+   * temperature (plus any Climate Regulator nearby). When it warms, ice melts back from its
    * edges, a tile at a time, sometimes leaving meltwater pools in hollows; when it cools, ice
    * grows back the same way. Nothing can be built on ice or pools, and slime can't cross them.
    * - temperature: the planet's at the start (later, terraforming raises it). shift: added to
@@ -912,7 +926,7 @@ export const CONFIG = {
    *   either side of its middle; it narrows toward its tip).
    * - seconds: how often ice grows and melts a step (its edges move a tile at most each time);
    *   growChance, meltChance: of each edge tile changing each time, at full speed. Full speed
-   *   is for ground `fastAt` degrees or more past freezing (near a Heater or Cooler, or after
+   *   is for ground `fastAt` degrees or more past freezing (near a Climate Regulator, or after
    *   a big change in the planet's temperature); just past freezing it's only `slowest` of
    *   that (a slow creep over minutes), and in between in proportion. Glaciers always creep.
    * - pools: chance a melting tile in a hollow leaves a meltwater pool; they dry up on land
@@ -1246,8 +1260,8 @@ export const CONFIG = {
     },
     climate: {
       name: 'Climate Engineering',
-      sprite: 'building.heater',
-      effect: 'Unlocks the Heater and the Cooler, to melt ice back or grow it',
+      sprite: 'building.climate',
+      effect: 'Unlocks the Climate Regulator, to melt ice back or grow it',
       researchCost: { metal: 2500, energy: 2500, water: 800 },
       researchTime: 150,
       needs: 'geothermal',
@@ -1816,10 +1830,10 @@ export const CONFIG = {
       onVent: true,
       tech: 'geothermal',
     },
-    // Climate: warm or cool the land around them (see BuildingDef.climate and CONFIG.ice).
-    heater: {
-      name: 'Heater',
-      sprite: 'building.heater',
+    // Warms or cools the land around it, or is switched off (see BuildingDef.climate and CONFIG.ice).
+    climate: {
+      name: 'Climate Regulator',
+      sprite: 'building.climate',
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
@@ -1831,23 +1845,7 @@ export const CONFIG = {
       light: { height: 8, glints: [[16, 12]] },
       buildTime: 20,
       tech: 'climate',
-      climate: { degrees: 14, radius: 8, perTier: 0.25 },
-    },
-    cooler: {
-      name: 'Cooler',
-      sprite: 'building.cooler',
-      tilesWide: 1,
-      tilesHigh: 1,
-      produces: {},
-      upkeep: { energy: 25 },
-      cost: { metal: 900, energy: 600 },
-      upgradeCost: { metal: 1200, energy: 900 },
-      maxTier: 5,
-      hitPoints: 120,
-      light: { height: 8, glints: [[16, 12]] },
-      buildTime: 20,
-      tech: 'climate',
-      climate: { degrees: -14, radius: 8, perTier: 0.25 },
+      climate: { degrees: 14, radius: 8, perTier: 0.25, coolSprite: 'building.climate.cool', offSprite: 'building.climate.off' },
     },
     // Storage: each holds more of one resource; they get pricey fast (costGrowth).
     battery: {
@@ -1917,9 +1915,9 @@ export const CONFIG = {
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'heater' | 'cooler' | 'battery' | 'depot' | 'tank' | 'silo';
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'climate' | 'battery' | 'depot' | 'tank' | 'silo';
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
-export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'heater', 'cooler'];
+export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'climate'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
   'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',

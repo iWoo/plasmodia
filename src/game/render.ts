@@ -2,7 +2,7 @@
 
 import type { Assets, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
-import { CONFIG, type BuildingType } from './config';
+import { CONFIG, type BuildingType, type ClimateMode } from './config';
 import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { isWater } from './terrain';
@@ -13,7 +13,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
-import { canPlace, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, climateNow, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { icePicture } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
@@ -174,7 +174,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const y = b.ty * ts;
     if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
     // (Switched off for want of upkeep: dimmed, with a red mark in its top-right corner.)
-    r.drawSprite(assets.get(def.sprite), x + bw / 2, y + bh / 2, 0, w.time, b.unpaid ? 0.55 : 1);
+    const doing = climateNow(b);
+    const picture = doing === 'off' ? def.climate!.offSprite : doing === 'cool' ? def.climate!.coolSprite : def.sprite;
+    r.drawSprite(assets.get(picture), x + bw / 2, y + bh / 2, 0, w.time, b.unpaid ? 0.55 : 1);
     if (b.unpaid) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
     // The lab's research progress, filling the bars in its picture one after another.
     if (def.progressBars && w.research && b.type === 'lab' && working(b)) {
@@ -246,6 +248,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
       r.fillRect(x + 1, y + 1, (bw - 2) * (b.hp / fullHp), 2, b.hp / fullHp > 0.35 ? COLORS.hpGood : COLORS.hpLow);
     }
   }
+
+  if (p.selected) drawClimateCircle(r, p.selected.type, p.selected, climateNow(p.selected));
+  if (p.placing && p.hover) drawClimateCircle(r, p.placing, p.hover, 'off');
 
   for (const off of copies) {
     if (p.selected) {
@@ -344,6 +349,29 @@ export function buildingsOnScreen(r: PixelRenderer, w: World, copies = copiesInV
     }
   }
   return out;
+}
+
+/** A circle round a Climate Regulator (or a spot for one), as wide as the land it affects, coloured by what it's doing. */
+function drawClimateCircle(r: PixelRenderer, type: BuildingType, at: { tx: number; ty: number }, mode: ClimateMode | null) {
+  const climate = defOf(type).climate;
+  if (!climate || !mode) return;
+  const cfg = CONFIG.climateCircle;
+  const ts = CONFIG.map.tileSize;
+  const radius = climate.radius * ts;
+  r.drawRaw((ctx) => {
+    ctx.fillStyle = ctx.strokeStyle = cfg[mode];
+    ctx.lineWidth = Math.max(1, Math.round(r.worldScale));
+    // (It reaches further than the building: on every copy of the map it could be seen on.)
+    for (const off of copiesInView(r.view.x, r.view.w, radius)) {
+      const c = r.toFrame((at.tx + 0.5) * ts + off, (at.ty + 0.5) * ts);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, radius * r.worldScale, 0, Math.PI * 2);
+      ctx.globalAlpha = cfg.fillAlpha;
+      ctx.fill();
+      ctx.globalAlpha = cfg.lineAlpha;
+      ctx.stroke();
+    }
+  });
 }
 
 /** A 1-pixel frame around some tiles. */

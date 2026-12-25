@@ -10,7 +10,7 @@ import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
 import {
-  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type Resource,
+  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
@@ -24,7 +24,7 @@ import { laserSignature } from './laserRender';
 import { awardFor, payAward, SPOKES, fitted, type Award, type Orbiter, type Spoke } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateMode, NEXT_MODE, nextClimateMode, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
   buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
@@ -217,6 +217,8 @@ export interface Hud {
     stores: { resource: Resource; amount: number }[];
     /** How the ground it stands on changes what it makes, in words (empty: it doesn't). */
     terrain: string[];
+    /** A Climate Regulator: what it's set to, the setting after that, and what it does, in words. */
+    climate: { mode: ClimateMode; next: ClimateMode; does: string } | null;
     /** A Salvager: what it's stripping, in words ('' for other buildings). */
     salvaging: string;
     /** What it uses up while it works (empty: nothing). */
@@ -488,6 +490,38 @@ export class Game {
     this.hudAt = 0;
     this.placing = this.placing === type ? null : type;
     if (this.placing) this.selected = null;
+  }
+
+  /**
+   * A building dragged from the build bar with a finger, now at (x, y) on the page: it's shown on the
+   * tile a little above the fingertip, as if pointed at with a mouse. `onMap`: false over the build bar.
+   */
+  carry(type: BuildingType, x: number, y: number, onMap: boolean) {
+    if (this.stage || this.globe || atLimit(this.world, type)) return;
+    this.hudAt = 0;
+    this.placing = type;
+    this.selected = null;
+    this.selectedSalvage = null;
+    const rect = this.canvas.getBoundingClientRect();
+    this.carried = { at: onMap ? { x: x - rect.left, y: y - rect.top - CONFIG.dragLift } : null };
+  }
+
+  /** The finger let go: builds it there if it can (`build`: false when the drag was interrupted). */
+  putDown(build: boolean) {
+    if (!this.carried) return;
+    const tile = this.hoveredTile();
+    if (build && tile && this.placing) tryBuild(this.world, this.placing, tile.tx, tile.ty);
+    this.hudAt = 0;
+    this.carried = null;
+    this.placing = null;
+  }
+  /** While a building is dragged from the build bar: where it's shown (CSS pixels on the canvas; null: nowhere, the finger is over the bar). */
+  private carried: { at: { x: number; y: number } | null } | null = null;
+
+  /** The Climate Regulator's button: warming, cooling, off, and round again. */
+  switchClimate() {
+    this.hudAt = 0;
+    if (this.selected) nextClimateMode(this.world, this.selected);
   }
 
   upgradeSelected() {
@@ -1112,7 +1146,7 @@ export class Game {
   private onUp = (e: PointerEvent) => {
     if (!this.pointers.has(e.pointerId)) return;
     const tap = e.type === 'pointerup' && this.pointers.size === 1 && this.press && !this.press.dragging && !this.press.viewOnly;
-    if (tap) this.clicks.push(this.at(e));
+    if (tap && !this.carried) this.clicks.push(this.at(e));
     this.pointers.delete(e.pointerId);
     if (this.pointers.size === 0) this.press = null;
     if (e.pointerType !== 'mouse') this.mouseOnMap = false;
@@ -1950,9 +1984,10 @@ export class Game {
     return { x: this.camX + (cssX - rect.width / 2) * k, y: this.camY + (cssY - rect.height / 2) * k };
   }
 
-  /** The tile under the mouse, or null when it's off the map or over a menu. */
+  /** The tile under the mouse (or a building being dragged from the build bar), or null when it's off the map or over a menu. */
   private hoveredTile() {
     if (this.globe || this.animating) return null;
+    if (this.carried) return this.carried.at && this.tileAt(this.carried.at.x, this.carried.at.y);
     // Touch screens have no hover: a finger only touches the map to tap or drag.
     if (!this.mouseOnMap || this.pointerType !== 'mouse') return null;
     return this.tileAt(this.input.mouseX, this.input.mouseY);
@@ -2032,7 +2067,7 @@ export class Game {
     this.shownX = this.renderer.camX;
     if (morph) morph.sky = this.skyAngles();
     this.renderer.camY = this.camY;
-    const hover = this.press?.dragging ? null : this.hoveredTile();
+    const hover = this.press?.dragging && !this.carried ? null : this.hoveredTile();
     const pointer: Pointer = {
       hover,
       placing: this.placing,
@@ -2182,6 +2217,7 @@ export class Game {
         terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes, ...chipNotes(w, s)],
         upkeep: this.upkeepLines(upkeepOf(w, s, true), cycle),
         unpaid: s.unpaid,
+        climate: climateView(s),
         weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : suffersAt(w, s, temperatureAt(s)) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
         salvaging: !droneCount(w, s.type)
           ? ''
@@ -2387,6 +2423,19 @@ export interface UpgradeChange {
   cost: boolean;
 }
 
+/** How many degrees a Climate Regulator warms or cools its own spot by, at its tier. */
+function climateDegrees(b: Building): number {
+  return climateSources([{ tx: b.tx, ty: b.ty, tier: b.tier, climate: defOf(b.type).climate! }])[0].degrees;
+}
+
+/** A Climate Regulator's setting, for its card (null: another kind of building). */
+function climateView(b: Building) {
+  const mode = climateMode(b);
+  if (!mode) return null;
+  const reach = `the land within ${defOf(b.type).climate!.radius} tiles by up to ${tenths(climateDegrees(b))}°`;
+  return { mode, next: NEXT_MODE[mode], does: mode === 'heat' ? `Warms ${reach}` : mode === 'cool' ? `Cools ${reach}` : 'Switched off: uses no energy' };
+}
+
 /** Everything the next tier changes about a building. When a tier gets a new effect in world.ts, add it here. */
 function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resource) => string): UpgradeChange[] {
   const next = { ...b, tier: b.tier + 1 };
@@ -2408,13 +2457,15 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   each((r) => `${RESOURCE_NAMES[r]} made${def.needsSun ? ' in full sun' : ''}${per}`, outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
   each((r) => `${RESOURCE_NAMES[r]} storage`, storageOf(w, b), storageOf(w, next), 1, Math.round);
   if (def.climate) {
-    const degrees = (x: Building) => Math.abs(climateSources([{ tx: x.tx, ty: x.ty, tier: x.tier, climate: def.climate! }])[0].degrees);
-    add(def.climate.degrees > 0 ? 'Warming' : 'Cooling', degrees(b), degrees(next), tenths, '°');
+    const mode = climateMode(b);
+    add(mode === 'heat' ? 'Warming' : mode === 'cool' ? 'Cooling' : 'Warming or cooling', climateDegrees(b), climateDegrees(next), tenths, '°');
   }
   add('HP', maxHp(w, b), maxHp(w, next), Math.ceil);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(`${def.name} chip slots`, 1, 2, Math.round);
-  each(() => `upkeep${per}`, upkeepOf(w, b, true), upkeepOf(w, next, true), cycle, tenths, true);
+  // (Switched off, a Climate Regulator uses nothing: what it would use when on.)
+  const running = (x: Building): Building => (climateMode(x) === 'off' ? { ...x, mode: 'heat' } : x);
+  each(() => `upkeep${per}`, upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, true);
   return out;
 }
 
@@ -2440,9 +2491,7 @@ function buildHint(w: World, type: BuildingType): string {
   if (def.salvageRange) return `Its drones strip metal from wrecks and ruins within ${Math.floor(droneRange(w, type))} tiles (nearer is faster)`;
   if (def.climate) {
     const c = def.climate;
-    return c.degrees > 0
-      ? `Warms the land within ${c.radius} tiles by up to ${c.degrees}°, melting ice back`
-      : `Cools the land within ${c.radius} tiles by up to ${-c.degrees}°, letting ice grow onto it`;
+    return `Warms or cools the land within ${c.radius} tiles by up to ${c.degrees}°, to melt ice back or let it grow`;
   }
   return '';
 }

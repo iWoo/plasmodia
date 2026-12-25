@@ -9,7 +9,7 @@ import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { isRuns, packRuns, unpackRuns } from '../engine/pack';
 import { SaveStore } from '../engine/saves';
-import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
+import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type ClimateMode, type TechKind } from './config';
 import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
 import { readOrbiter } from './orbiter';
 import { readWeather } from './weather';
@@ -24,6 +24,9 @@ function isDrone(d: unknown): d is Drone {
   return !!x && typeof x === 'object' && ['home', 'out', 'work', 'back'].includes(x.phase) &&
     [x.start, x.dur, x.toX, x.toY, x.bend, x.load].every((v) => typeof v === 'number' && Number.isFinite(v));
 }
+
+/** The two buildings the Climate Regulator used to be, and what each did. */
+const OLD_CLIMATE: Partial<Record<string, ClimateMode>> = { heater: 'heat', cooler: 'cool' };
 
 /** Kinds of chip there used to be, and the kind each is now. */
 const OLD_CHIPS: Record<string, ChipKind> = { yield: 'learning', cost: 'efficient', durability: 'armoured' };
@@ -248,6 +251,8 @@ export function fromSaveText(text: string): Loaded | null {
     for (const r of RESOURCES) w.resources[r] = s.resources?.[r] === undefined ? w.resources[r] : num(s.resources[r], 0) * units;
 
     for (const b of s.buildings ?? []) {
+      const was = OLD_CLIMATE[b.type];
+      if (was) b.type = 'climate';
       if (!(b.type in CONFIG.buildings)) continue; // A building type that no longer exists.
       const def = defOf(b.type);
       const tx = num(b.tx, -1) + (sameMap ? 0 : moveX);
@@ -266,6 +271,7 @@ export function fromSaveText(text: string): Loaded | null {
         unpaid: !!b.unpaid,
         // (Older saves didn't count the metal spent: at least what the first one costs.)
         spent: b.spent === undefined ? def.cost.metal ?? 0 : Math.max(0, num(b.spent, 0) * units),
+        mode: def.climate ? was ?? (b.mode === 'cool' || b.mode === 'off' ? b.mode : 'heat') : undefined,
         // A Salvager's drones mid-trip (older saves: none, so they start at home).
         drones: (def.salvageRange || b.type === CONFIG.startBuilding) && Array.isArray(b.drones) ? b.drones.filter(isDrone).map((d) => ({ ...d, target: d.target ? { tx: num(d.target.tx, 0), ty: num(d.target.ty, 0) } : null })) : undefined,
       };
@@ -358,6 +364,7 @@ export function fromSaveText(text: string): Loaded | null {
     if (terrain && height && poles && Array.isArray(s.salvage)) {
       const kinds = ['ruin', ...Object.keys(CONFIG.salvage.wrecks)];
       w.salvage = s.salvage
+        .map((x) => (OLD_CLIMATE[x.ruinOf ?? ''] ? { ...x, ruinOf: 'climate' as const } : x))
         .filter((x) => kinds.includes(x.kind) && (x.kind !== 'ruin' || (x.ruinOf ?? '') in CONFIG.buildings))
         // (Older saves' wrecks lie straight: no angle.)
         .map((x) => ({ ...x, tx: num(x.tx, -1), ty: num(x.ty, -1), metal: num(x.metal, 0) * units, full: num(x.full, 1) * units, angle: x.angle === undefined ? undefined : num(x.angle, 0) }))

@@ -1002,8 +1002,9 @@ building('buildings/geothermal-generator.png', (img) => {
   disc(img, 16, 16, 2, (nx, ny) => mix(C('#5a5458'), C('#9a9498'), topLight(nx, ny)));
 });
 
-// Heater: a squat block of radiator fins, with orange-hot coils glowing between them.
-building('buildings/heater.png', (img) => {
+// Climate Regulator: a squat block of radiator fins with coils between them: glowing orange-hot,
+// glowing blue, or dark when it's off.
+const climateRegulator = (coil, bright, core, rim) => (img) => {
   rect(img, 4, 4, 24, 24, C('#4a4246'));
   rect(img, 4, 4, 24, 1, C('#786c70'));
   rect(img, 4, 4, 1, 24, C('#786c70'));
@@ -1012,28 +1013,22 @@ building('buildings/heater.png', (img) => {
   for (let x = 7; x <= 23; x += 4) {
     rect(img, x, 7, 2, 18, C('#5e5458'));
     rect(img, x, 7, 1, 18, C('#8a7e82'));
-    rect(img, x + 2, 8, 1, 16, C('#ff7a2a'));
-    for (let y = 9; y < 24; y += 3) paint(img, x + 2, y, C('#ffd08a'));
+    rect(img, x + 2, 8, 1, 16, C(coil));
+    for (let y = 9; y < 24; y += 3) paint(img, x + 2, y, C(bright));
   }
-  disc(img, 16, 16, 3, (nx, ny, d) => mix(C('#fff0b0'), C('#e0601a'), d));
-});
-
-// Cooler: a block with a big fan behind a grille, frost on its corners and a blue glow.
-building('buildings/cooler.png', (img) => {
-  rect(img, 4, 4, 24, 24, C('#46505c'));
-  rect(img, 4, 4, 24, 1, C('#76828e'));
-  rect(img, 4, 4, 1, 24, C('#76828e'));
-  rect(img, 4, 27, 24, 1, C('#262c34'));
-  rect(img, 27, 4, 1, 24, C('#262c34'));
-  disc(img, 16, 16, 9, (nx, ny, d) => {
-    const ang = Math.atan2(ny, nx);
-    const blade = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 10) % 2;
-    if (d > 0.88) return C('#2a3038');
-    return blade ? mix(C('#8ad8ff'), C('#3a7aa8'), d) : C('#24303c');
-  });
-  disc(img, 16, 16, 2.5, (nx, ny) => mix(C('#4a5460'), C('#a8b4c0'), topLight(nx, ny)));
-  for (const [x, y] of [[5, 5], [6, 5], [5, 6], [26, 5], [25, 5], [26, 6], [5, 26], [6, 26], [5, 25], [26, 26], [25, 26], [26, 25]]) paint(img, x, y, C('#e8f4ff'));
-});
+  disc(img, 16, 16, 3, (nx, ny, d) => mix(C(core), C(rim), d));
+};
+building('buildings/climate-regulator.png', climateRegulator('#ff7a2a', '#ffd08a', '#fff0b0', '#e0601a'));
+// (The other two share its ruin.)
+for (const [name, ...colours] of [
+  ['cool', '#2a9aff', '#a8e4ff', '#e4f8ff', '#1a6ae0'],
+  ['off', '#262226', '#3a3438', '#4e464a', '#2a262a'],
+]) {
+  const img = new Img(T, T);
+  climateRegulator(...colours)(img);
+  outline(img);
+  save(`buildings/climate-regulator-${name}.png`, img);
+}
 
 // ---------- Storage buildings ----------
 

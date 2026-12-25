@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <title>Plasmodia: zoomed-out slime</title>
+    <style>
+      body { margin: 0 auto; max-width: 76rem; padding: 1rem 1rem 4rem; box-sizing: border-box; background: #0b0e14; color: #e8eef4; font: 0.9375rem/1.45 ui-monospace, Consolas, monospace; }
+      h1 { font-size: 1.25rem; margin: 0 0 0.25rem; } h2 { font-size: 1rem; color: #a0f0ff; margin: 2rem 0 0.25rem; }
+      p { margin: 0.25rem 0; } .dim { color: #8a96a2; }
+      button { font: inherit; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; padding: 0.4375rem 0.625rem; cursor: pointer; }
+      button:hover { background: #2a3444; } button.on { border-color: #ffb050; color: #ffb050; }
+      .line { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+      .line label { display: flex; gap: 0.5rem; align-items: center; margin-right: 0.75rem; }
+      canvas { display: block; width: 100%; outline: 1px solid #3a4656; border-radius: 0.25rem; box-sizing: border-box; }
+      #big { margin-top: 0.75rem; cursor: grab; touch-action: pan-y; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 0.75rem; }
+      .card.picked canvas { outline-color: #ffb050; } .card .line { justify-content: space-between; }
+      .card canvas { cursor: pointer; }
+      @media (max-width: 52rem) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <!-- Ways to draw the slime at the 8px zoom, to pick from. Real ground and slime captured from the game; it uses nothing from the game's files. -->
+    <h1>Zoomed-out slime</h1>
+    <p class="dim">The same slime at the 8px zoom, drawn six ways. Switch styles in the big view, or compare them all below. Drag the big view to look around.</p>
+    <p class="dim" id="screen"></p>
+    <div id="page"></div>
+    <script type="module" src="./page.js"></script>
+  </body>
+</html>

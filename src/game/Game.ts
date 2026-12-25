@@ -9,6 +9,7 @@ import { clamp } from '../engine/math';
 import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds } from '../engine/sound';
+import { SOUNDS } from './sounds';
 import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
 } from './config';
@@ -416,6 +417,7 @@ export class Game {
     }
     // No save yet: the new planet's terrain is made in the background while the art loads.
     const [assets, sounds, terrain] = await Promise.all([Assets.load(), Sounds.load(CONFIG.masterVolume), loaded ? null : newTerrain()]);
+    void sounds.make(SOUNDS);
     // All the art in one picture: faster to draw and lighter on memory.
     assets.packAtlas();
     const game = new Game(canvas, assets, sounds, onHud, loaded, terrain, orbiter);
@@ -557,7 +559,7 @@ export class Game {
   buyUpgrade(spoke: Spoke) {
     if (this.stage !== 'waiting' || !buyUpgrade(this.world, spoke)) return;
     this.hudAt = 0;
-    this.sounds.play('sfx.build');
+    this.sounds.play('sfx.orbiter');
     findSites(this.world);
     this.save();
   }
@@ -758,6 +760,7 @@ export class Game {
   /** Another field station, or none: the old one's warnings are over. */
   private forgetAlerts() {
     this.alert.until = 0;
+    this.weatherHeard = -Infinity;
     this.weatherSpot = null;
     this.alertSpots.clear();
     this.announced = [];
@@ -1897,6 +1900,11 @@ export class Game {
       const n = harmed.length;
       if (!n) continue;
       spot(`coming ${e.startedAt}`, harmed[0]);
+      // (Once for each event, however often its warning comes and goes.)
+      if (e.startedAt > this.weatherHeard) {
+        this.weatherHeard = e.startedAt;
+        this.sounds.play('sfx.weather');
+      }
       const left = Math.max(5, Math.ceil((e.startedAt - w.time) / 5) * 5);
       return (this.weatherShown = { kind: e.kind, title: `${e.kind === 'heat' ? 'Heatwave' : 'Cold snap'} in ${left}s`, text: `${count(n)} without ${e.kind === 'heat' ? 'a Heat Shield' : 'insulation'}` });
     }
@@ -1909,6 +1917,8 @@ export class Game {
   }
   private weatherShown: Hud['weatherAlert'] = null;
   private weatherAlertAt = 0;
+  /** The start of the latest weather event whose warning has sounded. */
+  private weatherHeard = -Infinity;
 
   /** How close to a building slime is reported (tiles). */
   private alertRange() {

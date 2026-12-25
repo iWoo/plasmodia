@@ -1,9 +1,11 @@
 // Loads the "sounds" section of public/assets/manifest.json and plays them.
 // Long tracks go in its "streams" section instead: they're streamed, not loaded whole (stream.ts).
+// Sounds made by code (synth.ts) are added with `make`.
 // The rest of the game asks for sounds by name (e.g. "sfx.explosion"), never by file.
 
 import { GAME_ID } from './settings';
 import { StreamLoop } from './stream';
+import { type Recipe, render } from './synth';
 
 /** One entry in the manifest's "sounds" section. Only `file` is required. */
 interface SoundEntry {
@@ -123,6 +125,24 @@ export class Sounds {
       });
     } catch {
       this.problems.push(`${name}: could not load or play ${entry.file}`);
+    }
+  }
+
+  /**
+   * Adds sounds made from recipes, by name. They're worked out in the background, so nothing waits for
+   * them. A sound file in the manifest with the same name is used instead.
+   */
+  async make(recipes: Record<string, Recipe>) {
+    if (!this.ctx) return;
+    for (const [name, recipe] of Object.entries(recipes)) {
+      if (this.sounds.has(name)) continue;
+      try {
+        const buffer = await render(recipe);
+        // (No random pitch: they're tuned to each other.)
+        this.sounds.set(name, { buffer, volume: 1, pitchVariation: 0, maxVoices: 3, minGap: 0.08, playing: 0, lastStart: -Infinity });
+      } catch (e) {
+        this.problems.push(`${name}: could not be made (${(e as Error).message})`);
+      }
     }
   }
 

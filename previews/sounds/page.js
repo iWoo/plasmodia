@@ -1,8 +1,8 @@
-// The sound preview page: hear five versions of each sound, pick, and copy the picks for
-// Claude. Below them: try out a long track from this computer, streamed the way the game would.
+// The sound preview page: hear the versions of each sound, pick, and copy the picks for Claude.
+// Sounds already chosen are marked and can't be picked again. Below them: try out a long track from this computer, streamed the way the game would.
 import { StreamLoop } from './stream.js';
 import { render } from './synth.js';
-import { FAMILIES, SOUND_EVENTS, recipeOf } from './recipes.js';
+import { FAMILIES, SOUND_EVENTS, recipeOf, versionsOf } from './recipes.js';
 const page = document.getElementById('sounds');
 const el = (tag, props = {}, ...inside) => {
   const e = document.createElement(tag);
@@ -50,7 +50,9 @@ async function play(list) {
 }
 // ---------- Picks ----------
 /** Where the picks are remembered in this browser. */
-const PICKS = 'my-game.soundPicks';
+const PICKS = 'my-game.soundPicks2';
+/** The sounds still to choose. */
+const open = SOUND_EVENTS.filter((s) => s.chosen === undefined);
 /** Event id -> the version picked, or -1 for "none of these". */
 const picks = (() => {
   try {
@@ -77,19 +79,21 @@ function pick(event, version) {
   show();
 }
 function show() {
-  SOUND_EVENTS.forEach(({ id }, e) => {
+  SOUND_EVENTS.forEach(({ id, chosen }, e) => {
+    if (chosen !== undefined)
+      return;
     cards[e].forEach((c, v) => {
       c.classList.toggle('picked', picks[id] === v);
       c.lastElementChild.textContent = picks[id] === v ? 'Picked' : 'Pick';
     });
     nones[e].classList.toggle('on', picks[id] === -1);
   });
-  const n = SOUND_EVENTS.filter(({ id }) => picks[id] !== undefined).length;
-  count.textContent = `${n} of ${SOUND_EVENTS.length} decided`;
+  const n = open.filter(({ id }) => picks[id] !== undefined).length;
+  count.textContent = `${n} of ${open.length} decided`;
 }
-const picked = () => SOUND_EVENTS.map(({ id }, event) => ({ event, version: picks[id] ?? -1 })).filter((p) => p.version >= 0);
+const picked = () => SOUND_EVENTS.map(({ id, chosen }, event) => ({ event, version: chosen ?? picks[id] ?? -1 })).filter((p) => p.version >= 0);
 function words() {
-  const lines = SOUND_EVENTS.map(({ id, name }) => `- ${id} (${name}): ${picks[id] === undefined ? 'not decided' : picks[id] < 0 ? 'none of these' : FAMILIES[picks[id]].name}`);
+  const lines = open.map((event) => [event, event.id, event.name]).map(([event, id, name]) => `- ${id} (${name}): ${picks[id] === undefined ? 'not decided' : picks[id] < 0 ? 'none of these' : versionsOf(event)[picks[id]].name}`);
   return ['Use these sounds from previews/sounds/recipes.js (picked on the sound preview page):', ...lines].join('\n');
 }
 const count = el('span', { className: 'dim' });
@@ -112,12 +116,31 @@ const volume = el('input', { type: 'range', min: '0', max: '1', step: '0.05', va
 const setVolume = () => (master.gain.value = Number(volume.value));
 volume.oninput = setVolume;
 setVolume();
-page.append(el('h1', { textContent: 'Sound preview' }), el('p', { className: 'dim', textContent: 'Five versions of each sound, all made by code. Click a name to hear it, then pick the one you like. The game still plays its old sound until you send your picks.' }), el('div', { className: 'bar' }, el('label', {}, 'Volume', volume), el('button', { textContent: 'Play my picks', onclick: () => void play(picked()) }), copy, count), manual, el('h2', { textContent: 'Hear a whole family' }), el('p', { className: 'dim', textContent: 'All eight sounds in one style. Staying mostly in one family makes a game feel consistent, but mixing is fine.' }), ...FAMILIES.map((f, version) => el('div', { className: 'line' }, el('button', { textContent: `Play ${f.name}`, onclick: () => void play(SOUND_EVENTS.map((_, event) => ({ event, version }))) }), el('span', { className: 'dim', textContent: f.about }))));
-SOUND_EVENTS.forEach((s, event) => {
-  cards[event] = FAMILIES.map((f, version) => el('div', { className: 'version' }, el('button', { textContent: `▶ ${f.name}`, onclick: () => void play([{ event, version }]) }), el('button', { onclick: () => pick(event, version) })));
+page.append(el('h1', { textContent: 'Sound preview' }), el('p', { className: 'dim', textContent: 'Three sounds are still to choose, each with six new versions, all made by code. Click a name to hear it, then pick the one you like. Until then these three are silent in the game. The five you chose are in the game, and marked further down.' }), el('div', { className: 'bar' }, el('label', {}, 'Volume', volume), el('button', { textContent: 'Play the whole set', title: 'The chosen sounds and your picks', onclick: () => void play(picked()) }), copy, count), manual);
+const families = [el('h2', { textContent: 'Hear a whole family' }), el('p', { className: 'dim', textContent: 'All eight sounds in one style. Staying mostly in one family makes a game feel consistent, but mixing is fine.' }), ...FAMILIES.map((f, version) => el('div', { className: 'line' }, el('button', { textContent: `Play ${f.name}`, onclick: () => void play(SOUND_EVENTS.map((_, event) => ({ event, version }))) }), el('span', { className: 'dim', textContent: f.about })))];
+const sections = SOUND_EVENTS.map((s, event) => {
+  const done = s.chosen !== undefined;
+  cards[event] = versionsOf(s).map((f, version) => {
+    const listen = el('button', { textContent: `▶ ${f.name}`, title: f.about, onclick: () => void play([{ event, version }]) });
+    if (version >= FAMILIES.length)
+      listen.append(el('span', { className: 'about', textContent: f.about }));
+    const card = el('div', { className: 'version' }, listen);
+    if (!done)
+      card.append(el('button', { onclick: () => pick(event, version) }));
+    else if (version === s.chosen) {
+      card.classList.add('picked');
+      card.append(el('span', { className: 'chosen', textContent: 'In the game' }));
+    }
+    return card;
+  });
   nones[event] = el('button', { textContent: 'None of these', onclick: () => pick(event, -1) });
-  page.append(el('h2', { textContent: s.name }), el('p', { className: 'dim', textContent: s.when }), el('div', { className: 'versions' }, ...cards[event]), el('div', { className: 'line' }, nones[event]));
+  const first = cards[event].slice(0, FAMILIES.length);
+  const title = [el('h2', { textContent: s.name }), el('p', { className: 'dim', textContent: s.when })];
+  if (done)
+    return el('section', {}, ...title, el('div', { className: 'versions' }, ...first));
+  return el('section', {}, ...title, el('div', { className: 'versions new' }, ...cards[event].slice(FAMILIES.length)), el('div', { className: 'line' }, nones[event]), el('details', {}, el('summary', { textContent: 'The first five versions' }), el('div', { className: 'versions' }, ...first)));
 });
+page.append(...sections.filter((_, e) => SOUND_EVENTS[e].chosen === undefined), el('h1', { className: 'part', textContent: 'Chosen, and in the game' }), ...sections.filter((_, e) => SOUND_EVENTS[e].chosen !== undefined), ...families);
 show();
 // ---------- Long tracks ----------
 let track = null;

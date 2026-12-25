@@ -21,7 +21,12 @@
       .version button { border: none; border-radius: 0; background: none; padding: 0.625rem 0.5rem; text-align: center; }
       .version button + button { border-top: 1px solid #3a4656; font-size: 0.8125rem; color: #8a96a2; }
       .version.picked button + button { color: #ffb050; }
-      @media (max-width: 40rem) { .versions { grid-template-columns: repeat(2, 1fr); } }
+      .versions.new { grid-template-columns: repeat(3, 1fr); }
+      .version > button:first-child { flex: 1; }
+      .about { display: block; margin-top: 0.25rem; font-size: 0.8125rem; color: #8a96a2; }
+      .chosen { padding: 0.375rem; border-top: 1px solid #3a4656; text-align: center; font-size: 0.8125rem; color: #ffb050; }
+      .part { margin-top: 3rem; } details { margin-top: 0.5rem; } summary { cursor: pointer; color: #8a96a2; }
+      @media (max-width: 40rem) { .versions, .versions.new { grid-template-columns: repeat(2, 1fr); } }
     </style>
   </head>
   <body>

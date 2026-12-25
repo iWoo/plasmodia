@@ -266,10 +266,5 @@
       "file": "icons/temperature.png"
     }
   },
-  "sounds": {
-    "sfx.build": {
-      "file": "sfx/coin.wav",
-      "volume": 0.5
-    }
-  }
+  "sounds": {}
 }

@@ -249,7 +249,7 @@ export interface World {
   version: number;
   /** Seconds toward the next slow update (slime, research): see SLOW_STEP. */
   slowTime: number;
-  /** Sounds to play, by manifest name. Game.ts plays and clears them. */
+  /** Sounds to play, by name (sounds.ts). Game.ts plays and clears them. */
   sounds: string[];
   /** Good news to announce on screen. Game.ts takes and clears it. */
   notices: Notice[];
@@ -797,7 +797,7 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
   const b = place(w, type, tx, ty, true);
   b.spent = cost.metal ?? 0;
   w.stats.built++;
-  w.sounds.push('sfx.build');
+  w.sounds.push('sfx.place');
   return true;
 }
 
@@ -813,7 +813,7 @@ export function tryUpgrade(w: World, b: Building) {
   b.hp += maxHp(w, b) - before;
   buildingChanged(w, b);
   w.stats.highestTier = Math.max(w.stats.highestTier, b.tier);
-  w.sounds.push('sfx.build');
+  w.sounds.push('sfx.upgrade');
   return true;
 }
 
@@ -1685,7 +1685,7 @@ function openChipSlots(w: World) {
     const best = w.buildings.filter((b) => b.type === type).sort((a, b) => b.tier - a.tier)[0];
     w.notices.push({ kind: 'slot', type, slot: slots.length, at: best ? { tx: best.tx, ty: best.ty } : null });
     slots.push(null);
-    w.sounds.push('sfx.build');
+    w.sounds.push('sfx.slot');
   }
 }
 
@@ -2025,13 +2025,14 @@ function updateResearch(w: World, dt: number) {
   if (isTech(r.kind)) {
     if (!w.techs.includes(r.kind)) w.techs.push(r.kind);
     w.notices.push({ kind: 'tech', tech: r.kind });
+    w.sounds.push('sfx.research');
   } else {
     w.chips.push({ id: w.nextChipId++, kind: r.kind, strength: chipDef(r.kind).strength });
     w.researched[r.kind]++;
     w.notices.push({ kind: 'chip', chip: r.kind });
+    w.sounds.push('sfx.chip');
   }
   w.research = null;
-  w.sounds.push('sfx.build');
 }
 
 /** Moves a chip from the store into a slot. A chip already in that slot goes back to the store. */

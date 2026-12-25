@@ -2349,7 +2349,7 @@ function upgradeChanges(w: World, b: Building, cycle: number): UpgradeChange[] {
     const degrees = (x: Building) => Math.abs(climateSources([{ tx: x.tx, ty: x.ty, tier: x.tier, climate: def.climate! }])[0].degrees);
     add(def.climate.degrees > 0 ? 'Warming' : 'Cooling', degrees(b), degrees(next), tenths, '°');
   }
-  add('Hit points', maxHp(w, b), maxHp(w, next), Math.ceil);
+  add('HP', maxHp(w, b), maxHp(w, next), Math.ceil);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(`${def.name} chip slots`, 1, 2, Math.round);
   each((r) => `${RESOURCE_NAMES[r]} upkeep${per}`, upkeepOf(w, b, true), upkeepOf(w, next, true), cycle, tenths, '', true);

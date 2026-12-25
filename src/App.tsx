@@ -425,9 +425,8 @@ export default function App() {
       {showFps && <FpsMeter game={game.current} cap={frameCap} />}
       {sel && (
         <div className="panel selected">
-          <div className="title">{sel.name}</div>
-          <div>Tier {sel.tier} / {sel.maxTier}</div>
-          <div>Hit points: {sel.hp} / {sel.maxHp}</div>
+          <div className="title">{sel.name} T{sel.tier}<span className="dim">/{sel.maxTier}</span></div>
+          <div>HP: {sel.hp} / {sel.maxHp}</div>
           {sel.buildLeft > 0 && <div className="dim">Under construction: ready in {clock(sel.buildLeft)}</div>}
           {sel.status === 'overgrown' && (
             <div className="problem">Overgrown by slime: switched off. Being consumed in {clock(sel.statusLeft)}</div>
@@ -460,11 +459,10 @@ export default function App() {
           {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Heater protects it.</div>}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>
-              <button disabled={!sel.upgrade.affordable} onClick={() => game.current?.upgradeSelected()}>
-                Upgrade<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
+              <button disabled={!sel.upgrade.affordable} title="Upgrade" onClick={() => game.current?.upgradeSelected()}>
+                T{sel.tier} {'->'} T{sel.tier + 1}<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
               </button>
               <div className="upgrade-changes">
-                <div className="dim">Tier {sel.tier} {'->'} {sel.tier + 1}</div>
                 {sel.upgrade.changes.map((c) => (
                   <div key={c.name}>
                     {c.name}: <span className="upgrade-numbers">{c.before} {'->'} {c.after} <span className={c.cost ? 'problem' : 'gain'}>{c.change}</span></span>

@@ -9,7 +9,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Announcements:** a message now tells you when a chip or research is finished, or a chip slot unlocks. Click or tap it to go to the building and open the right window.
 - **Chip clocks:** Learning chips show a clock that goes round once a minute until they've learned everything. Locked chip slots show how close they are to opening.
 - **Tier dots** now sit above buildings: cyan, and orange at the top tier.
-- **See what an upgrade does:** every change is now listed under the Upgrade button, before and after, including upkeep, hit points, heating and cooling, and new chip slots.
+- **See what an upgrade does:** every change is now listed under the upgrade button, before and after, including upkeep, hit points, heating and cooling, and new chip slots. Solar Panels show what they make in full sun, even at night.
+- **Shorter building panels:** the name and tier share a line, and the upgrade button shows the tiers, like T3 -> T4.
 - **Clearer prices:** if a depot stops working, you keep what it held and can still spend it. Prices you can afford that way are no longer marked as more than you can hold.
 
 ## v184 (2026-12-24)

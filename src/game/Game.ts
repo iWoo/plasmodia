@@ -1283,7 +1283,8 @@ export class Game {
       return;
     }
     const steps = CONFIG.camera.zoomSteps;
-    const next = clamp(heading + direction, 0, steps.length - 1);
+    let next = clamp(heading + direction, 0, steps.length - 1);
+    if (!this.zoomsShown().includes(next)) next += direction;
     // To or from the globe: keep the same part of the planet facing you. (To it: once the zoom has got to the furthest step of the flat map.)
     if (next === 0) {
       this.zoomWant = 0;
@@ -1315,7 +1316,19 @@ export class Game {
    */
   zoomTo(index: number) {
     if (this.stage) return;
-    this.zoomWant = clamp(Math.round(index) - 1, -1, CONFIG.camera.zoomSteps.length - 1);
+    const shown = this.zoomsShown();
+    const n = Math.min(Math.round(index) - 1, shown.length - 1);
+    this.zoomWant = n < 0 ? -1 : shown[n];
+  }
+
+  /**
+   * The zoom steps this screen can tell apart (places in CONFIG.camera.zoomSteps). From full size
+   * up, art pixels are a whole number of screen pixels, so two steps can come out the same size:
+   * then only the closer one is offered (on 1080-pixel-tall screens, 64px and not 48px).
+   */
+  private zoomsShown(): number[] {
+    const sizes = CONFIG.camera.zoomSteps.map((s) => this.renderer.scaleForStep(s));
+    return sizes.flatMap((size, i) => (size === sizes[i + 1] ? [] : [i]));
   }
   /** The zoom step the zoom list asked for (-1 = far orbit), until the view gets there (null: none). */
   private zoomWant: number | null = null;
@@ -1344,6 +1357,14 @@ export class Game {
     if (this.zoomIndex === 0) return this.fromGlobe(this.camX, yAtLatitude(this.globeTilt));
     // A new fly from the zoom now, around the middle of the view.
     this.glideTo(want, this.camX, this.camY, CONFIG.camera.flySeconds);
+  }
+
+  /** The zoom list: far orbit, the globe, then pixels per tile; and which of them the view is at. */
+  private zoomHud(): Hud['zoom'] {
+    const shown = this.zoomsShown();
+    const labels = shown.map((i) => (i === 0 ? 'Orbit' : `${Math.round(CONFIG.camera.zoomSteps[i] * CONFIG.map.tileSize)}px`));
+    // (A step that isn't offered, after moving to another screen, counts as the next one: it looks the same.)
+    return { labels: ['Far orbit', ...labels], current: this.far ? 0 : shown.findIndex((i) => i >= this.zoomIndex) + 1 };
   }
 
   // ---------- Zoom animations ----------
@@ -1604,7 +1625,7 @@ export class Game {
   private zoomForTilePx(px: number) {
     const steps = CONFIG.camera.zoomSteps;
     const want = px / CONFIG.map.tileSize;
-    return steps.reduce((best, s, i) => (Math.abs(s - want) < Math.abs(steps[best] - want) ? i : best), 0);
+    return this.zoomsShown().reduce((best, i) => (Math.abs(steps[i] - want) < Math.abs(steps[best] - want) ? i : best), 0);
   }
 
   /** The CRT screen effect (engine/crt.ts), with its stripe picture (ui.crt-mask). Off until setCrt turns it on. */
@@ -2265,7 +2286,7 @@ export class Game {
       commandPointer: this.commandPointer(),
       alertArrows: this.alertArrows(),
       commandIcon: this.commandIcon(),
-      zoom: { labels: ZOOM_LABELS, current: this.far ? 0 : this.zoomIndex + 1 },
+      zoom: this.zoomHud(),
       orbit: this.orbitHud(),
       landing: this.landingHud(),
       orbiter: this.orbiterHud(),
@@ -2482,9 +2503,6 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
 }
 
 type Stage = 'signal' | 'leaving' | 'waiting' | 'dropping';
-
-/** The zoom list's labels: far orbit, the globe, then pixels per tile (CONFIG.camera.zoomSteps). */
-const ZOOM_LABELS = ['Far orbit', ...CONFIG.camera.zoomSteps.map((s, i) => (i === 0 ? 'Orbit' : `${Math.round(s * CONFIG.map.tileSize)}px`))];
 
 /** Adds an expedition to a total (the highest tier and output: the best of them). */
 function addExpedition(total: ExpeditionStats, r: ExpeditionStats) {

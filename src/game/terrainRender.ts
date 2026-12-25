@@ -132,13 +132,18 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
   // Chunks not made yet: the zoomed-out land shows through until they are.
   if (ready.length < (cx1 - cx0 + 1) * (cy1 - cy0 + 1)) drawFarLand(r, w, art!.full.layers, copies, 1);
   // (Drawn where they are on screen: cx can be past the edge, on a copy of the map.)
-  for (const [chunk, cx, cy] of ready) {
-    chunk.usedFrame = frameNo;
-    const f = chunk.sprite.frames[0];
+  r.drawRaw((ctx) => {
+    ctx.imageSmoothingEnabled = ws < 1;
+    // (Never shrunk to less than half, so 'low' is smooth enough; 'high' takes many times longer.)
+    ctx.imageSmoothingQuality = 'low';
     // Below full size, positions round to whole pixels, so each chunk is drawn 1 pixel bigger: no gaps between them.
     const drawn = ws * span + (ws < 1 ? 1 : 0);
-    r.drawSprite(chunk.sprite, cx * span, cy * span, 0, 0, 1, false, drawn / (ws * f.w));
-  }
+    for (const [chunk, cx, cy] of ready) {
+      chunk.usedFrame = frameNo;
+      const at = r.toFrame(cx * span, cy * span);
+      ctx.drawImage(chunk.ctx.canvas, Math.round(at.x), Math.round(at.y), drawn, drawn);
+    }
+  });
   if (far > 0) drawFarLand(r, w, art!.full.layers, copies, far);
   forgetOld();
   return { far, unfinished };

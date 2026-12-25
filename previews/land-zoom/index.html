@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <title>Plasmodia: zoomed-out land</title>
+    <style>
+      body { margin: 0 auto; max-width: 90rem; padding: 1rem 1rem 4rem; box-sizing: border-box; background: #0b0e14; color: #e8eef4; font: 0.9375rem/1.45 ui-monospace, Consolas, monospace; }
+      h1 { font-size: 1.25rem; margin: 0 0 0.25rem; } h2 { font-size: 1rem; color: #a0f0ff; margin: 2rem 0 0.25rem; }
+      p { margin: 0.25rem 0; max-width: 60rem; } .dim { color: #8a96a2; }
+      button { font: inherit; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; padding: 0.4375rem 0.625rem; cursor: pointer; }
+      button:hover { background: #2a3444; } button.on { border-color: #ffb050; color: #ffb050; } button:disabled { opacity: 0.5; cursor: default; }
+      .line { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+      canvas { display: block; width: 100%; outline: 1px solid #3a4656; border-radius: 0.25rem; box-sizing: border-box; }
+      #big { margin-top: 0.75rem; cursor: grab; touch-action: pan-y; }
+      .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 0.75rem; }
+      .card.picked canvas { outline-color: #ffb050; } .card .line { justify-content: space-between; margin: 0 0 0.5rem; }
+      .card canvas { cursor: pointer; }
+      .wide { overflow-x: auto; } table { border-collapse: collapse; margin-top: 0.5rem; } th, td { text-align: right; padding: 0.25rem 0.75rem; border-bottom: 1px solid #2a3444; white-space: nowrap; } th:first-child, td:first-child { text-align: left; padding-left: 0; } th { font-weight: normal; color: #8a96a2; }
+      #thumb { width: 8rem; height: 4.5rem; }
+      textarea { width: 100%; box-sizing: border-box; }
+      @media (max-width: 52rem) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <!-- Ways to draw the land, water and ice when zoomed out, to pick from. Real land captured from the game; it uses nothing from the game's files. -->
+    <h1>Zoomed-out land</h1>
+    <p class="dim">The same planet, drawn in different ways: only the land, water and ice, without slime, buildings, weather or night. Switch style in the big view and drag it to look around, or compare them all below.</p>
+    <div id="page"><p>Loading the planet...</p></div>
+    <script type="module" src="./page.js"></script>
+  </body>
+</html>

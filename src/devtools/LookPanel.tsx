@@ -55,7 +55,8 @@ export const LookPanel = memo(function LookPanel({ look, onChange, onClose, extr
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const tab = tabs[tabIndex]
   const settings = tab.groups.flatMap((g) => g.settings)
-  const changed = settings.filter((s) => getAt(s.path) !== s.prev).length
+  const differs = (s: Setting) => getAt(s.path) !== s.prev
+  const changed = settings.filter(differs).length
 
   const change = (path: string, value: number | string) => {
     setAt(look.config, path, value)
@@ -68,7 +69,7 @@ export const LookPanel = memo(function LookPanel({ look, onChange, onClose, extr
     setOpen(next)
   }
   const resetTab = () => {
-    for (const s of settings) if (getAt(s.path) !== s.prev) change(s.path, s.prev)
+    for (const s of settings) if (differs(s)) change(s.path, s.prev)
   }
   const copy = async () => {
     if (!changed) {
@@ -90,7 +91,7 @@ export const LookPanel = memo(function LookPanel({ look, onChange, onClose, extr
       <div className="look-head">
         <div className="look-tabs">
           {tabs.map((t, i) => (
-            <button key={t.title} className={i === tabIndex ? 'active' : ''} onClick={() => { setTabIndex(i); setManual('') }}>
+            <button key={t.title} className={`${i === tabIndex ? 'active' : ''}${t.groups.some((g) => g.settings.some(differs)) ? ' changed' : ''}`} onClick={() => { setTabIndex(i); setManual('') }}>
               {t.title}
             </button>
           ))}
@@ -112,7 +113,7 @@ export const LookPanel = memo(function LookPanel({ look, onChange, onClose, extr
       )}
       {tab.groups.map((g) => {
         const key = g.settings[0].path
-        const edited = g.settings.some((s) => getAt(s.path) !== s.prev)
+        const edited = g.settings.some(differs)
         return (
           <div key={key}>
             <h3>

@@ -60,7 +60,16 @@ export function Choices<T extends string | number | boolean>({ choices, chosen, 
 export function Switch({ on, set, title, children }: { on: boolean; set: (on: boolean) => void; title?: string; children: ReactNode }) {
   return (
     <label className="toggle" title={title}>
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {children}
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => {
+          set(e.target.checked)
+          // (Clicked with a mouse or finger: not left selected, as the game's keys would go to it.)
+          if (!e.target.matches(':focus-visible')) e.target.blur()
+        }}
+      />{' '}
+      {children}
     </label>
   )
 }

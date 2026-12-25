@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES, type BuildingType } from './game/config'
 import { clock, fmt, roughTime, wait, whole } from './format'
@@ -22,6 +22,7 @@ import { useMedia } from './kit/useMedia'
 import { Resources } from './Resources'
 import { OrbitStats } from './OrbitStats'
 import { Temperature, LocalTemperature } from './Temperature'
+import { Switch } from './kit/options'
 import { UiSwitch } from './kit/UiSwitch'
 import { useIdleUi } from './kit/useIdleUi'
 import { applyUiLook } from './uiLook'
@@ -173,6 +174,8 @@ export default function App() {
   // On computers the Look settings are a drawer with a tab on the right edge; elsewhere a window opened from Options.
   const lookTab = useMedia('(hover: hover) and (pointer: fine) and (min-width: 701px)')
   const lookChanged = useCallback((path: string) => (path.startsWith('ui.') ? applyUiLook() : game.current?.lookChanged(path)), [])
+  // (The same switch as in Options, handy for comparing before and after.)
+  const lookExtras = useMemo(() => ({ 'CRT screen': <Switch on={crt} set={setCrt}>CRT screen on</Switch> }), [crt, setCrt])
   const sharpNow = useRef(sharp)
   useEffect(() => {
     sharpNow.current = sharp
@@ -526,10 +529,10 @@ export default function App() {
       {hud?.chips.open && <ChipsWindow chips={hud.chips} game={game.current} />}
       {lookTab ? (
         <LookDrawer open={lookOpen} setOpen={setLookOpen} title="Look settings">
-          <LookPanel look={LOOK} onChange={lookChanged} />
+          <LookPanel look={LOOK} onChange={lookChanged} extras={lookExtras} />
         </LookDrawer>
       ) : (
-        lookOpen && <LookPanel look={LOOK} onChange={lookChanged} onClose={() => setLookOpen(false)} />
+        lookOpen && <LookPanel look={LOOK} onChange={lookChanged} extras={lookExtras} onClose={() => setLookOpen(false)} />
       )}
 
       {/* Along the bottom: the build buttons, or on the globe (too far out to build) the camera choice */}

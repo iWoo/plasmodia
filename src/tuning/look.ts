@@ -23,7 +23,7 @@ export const LOOK = lookSettings({
     },
     {
       title: 'CRT screen',
-      note: 'The old-TV look. Switch on "CRT screen" in Options to see these.',
+      note: 'The old-TV look. Switch it on to see these.',
       parts: ['crt'],
     },
     {

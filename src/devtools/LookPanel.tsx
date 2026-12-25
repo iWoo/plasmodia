@@ -39,9 +39,10 @@ export function LookDrawer({ open, setOpen, title, children }: { open: boolean; 
 /**
  * `onChange`: a setting was changed (its new value is in the config already), so the game can show it.
  * `onClose`: for a close button (none in a LookDrawer: its tab closes it).
+ * `extras`: something to add at the top of a tab, by the tab's title (e.g. a switch for the effect it's about).
  * (memo: the game's page is drawn again many times a second, this only when something in it changes.)
  */
-export const LookPanel = memo(function LookPanel({ look, onChange, onClose }: { look: Look; onChange: (path: string) => void; onClose?: () => void }) {
+export const LookPanel = memo(function LookPanel({ look, onChange, onClose, extras }: { look: Look; onChange: (path: string) => void; onClose?: () => void; extras?: Record<string, ReactNode> }) {
   const tabs = look.tabs
   const getAt = (path: string) => valueAt(look.config, path)
   const [tabIndex, setTabIndex] = useState(0)
@@ -97,6 +98,7 @@ export const LookPanel = memo(function LookPanel({ look, onChange, onClose }: { 
         {onClose && <button onClick={onClose} title="Close">✕</button>}
       </div>
       <div className="dim small">{tab.note} Changes last until the page is reloaded: copy them first.</div>
+      {extras?.[tab.title] && <div className="look-extra">{extras[tab.title]}</div>}
       <div className="look-actions">
         <button onClick={() => void copy()}>{copied || 'Copy changes'}</button>
         <button onClick={resetTab} disabled={!changed}>Reset tab</button>

@@ -1,4 +1,4 @@
-// Puts CONFIG.ui (how the interface looks) into CSS variables, which index.css uses. Called
+// Puts CONFIG.ui (how the interface looks) into CSS variables, which index.css and kit/kit.css use. Called
 // once at start, and again whenever Look settings → Interface changes a value.
 
 import { CONFIG } from './game/config'

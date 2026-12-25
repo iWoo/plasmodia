@@ -1,13 +1,19 @@
-// On the globe, the interface fades out when the player hasn't touched anything for a while
-// (CONFIG.ui.idleHide), to admire the view. Moving the camera, a click, a tap or a key brings
-// it back. (Just moving the mouse keeps a visible interface up, but doesn't bring back a hidden one.)
+// The interface fades out when the player hasn't touched anything for a while, to admire the view.
+// Moving the camera, a click, a tap or a key brings it back. (Just moving the mouse keeps a visible interface up, but doesn't bring back a hidden one.)
 
-import { useEffect, useState } from 'react'
-import { CONFIG } from './game/config'
+import { useEffect, useRef, useState } from 'react'
 
-/** Whether the interface is hidden for lack of input. `active`: whether to watch for that at all. */
-export function useIdleUi(active: boolean): boolean {
+/**
+ * Whether to hide the interface for lack of input. `active`: whether to watch for that at all.
+ * `seconds`: how long without input (asked each time, so it can be changed live).
+ * The game then puts the class ui-hidden on <body> (kit.css fades out everything inside .ui).
+ */
+export function useIdleUi(active: boolean, seconds: () => number): boolean {
   const [idle, setIdle] = useState(false)
+  const limit = useRef(seconds)
+  useEffect(() => {
+    limit.current = seconds
+  })
 
   // Showing: counts the time since the last input.
   useEffect(() => {
@@ -17,7 +23,7 @@ export function useIdleUi(active: boolean): boolean {
     const events = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const
     for (const e of events) window.addEventListener(e, used, { capture: true, passive: true })
     const timer = setInterval(() => {
-      if (performance.now() - last >= CONFIG.ui.idleHide.seconds * 1000) setIdle(true)
+      if (performance.now() - last >= limit.current() * 1000) setIdle(true)
     }, 500)
     return () => {
       for (const e of events) window.removeEventListener(e, used, { capture: true })
@@ -33,7 +39,7 @@ export function useIdleUi(active: boolean): boolean {
       return
     }
     const wake = (e: Event) => {
-      // (Just after this press, so the game still sees it as one on a hidden interface: Game.viewOnly.)
+      // (Just after this press, so the game still sees it as one on a hidden interface.)
       setTimeout(() => setIdle(false))
       if (e instanceof PointerEvent && e.pointerType !== 'mouse') swallowTap()
     }

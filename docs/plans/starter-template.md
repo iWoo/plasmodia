@@ -11,9 +11,9 @@ are separated in Plasmodia first, so it keeps proving that they work. Nothing in
 
 - **Battery and speed** (`src/engine/`): `frameRate.ts` (the player's limit, a lower start on phones, the boost while something moves or they're active), `redraw.ts` (draw only when the picture would change), `idle.ts` (free big pictures when unused), `jobs.ts` (slow work in background workers), `loop.ts` (fixed game steps, `LoopMeter` for the FPS meter). The game supplies its limits, whether its view is moving, a signature of what the picture depends on, and its worker file.
 - **Options** (`src/kit/`): `options.tsx` (the Save and Options buttons, the menu, and ready-made sections: interface size, frame rate, sharpness, controls, backups, export and import; plus parts for a game's own: section, choices, switch, a red button that asks first) and `useSaved.ts` (settings remembered in the browser). The game supplies the order, its own sections and its words (`src/OptionsPanel.tsx`).
+- **Interface** (`src/kit/`): `useIdleUi.ts` and `UiSwitch.tsx` (the interface fades out when nothing is touched, or when switched off), `Odometer.tsx` (numbers that roll up), `kit.css` (basic text, panels and buttons, and the styles of all of `src/kit/`), `src/devtools/look.css` (the Look window and FPS meter). The game supplies when to hide and after how long, its speeds as CSS variables (`src/uiLook.ts`), and its own styles, loaded last (`src/index.css`).
 
-## Still to separate
-- **Interface:** the fade when idle (`useIdleUi.ts`), rolling numbers (`Odometer.tsx`), the styles for these, the Options menu and the Look window (in `index.css`).
+Everything planned is separated.
 
 ## Then, the template itself
 - A tiny example game: one map, one building, saving, Options, one Look tab.

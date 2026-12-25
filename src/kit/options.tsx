@@ -1,7 +1,7 @@
 // The Options menu, in ready-made parts: the Save and Options buttons with the menu that unfolds
 // under them, and sections most games need. A game puts the sections it wants in its own order,
 // with its own ones between them. Nothing here knows about any one game.
-// (Looks: the "Options menu" part of index.css. Remembered settings: useSaved.ts.)
+// (Looks: the "Options menu" part of kit.css. Remembered settings: useSaved.ts.)
 
 import { useRef, useState, type ReactNode } from 'react'
 import { fileName, giveFile } from '../engine/saveFile'

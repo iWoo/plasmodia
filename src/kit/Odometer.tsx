@@ -1,5 +1,5 @@
 // A number whose digits roll like an odometer's wheels when it goes up. Going down is instant.
-// Only CSS moves them (index.css, .odo), so it's light. Speed: CONFIG.ui.odometer.
+// Only CSS moves them (kit.css, .odo), so it's light. Speed: the CSS variable --odo-seconds.
 
 import { useState } from 'react'
 

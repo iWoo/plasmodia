@@ -1,48 +1,6 @@
-/*
-  Sizes are in rem: 1rem = 16px × the interface size setting (--ui, set from Options),
-  so the whole interface grows or shrinks together.
-  env(safe-area-inset-*) keeps things clear of a phone's notch and rounded corners.
-*/
-html {
-  font-size: calc(16px * var(--ui, 1));
-  /* No double-tap zoom on phones (the game has its own zoom). */
-  touch-action: manipulation;
-}
-body {
-  margin: 0;
-  overflow: hidden;
-  overscroll-behavior: none;
-  background: #000;
-  color: #e8eef4;
-  font: 1rem monospace;
-  /* No text selection or long-press pop-ups when touching the game. */
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
-}
-canvas {
-  display: block;
-  /* The game handles every touch on the map itself (drag, pinch). */
-  touch-action: none;
-}
-/* Screen effects (engine/crt.ts, glow.ts) draw on their own canvases laid exactly over the
-   game's: clicks and touches go through them to the game. */
-.crt-canvas, .glow-canvas {
-  position: fixed;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-}
+/* This game's own styles. The basics (text, panels, buttons), the Options menu, rolling numbers and hiding
+   the interface are in kit/kit.css, the Look window in devtools/look.css: both load first (main.tsx). */
 
-.panel {
-  position: fixed;
-  background: #10141c80;
-  border: 1px solid #3a4656;
-  border-radius: 0.375rem;
-  padding: 0.5rem 0.75rem;
-  box-sizing: border-box;
-}
 /* Corner columns: panels stacked one under another (the same width on the right). */
 .top-right, .top-left {
   position: fixed;
@@ -94,25 +52,6 @@ canvas {
 .rate.falling { color: #ff8a7a; }
 /* What a building on the build bar uses up while it works. */
 .build-button .upkeep { color: #8a96a2; font-size: 0.75rem; }
-/* Touch screens get the touch controls instead of the keyboard ones, and no keyboard shortcut hints. */
-.help-touch-block { display: none; }
-@media (hover: none) {
-  .help-mouse-block, .key { display: none; }
-  .help-touch-block { display: block; }
-}
-/* The controls list in Options: one per line, the key on the left. */
-.keys { margin: 0.25rem 0 0; }
-.keys > div { display: flex; justify-content: space-between; gap: 1rem; padding: 1px 0; }
-.keys dt { color: #ffd24a; white-space: nowrap; }
-.keys dd { margin: 0; color: #c8d0d8; text-align: right; }
-.toggle { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; cursor: pointer; }
-/* FPS meter (top left, if switched on). */
-.fps-meter { font-size: 0.75rem; padding: 0.375rem 0.5rem; }
-.fps-numbers { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.25rem; font-variant-numeric: tabular-nums; }
-.fps-value { color: #7dff8a; font-weight: bold; }
-.cpu-value { color: #ffa040; }
-.fps-meter canvas { display: block; width: 7.5rem; height: 2.25rem; }
-.problem { color: #ff8080; }
 .problems {
   position: fixed;
   bottom: calc(5.5rem + env(safe-area-inset-bottom));
@@ -183,8 +122,6 @@ canvas {
   color: #ffd080;
   pointer-events: none;
 }
-.title { font-weight: bold; }
-.dim { color: #8a96a2; }
 .build {
   bottom: calc(0.625rem + env(safe-area-inset-bottom));
   left: 50%;
@@ -197,23 +134,6 @@ canvas {
 }
 /* The buttons, in a row that scrolls sideways when there are more than fit. */
 .build-row { display: flex; gap: var(--build-gap, 0.375rem); overflow-x: auto; min-width: 0; }
-button {
-  white-space: nowrap;
-  font: inherit;
-  font-size: 0.875rem;
-  color: inherit;
-  background: #1e2632;
-  border: 1px solid #3a4656;
-  border-radius: 0.25rem;
-  padding: 0.375rem 0.625rem;
-  cursor: pointer;
-  text-align: left;
-}
-@media (hover: hover) {
-  button:hover:not(:disabled) { background: #2a3444; }
-}
-button:disabled { opacity: 0.5; cursor: default; }
-button.active { border-color: #7dff8a; background: #1e3226; }
 .price { display: flex; gap: 0.625rem; font-size: 0.8125rem; color: #c8d0d8; }
 .price > span { display: inline-flex; align-items: center; gap: 0.1875rem; }
 /* Resource icons: 16-pixel art, kept crisp. */
@@ -254,7 +174,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .build-tabs .dim { font-size: 0.6875rem; text-align: center; }
 /* Touch screens: no number keys or Shift hint; the categories are folder tabs across the top of the buttons. */
 @media (hover: none) {
-  .build-key, .build-switch-hint { display: none; }
+  .build-key, .build-switch-hint, .key { display: none; }
   .build { flex-direction: column; gap: 0; padding-top: 0.25rem; }
   .build-tabs { flex-direction: row; justify-content: flex-start; gap: 0.25rem; margin-bottom: 0.375rem; }
   .build-tabs button { border-radius: 0.375rem 0.375rem 0 0; border-color: transparent; border-bottom: none; padding: 0.375rem 0.875rem; background: transparent; color: #8a96a2; }
@@ -304,26 +224,6 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   transform: translate(-50%, -50%);
   opacity: 0.85;
 }
-.small { font-size: 0.75rem; margin-top: 0.5rem; }
-
-/* ---------- Options menu ---------- */
-.save-panel {
-  max-width: 22.5rem;
-  font-size: 0.8125rem;
-  overflow-y: auto;
-}
-.save-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
-/* (With switches, or Save and Options: always one line.) */
-.options-line, .save-line:has(.toggle) { flex-wrap: nowrap; }
-.save-line span { flex: 1; }
-.backups { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.danger { border-color: #ff6060; }
-.options-head { margin-top: 0.5rem; }
-/* (Digits all as wide, so the button doesn't wobble as the seconds go by.) */
-.save-button { font-variant-numeric: tabular-nums; }
-/* Closed: just the Save and Options buttons. */
-.options-line { margin-top: 0; justify-content: flex-end; }
-.save-panel.closed { padding: 0; border: none; background: none; align-self: flex-end; flex: none; }
 
 /* ---------- Expedition log ---------- */
 .expedition-log {
@@ -351,52 +251,6 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .cell.best .cell-bar { background: #a08010; }
 .cell.best .cell-text { color: #ffe680; font-weight: bold; }
 .cell-text { position: relative; }
-
-/* ---------- Look window (Options → Look settings): on the left, so the globe stays in view ---------- */
-.look {
-  top: calc(0.5rem + env(safe-area-inset-top));
-  left: calc(0.5rem + env(safe-area-inset-left));
-  width: min(26rem, calc(100vw - 1rem));
-  max-height: calc(100dvh - 7rem);
-  overflow-y: auto;
-  font-size: 0.8125rem;
-  background: #10141ce8;
-  z-index: 2;
-}
-.look h3 { margin: 0.75rem 0 0.25rem; font-size: 0.875rem; color: #a0f0ff; }
-/* Each section folds up under its heading; the heading turns orange when something inside was changed. */
-.look-section { display: flex; gap: 0.375rem; width: 100%; padding: 0.25rem 0; border: none; border-bottom: 1px solid #3a4656; border-radius: 0; background: none; font-size: inherit; font-weight: inherit; white-space: normal; }
-.look-section::before { content: '▸'; }
-.look-section[aria-expanded='true']::before { content: '▾'; }
-.look-section.changed { color: #ffd24a; }
-.look-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.375rem; }
-.look-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-.look-actions { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
-.look-manual textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 0.75rem; }
-.look-row { display: grid; grid-template-columns: 7.5rem 1fr 4.5rem 1.75rem; align-items: center; gap: 0.375rem; padding: 1px 0; }
-.look-row.changed .look-label { color: #ffd24a; }
-.look-row input[type='range'] { width: 100%; min-width: 0; }
-.look-row input[type='color'] { width: 100%; height: 1.5rem; padding: 0; border: none; background: none; }
-.look-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.look-value { width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
-.look-reset { padding: 0 0.25rem; }
-.look-doc { grid-column: 1 / -1; margin: -2px 0 0.125rem; font-size: 0.6875rem; line-height: 1.25; white-space: pre-line; }
-
-/* A setting's tooltip: its name, where it lives in config.ts, and what it does (LookPanel.tsx places it). */
-.look-tip {
-  position: fixed;
-  box-sizing: border-box;
-  padding: 0.375rem 0.5rem;
-  background: var(--tip-bg, #10141cf0);
-  border: 1px solid #3a4656;
-  border-radius: 0.25rem;
-  font-size: var(--tip-font, 0.8125rem);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  z-index: 30;
-}
-.look-path { margin-bottom: 0.25rem; color: #8a96a2; font-family: ui-monospace, Consolas, monospace; font-size: 0.6875rem; }
 
 /* ---------- Small screens (phones) ---------- */
 /* Phone held sideways, or any short screen: windows use the full height. */
@@ -722,15 +576,6 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .res-bar > span { display: block; height: 100%; background: var(--res-bar-fill, #fff); }
 /* The amount, on top of the bar: outlined in black, to read on white as well as on the map. */
 .res-number { position: relative; isolation: isolate; }
-/* A digit rolling up to its new value (Odometer.tsx). The new digit keeps its place, unseen; over it, a
-   window onto a wheel of the digits on the way there. */
-.odo { position: relative; display: inline-block; }
-.odo-space { visibility: hidden; }
-.odo-window { position: absolute; inset: 0; overflow: hidden; }
-.odo-wheel { display: block; transform: translateY(var(--odo-end)); animation: odo-roll var(--odo-seconds, 0.6s) cubic-bezier(0.2, 0.7, 0.3, 1); }
-.odo-wheel > span { display: block; }
-@keyframes odo-roll { from { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .odo-wheel { animation: none; } }
 .compact .res-number { text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 3px #000; }
 /* Full: a soft glow pulses round it. (Only the copy's opacity changes, which costs phones next to nothing.) */
 .res-amount.full .res-number::after {
@@ -746,30 +591,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 @keyframes res-glow { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) { .res-amount.full .res-number::after { animation: none; opacity: 0.4; } }
 
-/* Hidden on the globe (idle, or switched off with the corner switch): fades out slowly, comes back quickly. */
-.ui, .ui-switch { transition: opacity 0.3s ease-out, visibility 0.3s; }
-body.ui-hidden .ui, .ui-switch.faded { opacity: 0; visibility: hidden; transition-duration: var(--ui-fade, 1.5s); }
-body.ui-hidden .slot-tip, body.ui-hidden .look-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
-/* The switch itself (bottom left): a white circle that slides over an orange track. See-through as a whole. */
-.ui-switch {
-  position: fixed;
-  left: calc(0.25rem + env(safe-area-inset-left));
-  bottom: calc(0.25rem + env(safe-area-inset-bottom));
-  /* (Bigger than it looks, to be easy to tap.) */
-  padding: 0.625rem;
-  background: none;
-  border: none;
-  opacity: 0.5;
-  animation: zoom-list-in 0.4s ease-out;
-}
-.ui-switch:hover:not(:disabled) { background: none; }
-.ui-switch-track { display: block; position: relative; box-sizing: border-box; width: 2.25rem; height: 1.125rem; border: 1px solid #fff; border-radius: 1rem; overflow: hidden; }
-/* The orange reaches from the left end to under the circle, so the circle covers it all when it slides left. */
-.ui-switch-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0.5rem; background: #ff9a30; transition: width 0.2s ease-out; }
-.ui-switch-knob { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; border-radius: 50%; background: #fff; transition: transform 0.2s ease-out; }
-.ui-switch.on .ui-switch-fill { width: 1.625rem; }
-.ui-switch.on .ui-switch-knob { transform: translateX(1.125rem); }
-/* Narrow screens: the camera buttons fill the bottom, so it sits just above them. */
+/* Hidden with the interface on the globe (kit.css), though they aren't inside .ui. */
+body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
+/* The interface switch, on narrow screens: the camera buttons fill the bottom, so it sits just above them. */
 @media (max-width: 700px) {
   .ui-switch { bottom: var(--build-clear, 5rem); }
 }

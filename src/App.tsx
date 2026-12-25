@@ -17,11 +17,11 @@ import { BootConsole } from './BootConsole'
 import { FIRST_DEPLOY_LINES } from './game/bootText'
 import { SignalConsole } from './SignalConsole'
 import { ZoomList } from './ZoomList'
-import { Odometer } from './Odometer'
+import { Odometer } from './kit/Odometer'
 import { OrbitStats } from './OrbitStats'
 import { Temperature, LocalTemperature } from './Temperature'
-import { UiSwitch } from './UiSwitch'
-import { useIdleUi } from './useIdleUi'
+import { UiSwitch } from './kit/UiSwitch'
+import { useIdleUi } from './kit/useIdleUi'
 import { applyUiLook } from './uiLook'
 import { createPortal } from 'react-dom'
 
@@ -83,7 +83,7 @@ export default function App() {
   // the globe always brings it back.
   const onGlobe = !!hud?.globeCamera
   const [uiOff, setUiOff] = useState(false)
-  const idle = useIdleUi(onGlobe && !booting && !uiOff && !landing && !hud?.orbiter.open)
+  const idle = useIdleUi(onGlobe && !booting && !uiOff && !landing && !hud?.orbiter.open, () => CONFIG.ui.idleHide.seconds)
   useEffect(() => {
     // (Also between expeditions: there's something to read and a button to press.)
     if (!onGlobe || landing) setUiOff(false)
@@ -170,7 +170,7 @@ export default function App() {
       <canvas ref={canvas} />
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 
-      {/* Everything but the switch: hidden together (body.ui-hidden in index.css). */}
+      {/* Everything but the switch: hidden together (body.ui-hidden in kit/kit.css). */}
       <div className="ui">
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
       {hud && !hud.boot && !bootOpen && !landing && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}

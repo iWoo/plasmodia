@@ -1,0 +1,143 @@
+/*
+  The look of the reusable interface parts (this folder). A game loads this first, then its own
+  styles, which can change anything here. Settings it can change, as CSS variables:
+    --ui           interface size, 1 = normal (useSaved.ts sets it)
+    --odo-seconds  how long a rolling number takes
+    --ui-fade      how long the interface takes to fade out
+*/
+
+/* ---------- Basics ---------- */
+/*
+  Sizes are in rem: 1rem = 16px × the interface size setting (--ui, set from Options),
+  so the whole interface grows or shrinks together.
+  env(safe-area-inset-*) keeps things clear of a phone's notch and rounded corners.
+*/
+html {
+  font-size: calc(16px * var(--ui, 1));
+  /* No double-tap zoom on phones (the game has its own zoom). */
+  touch-action: manipulation;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #000;
+  color: #e8eef4;
+  font: 1rem monospace;
+  /* No text selection or long-press pop-ups when touching the game. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+canvas {
+  display: block;
+  /* The game handles every touch on the map itself (drag, pinch). */
+  touch-action: none;
+}
+/* Screen effects (engine/crt.ts, glow.ts) draw on their own canvases laid exactly over the
+   game's: clicks and touches go through them to the game. */
+.crt-canvas, .glow-canvas {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.panel {
+  position: fixed;
+  background: #10141c80;
+  border: 1px solid #3a4656;
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  box-sizing: border-box;
+}
+button {
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.875rem;
+  color: inherit;
+  background: #1e2632;
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  padding: 0.375rem 0.625rem;
+  cursor: pointer;
+  text-align: left;
+}
+@media (hover: hover) {
+  button:hover:not(:disabled) { background: #2a3444; }
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.active { border-color: #7dff8a; background: #1e3226; }
+.title { font-weight: bold; }
+.dim { color: #8a96a2; }
+.small { font-size: 0.75rem; margin-top: 0.5rem; }
+.problem { color: #ff8080; }
+
+/* ---------- Options menu ---------- */
+.save-panel {
+  max-width: 22.5rem;
+  font-size: 0.8125rem;
+  overflow-y: auto;
+}
+.save-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
+/* (With switches, or Save and Options: always one line.) */
+.options-line, .save-line:has(.toggle) { flex-wrap: nowrap; }
+.save-line span { flex: 1; }
+.backups { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.danger { border-color: #ff6060; }
+.options-head { margin-top: 0.5rem; }
+/* (Digits all as wide, so the button doesn't wobble as the seconds go by.) */
+.save-button { font-variant-numeric: tabular-nums; }
+/* Closed: just the Save and Options buttons. */
+.options-line { margin-top: 0; justify-content: flex-end; }
+.save-panel.closed { padding: 0; border: none; background: none; align-self: flex-end; flex: none; }
+/* The controls list in Options: one per line, the key on the left. */
+.keys { margin: 0.25rem 0 0; }
+.keys > div { display: flex; justify-content: space-between; gap: 1rem; padding: 1px 0; }
+.keys dt { color: #ffd24a; white-space: nowrap; }
+.keys dd { margin: 0; color: #c8d0d8; text-align: right; }
+.toggle { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; cursor: pointer; }
+/* Touch screens get the touch controls instead of the keyboard ones. */
+.help-touch-block { display: none; }
+@media (hover: none) {
+  .help-mouse-block { display: none; }
+  .help-touch-block { display: block; }
+}
+
+/* ---------- Rolling numbers ---------- */
+/* A digit rolling up to its new value (Odometer.tsx). The new digit keeps its place, unseen; over it, a
+   window onto a wheel of the digits on the way there. */
+.odo { position: relative; display: inline-block; }
+.odo-space { visibility: hidden; }
+.odo-window { position: absolute; inset: 0; overflow: hidden; }
+.odo-wheel { display: block; transform: translateY(var(--odo-end)); animation: odo-roll var(--odo-seconds, 0.6s) cubic-bezier(0.2, 0.7, 0.3, 1); }
+.odo-wheel > span { display: block; }
+@keyframes odo-roll { from { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .odo-wheel { animation: none; } }
+
+/* ---------- Hiding the interface ---------- */
+/* Hiding the interface (useIdleUi.ts, UiSwitch.tsx): what's inside .ui fades out slowly while <body> has
+   the class ui-hidden, and comes back quickly. Speed: --ui-fade. */
+.ui, .ui-switch { transition: opacity 0.3s ease-out, visibility 0.3s; }
+body.ui-hidden .ui, .ui-switch.faded { opacity: 0; visibility: hidden; transition-duration: var(--ui-fade, 1.5s); }
+/* The switch itself (bottom left): a white circle that slides over an orange track. See-through as a whole. */
+.ui-switch {
+  position: fixed;
+  left: calc(0.25rem + env(safe-area-inset-left));
+  bottom: calc(0.25rem + env(safe-area-inset-bottom));
+  /* (Bigger than it looks, to be easy to tap.) */
+  padding: 0.625rem;
+  background: none;
+  border: none;
+  opacity: 0.5;
+  animation: kit-fade-in 0.4s ease-out;
+}
+.ui-switch:hover:not(:disabled) { background: none; }
+.ui-switch-track { display: block; position: relative; box-sizing: border-box; width: 2.25rem; height: 1.125rem; border: 1px solid #fff; border-radius: 1rem; overflow: hidden; }
+/* The orange reaches from the left end to under the circle, so the circle covers it all when it slides left. */
+.ui-switch-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0.5rem; background: #ff9a30; transition: width 0.2s ease-out; }
+.ui-switch-knob { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; border-radius: 50%; background: #fff; transition: transform 0.2s ease-out; }
+.ui-switch.on .ui-switch-fill { width: 1.625rem; }
+.ui-switch.on .ui-switch-knob { transform: translateX(1.125rem); }
+@keyframes kit-fade-in { from { opacity: 0; } }

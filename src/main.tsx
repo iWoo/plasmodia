@@ -1,4 +1,7 @@
 import { createRoot } from 'react-dom/client'
+// (In this order: the game's own styles last, so they win.)
+import './kit/kit.css'
+import './devtools/look.css'
 import './index.css'
 import App from './App.tsx'
 import { CrashScreen } from './CrashScreen.tsx'

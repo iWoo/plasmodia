@@ -1,6 +1,5 @@
 /**
- * Bottom left on the globe: a small slide switch that hides the rest of the interface, to admire
- * the planet. Orange shows while the interface is on; the circle slides over it when it's off.
+ * Bottom left: a small slide switch that hides the rest of the interface, to admire the view. Orange shows while the interface is on; the circle slides over it when it's off.
  * `faded`: the interface has faded out by itself (no input for a while), and this with it.
  */
 export function UiSwitch({ on, faded, toggle }: { on: boolean; faded: boolean; toggle: () => void }) {

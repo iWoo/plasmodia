@@ -147,11 +147,14 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
   if (ready.length < (cx1 - cx0 + 1) * (cy1 - cy0 + 1)) drawFarLand(r, w, art!.full.layers, copies, 1);
   // (Drawn where they are on screen: cx can be past the edge, on a copy of the map.)
   r.drawRaw((ctx) => {
-    ctx.imageSmoothingEnabled = ws < 1;
+    // Pictures that fit the screen's pixels exactly are copied straight across: sharper and quicker.
+    const size = ws * span;
+    const exact = size === CHUNK * p;
+    ctx.imageSmoothingEnabled = ws < 1 && !exact;
     // (Never shrunk to less than half, so 'low' is smooth enough; 'high' takes many times longer.)
     ctx.imageSmoothingQuality = 'low';
-    // Below full size, positions round to whole pixels, so each chunk is drawn 1 pixel bigger: no gaps between them.
-    const drawn = ws * span + (ws < 1 ? 1 : 0);
+    // Shrunk ones round to whole pixels, so each is drawn 1 pixel bigger: no gaps between them.
+    const drawn = size + (ws < 1 && !exact ? 1 : 0);
     for (const [chunk, cx, cy] of ready) {
       chunk.usedFrame = frameNo;
       const at = r.toFrame(cx * span, cy * span);

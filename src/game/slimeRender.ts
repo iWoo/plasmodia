@@ -150,14 +150,15 @@ function veinsOf(w: World) {
     const tiles = o.seen[n];
     // (Straight away when it has reached food.)
     if (have && have.food === v.food.length && (have.tiles === tiles || (tiles - have.tiles < every && have.tiles >= every))) return;
-    if (have) forgetTubes(have.segs);
-    vs.vents[n] = { tiles, food: v.food.length, segs: treeVeins(w, n, o) };
-    forgetTubes(vs.vents[n].segs);
+    const segs = treeVeins(w, n, o);
+    vs.vents[n] = { tiles, food: v.food.length, segs };
     changed = true;
-    // The tubes all along the patch may have thickened: its close-up pictures need painting
-    // again (zoomed out, its tubes are drawn as lines: forgetTubes).
-    if (have) {
-      markSlimeChunks(v.patch.slice(0, tiles));
+    // Tubes on the way to where it grew may have thickened: only the close-up pictures those are
+    // in need painting again (zoomed out, tubes are drawn as lines: forgetTubes).
+    const different = have ? changedTubes(have.segs, segs) : segs;
+    forgetTubes(different);
+    if (have && different.length) {
+      markSlimeChunks(tilesUnder(different), 0);
       w.version++;
     }
   });
@@ -182,6 +183,45 @@ function veinsOf(w: World) {
     vs.cold.forEach(add);
   }
   return vs;
+}
+
+/** How finely tubes are compared: steps per tile (8 for each pixel of the close-up pictures). */
+const TUBE_STEPS = 256;
+
+/** A number standing for how a tube is painted: the same for tubes that look the same. */
+function tubeKey(s: Seg): number {
+  let a = s.thread ? 1 : 2;
+  let b = 3;
+  for (const n of [s.x0, s.y0, s.x1, s.y1, s.r]) {
+    const v = Math.round(n * TUBE_STEPS);
+    a = Math.imul(a ^ v, 0x9e3779b1);
+    a ^= a >>> 15;
+    b = Math.imul(b ^ v, 0x85ebca6b);
+    b ^= b >>> 13;
+  }
+  // (52 bits of it: two different tubes never share one in practice.)
+  return (a >>> 0) * 0x100000 + (b >>> 12);
+}
+
+/** The tubes that aren't in both lists: gone, new, or with another shape or thickness. */
+function changedTubes(before: Seg[], after: Seg[]): Seg[] {
+  const old = before.map(tubeKey);
+  const now = after.map(tubeKey);
+  const had = new Set(old);
+  const has = new Set(now);
+  return before.filter((_, k) => !has.has(old[k])).concat(after.filter((_, k) => !had.has(now[k])));
+}
+
+/** The tiles at the corners of the box round each tube (they're about a tile long, so that's every picture they're in). */
+function tilesUnder(segs: Seg[]): Set<number> {
+  const tiles = new Set<number>();
+  for (const s of segs) {
+    // (At least a pixel thick, as in paintSlime.)
+    const r = Math.max(s.r, 1 / CONFIG.map.tileSize);
+    for (const y of [Math.min(s.y0, s.y1) - r, Math.max(s.y0, s.y1) + r])
+      for (const x of [Math.min(s.x0, s.x1) - r, Math.max(s.x0, s.x1) + r]) tiles.add(Math.max(0, Math.min(MAP_H - 1, Math.floor(y))) * MAP_W + wrapX(Math.floor(x)));
+  }
+  return tiles;
 }
 
 /** The tile next to tile i in a World.slimeFrom direction (-1: off the map). */
@@ -1095,10 +1135,15 @@ function amountOn(o: NonNullable<typeof owners>, w: World, i: number): number {
   return far <= 0.5 ? 1 - 0.5 / (0.5 + far) : 0.5 / (1.5 - far);
 }
 
-/** Changes while an edge is moving (so the frame is drawn again for each step). */
+/** Whether the last frame had a moving edge on screen, and tubes that surges run along. */
+let spillsShown = false;
+let surgesShown = false;
+
+/** Changes while an edge on screen is moving (so the frame is drawn again for each step). */
 export function slimeSpillSignature(w: World): number {
-  if (!owners?.young.length) return 0;
-  return Math.floor(w.time * CONFIG.slime.spill.fps);
+  // (Keeps noting when tiles grow, however long it is until the next frame is drawn.)
+  ownersOf(w);
+  return spillsShown ? Math.floor(w.time * CONFIG.slime.spill.fps) : 0;
 }
 
 /** Close up: the slime's edge pushing forward onto the tiles it has just grown onto (each copy of the map on screen). */
@@ -1108,6 +1153,7 @@ export function drawSlimeSpills(r: PixelRenderer, w: World, copies: number[]) {
   const now = performance.now();
   o.settling = o.settling.filter((s) => now - s.at < 3000 && w.slime[s.i] && chunkWaiting(s.i % MAP_W, Math.floor(s.i / MAP_W)));
   cellFrame++;
+  spillsShown = false;
   if (o.young.length || o.settling.length) {
     const ts = CONFIG.map.tileSize;
     const v = r.view;
@@ -1129,6 +1175,7 @@ export function drawSlimeSpills(r: PixelRenderer, w: World, copies: number[]) {
           const y = (cy + 0.5) * ts;
           const shown = at.filter((px) => px + ts >= v.x && px <= v.x + v.w && y + ts >= v.y && y <= v.y + v.h);
           if (!shown.length) continue;
+          spillsShown = true;
           const cell = cellOf(x, cy);
           paintCell(cell, w, x, cy, amounts);
           for (const px of shown) r.drawSprite(cell.sprite, px, y);
@@ -1192,10 +1239,10 @@ function paintCell(cell: Cell, w: World, cx: number, cy: number, amounts: Map<nu
 /** Real seconds, for the surges (they keep their own beat, whatever the game's speed). */
 const surgeClock = () => performance.now() / 1000;
 
-/** Changes when the surges have moved (close up only; 0 when there are none). */
+/** Changes when the surges have moved (close up only; 0 when no tubes they run along are on screen). */
 export function slimeSurgeSignature(tilePx: number): number {
   const cfg = CONFIG.slime.surge;
-  if (cfg.fps <= 0 || tilePx <= 16 || !veins?.vents.some((v) => v?.segs.length)) return 0;
+  if (cfg.fps <= 0 || tilePx <= 16 || !surgesShown) return 0;
   return Math.floor(surgeClock() * cfg.fps);
 }
 
@@ -1206,6 +1253,7 @@ export function slimeSurgeSignature(tilePx: number): number {
 export function drawSlimeSurges(r: PixelRenderer, w: World) {
   const cfg = CONFIG.slime.surge;
   const vs = veins;
+  surgesShown = false;
   if (cfg.fps <= 0 || !vs || cfg.every <= 0 || cfg.length <= 0) return;
   const ts = CONFIG.map.tileSize;
   const v = r.view;
@@ -1235,6 +1283,10 @@ export function drawSlimeSurges(r: PixelRenderer, w: World) {
           if (Math.floor(wrapX(sx) / BLOCK) !== wrapped || Math.floor(Math.max(0, Math.min(MAP_H - 1, s.y0)) / BLOCK) !== by) continue;
           // (Not over a tile the laser has just cleared: the tubes catch up later.)
           if (!w.slime[Math.max(0, Math.min(MAP_H - 1, Math.floor(s.y0))) * MAP_W + wrapX(sx)]) continue;
+          // (On screen, whether or not a surge is passing just now; the margin is for its thickness.)
+          const tx = s.x0 + copy + wrapX(sx) - sx;
+          if ((tx + 2) * ts >= v.x && (tx - 2) * ts <= v.x + v.w && (s.y0 + 2) * ts >= v.y && (s.y0 - 2) * ts <= v.y + v.h) surgesShown = true;
+          else continue;
           const phase = ((((s.d - run) % cfg.every) + cfg.every) % cfg.every) / cfg.length;
           if (phase >= 1) continue;
           const bump = Math.sin(Math.PI * phase);

@@ -216,14 +216,14 @@ export function waterLookChanged(w: World) {
  * slime's tubes, which change shape all along a patch as it grows (slimeRender.ts). The
  * farther-out pictures don't have the slime in them.
  */
-export function markSlimeChunks(tiles: Iterable<number>) {
+export function markSlimeChunks(tiles: Iterable<number>, reach = OVERHANG) {
   const across = MAP_W / CHUNK;
   const seen = new Set<string>();
   for (const i of tiles) {
     const tx = i % MAP_W;
     const ty = Math.floor(i / MAP_W);
-    for (const dy of [-OVERHANG, 0, OVERHANG])
-      for (const dx of [-OVERHANG, 0, OVERHANG]) {
+    for (const dy of reach ? [-reach, 0, reach] : [0])
+      for (const dx of reach ? [-reach, 0, reach] : [0]) {
         const y = ty + dy;
         if (y < 0 || y >= MAP_H) continue;
         const key = `${Math.floor(wrapX(tx + dx) / CHUNK) % across},${Math.floor(y / CHUNK)},32`;

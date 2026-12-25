@@ -11,6 +11,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Slime seen from orbit** is no longer a bright, solid green: it tints the ground, as at the other zoom levels.
 - **Look settings** have a new Water tab: the hue of all the lakes and rivers, and how dark or light they are.
 - **Wrecks and ruins zoomed out** (4px and 8px) are drawn in simple flat blocks, like the land there, instead of as shrunken pictures.
+- **Less work close up:** slime that is spreading or pulsing off screen no longer makes the game redraw the view, and growing slime only repaints the parts whose tubes changed.
 
 ## v210 (2026-12-25)
 

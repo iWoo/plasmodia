@@ -37,6 +37,11 @@ export const LOOK = lookSettings({
       parts: ['slime.far', 'slime.twigs', 'slime.threads', 'slime.surge'],
     },
     {
+      title: 'Land',
+      note: 'How the land looks at the 4px and 8px zooms: one flat colour for each tile. It repaints at once.',
+      parts: ['terrain.far'],
+    },
+    {
       title: 'Ice',
       note: 'Ice and snow on the map. "Shift" warms (more) or cools (less) the whole planet: watch the ice melt back or grow, a step every few seconds (press F for 20x time). Colours repaint at once.',
       parts: ['ice'],

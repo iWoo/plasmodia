@@ -65,7 +65,7 @@ interface Field {
 let field: Field | null = null;
 
 /**
- * For the drawing (iceRender.ts): the 16 x 16 tile blocks where ice or pools changed since it
+ * For the zoomed-out land (landFar.ts): the 16 x 16 tile blocks where ice or pools changed since it
  * last asked, and a count that goes up when all of it changed at once (settleIce).
  */
 const changedBlocks = new Set<number>();

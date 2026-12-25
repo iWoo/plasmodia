@@ -17,7 +17,7 @@
 // neighbours on its side, so any shape of mass gets proper edges and corners.
 
 import { CONFIG } from './config';
-import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
+import { GLOBE_H, MAP_H, MAP_W, wrapX } from './grid';
 import { coldAt, toPoleAt } from './cold';
 import { LEVEL, TERRAIN, isObstacle, planetRows } from './terrain';
 
@@ -157,33 +157,12 @@ export function halve(src: Pixels): Pixels {
 }
 
 /**
- * The pictures of the whole map used when zoomed out (2 and 1 pixels per tile), and the
- * whole planet's surface for the globe (1 pixel per tile), all with the cold on them
- * (frost and ice toward the poles). `planetHeight`: every tile's height level.
- * (At 4 pixels per tile it's made in bands instead, as needed: mapStrip.)
+ * The whole planet's surface for the globe (1 pixel per tile), with the cold on it (frost and
+ * ice toward the poles). `planetHeight`: every tile's height level.
  */
-export function wholeMapPictures(art: ArtSizes, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array, coldSeed: number) {
-  const height = planetHeight.subarray(POLE_ROWS * MAP_W, (POLE_ROWS + MAP_H) * MAP_W);
-  const two = coldPass(compose(art, terrain, height, 2, 0, 0, MAP_W, MAP_H), 0, POLE_ROWS, 2, coldSeed);
-  // 1 pixel per tile: quarters can't be half a pixel, so it's the 2-pixel picture halved.
-  const planet = planetRows(terrain, poles);
-  const globe = halve(coldPass(compose(art, planet, planetHeight, 2, 0, 0, MAP_W, GLOBE_H, GLOBE_H), 0, 0, 2, coldSeed));
-  return { two, one: halve(two), globe };
-}
-
-/**
- * One band of the zoomed-out map picture at 4 pixels per tile: the full width, `rows` tiles
- * from row `row0`, with the cold on it. `height`: the map's height levels (MAP_H rows).
- */
-export function mapStrip(art: ArtSizes, terrain: Uint8Array, height: Uint8Array, coldSeed: number, row0: number, rows: number): Pixels {
-  return coldPass(compose(art, terrain, height, 4, 0, row0, MAP_W, rows), 0, row0 + POLE_ROWS, 4, coldSeed);
-}
-
-/** artSizes, kept for the last art seen (`id` changes when the art does), so each band doesn't resize it again. */
-let sizesFor: { id: number; sizes: ArtSizes } | null = null;
-export function cachedArtSizes(id: number, art: TerrainArt): ArtSizes {
-  if (!sizesFor || sizesFor.id !== id) sizesFor = { id, sizes: artSizes(art, CONFIG.map.tileSize) };
-  return sizesFor.sizes;
+export function planetPicture(art: ArtSizes, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array, coldSeed: number): Pixels {
+  // (Quarters can't be half a pixel, so it's a 2-pixel picture halved.)
+  return halve(coldPass(compose(art, planetRows(terrain, poles), planetHeight, 2, 0, 0, MAP_W, GLOBE_H, GLOBE_H), 0, 0, 2, coldSeed));
 }
 
 /** The slime's colour on the planet seen from far away (the globe, the polar regions). */

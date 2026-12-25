@@ -282,7 +282,7 @@ function simpleMap(land, px, ridges) {
 
 export const STYLES = [
   { id: 'today', name: 'Today', about: "The game's detailed pictures, exactly as now: texture, pebbles and craters. (Its ridge shading only shows when a tile is wider than 4 real pixels.)", make: today, fixed: true },
-  { id: 'tile', name: 'A. Colour per tile', about: 'One flat colour for each tile. The least memory, and blocky.', make: perTile },
+  { id: 'tile', name: 'A. Colour per tile', about: 'One flat colour for each tile. The least memory, and blocky. Chosen, and in the game, with half this ridge shading and none under water.', make: perTile },
   { id: 'simple', name: 'B. Small simple map', about: 'Flat bands of colour with rounded coasts, and the ice as a layer on top.', make: simpleMap },
   { id: 'card', name: 'C. Graphics card', about: 'The graphics card works out every pixel from the tile data, so edges are sharp at any zoom.', make: cardDrawer },
 ];

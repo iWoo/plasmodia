@@ -225,6 +225,14 @@ export const CONFIG = {
     edgeShadow: 0.3,
     /** Each terrace's lit top-left rim: how much lighter. */
     edgeLight: 0.12,
+    /**
+     * The land zoomed out: one flat colour per tile (landFar.ts).
+     * - ridges: how strongly slopes are lit and shaded (0 = not at all, 1 = as strong as
+     *   edgeShadow and edgeLight). Never under water.
+     * - fade: only this land shows up to the first zoom (pixels per tile, as in the zoom list),
+     *   only the detailed land from the second; in between they fade.
+     */
+    far: { ridges: 0.5, fade: [8, 12] },
   },
 
   /** Water moving on lakes (drawn over open water, away from shores, only when zoomed in). */
@@ -243,10 +251,8 @@ export const CONFIG = {
    * Memory (matters most on phones):
    * - idleSeconds: big pictures used only now and then (the globe's sky, the zoom to the globe,
    *   lens effects, the night layer) are let go after this long unused, and made again when needed.
-   * - stripRows: the zoomed-out map picture (4 pixels per tile) is made in bands this many tiles
-   *   tall, only for the bands on screen; stripIdleSeconds: a band unseen this long is let go.
    */
-  memory: { idleSeconds: 5, stripRows: 50, stripIdleSeconds: 10 },
+  memory: { idleSeconds: 5 },
   /**
    * Options → Sharpness, on very sharp screens (most phones are 3x): "Lighter" draws at most
    * this many canvas pixels per screen point, which uses much less memory and battery.

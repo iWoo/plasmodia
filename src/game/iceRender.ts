@@ -6,17 +6,12 @@
 //
 // - Close up (8, 16 and 32 pixels per tile) it's painted into the terrain pictures
 //   (terrainRender.ts), which are made again where it changes.
-// - Zoomed far out: one picture of the whole map at 2 pixels per tile (icePicture), changed
-//   a block at a time where the ice changed.
-// - The globe colours its tiles itself (globeRender.ts, iceColour).
+// - Zoomed out and on the globe: one colour per tile (iceColour, for landFar.ts and globeRender.ts).
 
-import type { Sprite } from '../engine/assets';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, wrapX } from './grid';
-import { ICE_BLOCK, ICE_WANT, iceMargin, iceWant, takeIceChanges } from './ice';
+import { ICE_BLOCK, ICE_WANT, iceMargin, iceWant } from './ice';
 import type { World } from './world';
-
-const BLOCKS_X = MAP_W / ICE_BLOCK;
 
 function rgbOf(hex: string): [number, number, number] {
   const n = parseInt(hex.replace('#', ''), 16);
@@ -46,7 +41,7 @@ function noise(x: number, y: number, cell: number, seed: number) {
   return a + (b - a) * sy;
 }
 
-/** The colour of the ice on one tile, for the globe (snow, glacier or a pool), or null. */
+/** The colour of the ice on one tile, zoomed out and on the globe (snow, glacier or a pool), or null. */
 export function iceColour(w: World, i: number): [number, number, number] | null {
   const look = CONFIG.ice.look;
   if (w.ice[i]) return rgbOf(iceWant(i) === ICE_WANT.snow || iceMargin(i) > 0 ? look.snow : look.glacier);
@@ -197,46 +192,6 @@ export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: 
   // (Replaces what was there, see-through parts too.)
   scratchCtx.putImageData(img, 0, 0);
   ctx.drawImage(scratch, 0, 0, W, H, ox + ax * p, oy + ay * p, W, H);
-}
-
-// ---------- The far-out picture ----------
-
-/** Pixels per tile in the far-out picture. */
-const FAR = 2;
-let far: { sprite: Sprite; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; ice: Uint8Array | null; settled: number; look: string } | null = null;
-
-/** Paints one block of the far picture again (cleared first). */
-function farBlock(w: World, b: number) {
-  if (!far) return;
-  const bx = b % BLOCKS_X;
-  const by = Math.floor(b / BLOCKS_X);
-  const n = ICE_BLOCK * FAR;
-  far.ctx.clearRect(bx * n, by * n, n, n);
-  paintIce(far.ctx, w, bx * ICE_BLOCK, by * ICE_BLOCK, FAR, bx * n, by * n);
-}
-
-/** The whole map's ice at 2 pixels per tile, for far zoom (drawn ICE_BLOCK tiles a block). Up to date with the world. */
-export function icePicture(w: World): Sprite {
-  if (!far) {
-    const canvas = document.createElement('canvas');
-    canvas.width = MAP_W * FAR;
-    canvas.height = MAP_H * FAR;
-    const ctx = canvas.getContext('2d')!;
-    const sprite: Sprite = { frames: [{ image: canvas, sx: 0, sy: 0, w: canvas.width, h: canvas.height }], fps: 0, loop: true, anchorX: 0, anchorY: 0 };
-    far = { sprite, canvas, ctx, ice: null, settled: -1, look: '' };
-  }
-  const { blocks, settled } = takeIceChanges();
-  const look = JSON.stringify(CONFIG.ice.look);
-  if (far.ice !== w.ice || far.settled !== settled || far.look !== look) {
-    // All of it again (a new planet or save, the ice settled at once, or a new look).
-    far.ice = w.ice;
-    far.settled = settled;
-    far.look = look;
-    far.ctx.clearRect(0, 0, far.canvas.width, far.canvas.height);
-    const count = BLOCKS_X * (MAP_H / ICE_BLOCK);
-    for (let b = 0; b < count; b++) farBlock(w, b);
-  } else for (const b of blocks) farBlock(w, b);
-  return far.sprite;
 }
 
 /** The look settings changed (Look settings → Ice): everything with ice on it is painted again. */

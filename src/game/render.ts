@@ -11,11 +11,10 @@ import { drawGlobe, drawMorph, noteFrame, type MorphView, type SkyAngles } from 
 import { drawNight } from './nightRender';
 import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, type Placed } from './buildingLight';
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
-import { drawFadingWires, paintWires, updateWires } from './wireRender';
+import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
 import { canPlace, climateNow, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
-import { icePicture } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
 import { drawLaser } from './laserRender';
@@ -104,11 +103,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   const v = r.view;
   const copies = copiesInView(v.x, v.w, ts * 2);
   const tilePx = ts * r.worldScale;
-  if (!drawn.objects) {
-    // Zoomed far out: one picture of all the ice (2 pixels per tile), on each copy of the map.
-    const ice = icePicture(w);
-    for (const off of copies) r.drawSprite(ice, off, 0, 0, 0, 1, false, ts / 2);
-  }
+  /** Too small, zoomed far out, for wires and lights to be seen. */
+  const small = tilePx <= 4;
+  if (!small) drawWires(r, copies, drawn.far);
   const slimeFar = tilePx <= 16;
   if (slimeFar) {
     // Zoomed out: the slime as a stain in the ground, with its tubes as lines (slimeRender.ts).
@@ -119,7 +116,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     drawSlimeSurges(r, w);
   }
   drawWater(r, assets, w, copies);
-  if (drawn.objects) drawFadingWires(r, copies);
+  if (!small) drawFadingWires(r, copies);
   const vent = assets.get('slime.vent');
   for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
   // Geothermal vents (a building on one covers it; slime over one shows it faintly), and what steams.
@@ -211,11 +208,11 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   drawRain(r, w, copies);
 
   // Night on the dark side, with the field station's lights (too small to see when zoomed far out).
-  drawNight(r, w, drawn.objects);
+  drawNight(r, w, !small);
   // (After the night, so it glows in the dark.)
   if (slimeFar) drawSlimeGlow(r, w, copies);
   // (After the night, so the beam glows in the dark.)
-  if (drawn.objects) drawLaser(r, w, copies);
+  if (!small) drawLaser(r, w, copies);
 
   // Thermal View: each tile tinted by its temperature (thermal.ts), over the night so it can be read.
   const thermal = thermalPicture();

@@ -17,6 +17,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Smoother slime from afar:** zoomed out, slime now stains the ground and its tubes are sharp lines instead of blocky pixels, with a faint light along the growing edge. The finer branches fade in as you zoom closer.
 - **Music:** one track plays during expeditions, and a calmer one in orbit between them.
 - **New sounds:** upgrades, finished research, finished chips, orbiter upgrades and weather warnings each have their own soft sound, in place of the old coin sound.
+- **Faster when zoomed out:** the land at the 4px and 8px zooms is now drawn much more simply, with one flat colour for each tile, and fades into the detailed land as you zoom in.
 - **Clearer prices:** if a depot stops working, you keep what it held and can still spend it. Prices you can afford that way are no longer marked as more than you can hold.
 
 ## v184 (2026-12-24)

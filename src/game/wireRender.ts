@@ -2,9 +2,9 @@
 // joined to its nearest neighbour within build range (the larger of the two buildings' ranges), the shortest way that joins them all
 // (a "minimum spanning tree"), in gentle S curves from centre to centre.
 //
-// Wires that stay put are painted into the map pictures under the buildings (terrainRender.ts
-// keeps those), so they cost nothing per frame. Only a wire fading out (a building lost) is
-// drawn every frame, until it's gone.
+// Close up, wires that stay put are painted into the map pictures under the buildings (terrainRender.ts
+// keeps those), so they cost nothing per frame. Zoomed out, they're drawn over the simple land. A wire
+// fading out (a building lost) is drawn every frame, until it's gone.
 
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
@@ -169,6 +169,21 @@ export function paintWires(ctx: CanvasRenderingContext2D, tx0: number, ty0: numb
   }
   if (any) stroke(ctx, p, CONFIG.wires.alpha);
   ctx.restore();
+}
+
+/** Zoomed out: the wires over the simple land. `shown`: how much of that land shows (0 to 1). */
+export function drawWires(r: PixelRenderer, copies: number[], shown: number) {
+  if (!net?.wires.length || shown <= 0) return;
+  const { wires } = net;
+  const p = CONFIG.map.tileSize * r.worldScale;
+  r.drawRaw((ctx) => {
+    ctx.beginPath();
+    for (const off of copies) {
+      const o = r.toFrame(off, 0);
+      for (const wire of wires) trace(ctx, wire, o.x, o.y, p);
+    }
+    stroke(ctx, p, CONFIG.wires.alpha * shown);
+  });
 }
 
 /** Wires fading out: drawn every frame over the map, until they're gone. */

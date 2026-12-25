@@ -7,7 +7,7 @@ import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
 import { makeNebula, paintNebulaView, type NebulaLookCache } from './nebula';
 import { makeTerrain } from './terrain';
-import { artSizes, cachedArtSizes, mapStrip, wholeMapPictures } from './terrainPixels';
+import { artSizes, planetPicture } from './terrainPixels';
 import type { Job, JobResult } from './jobs';
 
 /** The nebula's shapes (kept: nebulaPaint jobs only send them when they change), and where each sky pixel looks. */
@@ -26,13 +26,9 @@ function run(job: Job): [JobResult, Transferable[]] {
     const terrain = makeTerrain();
     return [{ kind: 'terrain', terrain }, [terrain.map.buffer, terrain.poles.buffer, terrain.height.buffer]];
   }
-  if (job.kind === 'wholeMap') {
-    const pics = wholeMapPictures(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed);
-    return [{ kind: 'wholeMap', ...pics }, [pics.two.data.buffer, pics.one.data.buffer, pics.globe.data.buffer]];
-  }
-  if (job.kind === 'mapStrip') {
-    const px = mapStrip(cachedArtSizes(job.artId, job.art), job.terrain, job.height, job.coldSeed, job.row0, job.rows);
-    return [{ kind: 'mapStrip', px }, [px.data.buffer]];
+  if (job.kind === 'planet') {
+    const px = planetPicture(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed);
+    return [{ kind: 'planet', px }, [px.data.buffer]];
   }
   if (job.kind === 'nebula') {
     const fields = makeNebula(job.shape);

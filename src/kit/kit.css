@@ -124,7 +124,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 @keyframes drawer-open { from { height: calc(3rem + env(safe-area-inset-top)); } }
 @media (prefers-reduced-motion: reduce) { .drawer.open { animation: none; } }
 /* (Swipes on it are the drawer's own. The text shrinks on narrow phones, so it always fits on one line.) */
-.drawer-line { flex: none; display: flex; align-items: center; gap: 0.25rem; padding-right: 0.25rem; font-size: min(0.8125rem, 3.3vw); touch-action: none; }
+.drawer-line { flex: none; display: flex; align-items: center; gap: 0.3em; padding-right: 0.3em; font-size: min(0.8125rem, 3.3vw); touch-action: none; }
 .drawer-button { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; width: min(2.75rem, 11vw); height: min(2.75rem, 44px); padding: 0 min(0.6875rem, 2.75vw); background: none; border: none; }
 .drawer-button:hover:not(:disabled) { background: none; }
 .drawer-button span { display: block; height: 2px; border-radius: 1px; background: currentColor; }

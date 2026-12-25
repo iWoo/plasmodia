@@ -284,13 +284,13 @@
 .phone .top-left, .phone .lab, .phone .expedition-log, .phone .look { top: calc(var(--top-bar) + 0.375rem); }
 .phone .lab, .phone .expedition-log, .phone .look { max-height: calc(100dvh - var(--top-bar) - 6.5rem - env(safe-area-inset-bottom)); }
 /* The line: the resources side by side, each icon with its amount on a bar of how full it is, then the temperature. */
-.drawer-line .readouts { flex: 1; min-width: 0; flex-direction: row; align-items: center; justify-content: space-between; align-self: auto; gap: 0.25rem; }
+.drawer-line .readouts { flex: 1; min-width: 0; flex-direction: row; align-items: center; justify-content: space-between; align-self: auto; gap: 0.3em; }
 .drawer-line .panel { position: static; background: none; border-color: transparent; }
 .drawer-line .resources { flex: 1; display: flex; justify-content: space-between; gap: 0.25em; padding: 0; border: none; cursor: default; }
 .drawer-line .res { display: flex; align-items: center; margin: 0; padding: 0; }
 .drawer-line .res-icon { width: 1.2em; height: 1.2em; margin-right: 0.2em; }
 .drawer-line .compact .res-amount { min-width: 3.6em; padding-right: 0.3em; }
-.drawer-line .temperature { gap: 0; align-items: center; padding: 0.5rem 0.25rem; }
+.drawer-line .temperature { gap: 0; align-items: center; padding: 0.6em 0.3em; }
 .drawer-line .temperature.on { border-color: #c38a52; }
 .drawer-space { flex: 1; }
 /* Open: every resource on a line of its own, with its limit and income. */

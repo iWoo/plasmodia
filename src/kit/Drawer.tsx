@@ -6,8 +6,9 @@
 
 import { useCallback, useRef, type ReactNode } from 'react'
 
-/** How far (CSS pixels) a finger must slide to count as a swipe. */
-const SWIPE = 24
+/** How far (CSS pixels) a finger must slide to count as a swipe: down, and up (the line is at the screen's edge, so there's little room). */
+const SWIPE_DOWN = 24
+const SWIPE_UP = 12
 
 export function Drawer({ open, setOpen, line, note, onBar, children }: {
   open: boolean
@@ -39,7 +40,7 @@ export function Drawer({ open, setOpen, line, note, onBar, children }: {
   const swipe = (e: React.PointerEvent) => {
     if (!from.current) return
     const down = e.clientY - from.current.y
-    if (Math.abs(down) < SWIPE || Math.abs(down) < Math.abs(e.clientX - from.current.x)) return
+    if ((down > 0 ? down < SWIPE_DOWN : -down < SWIPE_UP) || Math.abs(down) < Math.abs(e.clientX - from.current.x)) return
     from.current = null
     swiped.current = true
     setOpen(down > 0)

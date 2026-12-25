@@ -241,7 +241,7 @@ const TWO = `${((SMALL * 2) / 1e6).toFixed(1)} MB`;
  */
 export const STYLES = [
   {
-    id: 'today', name: 'Today', about: "What the game draws at this zoom on this screen.",
+    id: 'today', name: 'Before', about: "What the game drew at this zoom before the change.",
     memory: () => `${((PLANET.w * PLANET.h * 16 * 4) / 1e6).toFixed(1)} MB`,
     under: (v, s) => {
       // (The game's own rule: flat up to 4 real pixels per tile, simple up to 16, then the close-up slime.)
@@ -262,7 +262,7 @@ export const STYLES = [
     over: glow,
   },
   {
-    id: 'trunks', name: 'Stain + glow + trunks', about: 'Adds only the thick tubes, as sharp lines.',
+    id: 'trunks', name: 'Stain + glow + trunks', trunksOnly: () => true, about: 'Adds only the thick tubes, as sharp lines.',
     memory: () => TWO,
     under: (v, s, o) => {
       stain(v, s, o);
@@ -271,7 +271,7 @@ export const STYLES = [
     over: glow,
   },
   {
-    id: 'raised', name: 'Raised edges', about: 'Stain and trunks with a sunlit side and a shaded side, so it looks thick and wet.',
+    id: 'raised', name: 'Raised edges', trunksOnly: () => true, about: 'Stain and trunks with a sunlit side and a shaded side, so it looks thick and wet.',
     memory: (v) => `${ONE} + ${((v.w * v.h * 4) / 1e6).toFixed(1)} MB working layer`,
     under: (v, s, o) => {
       const d = Math.max(1, Math.round(v.px / 5));
@@ -288,9 +288,14 @@ export const STYLES = [
     under: branches,
   },
   {
-    id: 'allglow', name: 'All branches + edge glow', about: 'Every branch, with light only along the growing edge.',
+    id: 'allglow', name: 'All branches + edge glow (chosen)', trunksOnly: (zoom) => zoom <= 4,
+    about: 'Chosen, and in the game: every branch, with light only along the growing edge. At 4px only the trunks stay.',
     memory: () => TWO,
-    under: branches,
+    under(v, s, o) {
+      if (o.zoom > 4) return branches(v, s, o);
+      stain(v, s, o);
+      tubes(v, s, o.trunk);
+    },
     over: edgeGlow,
   },
 ];

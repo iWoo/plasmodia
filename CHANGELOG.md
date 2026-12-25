@@ -12,6 +12,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Tier dots** now sit above buildings: cyan, and orange at the top tier.
 - **See what an upgrade does:** every change is now listed under the upgrade button, before and after, including upkeep, hit points, heating and cooling, and new chip slots. Solar Panels show what they make in full sun, even at night.
 - **Clearer building details:** damaged buildings show their HP in orange, upkeep uses resource icons, the name and tier share a line, and the upgrade button shows the tiers, like T3 -> T4.
+- **Smoother slime from afar:** zoomed out, slime now stains the ground and its tubes are sharp lines instead of blocky pixels, with a faint light along the growing edge. The finer branches fade in as you zoom closer.
 - **Clearer prices:** if a depot stops working, you keep what it held and can still spend it. Prices you can afford that way are no longer marked as more than you can hold.
 
 ## v184 (2026-12-24)

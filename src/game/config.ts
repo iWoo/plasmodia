@@ -1021,8 +1021,7 @@ export const CONFIG = {
      * How the slime looks on the map (slimeRender.ts): tubes along each patch's growth tree,
      * a solid band along its growing edge, and fine threads behind it (`threads`). Sizes are in tiles.
      * - vein, core: the tubes' colour, and the bright middle of thick ones; band: the growing
-     *   edge (how deep it reaches in: bandDepth, 0 to 0.5); fill: a faint tint under it all (fillAlpha), and how solid it is in the
-     *   simpler stand-in at 8 and 16 pixels per tile (standInFill).
+     *   edge (how deep it reaches in: bandDepth, 0 to 0.5); fill: a faint tint under it all (fillAlpha). (Zoomed out: `far`.)
      * - tubeWidth: the thickest trunk; minWidth: the finest tube. A tube is as thick as the
      *   tiles beyond it, full thickness from flowFull tiles.
      * - starve: tubes carrying fewer tiles than this vanish once starveAge tiles have grown
@@ -1041,7 +1040,6 @@ export const CONFIG = {
       bandDepth: 0.22,
       fill: '#6f8a26',
       fillAlpha: 0.18,
-      standInFill: 0.45,
       tubeWidth: 0.42,
       minWidth: 0.05,
       flowFull: 300,
@@ -1059,6 +1057,15 @@ export const CONFIG = {
       twigEvery: 1.3,
       twigLength: [0.3, 0.9],
     },
+    /**
+     * The slime zoomed out (up to 16 screen pixels per tile): a stain in the ground, the tubes
+     * as lines over it, and a faint light along the growing edge (seen best at night).
+     * - stain, glow: how strong (0 to 1); stainColor, glowColor.
+     * - branches: at the first zoom (pixels per tile, as in the zoom list) only trunks show, at
+     *   the second every branch; in between they fade. trunk: how thick a tube must be to count
+     *   as a trunk (tiles).
+     */
+    far: { stain: 0.3, stainColor: '#808e3a', glow: 0.1, glowColor: '#c8e254', branches: [4, 8], trunk: 0.2 },
     /**
      * A tile the slime has just grown onto: the slime's edge pushes forward onto it, like a
      * pool of liquid spreading (over look.creepSeconds). ease: how much it slows as it settles

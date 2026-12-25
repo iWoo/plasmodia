@@ -14,7 +14,7 @@ import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
 import { canPlace, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
-import { drawSlimeSpills, drawSlimeStandIn, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
+import { drawSlimeFar, drawSlimeGlow, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { icePicture } from './iceRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
@@ -105,15 +105,14 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   const copies = copiesInView(v.x, v.w, ts * 2);
   const tilePx = ts * r.worldScale;
   if (!drawn.objects) {
-    // Zoomed far out: one picture of all the ice (2 pixels per tile), and one small picture of
-    // all the slime (1 pixel per tile), on each copy of the map.
+    // Zoomed far out: one picture of all the ice (2 pixels per tile), on each copy of the map.
     const ice = icePicture(w);
     for (const off of copies) r.drawSprite(ice, off, 0, 0, 0, 1, false, ts / 2);
-    const picture = slimePicture(w);
-    for (const off of copies) r.drawSprite(picture, off, 0, 0, 0, 1, false, ts);
-  } else if (tilePx <= 16) {
-    // At 8 and 16 pixels per tile: the simpler stand-in picture of all the slime (slimeRender.ts).
-    drawSlimeStandIn(r, w, copies);
+  }
+  const slimeFar = tilePx <= 16;
+  if (slimeFar) {
+    // Zoomed out: the slime as a stain in the ground, with its tubes as lines (slimeRender.ts).
+    drawSlimeFar(r, w, copies);
   } else {
     // Close up: tiles the slime has just grown onto, spilling in; surges along its tubes.
     drawSlimeSpills(r, w, copies);
@@ -211,6 +210,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 
   // Night on the dark side, with the field station's lights (too small to see when zoomed far out).
   drawNight(r, w, drawn.objects);
+  // (After the night, so it glows in the dark.)
+  if (slimeFar) drawSlimeGlow(r, w, copies);
   // (After the night, so the beam glows in the dark.)
   if (drawn.objects) drawLaser(r, w, copies);
 
@@ -438,31 +439,4 @@ function tileHash(tx: number, ty: number): number {
   let h = Math.imul(tx, 374761393) + Math.imul(ty, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return (h ^ (h >>> 16)) >>> 0;
-}
-
-/** The slime picture for far zoom: 1 pixel per tile, made again only when the world has changed. */
-const SLIME_COLOR = [154, 184, 50];
-let slimePic: { sprite: Sprite; ctx: CanvasRenderingContext2D; img: ImageData; version: number; slime: Uint8Array } | null = null;
-function slimePicture(w: World): Sprite {
-  if (slimePic && slimePic.slime === w.slime && slimePic.version === w.version) return slimePic.sprite;
-  if (!slimePic) {
-    const canvas = document.createElement('canvas');
-    canvas.width = MAP_W;
-    canvas.height = MAP_H;
-    const ctx = canvas.getContext('2d')!;
-    const sprite: Sprite = { frames: [{ image: canvas, sx: 0, sy: 0, w: MAP_W, h: MAP_H }], fps: 0, loop: true, anchorX: 0, anchorY: 0 };
-    slimePic = { sprite, ctx, img: ctx.createImageData(MAP_W, MAP_H), version: -1, slime: w.slime };
-  }
-  const d = slimePic.img.data;
-  for (let i = 0; i < w.slime.length; i++) {
-    const o = i * 4;
-    d[o] = SLIME_COLOR[0];
-    d[o + 1] = SLIME_COLOR[1];
-    d[o + 2] = SLIME_COLOR[2];
-    d[o + 3] = w.slime[i] ? 255 : 0;
-  }
-  slimePic.ctx.putImageData(slimePic.img, 0, 0);
-  slimePic.version = w.version;
-  slimePic.slime = w.slime;
-  return slimePic.sprite;
 }

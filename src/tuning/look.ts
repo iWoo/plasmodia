@@ -33,8 +33,8 @@ export const LOOK = lookSettings({
     },
     {
       title: 'Slime',
-      note: 'The slime\'s branching tubes, the fine threads near its growing edge, and the surges of fluid along the tubes (zoom in close to see threads and surges). Branch and thread changes redraw the slime\'s tubes.',
-      parts: ['slime.twigs', 'slime.threads', 'slime.surge'],
+      note: 'The slime\'s branching tubes, the fine threads near its growing edge, and the surges of fluid along the tubes (zoom in close to see threads and surges). Branch and thread changes redraw the slime\'s tubes. "Far" is how it looks zoomed out.',
+      parts: ['slime.far', 'slime.twigs', 'slime.threads', 'slime.surge'],
     },
     {
       title: 'Ice',

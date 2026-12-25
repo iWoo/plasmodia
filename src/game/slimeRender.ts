@@ -14,12 +14,12 @@
 //   liquid spreading (drawn each frame until it's done; CONFIG.slime.spill).
 // - Behind the growing edge: fine see-through threads growing out of the tubes and bending
 //   toward that edge, more of them the closer it is (CONFIG.slime.threads).
-// - Close up, the slime is painted into the terrain pictures (terrainRender.ts chunks). At 8
-//   and 16 pixels per tile it's a simpler stand-in instead (4 pixels per tile, no threads): one
-//   small picture per 16 x 16 tile block that has slime (none for the rest, to save memory),
-//   changed only where the slime changed, so the terrain pictures never need making again for it.
+// - Close up, the slime is painted into the terrain pictures (terrainRender.ts chunks). Zoomed
+//   out (16 pixels per tile or fewer) it's a stain in the ground with the tubes drawn over it
+//   instead, so the terrain pictures never need making again for it (drawSlimeFar).
 
 import type { Sprite } from '../engine/assets';
+import { freeWhenIdle } from '../engine/idle';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, deltaX, wrapX } from './grid';
@@ -102,6 +102,8 @@ function ownersOf(w: World) {
 export function forgetSlime() {
   owners = null;
   veins = null;
+  far = null;
+  tubePaths.clear();
 }
 
 /** Whether a slime tile is still filling in (not painted into the pictures yet). */
@@ -145,10 +147,12 @@ function veinsOf(w: World) {
     const tiles = o.seen[n];
     // (Straight away when it has reached food.)
     if (have && have.food === v.food.length && (have.tiles === tiles || (tiles - have.tiles < every && have.tiles >= every))) return;
+    if (have) forgetTubes(have.segs);
     vs.vents[n] = { tiles, food: v.food.length, segs: treeVeins(w, n, o) };
+    forgetTubes(vs.vents[n].segs);
     changed = true;
     // The tubes all along the patch may have thickened: its close-up pictures need painting
-    // again (not the stand-in's: too fine to see there; it catches up as the slime grows).
+    // again (zoomed out, its tubes are drawn as lines: forgetTubes).
     if (have) {
       markSlimeChunks(v.patch.slice(0, tiles));
       w.version++;
@@ -596,8 +600,7 @@ const scratchCtx = scratch.getContext('2d')!;
 
 /**
  * Paints the slime on a block of tiles (tx0, ty0, BLOCK square) at p pixels per tile into ctx,
- * with its top-left corner at (ox, oy). Below 8 pixels per tile it's the simpler stand-in:
- * veins over a plain see-through fill, no threads.
+ * with its top-left corner at (ox, oy).
  */
 export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ox = 0, oy = 0) {
   const look = CONFIG.slime.look;
@@ -610,7 +613,6 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
   const open = new Uint8Array(G * G);
   const own = new Int16Array(G * G).fill(-1);
   const o = ownersOf(w);
-  const standIn = p < 8;
   let any = false;
   for (let j = 0; j < G; j++)
     for (let i = 0; i < G; i++) {
@@ -623,7 +625,7 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
         has[k] = 1;
         any = true;
         // (Close up, the band along an edge that's moving is drawn with it: drawSlimeSpills.)
-      } else if (growing && !standIn) continue;
+      } else if (growing) continue;
       else if (!w.tiles[t] && !isObstacle(w.terrain[t])) open[k] = 1;
       own[k] = o.owner[t];
     }
@@ -641,7 +643,6 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
       const list = vs.byBlock.get(yb * BLOCKS_X + wrapX(bx + dbx, BLOCKS_X));
       if (!list) continue;
       for (const s of list) {
-        if (s.thread && standIn) continue;
         // In pixels from the block's corner (the map wraps: the nearest way round).
         const x0 = deltaX(tx0, s.x0) * p;
         const y0 = (s.y0 - ty0) * p;
@@ -684,7 +685,7 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
   const bandC = pack(rgbOf(look.band), 1);
   const coreC = pack(rgbOf(look.core), 1);
   const threadC = pack(rgbOf(CONFIG.slime.threads.color), CONFIG.slime.threads.alpha);
-  const fillC = pack(rgbOf(look.fill), standIn ? look.standInFill : look.fillAlpha);
+  const fillC = pack(rgbOf(look.fill), look.fillAlpha);
   for (let y = 0; y < N; y++) {
     const v = (y + 0.5) / p;
     const fy = v - 0.5;
@@ -719,89 +720,274 @@ export function paintSlime(ctx: CanvasRenderingContext2D, w: World, tx0: number,
   ctx.drawImage(scratch, 0, 0, N, N, ox, oy, N, N);
 }
 
-// ---------- The stand-in at 8 and 16 pixels per tile ----------
+// ---------- Zoomed out: a stain in the ground, with the tubes drawn over it ----------
+//
+// Up to 16 screen pixels per tile. The slime colours the ground's own pixels (so it's as detailed as
+// the ground), from a small picture with 1 pixel per tile, enlarged smoothly. The tubes are lines at
+// the screen's own sharpness; the finer ones fade away toward the furthest zoom. After the night, a
+// faint light along the growing edge, from a second small picture. Settings: CONFIG.slime.far.
 
-/** Pixels per tile of the stand-in picture. */
-const STAND_IN = 4;
-/**
- * The stand-in: one small picture per block of 16 x 16 tiles, made only for blocks with slime
- * on or next to them (most of the planet has none, so most blocks take no memory).
- */
-let standIn: { terrain: Uint8Array; blocks: Map<number, HTMLCanvasElement>; dirty: Set<number> } | null = null;
+type Picture = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
+/** The two small pictures, the blocks of 16 x 16 tiles that changed since they were painted, and the ones with slime. */
+let far: { terrain: Uint8Array; stain: Picture; edge: Picture; dirty: Set<number>; slimy: Set<number>; area: Area } | null = null;
+/** The part of the map that has slime, in tiles. */
+type Area = { x: number; y: number; w: number; h: number };
+
+/** How many thicknesses tubes are sorted into: each block has one path for each. */
+const WIDTHS = 10;
+/** Most blocks whose tubes are kept ready while they're off screen. */
+const TUBES_KEPT = 300;
+const tubePaths = new Map<number, { groups: (Path2D | undefined)[]; used: number }>();
+let tubeFrame = 0;
+const usedTubes = freeWhenIdle(() => tubePaths.clear());
 
 /** Blocks of 16 x 16 tiles whose slime changed (terrainRender.ts's markChanged tells this). */
 export function slimeBlocksChanged(blocks: Iterable<number>) {
-  if (!standIn) return;
-  for (const b of blocks) standIn.dirty.add(b);
+  for (const b of blocks) {
+    far?.dirty.add(b);
+    tubePaths.delete(b);
+  }
 }
 
-/** Whether there's slime on block b or the tiles round it (it would show on the block's picture). */
-function blockHasSlime(w: World, b: number) {
-  const tx0 = (b % BLOCKS_X) * BLOCK;
-  const ty0 = Math.floor(b / BLOCKS_X) * BLOCK;
-  for (let ty = Math.max(0, ty0 - 1); ty <= Math.min(MAP_H - 1, ty0 + BLOCK); ty++)
-    for (let tx = tx0 - 1; tx <= tx0 + BLOCK; tx++) if (w.slime[ty * MAP_W + wrapX(tx)]) return true;
-  return false;
+/** The block a tube is in: where it starts. */
+function blockOf(s: Seg) {
+  return Math.floor(Math.max(0, Math.min(MAP_H - 1, s.y0)) / BLOCK) * BLOCKS_X + Math.floor(wrapX(Math.floor(s.x0)) / BLOCK);
 }
 
-/** Brings the stand-in up to date: only the blocks that changed are painted again (or let go, once their slime is gone). */
-function updateStandIn(w: World) {
-  if (!standIn || standIn.terrain !== w.terrain) {
+/** A block's tubes have a new shape: they're made ready again when next seen. */
+function forgetTubes(segs: Seg[]) {
+  if (tubePaths.size) for (const s of segs) tubePaths.delete(blockOf(s));
+}
+
+function newPicture(): Picture {
+  const canvas = document.createElement('canvas');
+  canvas.width = MAP_W;
+  canvas.height = MAP_H;
+  return { canvas, ctx: canvas.getContext('2d')! };
+}
+
+/** Brings the small pictures up to date: only the blocks that changed. */
+function updateFar(w: World) {
+  if (!far || far.terrain !== w.terrain) {
     const dirty = new Set<number>();
     for (let b = 0; b < BLOCKS_X * BLOCKS_Y; b++) dirty.add(b);
-    standIn = { terrain: w.terrain, blocks: new Map(), dirty };
+    far = { terrain: w.terrain, stain: newPicture(), edge: newPicture(), dirty, slimy: new Set(), area: { x: 0, y: 0, w: 0, h: 0 } };
+    tubePaths.clear();
   }
-  const s = standIn;
-  const N = BLOCK * STAND_IN;
-  for (const b of s.dirty) {
-    let canvas = s.blocks.get(b);
-    if (!blockHasSlime(w, b)) {
-      if (canvas) canvas.width = 0;
-      s.blocks.delete(b);
-      continue;
-    }
-    if (!canvas) {
-      canvas = document.createElement('canvas');
-      canvas.width = N;
-      canvas.height = N;
-      s.blocks.set(b, canvas);
-    }
-    const ctx = canvas.getContext('2d')!;
-    ctx.clearRect(0, 0, N, N);
-    paintSlime(ctx, w, (b % BLOCKS_X) * BLOCK, Math.floor(b / BLOCKS_X) * BLOCK, STAND_IN);
+  if (far.dirty.size) {
+    const vs = veinsOf(w);
+    for (const b of far.dirty) paintFarBlock(far, w, vs.byBlock, b);
+    far.dirty.clear();
+    far.area = areaOf(far.slimy);
   }
-  s.dirty.clear();
+  return far;
 }
 
-/**
- * At 8 and 16 pixels per tile: draws the stand-in's blocks that are on screen (each copy of the
- * map). Edges are put on whole frame pixels, so neighbouring blocks meet with no gap.
- */
-export function drawSlimeStandIn(r: PixelRenderer, w: World, copies: number[]) {
-  updateStandIn(w);
-  const blocks = standIn!.blocks;
-  if (!blocks.size) return;
-  const span = BLOCK * CONFIG.map.tileSize;
-  const v = r.view;
-  const by0 = Math.max(0, Math.floor(v.y / span));
-  const by1 = Math.min(BLOCKS_Y - 1, Math.floor((v.y + v.h) / span));
-  r.drawRaw((ctx) => {
-    ctx.imageSmoothingEnabled = false;
-    for (const off of copies) {
-      const bx0 = Math.floor((v.x - off) / span);
-      const bx1 = Math.floor((v.x + v.w - off) / span);
-      for (let by = by0; by <= by1; by++)
-        for (let bx = Math.max(0, bx0); bx <= Math.min(BLOCKS_X - 1, bx1); bx++) {
-          const canvas = blocks.get(by * BLOCKS_X + bx);
-          if (!canvas) continue;
-          const a = r.toFrame(bx * span + off, by * span);
-          const z = r.toFrame((bx + 1) * span + off, (by + 1) * span);
-          const x0 = Math.round(a.x);
-          const y0 = Math.round(a.y);
-          ctx.drawImage(canvas, x0, y0, Math.round(z.x) - x0, Math.round(z.y) - y0);
-        }
+/** The box round some blocks, in tiles. */
+function areaOf(blocks: Set<number>): Area {
+  if (!blocks.size) return { x: 0, y: 0, w: 0, h: 0 };
+  const xs = [...blocks].map((b) => b % BLOCKS_X);
+  const ys = [...blocks].map((b) => Math.floor(b / BLOCKS_X));
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x: x * BLOCK, y: y * BLOCK, w: (Math.max(...xs) - x + 1) * BLOCK, h: (Math.max(...ys) - y + 1) * BLOCK };
+}
+
+/** Tiles round a block that change how it looks: 2 on each side. */
+const RIM = 2;
+const SIDE = BLOCK + RIM * 2;
+
+/** Each tile blended with the ones round it (the outermost ones are left out). */
+function soften(a: Float32Array): Float32Array {
+  const out = new Float32Array(a.length);
+  for (let y = 1; y < SIDE - 1; y++)
+    for (let x = 1; x < SIDE - 1; x++) {
+      const i = y * SIDE + x;
+      out[i] =
+        (4 * a[i] + 2 * (a[i - 1] + a[i + 1] + a[i - SIDE] + a[i + SIDE]) + a[i - SIDE - 1] + a[i - SIDE + 1] + a[i + SIDE - 1] + a[i + SIDE + 1]) / 16;
     }
+  return out;
+}
+
+function paintFarBlock(f: NonNullable<typeof far>, w: World, byBlock: Map<number, Seg[]>, b: number) {
+  const cfg = CONFIG.slime.far;
+  const tx0 = (b % BLOCKS_X) * BLOCK;
+  const ty0 = Math.floor(b / BLOCKS_X) * BLOCK;
+  const slime = new Float32Array(SIDE * SIDE);
+  // Where it could still grow.
+  const open = new Uint8Array(SIDE * SIDE);
+  let any = false;
+  for (let j = 0; j < SIDE; j++)
+    for (let i = 0; i < SIDE; i++) {
+      // (Past the top and bottom of the map: like the map's last row, so it doesn't fade out there.)
+      const ty = Math.max(0, Math.min(MAP_H - 1, ty0 + j - RIM));
+      const t = ty * MAP_W + wrapX(tx0 + i - RIM);
+      const k = j * SIDE + i;
+      if (w.tiles[t]) continue;
+      if (w.slime[t]) {
+        slime[k] = 1;
+        any = true;
+      } else if (!w.ice[t] && !w.pools[t] && !isObstacle(w.terrain[t])) open[k] = 1;
+    }
+  if (any) f.slimy.add(b);
+  else {
+    f.slimy.delete(b);
+    f.stain.ctx.clearRect(tx0, ty0, BLOCK, BLOCK);
+    f.edge.ctx.clearRect(tx0, ty0, BLOCK, BLOCK);
+    return;
+  }
+  // The stain is a little stronger where more flows.
+  const flow = new Float32Array(SIDE * SIDE);
+  const bx = b % BLOCKS_X;
+  const by = Math.floor(b / BLOCKS_X);
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (by + dy < 0 || by + dy >= BLOCKS_Y) continue;
+      const near = (by + dy) * BLOCKS_X + wrapX(bx + dx, BLOCKS_X);
+      for (const s of byBlock.get(near) ?? []) {
+        if (s.thread || blockOf(s) !== near) continue;
+        const i = Math.floor(deltaX(tx0, (s.x0 + s.x1) / 2)) + RIM;
+        const j = Math.floor((s.y0 + s.y1) / 2) - ty0 + RIM;
+        if (i >= 0 && j >= 0 && i < SIDE && j < SIDE) flow[j * SIDE + i] += Math.hypot(s.x1 - s.x0, s.y1 - s.y0) * s.r * 2;
+      }
+    }
+  const front = new Float32Array(SIDE * SIDE);
+  for (let j = 1; j < SIDE - 1; j++)
+    for (let i = 1; i < SIDE - 1; i++) {
+      const k = j * SIDE + i;
+      if (slime[k] && (open[k - 1] || open[k + 1] || open[k - SIDE] || open[k + SIDE])) front[k] = 1;
+    }
+  const body = soften(slime);
+  const rich = soften(flow);
+  const glow = soften(front);
+  const stainRgb = rgbOf(cfg.stainColor);
+  const glowRgb = rgbOf(cfg.glowColor);
+  const stain = f.stain.ctx.createImageData(BLOCK, BLOCK);
+  const edge = f.edge.ctx.createImageData(BLOCK, BLOCK);
+  for (let y = 0; y < BLOCK; y++)
+    for (let x = 0; x < BLOCK; x++) {
+      const k = (y + RIM) * SIDE + x + RIM;
+      // (Tightened, so the outline is round but not blurry.)
+      const here = Math.max(0, Math.min(1, (body[k] - 0.28) / 0.44));
+      const o = (y * BLOCK + x) * 4;
+      stain.data.set(stainRgb, o);
+      stain.data[o + 3] = 255 * here * (0.62 + 0.38 * Math.min(1, rich[k] * 4));
+      edge.data.set(glowRgb, o);
+      edge.data[o + 3] = 255 * here * Math.min(1, glow[k] * 1.5);
+    }
+  f.stain.ctx.putImageData(stain, tx0, ty0);
+  f.edge.ctx.putImageData(edge, tx0, ty0);
+}
+
+/** Lays a small picture over the map, smoothly enlarged: the part with slime, on each copy of the map. */
+function layOver(ctx: CanvasRenderingContext2D, r: PixelRenderer, picture: Picture, area: Area, copies: number[], mode: GlobalCompositeOperation, alpha: number) {
+  if (alpha <= 0 || !area.w) return;
+  ctx.globalCompositeOperation = mode;
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.imageSmoothingEnabled = true;
+  // (The picture is soft already: 'high' looks the same and takes several times longer.)
+  ctx.imageSmoothingQuality = 'low';
+  const ts = CONFIG.map.tileSize;
+  for (const off of copies) {
+    // (Edges on whole pixels, so neighbouring copies meet with no gap.)
+    const a = r.toFrame(off + area.x * ts, area.y * ts);
+    const z = r.toFrame(off + (area.x + area.w) * ts, (area.y + area.h) * ts);
+    const x = Math.round(a.x);
+    const y = Math.round(a.y);
+    ctx.drawImage(picture.canvas, area.x, area.y, area.w, area.h, x, y, Math.round(z.x) - x, Math.round(z.y) - y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/** A block's tubes, sorted by thickness (in tiles, from the block's corner). Only where there's slime. */
+function tubesOf(w: World, segs: Seg[], b: number): (Path2D | undefined)[] {
+  const groups: (Path2D | undefined)[] = new Array(WIDTHS).fill(undefined);
+  const owner = ownersOf(w).owner;
+  const tx0 = (b % BLOCKS_X) * BLOCK;
+  const ty0 = Math.floor(b / BLOCKS_X) * BLOCK;
+  const most = CONFIG.slime.look.tubeWidth;
+  for (const s of segs) {
+    if (s.thread || blockOf(s) !== b) continue;
+    const t = Math.max(0, Math.min(MAP_H - 1, Math.floor((s.y0 + s.y1) / 2))) * MAP_W + wrapX(Math.floor((s.x0 + s.x1) / 2));
+    if (!w.slime[t] || w.tiles[t] || (owner[t] >= 0 && owner[t] !== s.owner)) continue;
+    const path = (groups[Math.max(0, Math.min(WIDTHS - 1, Math.floor(((s.r * 2) / most) * WIDTHS)))] ??= new Path2D());
+    const x = deltaX(tx0, s.x0);
+    path.moveTo(x, s.y0 - ty0);
+    path.lineTo(x + s.x1 - s.x0, s.y1 - ty0);
+  }
+  return groups;
+}
+
+/** How much of the finer branches shows (0 = only the trunks, 1 = all): it changes with the zoom, so they fade as it glides. */
+function branchesShown(r: PixelRenderer): number {
+  const [none, all] = CONFIG.slime.far.branches;
+  // Pixels per tile the way the zoom list counts them, whatever the screen.
+  const step = 1 / 8;
+  const px = (r.worldScale / r.worldScaleForStep(step)) * step * CONFIG.map.tileSize;
+  const t = Math.max(0, Math.min(1, (px - none) / Math.max(0.01, all - none)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Zoomed out: the slime's stain in the ground, and its tubes. */
+export function drawSlimeFar(r: PixelRenderer, w: World, copies: number[]) {
+  const cfg = CONFIG.slime.far;
+  const pictures = updateFar(w);
+  const vs = veinsOf(w);
+  usedTubes();
+  tubeFrame++;
+  const ts = CONFIG.map.tileSize;
+  const px = ts * r.worldScale;
+  const v = r.view;
+  const branches = branchesShown(r);
+  const most = CONFIG.slime.look.tubeWidth;
+  // Each thickness: how wide a line, and how solid. Thinner than a pixel: a pixel wide, but fainter.
+  const lines = Array.from({ length: WIDTHS }, (_, g) => {
+    const width = ((g + 0.5) / WIDTHS) * most;
+    const trunk = width < cfg.trunk ? 0 : Math.min(1, 0.35 + (width - cfg.trunk) / 0.08);
+    return { width: Math.max(1 / px, width), alpha: (trunk + (1 - trunk) * branches) * Math.min(1, width * px) };
   });
+  r.drawRaw((ctx) => {
+    // The ground keeps its light and dark and takes the slime's colour, then a little of the slime's own.
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'color', cfg.stain * 1.3);
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'overlay', cfg.stain * 0.4);
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'source-over', cfg.stain * 0.35);
+    ctx.strokeStyle = CONFIG.slime.look.vein;
+    // The blocks on screen, and those a tile past it (block columns not wrapped: the map's copies next door too).
+    const bx0 = Math.floor((v.x / ts - 1) / BLOCK);
+    const bx1 = Math.floor(((v.x + v.w) / ts + 1) / BLOCK);
+    const by0 = Math.max(0, Math.floor((v.y / ts - 1) / BLOCK));
+    const by1 = Math.min(BLOCKS_Y - 1, Math.floor(((v.y + v.h) / ts + 1) / BLOCK));
+    for (let by = by0; by <= by1; by++)
+      for (let bx = bx0; bx <= bx1; bx++) {
+        const b = by * BLOCKS_X + wrapX(bx, BLOCKS_X);
+        const segs = vs.byBlock.get(b);
+        if (!segs) continue;
+        let tubes = tubePaths.get(b);
+        if (!tubes) tubePaths.set(b, (tubes = { groups: tubesOf(w, segs, b), used: 0 }));
+        tubes.used = tubeFrame;
+        const at = r.toFrame(bx * BLOCK * ts, by * BLOCK * ts);
+        ctx.setTransform(px, 0, 0, px, at.x, at.y);
+        tubes.groups.forEach((path, g) => {
+          // (Too faint to see: not worth drawing.)
+          if (!path || lines[g].alpha < 0.04) return;
+          ctx.globalAlpha = lines[g].alpha;
+          ctx.lineWidth = lines[g].width;
+          // (Round ends can't be seen on lines this thin, and take longer.)
+          ctx.lineCap = lines[g].width * px > 1.5 ? 'round' : 'butt';
+          ctx.stroke(path);
+        });
+      }
+  });
+  if (tubePaths.size > TUBES_KEPT) for (const [b, t] of tubePaths) if (t.used !== tubeFrame) tubePaths.delete(b);
+}
+
+/** Zoomed out: a faint light along the slime's growing edge. Call after the night is drawn, so it shows in the dark. */
+export function drawSlimeGlow(r: PixelRenderer, w: World, copies: number[]) {
+  const { glow } = CONFIG.slime.far;
+  if (glow <= 0) return;
+  const { edge, area } = updateFar(w);
+  r.drawRaw((ctx) => layOver(ctx, r, edge, area, copies, 'screen', glow));
 }
 
 // ---------- The edge pushing forward onto new tiles ----------
@@ -1014,6 +1200,7 @@ export function drawSlimeSurges(r: PixelRenderer, w: World) {
 /** The branch or thread settings changed (Look settings → Slime): the tubes are worked out and painted again. */
 export function slimeLookChanged(w: World) {
   veins = null;
+  far = null;
   const tiles: number[] = [];
   for (let i = 0; i < w.slime.length; i++) if (w.slime[i]) tiles.push(i);
   markSlimeChunks(tiles);

@@ -10,7 +10,7 @@ const el = (tag, props = {}, ...inside) => {
   return e;
 };
 
-const state = { style: 'allglow', zoom: 8, time: 'day', stage: 1, x: 40, y: 44, stain: 0.6, glow: 0.6, trunk: 0.12 };
+const state = { style: 'allglow', zoom: 8, time: 'day', stage: 1, x: 40, y: 44, stain: 0.3, glow: 0.1, trunk: 0.2 };
 const START = { stain: state.stain, glow: state.glow, trunk: state.trunk };
 let picked = null;
 try {
@@ -79,6 +79,10 @@ const cards = STYLES.map((style) => {
   return { style, canvas, facts, button, box: el('div', { className: 'card' }, el('div', { className: 'line' }, el('strong', { textContent: style.name }), button), canvas, el('p', { textContent: style.about }), facts) };
 });
 
+// Only for the styles that leave out thin tubes.
+const trunkSlider = slider('Thinnest trunk (tiles)', 'trunk', 0.06, 0.4, 0.01);
+updates.push(() => (trunkSlider.style.display = STYLES.find((s) => s.id === state.style).trunksOnly?.(state.zoom) ? '' : 'none'));
+
 const manual = el('textarea', { hidden: true, readOnly: true, rows: 5, cols: 60 });
 const copy = el('button', { textContent: 'Copy my pick for Claude' });
 copy.onclick = async () => {
@@ -100,7 +104,7 @@ page.append(
   choices('Zoom', 'zoom', [[4, '4px'], [8, '8px'], [16, '16px'], [32, '32px']]),
   choices('Time', 'time', [['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']]),
   choices('Slime', 'stage', [[0, 'Small'], [1, 'Medium'], [2, 'Large']]),
-  el('div', { className: 'line' }, slider('Stain', 'stain', 0, 1, 0.05), slider('Glow', 'glow', 0, 1, 0.05), slider('Thinnest trunk (tiles)', 'trunk', 0.06, 0.4, 0.01), el('button', { textContent: 'Reset', onclick: () => set(START) })),
+  el('div', { className: 'line' }, slider('Stain', 'stain', 0, 1, 0.05), slider('Glow', 'glow', 0, 1, 0.05), trunkSlider, el('button', { textContent: 'Reset', onclick: () => set(START) })),
   big,
   about,
   screen,
@@ -193,7 +197,7 @@ for (const end of ['pointerup', 'pointercancel']) big.addEventListener(end, () =
 function explain() {
   const px = tilePixels();
   const now = px <= 4 ? 'plain coloured tiles, with no tubes' : px <= 16 ? 'its simple, jagged picture' : 'its detailed close-up slime (pulses not shown here)';
-  screen.textContent = `At the ${state.zoom}px zoom, a tile is ${Math.round(px * 10) / 10} real pixels wide on this screen. Here the game draws ${now} today.`;
+  screen.textContent = `At the ${state.zoom}px zoom, a tile is ${Math.round(px * 10) / 10} real pixels wide on this screen. Here the game used to draw ${now}.`;
 }
 window.addEventListener('resize', show);
 show();

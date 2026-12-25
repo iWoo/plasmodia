@@ -1602,7 +1602,7 @@ export class Game {
     if (path.startsWith('crt.') && this.renderer.crt) this.renderer.crt.params = { ...CONFIG.crt, enabled: this.renderer.crt.params.enabled };
     if (path.startsWith('sky.nebula.shape.')) remakeNebula();
     if (path.startsWith('ice.look.')) iceLookChanged(this.world);
-    if (path.startsWith('slime.twigs.') || path.startsWith('slime.threads.')) slimeLookChanged(this.world);
+    if (path.startsWith('slime.twigs.') || path.startsWith('slime.threads.') || path.startsWith('slime.far.')) slimeLookChanged(this.world);
     // (Thermal View's colours: its picture made again at once.)
     if (path.startsWith('thermal.')) this.temperature = null;
     this.redraw.ask();

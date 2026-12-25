@@ -7,7 +7,7 @@ import { list, type SliderHints } from '../devtools/settings';
 const fractions = list(
   'masterVolume strength lessOutput wakeChance shiftChance mountainShare lakeShare sparkleShare craterChance rockChance',
   'terrain.stepShift.* terrain.detail cornerRound edgeShadow edgeLight nightStrength shadowDarkness northSun highlight highlightSize',
-  'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle maxShift dim fillAlpha standInFill',
+  'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle maxShift dim fillAlpha',
   'sky.layers.*.brightness curvature bloom bloomThreshold bloomTint mask scanlines vignette blackLift softness noise flicker rollBand edgeShare',
   'laneFrom laneSoftness',
 );
@@ -100,6 +100,10 @@ const ranges: SliderHints['ranges'] = {
   'slime.threads.lean': { min: 0, max: 1, step: 0.05 },
   'slime.threads.wobble': { min: 0, max: 2, step: 0.05 },
   'slime.threads.alpha': { min: 0, max: 1, step: 0.05 },
+  'slime.far.stain': { min: 0, max: 1, step: 0.05 },
+  'slime.far.glow': { min: 0, max: 1, step: 0.05 },
+  'slime.far.branches': { min: 2, max: 16, step: 0.5 },
+  'slime.far.trunk': { min: 0, max: 0.4, step: 0.01 },
   'slime.surge.speed': { min: 0.2, max: 15, step: 0.1 },
   'slime.surge.every': { min: 2, max: 60, step: 1 },
   'slime.surge.length': { min: 0.5, max: 10, step: 0.1 },

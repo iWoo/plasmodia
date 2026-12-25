@@ -286,7 +286,7 @@ export default function App() {
           // The row fills from left to right in the resource's colour as its income cycle goes by.
           <div key={r.id} className={`res res-${r.id}`} style={{ '--p': `${r.progress}%` } as React.CSSProperties}>
             <span className="res-name"><img className="res-icon" src={r.icon} alt={r.name} /><span className="res-label">{r.name}</span></span>
-            <span className={`res-amount${r.amount >= r.cap ? ' full' : ''}`} title={r.amount >= r.cap ? 'Full: build storage to hold more' : `Holds up to ${whole(r.cap)}`}>
+            <span className={`res-amount${r.amount >= r.cap ? ' full' : ''}`} title={r.amount > r.cap ? 'Over the limit: some storage was lost or has stopped. You can still spend it all, but no more comes in until you are below the limit.' : r.amount === r.cap ? 'Full: build storage to hold more' : `Holds up to ${whole(r.cap)}`}>
               {/* (Compact only: how full it is.) */}
               <span className="res-bar"><span style={{ width: `${Math.min(100, (r.amount / Math.max(1, r.cap)) * 100)}%` }} /></span>
               {/* (data-text: the glow of a full one is a copy of the number, drawn behind it.) */}

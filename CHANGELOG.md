@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Clearer prices:** if a depot stops working, you keep what it held and can still spend it. Prices you can afford that way are no longer marked as more than you can hold.
+
 ## v184 (2026-12-24)
 
 - **Move your game to another device:** Options can now export your game as a file and import it on another phone or computer.

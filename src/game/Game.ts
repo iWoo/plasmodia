@@ -2027,7 +2027,8 @@ export class Game {
         resource: r,
         amount: cost[r]!,
         enough: w.resources[r] >= cost[r]!,
-        overCap: cost[r]! > caps[r],
+        // (Not when there's enough anyway: a stopped depot lowers the cap, but what's stored stays.)
+        overCap: cost[r]! > caps[r] && w.resources[r] < cost[r]!,
         icon: this.fileFor(RESOURCE_ICONS[r]),
       }));
     const list = (a: Amounts) => RESOURCES.filter((r) => a[r]).map((r) => ({ resource: r, amount: Math.round(a[r]!) }));

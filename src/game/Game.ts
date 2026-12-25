@@ -27,7 +27,7 @@ import { awardFor, payAward, SPOKES, fitted, type Award, type Orbiter, type Spok
 import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateMode, NEXT_MODE, nextClimateMode, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
-  productionRates, researchCost, researchTime, capsOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
+  productionRates, researchCost, researchTime, capsOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
@@ -301,7 +301,7 @@ export class Game {
   private hudState = '';
   /** What the last drawn frame showed (see frameSignature): when nothing changed, drawing is skipped. */
   private redraw = new Redraw();
-  /** Between expeditions: see Hud.landing (null: an expedition is going on). No time passes in the field station meanwhile. */
+  /** Between expeditions: see Hud.landing (null: an expedition is going on). No time passes in the field station meanwhile (but the planet turns). */
   private stage: Stage | null = null;
   private stageHow: 'lost' | 'ended' = 'lost';
   /** The expedition was ended by the player: the next planet, once it's made in the background. */
@@ -823,7 +823,7 @@ export class Game {
     this.save();
   }
 
-  /** A game step between expeditions: only the ship's printing goes on. */
+  /** A game step between expeditions: only the planet's turning and the ship's printing go on. */
   private updateLanding(dt: number) {
     this.clicks.length = 0;
     const i = this.input;
@@ -834,7 +834,9 @@ export class Game {
       else this.toggleOrbiter(false);
     }
     i.clearPresses();
-    if (this.stage === 'waiting' || this.stage === 'dropping') printRack(this.world, this.expeditionLogOpen ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1));
+    const passed = this.expeditionLogOpen ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1);
+    if (this.stage !== 'signal') turnWhileWaiting(this.world, passed);
+    if (this.stage === 'waiting' || this.stage === 'dropping') printRack(this.world, passed);
     this.saveIn -= dt;
     if (this.saveIn <= 0) this.save();
   }

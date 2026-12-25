@@ -428,11 +428,23 @@ export function newIncome(): Record<Resource, IncomeCycle> {
  */
 export const SLOW_STEP = 0.25;
 
+/** The planet turns: the time of day moves on. */
+function turnPlanet(w: World, dt: number) {
+  w.dayPhase = (w.dayPhase + dt / CONFIG.day.length) % 1;
+}
+
+/** Between expeditions only the planet turns; everything on it waits. */
+export function turnWhileWaiting(w: World, dt: number) {
+  turnPlanet(w, dt);
+  // (Noon passing over geothermal vents wakes none meanwhile, nor all at once after landing.)
+  w.cache.lastNoon = noonX(w.dayPhase);
+}
+
 /** Runs the field station for `dt` seconds. */
 export function updateWorld(w: World, dt: number) {
   w.time += dt;
   printRack(w, dt);
-  w.dayPhase = (w.dayPhase + dt / CONFIG.day.length) % 1;
+  turnPlanet(w, dt);
   w.slowTime += dt;
   while (w.slowTime >= SLOW_STEP) {
     w.slowTime -= SLOW_STEP;

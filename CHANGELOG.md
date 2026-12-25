@@ -9,6 +9,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Volume controls:** Options now has a volume slider and a mute button for the sound effects and for the music.
 - **Erase Data** is now at the very end of Options.
 - **Far orbit** always opens in the Geostationary view when you start the game, even if you last used Orbit.
+- **The planet keeps turning** while you wait to deploy: the sun, stars and nebula no longer stand still between expeditions or before the first one.
 
 ## v205 (2026-12-25)
 

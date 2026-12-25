@@ -19,7 +19,7 @@ import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
 import { drawLaser } from './laserRender';
 import { drawDrones } from './droneRender';
-import { drawWreck, drawWreckShadows } from './wreckRender';
+import { drawWreck, drawWreckShadows, drawWrecksFar } from './wreckRender';
 
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
@@ -156,13 +156,17 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
       wrecksShown.push({ s, off });
     }
   }
-  if (sunlightShows(r)) drawWreckShadows(r, assets, w, wrecksShown);
+  if (drawn.far < 1) {
+    if (sunlightShows(r)) drawWreckShadows(r, assets, w, wrecksShown);
+    for (const { s, off } of wrecksShown) drawWreck(r, assets, w, s, off);
+  }
+  // Zoomed out they're simpler, like the land.
+  if (drawn.far > 0) drawWrecksFar(r, assets, wrecksShown, drawn.far);
   for (const { s, off } of wrecksShown) {
     const size = salvageSize(s);
     const sw = size.w * ts;
     const y = s.ty * ts;
     const x = s.tx * ts + off;
-    drawWreck(r, assets, w, s, off);
     if (s.metal < s.full) {
       r.fillRect(x + 1, y + 1, sw - 2, 2, COLORS.hpBack);
       r.fillRect(x + 1, y + 1, (sw - 2) * (s.metal / s.full), 2, COLORS.metal);

@@ -10,6 +10,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Look settings** tabs turn orange while something in them is changed.
 - **Slime seen from orbit** is no longer a bright, solid green: it tints the ground, as at the other zoom levels.
 - **Look settings** have a new Water tab: the hue of all the lakes and rivers, and how dark or light they are.
+- **Wrecks and ruins zoomed out** (4px and 8px) are drawn in simple flat blocks, like the land there, instead of as shrunken pictures.
 
 ## v210 (2026-12-25)
 

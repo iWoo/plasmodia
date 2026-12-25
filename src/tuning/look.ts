@@ -38,8 +38,8 @@ export const LOOK = lookSettings({
     },
     {
       title: 'Land',
-      note: 'How the land looks at the 4px and 8px zooms: one flat colour for each tile. It repaints at once.',
-      parts: ['terrain.far'],
+      note: 'How the land and the wrecks on it look at the 4px and 8px zooms: one flat colour for each tile, and wrecks made of flat blocks. It repaints at once.',
+      parts: ['terrain.far', 'salvage.far'],
     },
     {
       title: 'Water',

@@ -712,6 +712,12 @@ export const CONFIG = {
     jitter: 25,
     /** Wrecks are low and half buried: their shadows are this many art pixels tall (buildings: 6-14). */
     shadowHeight: 2,
+    /**
+     * Wrecks and ruins zoomed out, on the simple land (terrain.far; they fade into the full pictures
+     * with it): made of flat square blocks, `detail` of them across each tile (1, 2, 4 and 8 come out
+     * even at those zooms).
+     */
+    far: { detail: 4 },
     /** At least this many wrecks lie close to where the field station starts (within nearStartTiles, but not closer than minFromStart). */
     nearStart: 4,
     nearStartTiles: 14,

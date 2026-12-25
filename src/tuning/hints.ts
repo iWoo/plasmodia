@@ -102,6 +102,7 @@ const ranges: SliderHints['ranges'] = {
   'slime.threads.alpha': { min: 0, max: 1, step: 0.05 },
   'terrain.waterLook.hue': { min: -180, max: 180, step: 1 },
   'terrain.waterLook.light': { min: 0.2, max: 2.5, step: 0.05 },
+  'salvage.far.detail': { min: 1, max: 8, step: 1 },
   'terrain.far.ridges': { min: 0, max: 2, step: 0.05 },
   'terrain.far.fade': { min: 4, max: 24, step: 0.5 },
   'slime.far.stain': { min: 0, max: 1, step: 0.05 },

@@ -4,6 +4,9 @@
 // picture is turned once at its own pixel size (each new pixel takes the nearest old one) and
 // kept. Wrecks are low and half buried, so their shadows are their turned shape stretched only
 // a little way along the sun's direction (CONFIG.salvage.shadowHeight).
+//
+// Zoomed out, on the simple land, the full pictures would shrink to a blur: a simpler one is made of
+// each, from a few flat square blocks a tile (CONFIG.salvage.far), and kept.
 
 import type { Assets, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
@@ -69,6 +72,77 @@ function middleOf(s: Salvage) {
 export function drawWreck(r: PixelRenderer, assets: Assets, w: World, s: Salvage, off: number) {
   const m = middleOf(s);
   r.drawSprite(turnedSprite(assets, salvageSprite(s), s.angle ?? 0), m.x + off, m.y, 0, w.time);
+}
+
+/** The simple pictures, a pixel for each block, by name, angle and detail. */
+const blocky = new Map<string, HTMLCanvasElement>();
+/** A block is there when at least this much of it is covered; its lightness goes in steps this big (0 to 255), for a few flat tones. */
+const COVERED = 0.35;
+const TONE = 26;
+
+function blockyPicture(assets: Assets, name: string, angle: number): HTMLCanvasElement {
+  const { detail } = CONFIG.salvage.far;
+  const key = `${name}|${Math.round(angle)}|${detail}`;
+  const kept = blocky.get(key);
+  if (kept) return kept;
+  const f = turnedSprite(assets, name, angle).frames[0];
+  const src = document.createElement('canvas');
+  src.width = f.w;
+  src.height = f.h;
+  const sctx = src.getContext('2d')!;
+  sctx.drawImage(f.image, f.sx, f.sy, f.w, f.h, 0, 0, f.w, f.h);
+  const from = sctx.getImageData(0, 0, f.w, f.h).data;
+  /** Art pixels across a block. */
+  const size = CONFIG.map.tileSize / detail;
+  const canvas = document.createElement('canvas');
+  const w = (canvas.width = Math.ceil(f.w / size));
+  const h = (canvas.height = Math.ceil(f.h / size));
+  // Each block: how much of it is covered, and its colours added up.
+  const sum = new Float32Array(w * h * 4);
+  for (let y = 0; y < f.h; y++)
+    for (let x = 0; x < f.w; x++) {
+      const i = (y * f.w + x) * 4;
+      const alpha = from[i + 3] / 255;
+      if (!alpha) continue;
+      // (The picture is in the middle of its blocks.)
+      const bx = Math.min(w - 1, Math.floor((x + 0.5 + (w * size - f.w) / 2) / size));
+      const by = Math.min(h - 1, Math.floor((y + 0.5 + (h * size - f.h) / 2) / size));
+      const o = (by * w + bx) * 4;
+      for (let k = 0; k < 3; k++) sum[o + k] += from[i + k] * alpha;
+      sum[o + 3] += alpha;
+    }
+  const ctx = canvas.getContext('2d')!;
+  const out = ctx.createImageData(w, h);
+  for (let o = 0; o < sum.length; o += 4) {
+    const n = sum[o + 3];
+    if (n < COVERED * size * size) continue;
+    const light = (sum[o] * 0.3 + sum[o + 1] * 0.59 + sum[o + 2] * 0.11) / n;
+    const tone = Math.max(1, Math.round(light / TONE)) * TONE;
+    for (let k = 0; k < 3; k++) out.data[o + k] = (sum[o + k] / n) * (tone / Math.max(1, light));
+    out.data[o + 3] = 255;
+  }
+  ctx.putImageData(out, 0, 0);
+  if (blocky.size > 2000) blocky.clear();
+  blocky.set(key, canvas);
+  return canvas;
+}
+
+/** Zoomed out: the wrecks' simple pictures, `alpha` solid (they fade with the simple land). */
+export function drawWrecksFar(r: Pick<PixelRenderer, 'worldScale' | 'toFrame' | 'drawRaw'>, assets: Assets, list: { s: Salvage; off: number }[], alpha: number) {
+  const block = CONFIG.map.tileSize / CONFIG.salvage.far.detail;
+  r.drawRaw((ctx) => {
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = false;
+    for (const { s, off } of list) {
+      const picture = blockyPicture(assets, salvageSprite(s), s.angle ?? 0);
+      const m = middleOf(s);
+      const w = picture.width * block;
+      const h = picture.height * block;
+      const at = r.toFrame(m.x + off - w / 2, m.y - h / 2);
+      ctx.drawImage(picture, Math.round(at.x), Math.round(at.y), Math.max(1, Math.round(w * r.worldScale)), Math.max(1, Math.round(h * r.worldScale)));
+    }
+    ctx.globalAlpha = 1;
+  });
 }
 
 /** The short shadows of the wrecks on screen (before the wrecks are drawn). `list`: each wreck and its map copy's offset. */

@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v210 (2026-12-25)
 
 - **Sound on phones:** fixed the game staying silent on iPhones while stopping your own music. Your music can now play along with the game.
 - **Volume controls:** Options now has a volume slider and a mute button for the sound effects and for the music.

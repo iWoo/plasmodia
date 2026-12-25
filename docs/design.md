@@ -164,7 +164,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - **Drawing only when needed:** a frame is drawn only when something on it changed (camera, zoom, pointer, world changes, animations, timers). The on-screen panels refresh about 10 times a second, or at once after a button or camera move.
   - **Slow systems run slower:** slime and research run 4 times a second; moving things (later: enemies, projectiles) get every step. Production totals are kept until something changes.
   - **All art in one picture** (an atlas) after loading.
-  - **Background worker** (`jobs.ts`): new planets' terrain, the whole-map pictures, and enemy routes.
+  - **Background worker** (`jobs.ts`): new planets' terrain, the globe's picture, and enemy routes.
   - **Ready for enemies and towers, not used yet:** wrap-aware spatial grid for "what's near" (`spatial.ts`), flow-field routes shared by all enemies (`flowfield.ts`), object pools for projectiles and effects (`engine/pool.ts`).
 
 ## Decided, not built yet

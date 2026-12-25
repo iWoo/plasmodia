@@ -21,5 +21,5 @@ Everything planned is separated.
 **Keeping it up to date:** `src/engine/`, `src/devtools/` and `src/kit/` are the same files in both, except `GAME_ID` in `src/engine/settings.ts`. After improving one here, copy it over (not `settings.ts`) and build there.
 
 ## Still to do
-- Try it in the browser, on a computer and a phone.
+- Try it on a real phone. (Checked in a test browser at desktop and phone sizes, 2026-12-24: all passed.)
 - Put it on GitHub (private), with Settings > General > Template repository switched on.

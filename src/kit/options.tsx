@@ -40,11 +40,11 @@ export function OptionsMenu({ save, onSave, inDrawer, children }: { save: SaveSt
 /** A titled section: its buttons in a line, and a note under them. */
 export function OptionsSection({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <>
+    <section className="options-group">
       <div className="title options-head">{title}</div>
       <div className="save-line">{children}</div>
       {note && <div className="dim small">{note}</div>}
-    </>
+    </section>
   )
 }
 
@@ -134,18 +134,18 @@ export function Controls({ keys, touch }: { keys: [string, string][]; touch: [st
     </dl>
   )
   return (
-    <>
+    <section className="options-group">
       <div className="title options-head">Controls</div>
       {list(keys, 'help-mouse-block')}
       {list(touch, 'help-touch-block')}
-    </>
+    </section>
   )
 }
 
 /** The backups to go back to. `minutes`: how often one is made. */
 export function Backups({ backups, minutes, restore }: { backups: { n: number; savedAt: number }[]; minutes: number; restore: (n: number) => void }) {
   return (
-    <>
+    <section className="options-group">
       <div className="title options-head">Backups</div>
       {backups.length === 0 ? (
         <div className="dim">No backups yet. One is made every {minutes} minutes.</div>
@@ -163,7 +163,7 @@ export function Backups({ backups, minutes, restore }: { backups: { n: number; s
           </div>
         ))
       )}
-    </>
+    </section>
   )
 }
 
@@ -204,7 +204,7 @@ export function MoveSave({ name, make, read }: { name: string; make: () => strin
   }
 
   return (
-    <>
+    <section className="options-group">
       <div className="title options-head">Move to another device</div>
       <div className="save-line">
         <button onClick={() => void exportFile()}>Export save</button>
@@ -224,7 +224,7 @@ export function MoveSave({ name, make, read }: { name: string; make: () => strin
       </div>
       {note && <div className={note.bad ? 'problem' : 'dim'} role="status">{note.text}</div>}
       <div className="dim small">The file is a copy: playing on here doesn't change it.</div>
-    </>
+    </section>
   )
 }
 

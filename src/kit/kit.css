@@ -106,7 +106,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   .help-touch-block { display: block; }
 }
 
-/* ---------- Drawer along the top (phones; Drawer.tsx) ---------- */
+/* ---------- Drawer along the top (Drawer.tsx) ---------- */
 .drawer {
   position: fixed;
   top: 0;
@@ -131,6 +131,16 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 /* Its contents scroll by themselves, and never move the page or the game. */
 .drawer-inside { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0.25rem 0.75rem 1rem; font-size: 0.8125rem; }
 .drawer-note { padding: 0 0.75rem 0.375rem; font-size: 0.75rem; color: #ff8080; }
+/* The groups of settings side by side, as many columns as fit. */
+.options-group { display: flex; flex-direction: column; gap: 0.25rem; }
+.drawer-options .backups { display: block; columns: 20rem; column-gap: 2rem; }
+.drawer-options .options-group { break-inside: avoid; padding-bottom: 0.75rem; }
+.drawer-options .options-head { margin-top: 0; }
+/* Bigger screens: only as tall as what's in it. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .drawer.open { height: auto; max-height: var(--drawer-height, 75dvh); animation-name: drawer-open-tall; }
+}
+@keyframes drawer-open-tall { from { max-height: calc(3rem + env(safe-area-inset-top)); } }
 .drawer-options .options-line { justify-content: flex-start; margin-top: 0.75rem; }
 /* The rest of the screen, dimmed: a tap there closes it, and does nothing to the game. */
 .drawer-outside { position: fixed; inset: 0; z-index: 5; background: #0006; touch-action: none; }

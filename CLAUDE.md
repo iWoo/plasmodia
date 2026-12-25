@@ -17,7 +17,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - `src/engine/`: reusable engine. It works; only read the file you need. Never import from `src/game/` here.
   `crt.ts` (old-TV effect) and `glow.ts` are optional and not set up.
 - `src/devtools/`: reusable Look window, tuning page and FPS meter. Never import from the game here either; this game's tabs, slider ranges and descriptions are in `src/tuning/`. The starter template (`pixel-game-starter/`, its own project) has copies of `engine`, `devtools` and `kit`: `docs/plans/starter-template.md`.
-- `src/kit/`: reusable interface parts (the Options menu, remembered settings, rolling numbers, the phone drawer, hiding the interface) and the basic styles (`kit.css`; this game's own are `src/index.css`). Never import from the game here; this game's own menu is `src/OptionsPanel.tsx`.
+- `src/kit/`: reusable interface parts (the Options menu, remembered settings, rolling numbers, the drawer along the top, hiding the interface) and the basic styles (`kit.css`; this game's own are `src/index.css`). Never import from the game here; this game's own menu is `src/OptionsPanel.tsx`.
 - `src/game/config.ts`: **Single source of truth** for all balance numbers (costs, scaling exponents, wave formulas, hazard timers, terraforming thresholds)
 - `world.ts`: rules, no drawing. `render.ts`: drawing. `Game.ts`: connects them.
 - `src/App.tsx`: the canvas and on-screen text.

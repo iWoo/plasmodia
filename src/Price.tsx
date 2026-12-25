@@ -1,4 +1,4 @@
-import type { PriceLine } from './game/Game'
+import type { PriceLine, UpkeepLine } from './game/Game'
 import { RESOURCE_NAMES } from './game/config'
 import { whole } from './format'
 
@@ -16,6 +16,21 @@ export function Price({ price }: { price: PriceLine[] }) {
           {whole(p.amount)}
         </span>
       ))}
+    </span>
+  )
+}
+
+/** What a building uses up per income cycle: icons and amounts. */
+export function Upkeep({ lines, cycle }: { lines: UpkeepLine[]; cycle: number }) {
+  return (
+    <span className="upkeep-lines">
+      {lines.map((l) => (
+        <span key={l.resource} title={RESOURCE_NAMES[l.resource]}>
+          <img className="res-icon" src={l.icon} alt={RESOURCE_NAMES[l.resource]} />
+          {l.amount}
+        </span>
+      ))}
+      /{cycle}s
     </span>
   )
 }

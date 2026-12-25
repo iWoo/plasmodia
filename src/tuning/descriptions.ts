@@ -146,7 +146,7 @@ const DESCRIPTIONS: Record<string, string> = {
   // ---- Interface ----
   'ui.temperature.seconds': "How often the planet's average temperature is updated, in seconds.",
   'ui.temperature.around': 'The temperature beside the cursor is the average of the tiles this far round it (1 = 9 tiles, 2 = 25 tiles).',
-  'ui.drawer.height': 'How much of the screen the open drawer covers, on phones (0.75 = 75%).',
+  'ui.drawer.height': 'How much of the screen the open drawer covers (0.75 = 75%). On bigger screens: at most.',
   'ui.resourceBar.width': 'How wide the bar behind each compact resource is, in pixels.',
   'ui.resourceBar.height': 'How tall that bar is, in pixels.',
   'ui.resourceBar.endGap': "Space between the amount and the bar's right end, in pixels, so the end stays visible.",
@@ -236,7 +236,7 @@ export const SECTIONS: Record<string, string> = {
   'ice.look': 'The colours and shading of ice, snow and pools.',
   thermal: 'The colours of Thermal View.',
   'ui.temperature': "The planet's average temperature, and the one beside the cursor in Thermal View.",
-  'ui.drawer': 'The drawer at the top of the screen on phones: resources and options.',
+  'ui.drawer': 'The drawer at the top of the screen: resources and options.',
   'ui.resourceBar': 'The bar behind each amount in the compact resources.',
   'ui.orbitStats': "The expeditions' statistics round the planet in far orbit.",
   'ui.orbiter': "The orbiter's upgrade window.",

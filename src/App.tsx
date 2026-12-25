@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
 import { clock, fmt, roughTime, wait, whole } from './format'
@@ -7,7 +7,7 @@ import { ChipsWindow } from './ChipsWindow'
 import { OrbiterWindow } from './OrbiterWindow'
 import { LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
-import { Price } from './Price'
+import { Price, Upkeep } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
@@ -61,11 +61,6 @@ export default function App() {
 
   // The boot console: opens once, when the planet first loads in on the globe; closes on leaving the globe.
   const [bootOpen, setBootOpen] = useState(false)
-  // The resources can be shown compact (just icons, and amounts on a bar of how full they are): click them to switch.
-  const [resCompact, setResCompact] = useState(() => loadSetting('resCompact') !== '0')
-  useEffect(() => saveSetting('resCompact', resCompact ? '1' : '0'), [resCompact])
-  // Phones (and small windows): a drawer along the top instead of panels at the top right.
-  const phone = useMedia('(max-width: 700px), (max-height: 500px)')
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = () => setMenuOpen(false)
   const topBar = useRef(0)
@@ -122,6 +117,8 @@ export default function App() {
   }
   // Interface size (Options): 1 = normal. Remembered in this browser.
   const [uiScale, setUiScale] = useUiScale(CONFIG.uiScales)
+  // The line along the top has room for every resource's limit and income too (otherwise they're in its drawer).
+  const roomy = useMedia(`(min-width: ${1100 * uiScale}px)`)
 
   // Frame rate limit and the FPS meter (Options). Remembered in this browser.
   // (Older versions saved the default too, as 'frameCap': a 60 there probably wasn't chosen, so it's left out.)
@@ -176,6 +173,12 @@ export default function App() {
   }, [onHud])
 
   const sel = hud?.selected
+  // The card about what's selected has just opened: the map slides up if it covers it.
+  const cardRef = useRef<HTMLDivElement>(null)
+  const cardFor = sel?.key ?? hud?.salvage?.key
+  useLayoutEffect(() => {
+    if (cardFor && cardRef.current) game.current?.keepClearOf(cardRef.current.getBoundingClientRect())
+  }, [cardFor])
 
   const temperature = hud && <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />
   const options = hud && (
@@ -193,7 +196,7 @@ export default function App() {
       sharp={sharp}
       setSharp={setSharp}
       openLook={() => setLookOpen(true)}
-      leave={phone ? closeMenu : undefined}
+      leave={closeMenu}
       soundOn={hud.soundOn}
       canEnd={!landing}
     />
@@ -219,7 +222,7 @@ export default function App() {
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 
       {/* Everything but the switch: hidden together (body.ui-hidden in kit/kit.css). */}
-      <div className={`ui${phone ? ' phone' : ''}`}>
+      <div className="ui">
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
       {hud && !hud.boot && !bootOpen && !landing && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
       {/* An expedition has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
@@ -322,40 +325,23 @@ export default function App() {
         </svg>
       ))}
 
-      {/* The resources, the planet's temperature and the Options menu: on phones a drawer along the top, otherwise panels at the top right. */}
-      {phone ? (
-        <>
-          <Drawer
-            open={menuOpen && !booting}
-            setOpen={setMenuOpen}
-            onBar={setTopBar}
-            line={hud && (
-              <div className="readouts compact">
-                {menuOpen ? <span className="drawer-space" /> : <Resources resources={hud.resources} short />}
-                {temperature}
-              </div>
-            )}
-            note={hud && (hud.save.notice || (hud.save.failed && "Could not save: the browser's storage is full or blocked."))}
-          >
-            {hud && <Resources resources={hud.resources} />}
-            {options}
-          </Drawer>
-          {announcements}
-        </>
-      ) : (
-        <div className="top-right">
-          <div className={`readouts${resCompact ? ' compact' : ''}`}>
-            <Resources
-              resources={hud?.resources ?? []}
-              title={resCompact ? 'Click to show capacity and income' : 'Click to show just the amounts'}
-              onClick={() => setResCompact((c) => !c)}
-            />
+      {/* Along the top: the resources and the planet's temperature in one line, with the options in a drawer behind it. */}
+      <Drawer
+        open={menuOpen && !booting}
+        setOpen={setMenuOpen}
+        onBar={setTopBar}
+        line={hud && (
+          <div className={`readouts compact${roomy ? ' roomy' : ''}`}>
+            {menuOpen && !roomy ? <span className="drawer-space" /> : <Resources resources={hud.resources} short={!roomy} />}
             {temperature}
           </div>
-          {options}
-          {announcements}
-        </div>
-      )}
+        )}
+        note={hud && (hud.save.notice || (hud.save.failed && "Could not save: the browser's storage is full or blocked."))}
+      >
+        {hud && !roomy && <Resources resources={hud.resources} />}
+        {options}
+      </Drawer>
+      {announcements}
 
       {/* In Thermal View: the temperature around the mouse, beside it. */}
       {hud?.temperature.thermal && !uiHidden && !booting && <LocalTemperature game={game.current} />}
@@ -367,8 +353,6 @@ export default function App() {
           {hud?.problems.map((p) => <div key={p} className="problem">{p}</div>)}
         </div>
       )}
-
-      {hud?.fastForward && !booting && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
 
       {/* The field station's sensors: harmful weather, and slime growing near a building. Click one to go there. */}
       {!booting && (hud?.weatherAlert || hud?.slimeAlert) && (
@@ -407,7 +391,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Tips about the pointed tile, stacked just above the build bar (however tall it is). */}
+      {/* Just above the build bar (however tall it is): tips about the pointed tile, then the card about what's selected. */}
+      <div className="above-bar">
       <div className="tips">
         {hud?.hoverSlime && <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>}
         {/* While placing: why it can't go here, when that needs explaining (the cold). */}
@@ -420,13 +405,11 @@ export default function App() {
         )}
       </div>
 
-      {/* Top left: the FPS meter (if switched on) and the selected building */}
-      <div className="top-left">
-      {showFps && <FpsMeter game={game.current} cap={frameCap} />}
       {sel && (
-        <div className="panel selected">
+        <div className="panel selected" ref={cardRef}>
+          <div className="selected-info">
           <div className="title">{sel.name} T{sel.tier}<span className="dim">/{sel.maxTier}</span></div>
-          <div>HP: {sel.hp} / {sel.maxHp}</div>
+          <div>HP: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span> / {sel.maxHp}</div>
           {sel.buildLeft > 0 && <div className="dim">Under construction: ready in {clock(sel.buildLeft)}</div>}
           {sel.status === 'overgrown' && (
             <div className="problem">Overgrown by slime: switched off. Being consumed in {clock(sel.statusLeft)}</div>
@@ -450,33 +433,35 @@ export default function App() {
           </div>}
           {sel.terrain.map((t) => <div key={t} className="dim">{t}</div>)}
           {sel.salvaging && <div className="dim">{sel.salvaging}</div>}
-          {sel.upkeep && <div className="dim">Upkeep: {sel.upkeep}</div>}
+          {sel.upkeep.length > 0 && <div className="dim">Upkeep: <Upkeep lines={sel.upkeep} cycle={sel.cycle} /></div>}
           {sel.unpaid && (
             <div className="problem">Switched off: the field station can't pay its upkeep. Decaying until it can.</div>
           )}
           {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Cooler protects it.</div>}
           {sel.weather === 'rain' && <div className="dim">Rain: making more water</div>}
           {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Heater protects it.</div>}
+          </div>
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
-            <>
+            <div className="selected-upgrade">
               <button disabled={!sel.upgrade.affordable} title="Upgrade" onClick={() => game.current?.upgradeSelected()}>
                 T{sel.tier} {'->'} T{sel.tier + 1}<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
               </button>
               <div className="upgrade-changes">
                 {sel.upgrade.changes.map((c) => (
-                  <div key={c.name}>
-                    {c.name}: <span className="upgrade-numbers">{c.before} {'->'} {c.after} <span className={c.cost ? 'problem' : 'gain'}>{c.change}</span></span>
+                  <div key={c.icon + c.name}>
+                    {c.icon && <img className="res-icon" src={c.icon} alt="" />}{c.name}: <span className="upgrade-numbers">{c.before} {'->'} {c.after} <span className={c.cost ? 'problem' : 'gain'}>{c.change}</span></span>
                   </div>
                 ))}
               </div>
-            </>
+            </div>
           ) : sel.maxTier > 1 ? (
             <div className="dim">Top tier</div>
           ) : null}
         </div>
       )}
       {hud?.salvage && (
-        <div className="panel selected">
+        <div className="panel selected" ref={cardRef}>
+          <div className="selected-info">
           <div className="title">{hud.salvage.name}</div>
           <div>Metal left: {hud.salvage.metal} / {hud.salvage.full}</div>
           <div className="dim">
@@ -486,8 +471,15 @@ export default function App() {
               ? "The Command Center's drone is stripping it"
               : 'Build a Salvager nearby to strip its metal.'}
           </div>
+          </div>
         </div>
       )}
+      </div>
+
+      {/* Top left: the FPS meter (if switched on), and the fast-forward note (testing only) */}
+      <div className="top-left">
+        {showFps && <FpsMeter game={game.current} cap={frameCap} />}
+        {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
       </div>
 
       {hud?.expeditionLog.open && <ExpeditionLog log={hud.expeditionLog} game={game.current} />}
@@ -556,7 +548,7 @@ export default function App() {
               {b.name}
             </div>
             {b.limitReached ? <div className="dim">Only one allowed</div> : <div className="tip-costs"><Price price={b.price} /></div>}
-            {b.upkeep && <div className="upkeep">Uses {b.upkeep} while working</div>}
+            {b.upkeep.length > 0 && <div className="upkeep">Uses <Upkeep lines={b.upkeep} cycle={CONFIG.income.cycleSeconds} /> while working</div>}
             {b.hint && <div className="dim">{b.hint}</div>}
             {!b.affordable && !b.limitReached && <div className="problem">Not enough resources yet</div>}
           </div>,

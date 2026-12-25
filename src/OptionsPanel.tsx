@@ -1,4 +1,4 @@
-// Top right, under the resources: this game's Options menu. The menu itself and the sections most
+// This game's Options menu, in the drawer along the top. The menu itself and the sections most
 // games need are kit/options.tsx; here are their order, and this game's own choices and words.
 
 import type { Game, Hud } from './game/Game'
@@ -54,8 +54,8 @@ export function OptionsPanel({
   sharp: boolean
   setSharp: (full: boolean) => void
   openLook: () => void
-  /** In a phone's drawer: closes it, for what opens a window of its own. (Otherwise it's a panel with its own Options button.) */
-  leave?: () => void
+  /** Closes the drawer it's in, for what opens a window of its own. */
+  leave: () => void
   soundOn: boolean
   /** An expedition is going on (not between expeditions). */
   canEnd: boolean
@@ -64,11 +64,11 @@ export function OptionsPanel({
     <OptionsMenu save={save} onSave={() => game?.save()} inDrawer={leave}>
       {(close) => (
         <>
-          <div className="save-line">
+          <OptionsSection title="Expeditions">
             <button
               onClick={() => {
                 game?.openExpeditionLog()
-                leave?.()
+                leave()
               }}
             >
               Expedition log
@@ -89,7 +89,7 @@ export function OptionsPanel({
             >
               Erase Data
             </DangerButton>
-          </div>
+          </OptionsSection>
           <InterfaceSize scales={CONFIG.uiScales} scale={uiScale} setScale={setUiScale} />
           <FrameRateLimit caps={CONFIG.frameCaps} cap={frameCap} setCap={setFrameCap} boost={CONFIG.frameBoost.fps} showFps={showFps} setShowFps={setShowFps}>
             {game?.crtSupported !== false && (
@@ -100,7 +100,7 @@ export function OptionsPanel({
             <button
               onClick={() => {
                 openLook()
-                leave?.()
+                leave()
               }}
             >
               Nebula, CRT, sun & lens…

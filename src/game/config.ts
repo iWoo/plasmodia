@@ -266,6 +266,9 @@ export const CONFIG = {
     pinchStep: 40,
     /** Seconds the quick zoom in on the Command Center takes (clicking its icon when zoomed far out). */
     flySeconds: 0.6,
+    /** When the card about a building just chosen covers it, the map slides up: how quickly (higher = quicker), and how much space is left between them (pixels). */
+    slideSpeed: 9,
+    slideGap: 12,
     /** Seconds each step of the mouse wheel or a pinch takes to glide in or out (quick at first, then settling). */
     zoomSeconds: 0.35,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */
@@ -1579,7 +1582,7 @@ export const CONFIG = {
      * `around` tiles of it (1 = 3x3 = 9 tiles). Freezing is 0.
      */
     temperature: { seconds: 1, around: 1 },
-    /** Phones: how much of the screen the drawer at the top covers when it's open (0.75 = 75%). */
+    /** How much of the screen the drawer at the top covers when it's open (0.75 = 75%; at most, on bigger screens). */
     drawer: { height: 0.75 },
     /** Compact resources: the bar behind each amount, filling from left to right as storage fills up. */
     resourceBar: {

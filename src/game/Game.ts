@@ -26,7 +26,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
+  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
@@ -192,10 +192,12 @@ export interface Hud {
     limitReached: boolean;
     /** Where it can go, if that's limited (a tooltip). */
     hint: string;
-    /** What it uses up while it works, in words ('' if nothing). */
-    upkeep: string;
+    /** What it uses up while it works (empty: nothing). */
+    upkeep: UpkeepLine[];
   }[];
   selected: {
+    /** Which one (its place on the map). */
+    key: string;
     name: string;
     isLab: boolean;
     tier: number;
@@ -217,8 +219,8 @@ export interface Hud {
     terrain: string[];
     /** A Salvager: what it's stripping, in words ('' for other buildings). */
     salvaging: string;
-    /** What it uses up while it works, in words ('' if nothing). */
-    upkeep: string;
+    /** What it uses up while it works (empty: nothing). */
+    upkeep: UpkeepLine[];
     /** Switched off: the field station can't pay its upkeep (it's decaying). */
     unpaid: boolean;
     /** Too hot (losing hit points) or too cold (working slower) for it, or making more in the rain. */
@@ -227,7 +229,7 @@ export interface Hud {
     upgrade: { price: PriceLine[]; affordable: boolean; changes: UpgradeChange[] } | null;
   } | null;
   /** A wreck or ruin chosen: its name and metal left (whole numbers), and how many Salvagers are on it. */
-  salvage: { name: string; metal: number; full: number; salvagers: number; command: boolean } | null;
+  salvage: { key: string; name: string; metal: number; full: number; salvagers: number; command: boolean } | null;
   /** The mouse is over a slime tile (with no building on it). */
   hoverSlime: boolean;
   /** While placing a building whose output depends on the ground: how the spot under the mouse changes it. */
@@ -283,7 +285,7 @@ export class Game {
   private renderer: PixelRenderer;
   /** Most frames drawn per second (Options). The mouse pointer and the panels aren't drawn by the game, so they stay smooth. */
   /** How often it draws: the limit chosen in Options, or more while the view moves or the player is doing something. */
-  private frameRate = new FrameRate(CONFIG.frameCaps[0], () => CONFIG.frameBoost, () => this.animating || !!this.fly || revealPlaying() || this.stage === 'leaving' || this.stage === 'dropping');
+  private frameRate = new FrameRate(CONFIG.frameCaps[0], () => CONFIG.frameBoost, () => this.animating || !!this.fly || !!this.slide || revealPlaying() || this.stage === 'leaving' || this.stage === 'dropping');
   /** The loop's totals at the last performance reading (see readPerformance). */
   private meter = new LoopMeter();
   private canvas: HTMLCanvasElement;
@@ -1350,8 +1352,51 @@ export class Game {
     this.zoomIndex = zoomIndex;
   }
 
+  /** The card about what's selected, just opened (CSS pixels on the page): looked at once the camera is still. */
+  private card: { left: number; right: number; top: number; bottom: number } | null = null;
+  /** The map sliding up from behind the card: game pixels left to go. */
+  private slide = 0;
+
+  /** The card about the selected building (or wreck) has opened here: if it covers it, the map slides up until it's in view. */
+  keepClearOf(card: { left: number; right: number; top: number; bottom: number }) {
+    this.card = card;
+  }
+
+  private slideFromCard(dt: number) {
+    if (this.card && !this.flying && !this.stage) {
+      const card = this.card;
+      this.card = null;
+      this.slide = this.globe ? 0 : this.coveredBy(card);
+    }
+    // (Dragging the map, or another flight, takes over.)
+    if (this.press?.dragging || this.flying) this.slide = 0;
+    if (!this.slide) return;
+    const step = Math.abs(this.slide) < 0.5 ? this.slide : this.slide * (1 - Math.exp(-dt * CONFIG.camera.slideSpeed));
+    this.slide -= step;
+    this.moveCamera(0, step);
+    this.keepCameraOnMap();
+  }
+
+  /** How far (game pixels) the map has to slide up to bring what's selected out from behind the card (0: it isn't covered). */
+  private coveredBy(card: { left: number; right: number; top: number; bottom: number }): number {
+    const s = this.selected ?? this.selectedSalvage;
+    if (!s) return 0;
+    const size = this.selected ? { w: defOf(this.selected.type).tilesWide, h: defOf(this.selected.type).tilesHigh } : salvageSize(this.selectedSalvage!);
+    const ts = CONFIG.map.tileSize;
+    const k = this.worldPerCssPixel();
+    const rect = this.canvas.getBoundingClientRect();
+    const left = rect.left + rect.width / 2 + deltaX(this.camX, s.tx * ts, MAP_PX_W) / k;
+    const top = rect.top + rect.height / 2 + (s.ty * ts - this.camY) / k;
+    const bottom = top + (size.h * ts) / k;
+    const gap = CONFIG.camera.slideGap;
+    if (left > card.right || left + (size.w * ts) / k < card.left || top > card.bottom || bottom + gap <= card.top) return 0;
+    // (Not so far that its top goes behind the bar along the top.)
+    return Math.max(0, Math.min(bottom + gap - card.top, top - gap - this.topBar)) * k;
+  }
+
   /** Plays the zoom animations along (`dt`: real seconds since the last frame). */
   private animate(dt: number) {
+    this.slideFromCard(dt);
     const cam = CONFIG.camera;
     const m = this.morph;
     if (m) {
@@ -2117,10 +2162,11 @@ export class Game {
           active: this.placing === type,
           limitReached: atLimit(w, type),
           hint: buildHint(w, type),
-          upkeep: upkeepWords(defOf(type).upkeep ?? {}, cycle),
+          upkeep: this.upkeepLines(defOf(type).upkeep ?? {}),
         };
       }),
       selected: s && {
+        key: `${s.tx},${s.ty}`,
         name: defOf(s.type).name,
         isLab: s.type === 'lab',
         tier: s.tier,
@@ -2134,7 +2180,7 @@ export class Game {
         cycle,
         stores: list(storageOf(w, s)),
         terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes, ...chipNotes(w, s)],
-        upkeep: upkeepWords(Object.fromEntries(Object.entries(upkeepOf(w, s, true)).map(([r, v]) => [r, v * cycle])), cycle),
+        upkeep: this.upkeepLines(upkeepOf(w, s, true), cycle),
         unpaid: s.unpaid,
         weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : suffersAt(w, s, temperatureAt(s)) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
         salvaging: !droneCount(w, s.type)
@@ -2147,10 +2193,11 @@ export class Game {
               ? `No wreck or ruin within ${Math.floor(droneRange(w, s))} tiles`
               : '',
         upgrade: up
-          ? { price: price(up), affordable: canAfford(w, up), changes: upgradeChanges(w, s, cycle) }
+          ? { price: price(up), affordable: canAfford(w, up), changes: upgradeChanges(w, s, cycle, (r) => this.fileFor(RESOURCE_ICONS[r])) }
           : null,
       },
       salvage: this.selectedSalvage && {
+        key: `wreck ${this.selectedSalvage.tx},${this.selectedSalvage.ty}`,
         name: salvageName(this.selectedSalvage),
         metal: Math.ceil(this.selectedSalvage.metal),
         full: this.selectedSalvage.full,
@@ -2202,6 +2249,11 @@ export class Game {
   private fileFor(sprite: string): string {
     const file = this.assets.fileOf(sprite);
     return file ? ASSET_ROOT + file : '';
+  }
+
+  /** Upkeep per income cycle, as icons and amounts (`k`: seconds, when `up` is per second). */
+  private upkeepLines(up: Amounts, k = 1): UpkeepLine[] {
+    return RESOURCES.filter((r) => up[r]).map((r) => ({ resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), amount: tenths(up[r]! * k) }));
   }
 
   private labHud(price: (cost: Amounts) => PriceLine[]): LabHud {
@@ -2316,8 +2368,17 @@ function storageOf(w: World, b: Building): Amounts {
   return Object.fromEntries(Object.entries(s).map(([r, v]) => [r, v * bonus]));
 }
 
+/** One resource a building uses up, per income cycle. */
+export interface UpkeepLine {
+  resource: Resource;
+  icon: string;
+  amount: number;
+}
+
 /** One thing an upgrade changes: its name, and the numbers before, after and between, as shown. */
 export interface UpgradeChange {
+  /** The resource's picture, in front of the name ('' for other things). */
+  icon: string;
   name: string;
   before: string;
   after: string;
@@ -2327,20 +2388,21 @@ export interface UpgradeChange {
 }
 
 /** Everything the next tier changes about a building. When a tier gets a new effect in world.ts, add it here. */
-function upgradeChanges(w: World, b: Building, cycle: number): UpgradeChange[] {
+function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resource) => string): UpgradeChange[] {
   const next = { ...b, tier: b.tier + 1 };
   const def = defOf(b.type);
   const out: UpgradeChange[] = [];
   // (The difference is between the rounded numbers, so what's shown always adds up.)
-  const add = (name: string, before: number, after: number, round: (n: number) => number, unit = '', cost = false) => {
+  const add = (name: string, before: number, after: number, round: (n: number) => number, unit = '', cost = false, icon = '') => {
     const from = round(before);
     const to = round(after);
     if (from === to) return;
     const text = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 }) + unit;
-    out.push({ name, before: text(from), after: text(to), change: (to > from ? '+' : '') + text(tenths(to - from)), cost });
+    out.push({ icon, name, before: text(from), after: text(to), change: (to > from ? '+' : '') + text(tenths(to - from)), cost });
   };
-  const each = (name: (r: Resource) => string, before: Amounts, after: Amounts, k: number, round: (n: number) => number, unit = '', cost = false) => {
-    for (const r of RESOURCES) add(name(r), (before[r] ?? 0) * k, (after[r] ?? 0) * k, round, unit, cost);
+  const each = (name: (r: Resource) => string, before: Amounts, after: Amounts, k: number, round: (n: number) => number, cost = false) => {
+    // (Upkeep: the resource's icon instead of its name.)
+    for (const r of RESOURCES) add(name(r), (before[r] ?? 0) * k, (after[r] ?? 0) * k, round, '', cost, cost ? iconOf(r) : '');
   };
   const per = ` /${cycle}s`;
   each((r) => `${RESOURCE_NAMES[r]} made${def.needsSun ? ' in full sun' : ''}${per}`, outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
@@ -2352,14 +2414,8 @@ function upgradeChanges(w: World, b: Building, cycle: number): UpgradeChange[] {
   add('HP', maxHp(w, b), maxHp(w, next), Math.ceil);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(`${def.name} chip slots`, 1, 2, Math.round);
-  each((r) => `${RESOURCE_NAMES[r]} upkeep${per}`, upkeepOf(w, b, true), upkeepOf(w, next, true), cycle, tenths, '', true);
+  each(() => `upkeep${per}`, upkeepOf(w, b, true), upkeepOf(w, next, true), cycle, tenths, true);
   return out;
-}
-
-/** Upkeep per income cycle in words, e.g. "10 Water, 3 Energy /5s" ('' if nothing). */
-function upkeepWords(up: Amounts, cycle: number): string {
-  const parts = RESOURCES.filter((r) => up[r]).map((r) => `${tenths(up[r]!)} ${RESOURCE_NAMES[r]}`);
-  return parts.length ? `${parts.join(', ')} /${cycle}s` : '';
 }
 
 type Stage = 'signal' | 'leaving' | 'waiting' | 'dropping';

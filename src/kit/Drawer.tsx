@@ -1,6 +1,6 @@
-// A drawer along the top of a phone's screen: one line when closed, with a menu button at its left
+// A drawer along the top of the screen: one line when closed, with a menu button at its left
 // end; open, it reaches down over part of the screen (CSS variable --drawer-height) and scrolls by itself.
-// Opens with the button or a swipe down on the line; closes with the button, a swipe up on the
+// Opens with the button or a swipe or drag down on the line; closes with the button, a swipe up on the
 // line, or a tap outside. The bottom of the line is put in the CSS variable --top-bar, so other
 // panels can start below it.
 
@@ -34,18 +34,29 @@ export function Drawer({ open, setOpen, line, note, onBar, children }: {
       tell(0)
     }
   }, [onBar])
-  const from = useRef<{ x: number; y: number } | null>(null)
   // (A swipe that ends on a button doesn't press it too.)
   const swiped = useRef(false)
-  const swipe = (e: React.PointerEvent) => {
-    if (!from.current) return
-    const down = e.clientY - from.current.y
-    if ((down > 0 ? down < SWIPE_DOWN : -down < SWIPE_UP) || Math.abs(down) < Math.abs(e.clientX - from.current.x)) return
-    from.current = null
-    swiped.current = true
-    setOpen(down > 0)
+  /** A press on the line: followed over the whole page, as a mouse soon leaves the line. */
+  const press = (e: React.PointerEvent) => {
+    const { clientX: x, clientY: y, pointerId } = e
+    swiped.current = false
+    const move = (m: PointerEvent) => {
+      if (m.pointerId !== pointerId) return
+      const down = m.clientY - y
+      if ((down > 0 ? down < SWIPE_DOWN : -down < SWIPE_UP) || Math.abs(down) < Math.abs(m.clientX - x)) return
+      end()
+      swiped.current = true
+      setOpen(down > 0)
+    }
+    const end = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
   }
-  const letGo = () => (from.current = null)
   return (
     <>
       {open && <div className="drawer-outside" onClick={() => setOpen(false)} />}
@@ -53,14 +64,8 @@ export function Drawer({ open, setOpen, line, note, onBar, children }: {
         <div
           className="drawer-line"
           ref={watch}
-          onPointerDown={(e) => {
-            from.current = { x: e.clientX, y: e.clientY }
-            swiped.current = false
-          }}
+          onPointerDown={press}
           onClickCapture={(e) => swiped.current && e.stopPropagation()}
-          onPointerMove={swipe}
-          onPointerUp={letGo}
-          onPointerCancel={letGo}
         >
           <button className="drawer-button" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={() => setOpen(!open)}>
             <span /><span /><span />

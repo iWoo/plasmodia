@@ -11,7 +11,7 @@ import { Price } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting, saveSetting } from './engine/settings'
-import { saveFrameCap, startingFrameCap } from './engine/frameRate'
+import { useFrameCap, useSavedSwitch, useUiScale } from './kit/useSaved'
 import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
 import { FIRST_DEPLOY_LINES } from './game/bootText'
@@ -110,53 +110,35 @@ export default function App() {
     game.current?.setGlobeCamera(mode)
   }
   // Interface size (Options): 1 = normal. Remembered in this browser.
-  const [uiScale, setUiScale] = useState(() => {
-    const saved = Number(loadSetting('uiScale')) || 1
-    // The nearest size on offer (it used to be a slider, with sizes in between).
-    return CONFIG.uiScales.reduce((best, s) => (Math.abs(s - saved) < Math.abs(best - saved) ? s : best))
-  })
-  useEffect(() => {
-    document.documentElement.style.setProperty('--ui', String(uiScale))
-    saveSetting('uiScale', String(uiScale))
-  }, [uiScale])
+  const [uiScale, setUiScale] = useUiScale(CONFIG.uiScales)
 
   // Frame rate limit and the FPS meter (Options). Remembered in this browser.
   // (Older versions saved the default too, as 'frameCap': a 60 there probably wasn't chosen, so it's left out.)
-  const [frameCap, setFrameCap] = useState(() => {
+  const [frameCap, setFrameCap] = useFrameCap(CONFIG.frameCaps, CONFIG.touchFrameCap, () => {
     const old = Number(loadSetting('frameCap'))
-    return startingFrameCap(CONFIG.frameCaps, CONFIG.touchFrameCap, old < 60 ? old : 0)
+    return old < 60 ? old : 0
   })
-  const chooseFrameCap = (fps: number) => {
-    setFrameCap(fps)
-    saveFrameCap(fps)
-  }
   const frameCapNow = useRef(frameCap)
   useEffect(() => {
     frameCapNow.current = frameCap
     game.current?.setFrameCap(frameCap)
   }, [frameCap])
-  const [showFps, setShowFps] = useState(() => loadSetting('showFps') === '1')
-  useEffect(() => saveSetting('showFps', showFps ? '1' : '0'), [showFps])
+  const [showFps, setShowFps] = useSavedSwitch('showFps', false)
   // The CRT screen effect (Options): off unless the player switched it on. (Saved as 'crt2':
   // the old 'crt' was saved for everyone when it started on, so the new default reaches them all.)
-  const [crt, setCrt] = useState(() => {
-    const saved = loadSetting('crt2')
-    return saved === null ? CONFIG.crt.enabled : saved === '1'
-  })
+  const [crt, setCrt] = useSavedSwitch('crt2', CONFIG.crt.enabled)
   const crtNow = useRef(crt)
   useEffect(() => {
     crtNow.current = crt
     game.current?.setCrt(crt)
-    saveSetting('crt2', crt ? '1' : '0')
   }, [crt])
   // Sharpness (Options, on very sharp screens): full unless the player chose lighter.
-  const [sharp, setSharp] = useState(() => loadSetting('sharp') !== '0')
+  const [sharp, setSharp] = useSavedSwitch('sharp', true)
   const [lookOpen, setLookOpen] = useState(false)
   const sharpNow = useRef(sharp)
   useEffect(() => {
     sharpNow.current = sharp
     game.current?.setSharpness(sharp)
-    saveSetting('sharp', sharp ? '1' : '0')
   }, [sharp])
 
   useEffect(() => {
@@ -325,7 +307,7 @@ export default function App() {
           uiScale={uiScale}
           setUiScale={setUiScale}
           frameCap={frameCap}
-          setFrameCap={chooseFrameCap}
+          setFrameCap={setFrameCap}
           showFps={showFps}
           setShowFps={setShowFps}
           crt={crt}

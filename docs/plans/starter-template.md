@@ -2,18 +2,18 @@
 
 Goal: a separate GitHub repository marked as a template, so a new game (of any kind) starts with what
 was learned here: small, safe saves, low battery use, and live tuning of how things look. The parts
-are separated in Plasmodia first, so it keeps proving that they work. Nothing in `src/engine/` or
-`src/devtools/` may import from the game (`npx eslint .` reports it).
+are separated in Plasmodia first, so it keeps proving that they work. Nothing in `src/engine/`,
+`src/devtools/` or `src/kit/` may import from the game (`npx eslint .` reports it).
 
 ## Separated (2026-12-24)
 - **Saves** (`src/engine/`): `saves.ts` (latest save, backups, damaged saves kept, things that never change stored once in two copies, room made when storage is full), `pack.ts` (small packing, check codes), `saveFile.ts` (export, import, the phone's share sheet). The game supplies two functions: world to text, and text to world.
 - **Developer settings** (`src/devtools/`): the Look window (`LookPanel.tsx`, `look.ts`), the tuning page (`tuningPage.ts`), slider guessing (`settings.ts`), descriptions read from the config's comments (`docs.ts`), the FPS meter. The game supplies its `CONFIG` and, in `src/tuning/`, its tabs (`look.ts`), slider exceptions (`hints.ts`), descriptions, and tuning page (`tuning.ts`).
 
 - **Battery and speed** (`src/engine/`): `frameRate.ts` (the player's limit, a lower start on phones, the boost while something moves or they're active), `redraw.ts` (draw only when the picture would change), `idle.ts` (free big pictures when unused), `jobs.ts` (slow work in background workers), `loop.ts` (fixed game steps, `LoopMeter` for the FPS meter). The game supplies its limits, whether its view is moving, a signature of what the picture depends on, and its worker file.
+- **Options** (`src/kit/`): `options.tsx` (the Save and Options buttons, the menu, and ready-made sections: interface size, frame rate, sharpness, controls, backups, export and import; plus parts for a game's own: section, choices, switch, a red button that asks first) and `useSaved.ts` (settings remembered in the browser). The game supplies the order, its own sections and its words (`src/OptionsPanel.tsx`).
 
 ## Still to separate
-- **Options:** a menu of ready-made sections (save, export and import, backups, frame rate, interface size, sharpness, erase), to which a game adds its own (`OptionsPanel.tsx`).
-- **Interface:** the fade when idle (`useIdleUi.ts`), rolling numbers (`Odometer.tsx`), the styles for these and the Look window (in `index.css`).
+- **Interface:** the fade when idle (`useIdleUi.ts`), rolling numbers (`Odometer.tsx`), the styles for these, the Options menu and the Look window (in `index.css`).
 
 ## Then, the template itself
 - A tiny example game: one map, one building, saving, Options, one Look tab.

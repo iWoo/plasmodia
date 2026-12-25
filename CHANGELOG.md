@@ -9,7 +9,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Quicker saving:** the Save button now sits beside Options, and shows how long ago the game last saved. Saves are much smaller, your planet's land is kept in two copies, and the game saves by itself every 3 minutes, and whenever you leave the page.
 - **Smooth zooming everywhere:** the scroll wheel, trackpad and pinching now glide between zoom levels.
 - **Warnings take you there:** click or tap a slime or weather warning to jump to it. A red arrow at the edge of the screen points to warnings that are out of view, then fades.
-- **Battery saver:** the frame rate limit in Options now offers 15, 30 and 60. At 15, it goes up to 30 while you touch or move the view. Phones and tablets now start at 30, computers at 60. The 120 setting is gone.
+- **Battery saver:** the frame rate limit in Options now offers 15, 30 and 60. At 15, it goes up to 30 while you touch or move the view. Phones and tablets now start at 30, computers at 60. The 120 setting is gone. Screens that refresh 75 or 144 times a second run smoother at 60.
 - **New players start in orbit:** your first expedition now begins at the orbiter, with your first Command Center ready to deploy, and a reminder that a lost field station isn't the end.
 
 ## v166 (2026-12-24)

@@ -27,9 +27,9 @@ export default tseslint.config(
   },
   {
     // The reusable parts (docs/plans/starter-template.md) must work without this game.
-    files: ['src/engine/**', 'src/devtools/**'],
+    files: ['src/engine/**', 'src/devtools/**', 'src/kit/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [{ group: ['**/game/**', '**/tuning/**', '../*.tsx', '../[A-Z]*', '../uiLook'], message: 'Reusable code must not import from the game: pass it in instead.' }] }],
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/game/**', '**/tuning/**', '../*.tsx', '../[A-Z]*', '../uiLook'], caseSensitive: true, message: 'Reusable code must not import from the game: pass it in instead.' }] }],
     },
   },
 )

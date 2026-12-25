@@ -312,7 +312,9 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   font-size: 0.8125rem;
   overflow-y: auto;
 }
-.save-line { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
+.save-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
+/* (With switches, or Save and Options: always one line.) */
+.options-line, .save-line:has(.toggle) { flex-wrap: nowrap; }
 .save-line span { flex: 1; }
 .backups { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .danger { border-color: #ff6060; }

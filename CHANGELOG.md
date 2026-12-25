@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v205 (2026-12-25)
 
 - **A new top line:** your resources and the temperature now sit in one line along the top. Click the three-line button, or drag or swipe down on the line, for all the options. Click outside to close it.
 - **Building details** now open just above the build bar, and the map slides up if they'd cover the building you chose.
@@ -15,7 +15,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Climate Regulator:** the Heater and the Cooler are now one building. A button on its card switches it between heating, cooling and off, and off uses no energy. A circle shows the land it reaches: red for heating, blue for cooling, grey when it's off or being placed. The ones you've built are converted and keep their setting.
 - **Drag to build on touch screens:** drag a building up from the build bar to see where it can go, and let go to build it. Drag it back over the bar to cancel.
 - **Smoother slime from afar:** zoomed out, slime now stains the ground and its tubes are sharp lines instead of blocky pixels, with a faint light along the growing edge. The finer branches fade in as you zoom closer.
-- **Music:** one track plays during expeditions, and a calmer one in orbit between them.
+- **Music:** one track plays during expeditions, and a calmer one in orbit between them (by Dmitrii Kolesnikov and ido berg, from Pixabay).
 - **New sounds:** placing and upgrading buildings, finished research, finished chips, new chip slots, orbiter upgrades, and slime and weather warnings each have their own soft sound, in place of the old coin sound.
 - **Zoom levels:** on screens where the 48px and 64px levels looked the same, the zoom list now skips 48px.
 - **Faster when zoomed out:** the land at the 4px and 8px zooms is now drawn much more simply, with one flat colour for each tile, and fades into the detailed land as you zoom in. The slime there is only drawn again where it changes, and the 16px zoom is faster too.

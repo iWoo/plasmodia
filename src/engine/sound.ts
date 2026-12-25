@@ -1,7 +1,9 @@
 // Loads the "sounds" section of public/assets/manifest.json and plays them.
+// Long tracks go in its "streams" section instead: they're streamed, not loaded whole (stream.ts).
 // The rest of the game asks for sounds by name (e.g. "sfx.explosion"), never by file.
 
 import { GAME_ID } from './settings';
+import { StreamLoop } from './stream';
 
 /** One entry in the manifest's "sounds" section. Only `file` is required. */
 interface SoundEntry {
@@ -19,6 +21,14 @@ interface SoundEntry {
    * per tier up (above 1 = higher/brighter, below 1 = deeper). Default: CONFIG.audio.pitchPerTier.
    */
   pitchPerTier?: number;
+}
+
+/** One entry in the manifest's "streams" section: a long, looping track. Only `file` is required. */
+interface StreamEntry {
+  file: string;
+  volume?: number;
+  /** Seconds its end fades into its start as it loops (default 4). */
+  crossfade?: number;
 }
 
 interface LoadedSound {
@@ -64,6 +74,9 @@ export class Sounds {
   /** Looping sounds playing now (engine hum...), by name: see setLoop. */
   private loops = new Map<string, { source: AudioBufferSourceNode; gain: GainNode }>();
   private masterVolume = 1;
+  /** Long tracks, by name, and the one that should play now. */
+  private streams = new Map<string, StreamLoop>();
+  private stream: string | null = null;
   /** Is sound switched on (the M key / speaker button)? Remembered between visits. */
   enabled = readSavedOn();
   /** Human-readable list of anything that failed to load. Shown on screen. */
@@ -80,7 +93,8 @@ export class Sounds {
       sounds.applyVolume();
       sounds.unlockOnFirstInput();
       const res = await fetch(ASSET_ROOT + 'manifest.json', { cache: 'no-store' });
-      const manifest = (await res.json()) as { sounds?: Record<string, SoundEntry> };
+      const manifest = (await res.json()) as { sounds?: Record<string, SoundEntry>; streams?: Record<string, StreamEntry> };
+      for (const [name, e] of Object.entries(manifest.streams ?? {})) sounds.streams.set(name, new StreamLoop(sounds.ctx, sounds.master, ASSET_ROOT + e.file, e));
       await Promise.all(Object.entries(manifest.sounds ?? {}).map(([name, e]) => sounds.loadSound(name, e)));
     } catch (e) {
       sounds.problems.push(`sound: ${(e as Error).message}`);
@@ -116,6 +130,7 @@ export class Sounds {
   private unlockOnFirstInput() {
     const unlock = () => {
       void this.ctx?.resume();
+      for (const s of this.streams.values()) s.unlock();
       window.removeEventListener('keydown', unlock);
       window.removeEventListener('pointerdown', unlock);
     };
@@ -126,6 +141,23 @@ export class Sounds {
   private applyVolume() {
     if (this.master && this.ctx)
       this.master.gain.setTargetAtTime(this.enabled ? this.masterVolume : 0, this.ctx.currentTime, 0.02);
+    this.playStream();
+  }
+
+  /** Which long track plays (null: none): the one before fades out as it fades in, over about this many seconds. */
+  setStream(name: string | null, seconds = 3) {
+    if (name === this.stream) return;
+    this.stream = name;
+    this.playStream(seconds);
+  }
+
+  /** (Switched off, they stop, to save battery.) */
+  private playStream(seconds = 0.5) {
+    for (const [name, s] of this.streams) {
+      const on = this.enabled && name === this.stream;
+      if (on && !s.playing) s.start(seconds);
+      else if (!on) s.stop(seconds);
+    }
   }
 
   /** Switch all sound on or off (and remember it). */

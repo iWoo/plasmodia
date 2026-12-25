@@ -22,6 +22,12 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** sharing planets or challenges come up, a second planet is added, or the terrain generator is next reworked.
 - **Where:** `Math.random` in `src/game/terrain.ts` (5 places) becomes a small seeded generator, passed through `newTerrain` in `src/game/jobs.ts`; also `addHeatVents` and `addWrecks` in `src/game/world.ts` for matching vents and wrecks. Planets already started have no seed.
 
+### 3. Tips and hints as text lines
+- **Added:** 2026-12-25. **Status:** waiting
+- **Idea:** we may add some tips or hints as lines of text. First example: the planet keeps turning while you wait to deploy, so it's strategic to deploy at the beginning of the day cycle rather than during the night (Solar Panels make little or nothing in the dark).
+- **Bring up when:** new players' first expeditions are next worked on, another rule turns up that players wouldn't guess, or the far orbit messages are next reworked.
+- **Where:** the far orbit message above the orbiter (`landing-hint` in `src/App.tsx`, first-time words in `FIRST_DEPLOY_LINES`) and the boot console's words (`src/game/bootText.ts`) already show lines like this.
+
 ## Done
 
 (None yet.)

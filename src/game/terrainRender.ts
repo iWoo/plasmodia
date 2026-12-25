@@ -26,6 +26,8 @@ import { planetJob } from './jobs';
 import { drawFarLand, farLandShown, updateFarLand } from './landFar';
 import { slimeBlocksChanged } from './slimeRender';
 import { LAYERS, artSizes, coldPass, compose, type ArtSizes, type Pixels, type TerrainArt } from './terrainPixels';
+import { isWater } from './terrain';
+import { waterTint } from './waterLook';
 import type { World } from './world';
 
 export const CHUNK = 16;
@@ -55,6 +57,8 @@ interface Chunk {
   dirty: boolean;
   /** Its ground and ice, and the ice that's painted on it (only for chunks that have changed). */
   base?: { ctx: CanvasRenderingContext2D; ice: IceGrid; used: number };
+  /** Its base is out of date all over (the water's colour changed): paint all of it when it's next made again. */
+  repaint?: boolean;
   /** Being made again: the areas of its base still to paint (tiles in the chunk: x, y, width, height). */
   todo?: Area[];
 }
@@ -194,6 +198,19 @@ export function markChanged(w: World) {
     }
 }
 
+/** The water's colour changed (terrain.waterLook): the pictures with water in or beside them are painted again, a piece at a time. */
+export function waterLookChanged(w: World) {
+  for (const [key, chunk] of chunks) {
+    const [cx, cy] = key.split(',').map(Number);
+    let wet = false;
+    for (let y = Math.max(0, cy * CHUNK - 1); y <= Math.min(MAP_H - 1, (cy + 1) * CHUNK) && !wet; y++)
+      for (let x = -1; x <= CHUNK && !wet; x++) wet = isWater(w.terrain[y * MAP_W + wrapX(cx * CHUNK + x)]);
+    if (wet) chunk.dirty = chunk.repaint = true;
+  }
+  // (The globe's picture is brought up to date by the version.)
+  w.version++;
+}
+
 /**
  * The close-up pictures (32 pixels per tile) round these tiles need making again: for the
  * slime's tubes, which change shape all along a patch as it grows (slimeRender.ts). The
@@ -305,7 +322,7 @@ function prepareMap(w: World) {
 
 /** The ground on tw x th tiles from (tx0, ty0), with the cold on it, toward the poles. */
 function ground(p: number, tx0: number, ty0: number, tw: number, th: number): Pixels {
-  return coldPass(compose(art!.sizes, map!.terrain, map!.height, p, tx0, ty0, tw, th), tx0, ty0 + POLE_ROWS, p, map!.coldSeed);
+  return coldPass(compose(art!.sizes, map!.terrain, map!.height, p, tx0, ty0, tw, th, MAP_H, waterTint()), tx0, ty0 + POLE_ROWS, p, map!.coldSeed);
 }
 
 /** Makes a new chunk's picture, all at once: terrain and ice first, then the slime on it. */
@@ -327,7 +344,7 @@ function remakePiece(chunk: Chunk, w: World, cx: number, cy: number, p: number, 
     chunk.dirty = false;
     const ice = iceGrid(w, tx0, ty0);
     if (chunk.base) {
-      chunk.todo = areasOf(iceDifference(chunk.base.ice, ice), p);
+      chunk.todo = areasOf(chunk.repaint ? null : iceDifference(chunk.base.ice, ice), p);
       chunk.base.ice = ice;
     } else {
       const canvas = document.createElement('canvas');
@@ -336,6 +353,7 @@ function remakePiece(chunk: Chunk, w: World, cx: number, cy: number, p: number, 
       basePixels += chunk.pixels;
       chunk.todo = areasOf(null, p);
     }
+    chunk.repaint = false;
   }
   const base = chunk.base!;
   base.used = frameNo;

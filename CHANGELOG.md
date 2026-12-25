@@ -9,6 +9,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **CRT screen:** its look settings now have an on/off switch too, to compare before and after.
 - **Look settings** tabs turn orange while something in them is changed.
 - **Slime seen from orbit** is no longer a bright, solid green: it tints the ground, as at the other zoom levels.
+- **Look settings** have a new Water tab: the hue of all the lakes and rivers, and how dark or light they are.
 
 ## v210 (2026-12-25)
 

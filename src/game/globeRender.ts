@@ -28,11 +28,12 @@ import { drawGlitch } from '../engine/glitch';
 import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
 import { coldAt, toPoleAt } from './cold';
-import { LEVEL, TERRAIN, planetRows } from './terrain';
+import { LEVEL, TERRAIN, isWater, planetRows } from './terrain';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
 import { coolColour } from './terrainPixels';
 import { slimeStain } from './slimeRender';
+import { waterTint } from './waterLook';
 import { iceColour } from './iceRender';
 import { cloudLayer } from './rainRender';
 import { stormKey } from './rain';
@@ -588,6 +589,8 @@ function standIn(w: World, view: number) {
   const master = { water: rgbOf(cfg.colors.water), land: rgbOf(cfg.colors.land), mountain: rgbOf(cfg.colors.mountain), snow: rgbOf(cfg.colors.snow) };
   const cold = tex?.cold ?? coldLayer(w.coldSeed);
   const slimed = slimeStain();
+  const tint = waterTint();
+  if (tint) master.water = tint(...master.water);
   const sum = new Float32Array(sw * sh * 3);
   const count = new Float32Array(sw * sh);
   for (let row = 0; row < TH; row++)
@@ -678,6 +681,7 @@ function updateTexture(assets: Assets, w: World) {
   tex.stamp++;
   // The map's rows: its surface, with the slime as it is now.
   const slimed = slimeStain();
+  const tint = waterTint();
   for (let ty = 0; ty < MAP_H; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const i = ty * MAP_W + tx;
@@ -690,6 +694,7 @@ function updateTexture(assets: Assets, w: World) {
         r = planet.data[o];
         g = planet.data[o + 1];
         b = planet.data[o + 2];
+        if (tint && isWater(w.terrain[i])) [r, g, b] = tint(r, g, b);
       }
       const ice = iceColour(w, i);
       if (ice) [r, g, b] = ice;

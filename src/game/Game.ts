@@ -37,6 +37,7 @@ import { makeSaveFile, type ImportedGame } from './saveFile';
 import { PLANET_VERSION, fromSaveText, saves, toSaveText } from './save';
 import { newTerrain } from './jobs';
 import { isWater, type PlanetTerrain } from './terrain';
+import { waterLookChanged } from './terrainRender';
 import { sunlightSignature } from './buildingLight';
 import { prepareSky, remakeNebula } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
@@ -1668,6 +1669,7 @@ export class Game {
     if (path.startsWith('sky.nebula.shape.')) remakeNebula();
     forgetCells();
     if (path.startsWith('ice.look.')) iceLookChanged(this.world);
+    if (path.startsWith('terrain.waterLook.')) waterLookChanged(this.world);
     if (path.startsWith('slime.twigs.') || path.startsWith('slime.threads.') || path.startsWith('slime.far.')) slimeLookChanged(this.world);
     // (Thermal View's colours: its picture made again at once.)
     if (path.startsWith('thermal.')) this.temperature = null;

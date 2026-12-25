@@ -20,6 +20,7 @@ import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, wrapX } from './grid';
 import { coldAt, toPoleAt } from './cold';
 import { LEVEL, TERRAIN, isObstacle, planetRows } from './terrain';
+import type { Tint } from './waterLook';
 
 /**
  * The joined-up kinds, in the order they're drawn (later ones on top): `on` = the tiles each
@@ -159,6 +160,7 @@ export function halve(src: Pixels): Pixels {
 /**
  * The whole planet's surface for the globe (1 pixel per tile), with the cold on it (frost and
  * ice toward the poles). `planetHeight`: every tile's height level.
+ * (Water in its usual colour: the globe changes it as it's shown, so terrain.waterLook needn't make this again.)
  */
 export function planetPicture(art: ArtSizes, terrain: Uint8Array, poles: Uint8Array, planetHeight: Uint8Array, coldSeed: number): Pixels {
   // (Quarters can't be half a pixel, so it's a 2-pixel picture halved.)
@@ -248,6 +250,7 @@ export function compose(
   tw: number,
   th: number,
   rows = MAP_H,
+  tint: Tint | null = null,
 ): Pixels {
   const cfg = CONFIG.terrain;
   const half = p / 2;
@@ -301,7 +304,8 @@ export function compose(
   }
 
   // Colour each pixel from its level.
-  const master = { water: rgb(cfg.colors.water), land: rgb(cfg.colors.land), mountain: rgb(cfg.colors.mountain), snow: rgb(cfg.colors.snow) };
+  const plain = rgb(cfg.colors.water);
+  const master = { water: tint ? tint(plain[0], plain[1], plain[2]) : plain, land: rgb(cfg.colors.land), mountain: rgb(cfg.colors.mountain), snow: rgb(cfg.colors.snow) };
   const shore = rgb(cfg.colors.shore);
   const soilArt = art.soil.get(p)!;
   const soil = brightness(soilArt);
@@ -367,7 +371,8 @@ export function compose(
     }
 
   LAYERS.forEach((layer, li) => {
-    const sheet = art.layers[li].get(p)!;
+    const drawn = art.layers[li].get(p)!;
+    const sheet = tint && layer.on[0] === TERRAIN.river ? tintWater(drawn, tint) : drawn;
     const joined = (x: number, y: number) => {
       const k = kindAt(x, y);
       return k === -1 || layer.joins.includes(k);
@@ -522,6 +527,18 @@ function copy(src: Pixels, sx: number, sy: number, dst: Pixels, dx: number, dy: 
       }
     }
   }
+}
+
+/** River art with its water (the pixels more blue than red) in another colour; its banks stay as they are. The last few are kept, as neighbouring pictures use the same. */
+const tinted = new WeakMap<Pixels, { tint: Tint; px: Pixels }>();
+function tintWater(src: Pixels, tint: Tint): Pixels {
+  const known = tinted.get(src);
+  if (known?.tint === tint) return known.px;
+  const px: Pixels = { data: src.data.slice(), w: src.w, h: src.h };
+  const d = px.data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i + 2] > d[i]) [d[i], d[i + 1], d[i + 2]] = tint(d[i], d[i + 1], d[i + 2]);
+  tinted.set(src, { tint, px });
+  return px;
 }
 
 /** A tile's own fixed random number. */

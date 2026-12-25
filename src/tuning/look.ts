@@ -42,6 +42,11 @@ export const LOOK = lookSettings({
       parts: ['terrain.far'],
     },
     {
+      title: 'Water',
+      note: 'The colour of all the lakes and rivers, at every zoom and on the globe. Close up, it repaints a piece at a time.',
+      parts: ['terrain.waterLook'],
+    },
+    {
       title: 'Ice',
       note: 'Ice and snow on the map. "Shift" warms (more) or cools (less) the whole planet: watch the ice melt back or grow, a step every few seconds (press F for 20x time). Colours repaint at once.',
       parts: ['ice'],

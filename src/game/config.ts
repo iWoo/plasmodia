@@ -215,6 +215,12 @@ export const CONFIG = {
      * the texture art adds its light and dark detail on top. Shore: the rim of water along land.
      */
     colors: { land: '#33262c', mountain: '#4e3c44', water: '#2a4452', snow: '#bfc5d1', shore: '#4b3c39' },
+    /**
+     * All the water (lakes and rivers, at every zoom and on the globe), changed from its usual colour:
+     * - hue: turned this far round the colour wheel, in degrees (0 = as it is; minus goes toward
+     *   green, plus toward purple). light: how light it is (1 = as it is, 0.5 = half, 2 = twice).
+     */
+    waterLook: { hue: 0, light: 1 },
     /** How much each height step changes the colour: 0.07 = 7% lighter per step up (water: per step less deep). */
     stepShift: { land: 0.15, mountain: 0.15, water: 0.14 },
     /** How strongly the texture art shows (0 = flat colour, 1 = as drawn). */

@@ -15,6 +15,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Climate Regulator:** the Heater and the Cooler are now one building. A button on its card switches it between heating, cooling and off, and off uses no energy. A circle shows the land it reaches: red for heating, blue for cooling, grey when it's off or being placed. The ones you've built are converted and keep their setting.
 - **Drag to build on touch screens:** drag a building up from the build bar to see where it can go, and let go to build it. Drag it back over the bar to cancel.
 - **Smoother slime from afar:** zoomed out, slime now stains the ground and its tubes are sharp lines instead of blocky pixels, with a faint light along the growing edge. The finer branches fade in as you zoom closer.
+- **Music:** one track plays during expeditions, and a calmer one in orbit between them.
 - **New sounds:** upgrades, finished research, finished chips, orbiter upgrades and weather warnings each have their own soft sound, in place of the old coin sound.
 - **Clearer prices:** if a depot stops working, you keep what it held and can still spend it. Prices you can afford that way are no longer marked as more than you can hold.
 

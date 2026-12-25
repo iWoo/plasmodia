@@ -27,6 +27,9 @@ screenshots
 pixel-game-starter
 
 
+# Music: this repository is public, and the tracks' licence doesn't allow sharing the files on their own (docs/credits.md)
+public/assets/music
+
 # Windows folder files
 Thumbs.db
 desktop.ini

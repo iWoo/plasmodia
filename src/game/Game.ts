@@ -1014,6 +1014,8 @@ export class Game {
   // ---------- Each game step ----------
 
   private update(dt: number) {
+    // Between expeditions (and before the first) the orbit's music; from the drop on, the expedition's.
+    this.sounds.setStream(this.stage && this.stage !== 'dropping' ? 'music.orbit' : 'music.expedition');
     if (this.stage) return this.updateLanding(dt);
     const i = this.input;
     // Clicks first: they happened before any key handled in this same step.

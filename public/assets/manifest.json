@@ -266,5 +266,17 @@
       "file": "icons/temperature.png"
     }
   },
-  "sounds": {}
+  "sounds": {},
+  "streams": {
+    "music.expedition": {
+      "file": "music/cinematic-wave.mp3",
+      "volume": 0.35,
+      "crossfade": 4
+    },
+    "music.orbit": {
+      "file": "music/ambient-pads.mp3",
+      "volume": 0.45,
+      "crossfade": 1
+    }
+  }
 }

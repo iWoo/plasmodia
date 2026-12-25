@@ -1,8 +1,11 @@
-// Six ways to draw slime at the 8px zoom, over the same ground. Each draws a view of the captured
+// Ways to draw slime when zoomed out, over the same ground. Each draws a view of the captured
 // area into a canvas; page.js shows them. Nothing here comes from the game's own files.
 
 /** The captured area, in tiles, and the whole planet (for the memory figures). */
-export const AREA = { w: 144, h: 80 };
+export const AREA = { x: 0, y: 0, w: 144, h: 80 };
+/** The part of it that was also captured close up (32 pixels per tile), for tiles wider than 16 real pixels. */
+export const CLOSE = { x: 0, y: 16, w: 96, h: 48 };
+export const areaFor = (px) => (px > 16 ? CLOSE : AREA);
 const PLANET = { w: 800, h: 128 };
 const STAGES = 3;
 
@@ -19,14 +22,15 @@ function sheet(w, h) {
   return c;
 }
 
+const image = async (name) => {
+  const i = new Image();
+  i.src = `./${name}`;
+  await i.decode();
+  return i;
+};
+
 /** Loads the ground, and each stage's slime: tiles (1 slime, 2 can't be grown onto), tubes, and the game's own picture of it. */
 export async function load() {
-  const image = async (name) => {
-    const i = new Image();
-    i.src = `./${name}`;
-    await i.decode();
-    return i;
-  };
   const [ground8, ground16, bin, ...today] = await Promise.all([
     image('ground8.webp'),
     image('ground16.webp'),
@@ -36,7 +40,7 @@ export async function load() {
   const view = new DataView(bin);
   const count = AREA.w * AREA.h;
   let at = 0;
-  const stages = today.map((picture) => {
+  const stages = today.map((picture, stage) => {
     const n = view.getUint32(at, true);
     const tiles = new Uint8Array(bin, at + 4, count);
     at += 4 + count;
@@ -45,9 +49,29 @@ export async function load() {
       const v = (o) => view.getInt16(at + o, true) / 200;
       tubes.push({ x0: v(0), y0: v(2), x1: v(4), y1: v(6), width: view.getUint16(at + 8, true) / 10000 });
     }
-    return { today: picture, tiles, tubes, ...lightPictures(tiles, tubes) };
+    return { today: picture, stage, flat: flatPicture(tiles), tiles, tubes, ...lightPictures(tiles, tubes) };
   });
   return { ground8, ground16, stages };
+}
+
+/** The big close-up pictures, only fetched once they're needed: the ground's, and the newest stage looked at. */
+const close = { ground: null, slime: null, stage: -1, asked: '' };
+/** Makes sure they're there for this view; calls `ready` when they've arrived, if not. */
+export function closeUp(px, stage, ready) {
+  if (px <= 16) return;
+  const want = `close${stage + 1}.png`;
+  if (close.asked === want) return;
+  close.asked = want;
+  Promise.all([close.ground ?? image('ground32.webp'), image(want)]).then(([ground, slime]) => {
+    if (close.asked !== want) return;
+    Object.assign(close, { ground, slime, stage });
+    ready();
+  });
+}
+
+/** The game's picture at 4 pixels per tile and below: one plain pixel for each slime tile. */
+function flatPicture(tiles) {
+  return picture([154, 184, 50], (i) => tiles[i] & 1);
 }
 
 /**
@@ -112,14 +136,14 @@ function picture([r, g, b], alpha) {
 
 // ---------- Drawing ----------
 
-/** Lays a picture of the whole area over the view. */
-function lay(v, img, { alpha = 1, mode = 'source-over', smooth = true, dx = 0, dy = 0 } = {}) {
+/** Lays a picture of the area (or of `box`, a part of it) over the view. */
+function lay(v, img, { alpha = 1, mode = 'source-over', smooth = true, dx = 0, dy = 0, box = AREA } = {}) {
   const { ctx, px } = v;
   ctx.globalAlpha = Math.min(1, alpha);
   ctx.globalCompositeOperation = mode;
   ctx.imageSmoothingEnabled = smooth;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, Math.round(-v.left * px) + dx, Math.round(-v.top * px) + dy, AREA.w * px, AREA.h * px);
+  ctx.drawImage(img, Math.round((box.x - v.left) * px) + dx, Math.round((box.y - v.top) * px) + dy, box.w * px, box.h * px);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 }
@@ -176,6 +200,13 @@ const glow = (v, s, o, dark) => {
   lay(v, s.stain, { mode: 'screen', alpha: k * 0.45 });
 };
 
+/** Light only along the growing edge: the rest of the slime darkens with the night. */
+const edgeGlow = (v, s, o, dark) => lay(v, s.edge, { mode: 'screen', alpha: o.glow * (0.35 + 0.65 * (dark / 0.8)) });
+const branches = (v, s, o) => {
+  stain(v, s, o);
+  tubes(v, s, 0, { fade: false });
+};
+
 let layer = null;
 /** The stain's outline on one side: the shape, less itself moved over. */
 function rim(v, img, dx, dy, color, alpha, mode) {
@@ -210,9 +241,14 @@ const TWO = `${((SMALL * 2) / 1e6).toFixed(1)} MB`;
  */
 export const STYLES = [
   {
-    id: 'today', name: 'Today', about: "The game's own picture: 4 pixels per tile, enlarged with hard edges.",
+    id: 'today', name: 'Today', about: "What the game draws at this zoom on this screen.",
     memory: () => `${((PLANET.w * PLANET.h * 16 * 4) / 1e6).toFixed(1)} MB`,
-    under: (v, s) => lay(v, s.today, { smooth: false }),
+    under: (v, s) => {
+      // (The game's own rule: flat up to 4 real pixels per tile, simple up to 16, then the close-up slime.)
+      if (v.px <= 4) lay(v, s.flat, { smooth: false });
+      else if (v.px <= 16) lay(v, s.today, { smooth: false });
+      else if (close.slime && close.stage === s.stage) lay(v, close.slime, { box: CLOSE });
+    },
   },
   {
     id: 'stain', name: 'Stain', about: "Slime colours the ground's own pixels, so the detail is the ground's.",
@@ -249,10 +285,13 @@ export const STYLES = [
   {
     id: 'all', name: 'All branches', about: 'Stain with every tube and branch, as sharp lines. The most detail.',
     memory: () => ONE,
-    under: (v, s, o) => {
-      stain(v, s, o);
-      tubes(v, s, 0, { fade: false });
-    },
+    under: branches,
+  },
+  {
+    id: 'allglow', name: 'All branches + edge glow', about: 'Every branch, with light only along the growing edge.',
+    memory: () => TWO,
+    under: branches,
+    over: edgeGlow,
   },
 ];
 
@@ -262,7 +301,8 @@ export function draw(v, world, stage, style, o, dark) {
   v.ctx.fillStyle = '#05060a';
   v.ctx.fillRect(0, 0, v.w, v.h);
   // (Like the game: the smallest ground picture with enough detail.)
-  lay(v, v.px <= 8 ? world.ground8 : world.ground16);
+  if (v.px > 16 && close.ground) lay(v, close.ground, { box: CLOSE });
+  else lay(v, v.px <= 8 ? world.ground8 : world.ground16);
   style.under(v, s, o);
   if (dark) {
     v.ctx.globalAlpha = dark;

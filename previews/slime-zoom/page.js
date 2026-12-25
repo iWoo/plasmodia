@@ -1,6 +1,6 @@
 // The page: a big view that switches between the styles in place, all of them side by side, and the pick.
 
-import { AREA, STYLES, TIMES, draw, load } from './styles.js';
+import { STYLES, TIMES, areaFor, closeUp, draw, load } from './styles.js';
 
 const PICK = 'plasmodia-previews.slime-zoom';
 const page = document.getElementById('page');
@@ -10,7 +10,7 @@ const el = (tag, props = {}, ...inside) => {
   return e;
 };
 
-const state = { style: 'trunks', time: 'day', stage: 1, x: 40, y: 44, stain: 0.6, glow: 0.6, trunk: 0.12 };
+const state = { style: 'allglow', zoom: 8, time: 'day', stage: 1, x: 40, y: 44, stain: 0.6, glow: 0.6, trunk: 0.12 };
 const START = { stain: state.stain, glow: state.glow, trunk: state.trunk };
 let picked = null;
 try {
@@ -19,17 +19,21 @@ try {
   // Storage blocked: the pick still works for this visit.
 }
 
-/** Real screen pixels per tile at the 8px zoom (the game counts against a 1080-pixel-tall screen). */
-const tilePixels = () => (8 * window.screen.height * window.devicePixelRatio) / 1080;
+/** Real screen pixels per tile at a zoom (the game counts against a 1080-pixel-tall screen, and rounds from 32 up). */
+const tilePixels = (zoom = state.zoom) => {
+  const art = ((zoom / 32) * window.screen.height * window.devicePixelRatio) / 1080;
+  return (art >= 1 ? Math.round(art) : art) * 32;
+};
 
 /** The part of the area a canvas shows, centred on where you're looking, kept inside the area. */
 function viewOf(canvas, shape) {
   const dpr = window.devicePixelRatio;
   const px = tilePixels();
+  const area = areaFor(px);
   // (The space round it, not its own size, which follows from this.)
   const css = canvas.parentElement.clientWidth;
-  const w = Math.max(1, Math.round(Math.min(css * dpr, AREA.w * px)));
-  const h = Math.max(1, Math.round(Math.min(css * dpr * shape, AREA.h * px)));
+  const w = Math.max(1, Math.round(Math.min(css * dpr, area.w * px)));
+  const h = Math.max(1, Math.round(Math.min(css * dpr * shape, area.h * px)));
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -37,8 +41,8 @@ function viewOf(canvas, shape) {
     // (Never stretched: one canvas pixel is one screen pixel.)
     canvas.style.maxWidth = `${w / dpr}px`;
   }
-  const middle = (at, size, most) => Math.max(0, Math.min(most - size, at - size / 2));
-  return { ctx: canvas.getContext('2d'), w, h, px, left: middle(state.x, w / px, AREA.w), top: middle(state.y, h / px, AREA.h) };
+  const middle = (at, size, from, most) => Math.max(from, Math.min(from + most - size, at - size / 2));
+  return { ctx: canvas.getContext('2d'), w, h, px, left: middle(state.x, w / px, area.x, area.w), top: middle(state.y, h / px, area.y, area.h) };
 }
 
 const world = await load();
@@ -64,6 +68,7 @@ const slider = (label, key, min, max, step) => {
 
 const big = el('canvas', { id: 'big' });
 const about = el('p', { className: 'dim' });
+const screen = el('p', { className: 'dim', id: 'screen' });
 const cards = STYLES.map((style) => {
   const canvas = el('canvas', { onclick: () => {
     set({ style: style.id });
@@ -78,7 +83,7 @@ const manual = el('textarea', { hidden: true, readOnly: true, rows: 5, cols: 60 
 const copy = el('button', { textContent: 'Copy my pick for Claude' });
 copy.onclick = async () => {
   const name = STYLES.find((s) => s.id === picked)?.name ?? 'none yet';
-  const words = `Zoomed-out slime (previews/slime-zoom): ${name}. Settings: stain ${state.stain}, glow ${state.glow}, thinnest trunk ${state.trunk} tiles.`;
+  const words = `Zoomed-out slime (previews/slime-zoom): ${name}. Looked at last: ${state.zoom}px zoom, ${state.time}. Settings: stain ${state.stain}, glow ${state.glow}, thinnest trunk ${state.trunk} tiles.`;
   try {
     await navigator.clipboard.writeText(words);
     copy.textContent = 'Copied!';
@@ -92,13 +97,15 @@ copy.onclick = async () => {
 
 page.append(
   choices('Style', 'style', STYLES.map((s) => [s.id, s.name])),
+  choices('Zoom', 'zoom', [[4, '4px'], [8, '8px'], [16, '16px'], [32, '32px']]),
   choices('Time', 'time', [['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']]),
   choices('Slime', 'stage', [[0, 'Small'], [1, 'Medium'], [2, 'Large']]),
   el('div', { className: 'line' }, slider('Stain', 'stain', 0, 1, 0.05), slider('Glow', 'glow', 0, 1, 0.05), slider('Thinnest trunk (tiles)', 'trunk', 0.06, 0.4, 0.01), el('button', { textContent: 'Reset', onclick: () => set(START) })),
   big,
   about,
-  el('h2', { textContent: 'All six' }),
-  el('p', { className: 'dim', textContent: 'Memory is for the slime pictures if slime covered the whole planet, worked out from their sizes. Time is how long this device takes to draw one frame of the big view, ground included.' }),
+  screen,
+  el('h2', { textContent: 'All of them' }),
+  el('p', { className: 'dim', textContent: 'Memory is for the zoomed-out slime pictures if slime covered the whole planet, worked out from their sizes. Time is how long this device takes to draw one frame of the big view, ground included.' }),
   el('div', { className: 'grid' }, ...cards.map((c) => c.box)),
   el('div', { className: 'line' }, copy),
   manual,
@@ -128,6 +135,8 @@ function show() {
   cancelAnimationFrame(waiting);
   waiting = requestAnimationFrame(() => {
     for (const u of updates) u();
+    closeUp(tilePixels(), state.stage, show);
+    explain();
     const dark = TIMES[state.time];
     const style = STYLES.find((s) => s.id === state.style);
     draw(viewOf(big, 0.5), world, state.stage, style, state, dark);
@@ -148,6 +157,7 @@ function measure(n = 0) {
   const card = cards[n];
   if (!card) return;
   const v = viewOf(big, 0.5);
+  // (A new view cancels this and starts again.)
   const spare = Object.assign(document.createElement('canvas'), { width: v.w, height: v.h });
   const on = { ...v, ctx: spare.getContext('2d') };
   const once = () => draw(on, world, state.stage, card.style, state, TIMES[state.time]);
@@ -174,12 +184,16 @@ big.addEventListener('pointermove', (e) => {
   if (!from) return;
   const k = window.devicePixelRatio / tilePixels();
   const half = { x: big.width / tilePixels() / 2, y: big.height / tilePixels() / 2 };
-  const keep = (at, h, most) => Math.max(h, Math.min(most - h, at));
-  set({ x: keep(from.at.x - (e.clientX - from.x) * k, half.x, AREA.w), y: keep(from.at.y - (e.clientY - from.y) * k, half.y, AREA.h) });
+  const area = areaFor(tilePixels());
+  const keep = (at, h, start, most) => Math.max(start + h, Math.min(start + most - h, at));
+  set({ x: keep(from.at.x - (e.clientX - from.x) * k, half.x, area.x, area.w), y: keep(from.at.y - (e.clientY - from.y) * k, half.y, area.y, area.h) });
 });
 for (const end of ['pointerup', 'pointercancel']) big.addEventListener(end, () => (from = null));
 
-const px = tilePixels();
-document.getElementById('screen').textContent = `On this screen a tile is ${px.toFixed(1)} real pixels wide at the 8px zoom.${px > 16 ? ' That is sharp enough that the game already uses its close-up slime here, so "Today" shows what less sharp screens get.' : ''}`;
+function explain() {
+  const px = tilePixels();
+  const now = px <= 4 ? 'plain coloured tiles, with no tubes' : px <= 16 ? 'its simple, jagged picture' : 'its detailed close-up slime (pulses not shown here)';
+  screen.textContent = `At the ${state.zoom}px zoom, a tile is ${Math.round(px * 10) / 10} real pixels wide on this screen. Here the game draws ${now} today.`;
+}
 window.addEventListener('resize', show);
 show();

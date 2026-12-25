@@ -13,6 +13,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Wrecks and ruins zoomed out** (4px and 8px) are drawn in simple flat blocks, like the land there, instead of as shrunken pictures.
 - **Crisper at 16px:** on screens where the ground fits the pixels exactly, it is no longer slightly stretched, which also draws faster.
 - **Less work close up:** slime that is spreading or pulsing off screen no longer makes the game redraw the view, and growing slime only repaints the parts whose tubes changed.
+- **Less work zoomed out:** the slime's stain is only drawn where there is slime on screen.
 
 ## v210 (2026-12-25)
 

@@ -940,25 +940,53 @@ function paintFarBlock(f: NonNullable<typeof far>, w: World, byBlock: Map<number
   f.edge.ctx.putImageData(edge, tx0, ty0);
 }
 
-/** Lays a small picture over the map, smoothly enlarged: the part with slime, on each copy of the map. */
-function layOver(ctx: CanvasRenderingContext2D, r: GroundView, picture: Picture, area: Area, copies: number[], mode: GlobalCompositeOperation, alpha: number) {
+/** The box round the blocks with slime that are on screen, on the copy of the map at `off` (null: none are). */
+function slimeOnScreen(r: GroundView, slimy: Set<number>, off: number): Area | null {
+  const size = BLOCK * CONFIG.map.tileSize;
+  const v = r.view;
+  const bx0 = Math.max(0, Math.floor((v.x - off) / size));
+  const bx1 = Math.min(BLOCKS_X - 1, Math.floor((v.x + v.w - off) / size));
+  const by0 = Math.max(0, Math.floor(v.y / size));
+  const by1 = Math.min(BLOCKS_Y - 1, Math.floor((v.y + v.h) / size));
+  const blocks = new Set<number>();
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) if (slimy.has(by * BLOCKS_X + bx)) blocks.add(by * BLOCKS_X + bx);
+  return blocks.size ? areaOf(blocks) : null;
+}
+
+/**
+ * Lays a small picture over the map, smoothly enlarged: the part with slime, on each copy of the
+ * map. Only touches the screen where there's slime: blending costs as much where there's nothing to see.
+ */
+function layOver(ctx: CanvasRenderingContext2D, r: GroundView, picture: Picture, { slimy, area }: NonNullable<typeof far>, copies: number[], mode: GlobalCompositeOperation, alpha: number) {
   if (alpha <= 0 || !area.w) return;
+  const shown = copies.map((off) => ({ off, part: slimeOnScreen(r, slimy, off) }));
+  if (shown.every((s) => !s.part)) return;
+  ctx.save();
   ctx.globalCompositeOperation = mode;
   ctx.globalAlpha = Math.min(1, alpha);
   ctx.imageSmoothingEnabled = true;
   // (The picture is soft already: 'high' looks the same and takes several times longer.)
   ctx.imageSmoothingQuality = 'low';
   const ts = CONFIG.map.tileSize;
-  for (const off of copies) {
+  // (The whole picture is drawn, cut off outside a box, so it lines up the same however much of it shows.)
+  const box = (off: number, a: Area) => {
+    const from = r.toFrame(off + a.x * ts, a.y * ts);
+    const to = r.toFrame(off + (a.x + a.w) * ts, (a.y + a.h) * ts);
+    const x = Math.round(from.x);
+    const y = Math.round(from.y);
+    return [x, y, Math.round(to.x) - x, Math.round(to.y) - y] as const;
+  };
+  for (const { off, part } of shown) {
+    if (!part) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(...box(off, part));
+    ctx.clip();
     // (Edges on whole pixels, so neighbouring copies meet with no gap.)
-    const a = r.toFrame(off + area.x * ts, area.y * ts);
-    const z = r.toFrame(off + (area.x + area.w) * ts, (area.y + area.h) * ts);
-    const x = Math.round(a.x);
-    const y = Math.round(a.y);
-    ctx.drawImage(picture.canvas, area.x, area.y, area.w, area.h, x, y, Math.round(z.x) - x, Math.round(z.y) - y);
+    ctx.drawImage(picture.canvas, area.x, area.y, area.w, area.h, ...box(off, area));
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
 }
 
 /** A block's tubes, sorted by thickness (in tiles, from the block's corner). Only where there's slime. */
@@ -1046,9 +1074,9 @@ export function drawSlimeFar(r: GroundView, w: World, copies: number[], shown: n
     return { width: Math.max(1 / px, width), alpha: (trunk + (1 - trunk) * branches) * Math.min(1, width * px) * shown };
   });
   r.drawRaw((ctx) => {
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'color', cfg.stain * STAIN.color * shown);
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'overlay', cfg.stain * STAIN.overlay * shown);
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'source-over', cfg.stain * STAIN.over * shown);
+    layOver(ctx, r, pictures.stain, pictures, copies, 'color', cfg.stain * STAIN.color * shown);
+    layOver(ctx, r, pictures.stain, pictures, copies, 'overlay', cfg.stain * STAIN.overlay * shown);
+    layOver(ctx, r, pictures.stain, pictures, copies, 'source-over', cfg.stain * STAIN.over * shown);
     ctx.strokeStyle = CONFIG.slime.look.vein;
     // The blocks on screen, and those a tile past it (block columns not wrapped: the map's copies next door too).
     const bx0 = Math.floor((v.x / ts - 1) / BLOCK);
@@ -1083,8 +1111,8 @@ export function drawSlimeFar(r: GroundView, w: World, copies: number[], shown: n
 export function drawSlimeGlow(r: PixelRenderer, w: World, copies: number[], shown: number) {
   const { glow } = CONFIG.slime.far;
   if (glow <= 0) return;
-  const { edge, area } = updateFar(w);
-  r.drawRaw((ctx) => layOver(ctx, r, edge, area, copies, 'screen', glow * shown));
+  const pictures = updateFar(w);
+  r.drawRaw((ctx) => layOver(ctx, r, pictures.edge, pictures, copies, 'screen', glow * shown));
 }
 
 // ---------- The edge pushing forward onto new tiles ----------

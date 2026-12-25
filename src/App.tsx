@@ -424,15 +424,17 @@ export default function App() {
           {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Heater protects it.</div>}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <>
-              <div className="dim">
-                Tier {sel.tier + 1}:{' '}
-                {sel.stores.length > 0
-                  ? sel.upgrade.nextStores.map((o) => `holds +${whole(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')
-                  : `${sel.upgrade.nextOutput.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')} /${sel.cycle}s`}
-              </div>
               <button disabled={!sel.upgrade.affordable} onClick={() => game.current?.upgradeSelected()}>
                 Upgrade<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
               </button>
+              <div className="upgrade-changes">
+                <div className="dim">Tier {sel.tier} {'->'} {sel.tier + 1}</div>
+                {sel.upgrade.changes.map((c) => (
+                  <div key={c.name}>
+                    {c.name}: <span className="upgrade-numbers">{c.before} {'->'} {c.after} <span className={c.cost ? 'problem' : 'gain'}>{c.change}</span></span>
+                  </div>
+                ))}
+              </div>
             </>
           ) : sel.maxTier > 1 ? (
             <div className="dim">Top tier</div>

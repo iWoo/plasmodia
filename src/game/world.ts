@@ -569,6 +569,13 @@ export function storedBy(b: Building): Amounts {
   return out;
 }
 
+/** What storage research multiplies all storage by (1 = none yet). */
+export function storageBonus(w: World): number {
+  let bonus = 1;
+  for (const t of w.techs) bonus += techDef(t).storageBonus ?? 0;
+  return bonus;
+}
+
 /** How much of each resource the field station can hold: the base, plus storage, times storage research. */
 export function capsOf(w: World): Record<Resource, number> {
   const caps = { ...CONFIG.baseCaps };
@@ -576,8 +583,7 @@ export function capsOf(w: World): Record<Resource, number> {
     const s = storedBy(b);
     for (const r of RESOURCES) caps[r] += s[r] ?? 0;
   }
-  let bonus = 1;
-  for (const t of w.techs) bonus += techDef(t).storageBonus ?? 0;
+  const bonus = storageBonus(w);
   for (const r of RESOURCES) caps[r] = Math.floor(caps[r] * bonus);
   return caps;
 }
@@ -587,15 +593,15 @@ const perSecond = (a: Amounts, k = 1) => scale(a, k / CONFIG.income.cycleSeconds
 
 /**
  * What one building makes per second at its current tier, with its type's chips.
- * `idleToo`: a Salvager's rate even with nothing in range (for the upgrade preview).
+ * `fullSun`: solar power as if in full daylight (for the upgrade preview).
  */
-export function outputOf(w: World, b: Building, idleToo = false): Amounts {
+export function outputOf(w: World, b: Building, fullSun = false): Amounts {
   const def = defOf(b.type);
   // A Salvager only makes metal while there's a wreck or ruin in range to strip.
-  if (def.salvageRange && !idleToo && !w.cache.salvaging.has(b)) return {};
+  if (def.salvageRange && !w.cache.salvaging.has(b)) return {};
   let k = CONFIG.outputGrowth ** (b.tier - 1) * chipOutput(w, b);
   // Solar power: full in daylight, fading through dusk, nothing at night.
-  if (def.needsSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
+  if (def.needsSun && !fullSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
   k *= terrainEffect(w, b.type, b.tx, b.ty).factor * coldPace(w, b);
   if (def.rainBonus && rainingOn(w, b)) k *= 1 + def.rainBonus;
   return perSecond(def.produces, k);

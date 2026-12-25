@@ -5,6 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **See what an upgrade does:** every change is now listed under the Upgrade button, before and after, including upkeep, hit points, heating and cooling, and new chip slots.
 - **Clearer prices:** if a depot stops working, you keep what it held and can still spend it. Prices you can afford that way are no longer marked as more than you can hold.
 
 ## v184 (2026-12-24)

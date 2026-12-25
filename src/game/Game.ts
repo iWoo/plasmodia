@@ -25,7 +25,7 @@ import { awardFor, payAward, SPOKES, fitted, type Award, type Orbiter, type Spok
 import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
-  productionRates, researchCost, researchTime, capsOf, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
+  productionRates, researchCost, researchTime, capsOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
   buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
   type Building, type Chip, type Salvage, type World,
 } from './world';
@@ -40,7 +40,7 @@ import { prepareSky, remakeNebula } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from '../engine/idle';
-import { averageTemperature, climateTemperature, temperatureAround } from './ice';
+import { averageTemperature, climateSources, climateTemperature, temperatureAround } from './ice';
 import { forecast, type WeatherKind } from './weather';
 import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
 
@@ -222,7 +222,7 @@ export interface Hud {
     /** Too hot (losing hit points) or too cold (working slower) for it, or making more in the rain. */
     weather: 'hot' | 'cold' | 'rain' | '';
     /** Null at the top tier. */
-    upgrade: { price: PriceLine[]; affordable: boolean; nextOutput: { resource: Resource; amount: number }[]; nextStores: { resource: Resource; amount: number }[] } | null;
+    upgrade: { price: PriceLine[]; affordable: boolean; changes: UpgradeChange[] } | null;
   } | null;
   /** A wreck or ruin chosen: its name and metal left (whole numbers), and how many Salvagers are on it. */
   salvage: { name: string; metal: number; full: number; salvagers: number; command: boolean } | null;
@@ -2082,7 +2082,7 @@ export class Game {
         buildLeft: Math.ceil(s.buildLeft),
         output: perCycle(outputOf(w, s)),
         cycle,
-        stores: list(storedBy({ ...s, buildLeft: 0, status: 'ok', unpaid: false })),
+        stores: list(storageOf(w, s)),
         terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes, ...chipNotes(w, s)],
         upkeep: upkeepWords(Object.fromEntries(Object.entries(upkeepOf(w, s, true)).map(([r, v]) => [r, v * cycle])), cycle),
         unpaid: s.unpaid,
@@ -2097,7 +2097,7 @@ export class Game {
               ? `No wreck or ruin within ${Math.floor(droneRange(w, s))} tiles`
               : '',
         upgrade: up
-          ? { price: price(up), affordable: canAfford(w, up), nextOutput: perCycle(outputOf(w, { ...s, tier: s.tier + 1 }, true)), nextStores: list(storedBy({ ...s, tier: s.tier + 1, buildLeft: 0, status: 'ok', unpaid: false })) }
+          ? { price: price(up), affordable: canAfford(w, up), changes: upgradeChanges(w, s, cycle) }
           : null,
       },
       salvage: this.selectedSalvage && {
@@ -2245,9 +2245,59 @@ function ease(t: number) {
   return t * t * (3 - 2 * t);
 }
 
+/** To one decimal place at most (upkeep is small: 1.3 mustn't show as 1). */
+const tenths = (n: number) => Math.round(n * 10) / 10;
+
+/** How much a building adds to the storage limits while it works, with storage research. */
+function storageOf(w: World, b: Building): Amounts {
+  const bonus = storageBonus(w);
+  const s = storedBy({ ...b, buildLeft: 0, status: 'ok', unpaid: false });
+  return Object.fromEntries(Object.entries(s).map(([r, v]) => [r, v * bonus]));
+}
+
+/** One thing an upgrade changes: its name, and the numbers before, after and between, as shown. */
+export interface UpgradeChange {
+  name: string;
+  before: string;
+  after: string;
+  change: string;
+  /** More of it is worse (upkeep). */
+  cost: boolean;
+}
+
+/** Everything the next tier changes about a building. When a tier gets a new effect in world.ts, add it here. */
+function upgradeChanges(w: World, b: Building, cycle: number): UpgradeChange[] {
+  const next = { ...b, tier: b.tier + 1 };
+  const def = defOf(b.type);
+  const out: UpgradeChange[] = [];
+  // (The difference is between the rounded numbers, so what's shown always adds up.)
+  const add = (name: string, before: number, after: number, round: (n: number) => number, unit = '', cost = false) => {
+    const from = round(before);
+    const to = round(after);
+    if (from === to) return;
+    const text = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 }) + unit;
+    out.push({ name, before: text(from), after: text(to), change: (to > from ? '+' : '') + text(tenths(to - from)), cost });
+  };
+  const each = (name: (r: Resource) => string, before: Amounts, after: Amounts, k: number, round: (n: number) => number, unit = '', cost = false) => {
+    for (const r of RESOURCES) add(name(r), (before[r] ?? 0) * k, (after[r] ?? 0) * k, round, unit, cost);
+  };
+  const per = ` /${cycle}s`;
+  each((r) => `${RESOURCE_NAMES[r]} made${def.needsSun ? ' in full sun' : ''}${per}`, outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
+  each((r) => `${RESOURCE_NAMES[r]} storage`, storageOf(w, b), storageOf(w, next), 1, Math.round);
+  if (def.climate) {
+    const degrees = (x: Building) => Math.abs(climateSources([{ tx: x.tx, ty: x.ty, tier: x.tier, climate: def.climate! }])[0].degrees);
+    add(def.climate.degrees > 0 ? 'Warming' : 'Cooling', degrees(b), degrees(next), tenths, '°');
+  }
+  add('Hit points', maxHp(w, b), maxHp(w, next), Math.ceil);
+  // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
+  if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(`${def.name} chip slots`, 1, 2, Math.round);
+  each((r) => `${RESOURCE_NAMES[r]} upkeep${per}`, upkeepOf(w, b, true), upkeepOf(w, next, true), cycle, tenths, '', true);
+  return out;
+}
+
 /** Upkeep per income cycle in words, e.g. "10 Water, 3 Energy /5s" ('' if nothing). */
 function upkeepWords(up: Amounts, cycle: number): string {
-  const parts = RESOURCES.filter((r) => up[r]).map((r) => `${Math.max(1, Math.round(up[r]!))} ${RESOURCE_NAMES[r]}`);
+  const parts = RESOURCES.filter((r) => up[r]).map((r) => `${tenths(up[r]!)} ${RESOURCE_NAMES[r]}`);
   return parts.length ? `${parts.join(', ')} /${cycle}s` : '';
 }
 

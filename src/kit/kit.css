@@ -79,6 +79,7 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   max-width: 22.5rem;
   font-size: 0.8125rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .save-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
 /* (With switches, or Save and Options: always one line.) */
@@ -104,6 +105,35 @@ button.active { border-color: #7dff8a; background: #1e3226; }
   .help-mouse-block { display: none; }
   .help-touch-block { display: block; }
 }
+
+/* ---------- Drawer along the top (phones; Drawer.tsx) ---------- */
+.drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: #10141ccc;
+  border-bottom: 1px solid #3a4656;
+  z-index: 5;
+}
+.drawer.open { height: var(--drawer-height, 75dvh); background: #10141cf5; animation: drawer-open 0.25s ease-out; }
+@keyframes drawer-open { from { height: calc(3rem + env(safe-area-inset-top)); } }
+@media (prefers-reduced-motion: reduce) { .drawer.open { animation: none; } }
+/* (Swipes on it are the drawer's own. The text shrinks on narrow phones, so it always fits on one line.) */
+.drawer-line { flex: none; display: flex; align-items: center; gap: 0.25rem; padding-right: 0.25rem; font-size: min(0.8125rem, 3.3vw); touch-action: none; }
+.drawer-button { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; width: min(2.75rem, 11vw); height: min(2.75rem, 44px); padding: 0 min(0.6875rem, 2.75vw); background: none; border: none; }
+.drawer-button:hover:not(:disabled) { background: none; }
+.drawer-button span { display: block; height: 2px; border-radius: 1px; background: currentColor; }
+/* Its contents scroll by themselves, and never move the page or the game. */
+.drawer-inside { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0.25rem 0.75rem 1rem; font-size: 0.8125rem; }
+.drawer-note { padding: 0 0.75rem 0.375rem; font-size: 0.75rem; color: #ff8080; }
+.drawer-options .options-line { justify-content: flex-start; margin-top: 0.75rem; }
+/* The rest of the screen, dimmed: a tap there closes it, and does nothing to the game. */
+.drawer-outside { position: fixed; inset: 0; z-index: 5; background: #0006; touch-action: none; }
 
 /* ---------- Rolling numbers ---------- */
 /* A digit rolling up to its new value (Odometer.tsx). The new digit keeps its place, unseen; over it, a

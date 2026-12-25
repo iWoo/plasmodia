@@ -95,10 +95,10 @@
   gap: 0.375rem;
   pointer-events: none;
 }
-/* Narrow screens: under the resources, temperature and Options, not over them. */
-@media (max-width: 700px) { .alerts { top: calc(12.5rem + env(safe-area-inset-top)); } }
+/* Phones: just under the drawer's line (--top-bar: its bottom edge, measured live by Drawer.tsx). */
+.phone .alerts { top: calc(var(--top-bar) + 0.375rem); }
 /* Far orbit: above the bottom bar, clear of the expedition statistics round the planet. */
-.alerts.far { top: auto; bottom: calc(var(--build-clear, 5rem) + 0.5rem); }
+.alerts.far, .phone .alerts.far { top: auto; bottom: calc(var(--build-clear, 5rem) + 0.5rem); }
 .slime-alert.heat { color: #ffc09a; border-color: #d8603a; }
 .slime-alert.rain { color: #cfeaff; border-color: #4a7a9c; }
 .slime-alert.rain .slime-alert-title { color: #a9d4f5; animation: none; }
@@ -136,12 +136,10 @@
 .announcement img { width: 1.5rem; height: 1.5rem; flex: none; image-rendering: pixelated; }
 .announcement span > span { display: block; }
 .announcement-title { text-transform: uppercase; letter-spacing: 0.08em; color: var(--announce, #4ad0e0); }
-/* Narrow screens: below the room kept for both warnings, so they never cover or push each other. */
-@media (max-width: 700px) {
-  .announcements { position: fixed; top: calc(19.5rem + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; min-width: 0; max-width: calc(100vw - 6rem); }
-  /* (Not over the open Options menu.) */
-  .save-panel:has(.backups) ~ .announcements { display: none; }
-}
+/* Phones: below the room kept for both warnings, so they never cover or push each other. */
+.phone .announcements { position: fixed; top: calc(var(--top-bar) + 6.75rem); left: 50%; transform: translateX(-50%); width: max-content; min-width: 0; max-width: calc(100vw - 6rem); }
+/* (Held sideways: beside the warnings instead, on the right.) */
+@media (min-width: 701px) { .phone .announcements { top: calc(var(--top-bar) + 0.375rem); left: auto; right: calc(0.375rem + env(safe-area-inset-right)); transform: none; max-width: 14rem; } }
 /* Testing only: shows while time is fast-forwarded (F). */
 .fast-forward {
   top: calc(0.5rem + env(safe-area-inset-top));
@@ -282,16 +280,27 @@
 .cell-text { position: relative; }
 
 /* ---------- Small screens (phones) ---------- */
+/* Phones (App.tsx: narrow or short screens): everything at the top starts under the drawer's line. */
+.phone .top-left, .phone .lab, .phone .expedition-log, .phone .look { top: calc(var(--top-bar) + 0.375rem); }
+.phone .lab, .phone .expedition-log, .phone .look { max-height: calc(100dvh - var(--top-bar) - 6.5rem - env(safe-area-inset-bottom)); }
+/* The line: the resources side by side, each icon with its amount on a bar of how full it is, then the temperature. */
+.drawer-line .readouts { flex: 1; min-width: 0; flex-direction: row; align-items: center; justify-content: space-between; align-self: auto; gap: 0.25rem; }
+.drawer-line .panel { position: static; background: none; border-color: transparent; }
+.drawer-line .resources { flex: 1; display: flex; justify-content: space-between; gap: 0.25em; padding: 0; border: none; cursor: default; }
+.drawer-line .res { display: flex; align-items: center; margin: 0; padding: 0; }
+.drawer-line .res-icon { width: 1.2em; height: 1.2em; margin-right: 0.2em; }
+.drawer-line .compact .res-amount { min-width: 3.6em; padding-right: 0.3em; }
+.drawer-line .temperature { gap: 0; align-items: center; padding: 0.5rem 0.25rem; }
+.drawer-line .temperature.on { border-color: #c38a52; }
+.drawer-space { flex: 1; }
+/* Open: every resource on a line of its own, with its limit and income. */
+.drawer-inside .resources { position: static; padding: 0.375rem 0.625rem; cursor: default; grid-template-columns: auto 1fr auto; }
 /* Phone held sideways, or any short screen: windows use the full height. */
 @media (max-height: 500px) {
-  .lab, .expedition-log {
-    top: calc(0.375rem + env(safe-area-inset-top));
-    max-height: calc(100dvh - 0.75rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  }
+  .phone .lab, .phone .expedition-log, .phone .look { max-height: calc(100dvh - var(--top-bar) - 0.75rem - env(safe-area-inset-bottom)); }
 }
 /* Phone held upright, or any narrow screen: panels stack and stretch across. */
 @media (max-width: 700px) {
-  .top-right { right: calc(0.375rem + env(safe-area-inset-right)); max-width: calc(100vw - 0.75rem); }
   .top-left { left: calc(0.375rem + env(safe-area-inset-left)); }
   /* On a narrow screen the selected building goes along the bottom, above the build bar. */
   .top-left > .selected {
@@ -310,10 +319,6 @@
     max-width: none;
   }
   .tips { width: calc(100vw - 1rem); }
-  .lab, .expedition-log {
-    top: calc(0.375rem + env(safe-area-inset-top));
-    max-height: calc(100dvh - 6.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  }
   .row { grid-template-columns: 1fr; }
   .slot-name { width: 6.5rem; }
 }
@@ -631,5 +636,5 @@ body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
 }
 
 /* While booting (App.tsx), the panels are hidden; they fade in once the boot console closes. */
-.top-right, .top-left, .build, .tips, .zoom-list { transition: opacity 0.6s ease-out, visibility 0.6s; }
-body.booting .top-right, body.booting .top-left, body.booting .build, body.booting .tips, body.booting .zoom-list { opacity: 0; visibility: hidden; transition: none; }
+.top-right, .top-left, .build, .tips, .zoom-list, .drawer { transition: opacity 0.6s ease-out, visibility 0.6s; }
+body.booting .top-right, body.booting .top-left, body.booting .build, body.booting .tips, body.booting .zoom-list, body.booting .drawer { opacity: 0; visibility: hidden; transition: none; }

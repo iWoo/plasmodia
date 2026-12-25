@@ -36,6 +36,7 @@ export function applyUiLook() {
   s.setProperty('--alert-arrow-size', rem(a.size))
   s.setProperty('--alert-arrow-color', a.color)
   s.setProperty('--alert-arrow-fade', `${a.fadeSeconds}s`)
+  s.setProperty('--drawer-height', `${CONFIG.ui.drawer.height * 100}dvh`)
   s.setProperty('--announce', CONFIG.ui.announcements.color)
   s.setProperty('--chip-clock', CONFIG.ui.chipClock.color)
   s.setProperty('--chip-clock-opacity', `${CONFIG.ui.chipClock.opacity}`)

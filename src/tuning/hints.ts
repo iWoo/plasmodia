@@ -35,6 +35,7 @@ const ranges: SliderHints['ranges'] = {
   'ui.tally.chevrons.silverAt': { min: 0, max: 2, step: 0.05 },
   'ui.tally.chevrons.goldAt': { min: 0, max: 5, step: 0.1 },
   'ui.odometer.seconds': { min: 0.1, max: 3, step: 0.1 },
+  'ui.drawer.height': { min: 0.3, max: 1, step: 0.05 },
   'ui.alertArrows.seconds': { min: 1, max: 60, step: 1 },
   'ui.alertArrows.fadeSeconds': { min: 0, max: 5, step: 0.1 },
   'ui.alertArrows.inset': { min: 10, max: 100, step: 1 },

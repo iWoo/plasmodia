@@ -17,7 +17,9 @@ import { BootConsole } from './BootConsole'
 import { FIRST_DEPLOY_LINES } from './game/bootText'
 import { SignalConsole } from './SignalConsole'
 import { ZoomList } from './ZoomList'
-import { Odometer } from './kit/Odometer'
+import { Drawer } from './kit/Drawer'
+import { useMedia } from './kit/useMedia'
+import { Resources } from './Resources'
 import { OrbitStats } from './OrbitStats'
 import { Temperature, LocalTemperature } from './Temperature'
 import { UiSwitch } from './kit/UiSwitch'
@@ -62,6 +64,15 @@ export default function App() {
   // The resources can be shown compact (just icons, and amounts on a bar of how full they are): click them to switch.
   const [resCompact, setResCompact] = useState(() => loadSetting('resCompact') !== '0')
   useEffect(() => saveSetting('resCompact', resCompact ? '1' : '0'), [resCompact])
+  // Phones (and small windows): a drawer along the top instead of panels at the top right.
+  const phone = useMedia('(max-width: 700px), (max-height: 500px)')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = () => setMenuOpen(false)
+  const topBar = useRef(0)
+  const setTopBar = useCallback((bottom: number) => {
+    topBar.current = bottom
+    if (game.current) game.current.topBar = bottom
+  }, [])
   const bootSeen = useRef(false)
   /** The mouse wheel over a button on top of the map zooms the map. */
   const wheelOver = (e: React.WheelEvent) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)
@@ -148,6 +159,7 @@ export default function App() {
         if (closed) g.destroy()
         else {
           game.current = g
+          g.topBar = topBar.current
           g.setFrameCap(frameCapNow.current)
           g.setCrt(crtNow.current)
           g.setSharpness(sharpNow.current)
@@ -165,13 +177,49 @@ export default function App() {
 
   const sel = hud?.selected
 
+  const temperature = hud && <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />
+  const options = hud && (
+    <OptionsPanel
+      save={hud.save}
+      game={game.current}
+      uiScale={uiScale}
+      setUiScale={setUiScale}
+      frameCap={frameCap}
+      setFrameCap={setFrameCap}
+      showFps={showFps}
+      setShowFps={setShowFps}
+      crt={crt}
+      setCrt={setCrt}
+      sharp={sharp}
+      setSharp={setSharp}
+      openLook={() => setLookOpen(true)}
+      leave={phone ? closeMenu : undefined}
+      soundOn={hud.soundOn}
+      canEnd={!landing}
+    />
+  )
+  // Things finished or earned: a stack of their own, apart from the warnings. Click one to go to its building and open its window.
+  const announcements = !booting && !!hud?.announcements.length && (
+    <div className="announcements" role="status">
+      {hud.announcements.map((a) => (
+        <button key={a.id} className="panel announcement" title={a.hint} onClick={() => game.current?.goToAnnouncement(a.id)} onWheel={wheelOver}>
+          {a.icon && <img src={a.icon} alt="" draggable={false} />}
+          <span>
+            <span className="announcement-title">{a.title}</span>
+            <span>{a.text}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <>
       <canvas ref={canvas} />
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 
       {/* Everything but the switch: hidden together (body.ui-hidden in kit/kit.css). */}
-      <div className="ui">
+      <div className={`ui${phone ? ' phone' : ''}`}>
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
       {hud && !hud.boot && !bootOpen && !landing && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
       {/* An expedition has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
@@ -274,66 +322,40 @@ export default function App() {
         </svg>
       ))}
 
-      {/* Top right: the resources (names, amounts and rates in lined-up columns), with the Options panel under them, the same width. */}
-      <div className="top-right">
-      <div className={`readouts${resCompact ? ' compact' : ''}`}>
-      <div
-        className="panel resources"
-        title={resCompact ? 'Click to show capacity and income' : 'Click to show just the amounts'}
-        onClick={() => setResCompact((c) => !c)}
-      >
-        {hud?.resources.map((r) => (
-          // The row fills from left to right in the resource's colour as its income cycle goes by.
-          <div key={r.id} className={`res res-${r.id}`} style={{ '--p': `${r.progress}%` } as React.CSSProperties}>
-            <span className="res-name"><img className="res-icon" src={r.icon} alt={r.name} /><span className="res-label">{r.name}</span></span>
-            <span className={`res-amount${r.amount >= r.cap ? ' full' : ''}`} title={r.amount > r.cap ? 'Over the limit: some storage was lost or has stopped. You can still spend it all, but no more comes in until you are below the limit.' : r.amount === r.cap ? 'Full: build storage to hold more' : `Holds up to ${whole(r.cap)}`}>
-              {/* (Compact only: how full it is.) */}
-              <span className="res-bar"><span style={{ width: `${Math.min(100, (r.amount / Math.max(1, r.cap)) * 100)}%` }} /></span>
-              {/* (data-text: the glow of a full one is a copy of the number, drawn behind it.) */}
-              <span className="res-number" data-text={whole(r.amount)}><Odometer value={r.amount} text={whole(r.amount)} /></span><span className="cap">/{whole(r.cap)}</span>
-            </span>
-            <span className={`rate${r.perCycle < 0 ? ' falling' : ''}`} title={`Paid every ${r.cycle} seconds, after upkeep`}>
-              {r.perCycle < 0 ? '−' : '+'}{fmt(Math.abs(r.perCycle))} /{r.cycle}s
-            </span>
+      {/* The resources, the planet's temperature and the Options menu: on phones a drawer along the top, otherwise panels at the top right. */}
+      {phone ? (
+        <>
+          <Drawer
+            open={menuOpen && !booting}
+            setOpen={setMenuOpen}
+            onBar={setTopBar}
+            line={hud && (
+              <div className="readouts compact">
+                {menuOpen ? <span className="drawer-space" /> : <Resources resources={hud.resources} short />}
+                {temperature}
+              </div>
+            )}
+            note={hud && (hud.save.notice || (hud.save.failed && "Could not save: the browser's storage is full or blocked."))}
+          >
+            {hud && <Resources resources={hud.resources} />}
+            {options}
+          </Drawer>
+          {announcements}
+        </>
+      ) : (
+        <div className="top-right">
+          <div className={`readouts${resCompact ? ' compact' : ''}`}>
+            <Resources
+              resources={hud?.resources ?? []}
+              title={resCompact ? 'Click to show capacity and income' : 'Click to show just the amounts'}
+              onClick={() => setResCompact((c) => !c)}
+            />
+            {temperature}
           </div>
-        ))}
-      </div>
-      {hud && <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />}
-      </div>
-      {hud && (
-        <OptionsPanel
-          save={hud.save}
-          game={game.current}
-          uiScale={uiScale}
-          setUiScale={setUiScale}
-          frameCap={frameCap}
-          setFrameCap={setFrameCap}
-          showFps={showFps}
-          setShowFps={setShowFps}
-          crt={crt}
-          setCrt={setCrt}
-          sharp={sharp}
-          setSharp={setSharp}
-          openLook={() => setLookOpen(true)}
-          soundOn={hud.soundOn}
-          canEnd={!landing}
-        />
-      )}
-      {/* Things finished or earned: a stack of their own, apart from the warnings. Click one to go to its building and open its window. */}
-      {!booting && !!hud?.announcements.length && (
-        <div className="announcements" role="status">
-          {hud.announcements.map((a) => (
-            <button key={a.id} className="panel announcement" title={a.hint} onClick={() => game.current?.goToAnnouncement(a.id)} onWheel={wheelOver}>
-              {a.icon && <img src={a.icon} alt="" draggable={false} />}
-              <span>
-                <span className="announcement-title">{a.title}</span>
-                <span>{a.text}</span>
-              </span>
-            </button>
-          ))}
+          {options}
+          {announcements}
         </div>
       )}
-      </div>
 
       {/* In Thermal View: the temperature around the mouse, beside it. */}
       {hud?.temperature.thermal && !uiHidden && !booting && <LocalTemperature game={game.current} />}

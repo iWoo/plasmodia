@@ -37,6 +37,7 @@ export function OptionsPanel({
   sharp,
   setSharp,
   openLook,
+  leave,
   soundOn,
   canEnd,
 }: {
@@ -53,16 +54,25 @@ export function OptionsPanel({
   sharp: boolean
   setSharp: (full: boolean) => void
   openLook: () => void
+  /** In a phone's drawer: closes it, for what opens a window of its own. (Otherwise it's a panel with its own Options button.) */
+  leave?: () => void
   soundOn: boolean
   /** An expedition is going on (not between expeditions). */
   canEnd: boolean
 }) {
   return (
-    <OptionsMenu save={save} onSave={() => game?.save()}>
+    <OptionsMenu save={save} onSave={() => game?.save()} inDrawer={leave}>
       {(close) => (
         <>
           <div className="save-line">
-            <button onClick={() => game?.openExpeditionLog()}>Expedition log</button>
+            <button
+              onClick={() => {
+                game?.openExpeditionLog()
+                leave?.()
+              }}
+            >
+              Expedition log
+            </button>
             <DangerButton
               disabled={!canEnd}
               question={`End this expedition? It will be recorded in the expedition log, and the next one will deploy to a new region of ${PLANET_NAME} with a new map. (This game is kept as the newest backup.)`}
@@ -87,7 +97,14 @@ export function OptionsPanel({
             )}
           </FrameRateLimit>
           <OptionsSection title="Look settings" note="Try out how things look, live, and copy the changes to send to Claude.">
-            <button onClick={openLook}>Nebula, CRT, sun & lens…</button>
+            <button
+              onClick={() => {
+                openLook()
+                leave?.()
+              }}
+            >
+              Nebula, CRT, sun & lens…
+            </button>
           </OptionsSection>
           <Sharpness lighter={CONFIG.lighterSharpness} full={sharp} setFull={setSharp} />
           <Controls keys={keys(soundOn)} touch={TOUCH} />

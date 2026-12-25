@@ -5,6 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **More room on phones:** your resources now sit in one line along the top. Tap the three-line button or swipe down on the line for limits, income and all the options. Tap outside to close it.
 - **Announcements:** a message now tells you when a chip or research is finished, or a chip slot unlocks. Click or tap it to go to the building and open the right window.
 - **Chip clocks:** Learning chips show a clock that goes round once a minute until they've learned everything. Locked chip slots show how close they are to opening.
 - **Tier dots** now sit above buildings: cyan, and orange at the top tier.

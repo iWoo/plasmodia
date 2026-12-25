@@ -385,6 +385,8 @@ export class Game {
   /** Fingers (or the mouse button) down on the map: where each is now, in CSS pixels on the canvas. */
   private pointers = new Map<number, { x: number; y: number }>();
   /** The current press: where it started, and whether it became a drag or pinch (so it isn't a tap). */
+  /** How much of the screen's top a bar covers (CSS pixels; phones): edge arrows stay below it. */
+  topBar = 0;
   private press: { x: number; y: number; dragging: boolean; viewOnly: boolean } | null = null;
   /** While pinching: how far apart the two fingers were at the last zoom step. */
   private pinchDistance = 0;
@@ -1879,9 +1881,9 @@ export class Game {
     const halfW = rect.width / 2;
     const halfH = rect.height / 2;
     const size = ts / 2 / k;
-    if (Math.abs(sx) < halfW - size && Math.abs(sy) < halfH - size) return null;
+    if (Math.abs(sx) < halfW - size && Math.abs(sy) < halfH - size - (sy < 0 ? this.topBar : 0)) return null;
     const edgeX = Math.max(10, halfW - insetX);
-    const edgeY = Math.max(10, halfH - insetY);
+    const edgeY = Math.max(10, halfH - insetY - (sy < 0 ? this.topBar : 0));
     const t = Math.min(edgeX / Math.max(1e-6, Math.abs(sx)), edgeY / Math.max(1e-6, Math.abs(sy)));
     return {
       x: Math.round(halfW + sx * t),

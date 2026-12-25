@@ -1579,6 +1579,8 @@ export const CONFIG = {
      * `around` tiles of it (1 = 3x3 = 9 tiles). Freezing is 0.
      */
     temperature: { seconds: 1, around: 1 },
+    /** Phones: how much of the screen the drawer at the top covers when it's open (0.75 = 75%). */
+    drawer: { height: 0.75 },
     /** Compact resources: the bar behind each amount, filling from left to right as storage fills up. */
     resourceBar: {
       width: 130,

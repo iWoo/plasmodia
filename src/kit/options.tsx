@@ -17,20 +17,22 @@ export interface SaveState {
 }
 
 /** The Save and Options buttons, and the menu. `children` gets a function that closes the menu. */
-export function OptionsMenu({ save, onSave, children }: { save: SaveState; onSave: () => void; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false)
+/** `inDrawer`: it's inside a drawer (Drawer.tsx), always open and without a panel or an Options button; this closes the drawer. */
+export function OptionsMenu({ save, onSave, inDrawer, children }: { save: SaveState; onSave: () => void; inDrawer?: () => void; children: (close: () => void) => ReactNode }) {
+  const [opened, setOpen] = useState(false)
+  const open = opened || !!inDrawer
   return (
     // (Closed, with nothing to report: just the buttons, without a panel round it.)
-    <div className={`panel save-panel${open || save.notice || save.failed ? '' : ' closed'}`}>
+    <div className={inDrawer ? 'drawer-options' : `panel save-panel${open || save.notice || save.failed ? '' : ' closed'}`}>
       {save.notice && <div className="problem">{save.notice}</div>}
       {save.failed && <div className="problem">Could not save: the browser's storage is full or blocked.</div>}
       <div className="save-line options-line">
         <button className="save-button" onClick={onSave} title="Save now (it also saves by itself)">
           {save.savedAgo === null ? 'Save' : `Save (Last: ${since(save.savedAgo)})`}
         </button>
-        <button className={open ? 'active' : ''} onClick={() => setOpen(!open)}>Options</button>
+        {!inDrawer && <button className={open ? 'active' : ''} onClick={() => setOpen(!open)}>Options</button>}
       </div>
-      {open && <div className="backups">{children(() => setOpen(false))}</div>}
+      {open && <div className="backups">{children(inDrawer ?? (() => setOpen(false)))}</div>}
     </div>
   )
 }

@@ -950,6 +950,43 @@ function branchesShown(r: GroundView): number {
   return t * t * (3 - 2 * t);
 }
 
+/**
+ * How the stain is laid over the ground: the ground keeps its light and dark and takes the slime's
+ * colour ('color'), then a little of the slime's own. Each as a share of slime.far.stain.
+ */
+const STAIN = { color: 1.3, overlay: 0.4, over: 0.35 };
+/** How solid the stain is on an average tile (updateBlock: 0.62 where little flows, up to 1). */
+const STAIN_USUAL = 0.8;
+
+/** The slime on the globe, where a tile is one pixel: works out what a ground colour (0-255 each) looks like with slime on it, the same as zoomed out. */
+export function slimeStain(): (r: number, g: number, b: number) => [number, number, number] {
+  const cfg = CONFIG.slime.far;
+  const s = rgbOf(cfg.stainColor);
+  const vein = rgbOf(CONFIG.slime.look.vein);
+  const share = (k: number) => Math.min(1, cfg.stain * k) * STAIN_USUAL;
+  const [color, overlay, over] = [share(STAIN.color), share(STAIN.overlay), share(STAIN.over)];
+  const light = (r: number, g: number, b: number) => 0.3 * r + 0.59 * g + 0.11 * b;
+  const own = light(...s);
+  return (r, g, b) => {
+    // The slime's colour made as light as the ground here (kept within 0-255), as the canvas's 'color' does.
+    const l = light(r, g, b);
+    const c = s.map((v) => v + l - own);
+    const low = Math.min(...c);
+    const high = Math.max(...c);
+    const ground = [r, g, b];
+    return [0, 1, 2].map((n) => {
+      let v = c[n];
+      if (low < 0) v = l + ((v - l) * l) / (l - low);
+      if (high > 255) v = l + ((v - l) * (255 - l)) / (high - l);
+      v = ground[n] + (v - ground[n]) * color;
+      const o = v <= 127.5 ? (2 * v * s[n]) / 255 : 255 - (2 * (255 - v) * (255 - s[n])) / 255;
+      v += (o - v) * overlay;
+      v += (s[n] - v) * over;
+      return v + (vein[n] - v) * cfg.globe;
+    }) as [number, number, number];
+  };
+}
+
 /** Zoomed out: the slime's stain in the ground, and its tubes. `shown`: how much of it (0 to 1). */
 export function drawSlimeFar(r: GroundView, w: World, copies: number[], shown: number) {
   const cfg = CONFIG.slime.far;
@@ -969,10 +1006,9 @@ export function drawSlimeFar(r: GroundView, w: World, copies: number[], shown: n
     return { width: Math.max(1 / px, width), alpha: (trunk + (1 - trunk) * branches) * Math.min(1, width * px) * shown };
   });
   r.drawRaw((ctx) => {
-    // The ground keeps its light and dark and takes the slime's colour, then a little of the slime's own.
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'color', cfg.stain * 1.3 * shown);
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'overlay', cfg.stain * 0.4 * shown);
-    layOver(ctx, r, pictures.stain, pictures.area, copies, 'source-over', cfg.stain * 0.35 * shown);
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'color', cfg.stain * STAIN.color * shown);
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'overlay', cfg.stain * STAIN.overlay * shown);
+    layOver(ctx, r, pictures.stain, pictures.area, copies, 'source-over', cfg.stain * STAIN.over * shown);
     ctx.strokeStyle = CONFIG.slime.look.vein;
     // The blocks on screen, and those a tile past it (block columns not wrapped: the map's copies next door too).
     const bx0 = Math.floor((v.x / ts - 1) / BLOCK);

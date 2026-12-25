@@ -105,6 +105,7 @@ const ranges: SliderHints['ranges'] = {
   'slime.far.stain': { min: 0, max: 1, step: 0.05 },
   'slime.far.glow': { min: 0, max: 1, step: 0.05 },
   'slime.far.branches': { min: 2, max: 16, step: 0.5 },
+  'slime.far.globe': { min: 0, max: 1, step: 0.02 },
   'slime.far.trunk': { min: 0, max: 0.4, step: 0.01 },
   'slime.surge.speed': { min: 0.2, max: 15, step: 0.1 },
   'slime.surge.every': { min: 2, max: 60, step: 1 },

@@ -1084,8 +1084,10 @@ export const CONFIG = {
      * - branches: at the first zoom (pixels per tile, as in the zoom list) only trunks show, at
      *   the second every branch; in between they fade. trunk: how thick a tube must be to count
      *   as a trunk (tiles).
+     * - globe: on the globe the tubes are too small to draw, so slime is the same stain with this
+     *   much of their colour mixed in (0 = none, 1 = only it).
      */
-    far: { stain: 0.3, stainColor: '#808e3a', glow: 0.1, glowColor: '#c8e254', branches: [4, 8], trunk: 0.2 },
+    far: { stain: 0.3, stainColor: '#808e3a', glow: 0.1, glowColor: '#c8e254', branches: [4, 8], trunk: 0.2, globe: 0.12 },
     /**
      * A tile the slime has just grown onto: the slime's edge pushes forward onto it, like a
      * pool of liquid spreading (over look.creepSeconds). ease: how much it slows as it settles

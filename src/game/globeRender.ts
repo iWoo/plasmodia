@@ -31,7 +31,8 @@ import { coldAt, toPoleAt } from './cold';
 import { LEVEL, TERRAIN, planetRows } from './terrain';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
-import { FAR_SLIME, coolColour } from './terrainPixels';
+import { coolColour } from './terrainPixels';
+import { slimeStain } from './slimeRender';
 import { iceColour } from './iceRender';
 import { cloudLayer } from './rainRender';
 import { stormKey } from './rain';
@@ -48,8 +49,6 @@ const TW = MAP_W;
 const TH = GLOBE_H;
 /** The first texture row of the map. */
 const BAND_TOP = POLE_ROWS;
-
-const SLIME = FAR_SLIME;
 
 /** The texture (one 32-bit colour per pixel) and what it was made from. */
 let tex: { data: Uint32Array; cold: Float32Array; seed: number; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number; thermal: number; storms: string } | null = null;
@@ -588,6 +587,7 @@ function standIn(w: World, view: number) {
   const kinds = planetRows(w.terrain, w.poles);
   const master = { water: rgbOf(cfg.colors.water), land: rgbOf(cfg.colors.land), mountain: rgbOf(cfg.colors.mountain), snow: rgbOf(cfg.colors.snow) };
   const cold = tex?.cold ?? coldLayer(w.coldSeed);
+  const slimed = slimeStain();
   const sum = new Float32Array(sw * sh * 3);
   const count = new Float32Array(sw * sh);
   for (let row = 0; row < TH; row++)
@@ -613,7 +613,7 @@ function standIn(w: World, view: number) {
       [r, g, b] = coolColour(r, g, b, cold[i * 3], cold[i * 3 + 1]);
       const ice = mapRow >= 0 && mapRow < MAP_H ? iceColour(w, mapRow * MAP_W + col) : null;
       if (ice) [r, g, b] = ice;
-      if (mapRow >= 0 && mapRow < MAP_H && w.slime[mapRow * MAP_W + col]) [r, g, b] = SLIME;
+      if (mapRow >= 0 && mapRow < MAP_H && w.slime[mapRow * MAP_W + col]) [r, g, b] = slimed(r, g, b);
       const s = rowS[row] + colS[col];
       sum[s * 3] += r;
       sum[s * 3 + 1] += g;
@@ -677,6 +677,7 @@ function updateTexture(assets: Assets, w: World) {
   tex.slime = w.slime;
   tex.stamp++;
   // The map's rows: its surface, with the slime as it is now.
+  const slimed = slimeStain();
   for (let ty = 0; ty < MAP_H; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const i = ty * MAP_W + tx;
@@ -692,7 +693,7 @@ function updateTexture(assets: Assets, w: World) {
       }
       const ice = iceColour(w, i);
       if (ice) [r, g, b] = ice;
-      if (w.slime[i]) [r, g, b] = SLIME;
+      if (w.slime[i]) [r, g, b] = slimed(r, g, b);
       if (clouds && clouds[i]) {
         const k = clouds[i] * cloud;
         r += (pale[0] - r) * k;

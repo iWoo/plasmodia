@@ -105,6 +105,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'slime.far.glow': 'Zoomed out: how bright the light along the growing edge is (0 = none). Seen best at night.',
   'slime.far.glowColor': "Zoomed out: the growing edge's light.",
   'slime.far.branches': 'The zooms the finer branches fade between, in pixels per tile as in the zoom list (#1 = only trunks from here out, #2 = every branch from here in).',
+  'slime.far.globe': "On the globe: how much of the tubes' colour is mixed into the stain, as the tubes are too small to draw (0 = none). Higher makes the slime easier to see from space.",
   'slime.far.trunk': 'Zoomed out: how thick a tube must be to count as a trunk, in tiles. Trunks stay at the furthest zoom.',
   'slime.surge.speed': 'How fast surges run along the tubes, in tiles a second.',
   'slime.surge.every': 'How far apart surges are along a tube, in tiles.',

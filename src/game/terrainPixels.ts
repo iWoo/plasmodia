@@ -165,8 +165,8 @@ export function planetPicture(art: ArtSizes, terrain: Uint8Array, poles: Uint8Ar
   return halve(coldPass(compose(art, planetRows(terrain, poles), planetHeight, 2, 0, 0, MAP_W, GLOBE_H, GLOBE_H), 0, 0, 2, coldSeed));
 }
 
-/** The slime's colour on the planet seen from far away (the globe, the polar regions). */
-export const FAR_SLIME = [154, 184, 50];
+/** The colour of slime tendrils toward the poles, beyond the map (where the map doesn't reach them). */
+const FAR_SLIME = [154, 184, 50];
 
 /**
  * One spot toward the poles: its surface colour (r, g, b), frosted, with slime tendrils on top

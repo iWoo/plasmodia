@@ -117,6 +117,31 @@
 .slime-alert-title { text-transform: uppercase; letter-spacing: 0.08em; color: #ffd24a; animation: alert-blink 1s steps(2, jump-none) infinite; }
 @keyframes alert-blink { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .slime-alert-title { animation: none; } }
+/* Announcements: under Options, as wide as that column (they never widen it). */
+.announcements { display: flex; flex-direction: column; gap: 0.375rem; width: 0; min-width: 100%; }
+.announcement {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  white-space: normal;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.75rem;
+  background: #10141ce6;
+  border: 1px solid var(--announce, #4ad0e0);
+  animation: zoom-list-in 0.4s ease-out;
+}
+@media (hover: hover) { .announcement:hover:not(:disabled) { background: #1e2632; } }
+.announcement img { width: 1.5rem; height: 1.5rem; flex: none; image-rendering: pixelated; }
+.announcement span > span { display: block; }
+.announcement-title { text-transform: uppercase; letter-spacing: 0.08em; color: var(--announce, #4ad0e0); }
+/* Narrow screens: below the room kept for both warnings, so they never cover or push each other. */
+@media (max-width: 700px) {
+  .announcements { position: fixed; top: calc(19.5rem + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; min-width: 0; max-width: calc(100vw - 6rem); }
+  /* (Not over the open Options menu.) */
+  .save-panel:has(.backups) ~ .announcements { display: none; }
+}
 /* Testing only: shows while time is fast-forwarded (F). */
 .fast-forward {
   top: calc(0.5rem + env(safe-area-inset-top));
@@ -405,6 +430,9 @@
 /* The chips window: square slots (a chip's picture in each), dark when not open yet. */
 .slot.square { flex: none; width: 3rem; height: 3rem; min-height: 0; padding: 0; display: grid; place-items: center; }
 .slot.square .chip-icon { width: 2.5rem; height: 2.5rem; }
+.slot.square { position: relative; }
+/* Fills clockwise from the top as a chip charges up, or a locked slot gets closer to opening. */
+.chip-clock { position: absolute; inset: 0.1875rem; border-radius: 50%; pointer-events: none; opacity: var(--chip-clock-opacity, 0.35); background: conic-gradient(var(--chip-clock, #40e8ff) var(--share), transparent 0); }
 .slot.square.locked { background: #0c0f14; border-color: #222a34; cursor: help; }
 .slot.square.tipped { border-color: #a0f0ff; }
 /* Phones: all five slots fit across the window. */

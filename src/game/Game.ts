@@ -26,8 +26,8 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, updateWorld, upgradeCost,
-  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
-  type Building, type Chip, type Salvage, type World,
+  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, upkeepOf, working,
+  type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
@@ -65,6 +65,8 @@ export interface ChipView {
   icon: string;
   /** What it does, e.g. "+25% output". */
   effect: string;
+  /** A chip that charges up: how far it is toward its next step (0 to 1; see chipCharge). Null: it doesn't, or it's full. */
+  charge: number | null;
 }
 
 /** What the lab window shows. */
@@ -103,8 +105,8 @@ export interface ChipsHud {
   open: boolean;
   /** Chips made and not in a slot. */
   store: ChipView[];
-  /** Each slot: the chip in it (null: empty), or why it isn't open yet ('' when it's open). */
-  slots: { type: BuildingType; name: string; icon: string; slots: { chip: ChipView | null; locked: string }[] }[];
+  /** Each slot: the chip in it (null: empty), or why it isn't open yet ('' when it's open) and how far it is toward opening (0 to 1). */
+  slots: { type: BuildingType; name: string; icon: string; slots: { chip: ChipView | null; locked: string; progress: number }[] }[];
 }
 
 /** What the React screen shows. */
@@ -241,6 +243,8 @@ export interface Hud {
   placeShort: { x: number; y: number; lines: { resource: Resource; icon: string; have: number; need: number; seconds: number | null; overCap: boolean }[] } | null;
   /** The field station's sensors saw slime grow near a building: where ('' otherwise). */
   slimeAlert: string;
+  /** Things finished or earned, newest first (see Game.goToAnnouncement). */
+  announcements: { id: number; title: string; text: string; icon: string; hint: string }[];
   /** A heatwave or cold snap about to harm the field station, or harming it now (null: neither). */
   weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain' } | null;
   lab: LabHud;
@@ -718,6 +722,7 @@ export class Game {
     this.alert.until = 0;
     this.weatherSpot = null;
     this.alertSpots.clear();
+    this.announced = [];
   }
 
   private closePanels() {
@@ -1031,6 +1036,8 @@ export class Game {
     if (!labOf(this.world)) this.labOpen = false;
     for (const name of this.world.sounds) this.sounds.play(name);
     this.world.sounds.length = 0;
+    for (const notice of this.world.notices) this.announced.unshift({ id: this.nextAnnouncement++, notice, until: performance.now() + CONFIG.ui.announcements.seconds * 1000 });
+    this.world.notices.length = 0;
   }
 
   /** Handles the taps and clicks noted since the last step (building or selecting). */
@@ -1627,6 +1634,47 @@ export class Game {
     if (spot) this.goTo(spot.tx, spot.ty);
   }
 
+  /** The announcements on screen, newest first (until: in ms). */
+  private announced: { id: number; notice: Notice; until: number }[] = [];
+  private nextAnnouncement = 1;
+
+  private announcements(): Hud['announcements'] {
+    const { seconds, most } = CONFIG.ui.announcements;
+    const now = performance.now();
+    // In far orbit they wait, and show once the view is back.
+    if (this.globe && this.far) {
+      for (const a of this.announced) a.until = now + seconds * 1000;
+      return [];
+    }
+    this.announced = this.announced.filter((a) => now < a.until).slice(0, Math.max(1, most));
+    return this.announced.map(({ id, notice: n }) => {
+      if (n.kind === 'slot')
+        return { id, title: 'Chip slot unlocked', text: `${defOf(n.type).name}: slot ${n.slot + 1}`, icon: this.fileFor(defOf(n.type).sprite), hint: 'Click to fit a chip' };
+      if (n.kind === 'tech')
+        return { id, title: 'Research complete', text: techDef(n.tech).name, icon: this.fileFor(techDef(n.tech).sprite), hint: 'Click to research more' };
+      return { id, title: 'Chip finished', text: chipDef(n.chip).name, icon: this.fileFor(chipDef(n.chip).sprite), hint: 'Click to make another' };
+    });
+  }
+
+  /** Clicking an announcement: goes to its building and opens the window for what's next (the lab, or the chips for a new slot). */
+  goToAnnouncement(id: number) {
+    const found = this.announced.find((a) => a.id === id);
+    if (!found || this.stage) return;
+    this.hudAt = 0;
+    this.announced = this.announced.filter((a) => a !== found);
+    const { notice: n } = found;
+    const w = this.world;
+    const b = n.kind !== 'slot' ? labOf(w) : ((n.at && w.buildings.find((x) => x.type === n.type && x.tx === n.at!.tx && x.ty === n.at!.ty)) ?? w.buildings.find((x) => x.type === n.type));
+    this.placing = null;
+    this.selectedSalvage = null;
+    if (b) {
+      this.selected = b;
+      this.goTo(b.tx, b.ty);
+    }
+    if (n.kind === 'slot') this.toggleChips(true);
+    else this.toggleLab(true);
+  }
+
   /** Moves the camera to a tile. Zoomed far out, it also zooms in. */
   private goTo(tx: number, ty: number) {
     if (this.animating || this.stage) return;
@@ -2115,6 +2163,7 @@ export class Game {
       placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : '',
       placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
       slimeAlert: this.slimeAlert(),
+      announcements: this.announcements(),
       weatherAlert: this.weatherAlert(),
       commandPointer: this.commandPointer(),
       alertArrows: this.alertArrows(),
@@ -2183,7 +2232,7 @@ export class Game {
 
   private chipsHud(): ChipsHud {
     const w = this.world;
-    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: this.fileFor(chipDef(c.kind).sprite), effect: chipEffect(c.kind, c.strength, fitted ? (c.learned ?? 0) : undefined) });
+    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: this.fileFor(chipDef(c.kind).sprite), effect: chipEffect(c.kind, c.strength, fitted ? (c.learned ?? 0) : undefined), charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
     return {
       open: this.chipsOpen,
       store: w.chips.map((c) => view(c)),
@@ -2197,7 +2246,9 @@ export class Game {
           const spare = !!c && w.sockets[type]!.findIndex((x) => x?.kind === c.kind) < i;
           const chip = c ? view(c, true) : null;
           if (chip && spare) chip.effect = 'No effect: this type already has one. Only one of each kind counts.';
-          return { chip, locked: slotLock(w, type, i) };
+          if (chip && spare) chip.charge = null;
+          const locked = slotLock(w, type, i);
+          return { chip, locked, progress: locked && this.chipsOpen ? clockStep(slotProgress(w, type, i)) : 0 };
         }),
       })),
     };
@@ -2220,7 +2271,7 @@ function chipEffect(kind: ChipKind, strength: number, learned?: number) {
   const { harm } = CONFIG.weather;
   const less = def.lessOutput ? `, -${pct(def.lessOutput)} output` : '';
   if (kind === 'cluster') return `+${pct(strength)} output for each building of the same type touching it (up to ${def.most})`;
-  if (kind === 'learning') return `${learned === undefined ? '' : `+${pct(learned)} output so far. `}Learns +${pct(def.perMinute ?? 0)} output a minute while fitted, up to ${pct(strength)}. Moving it starts it again`;
+  if (kind === 'learning') return `${learned === undefined ? '' : `+${wholePct(learned)} output so far. `}Learns +${pct(def.perMinute ?? 0)} output a minute while fitted, up to ${pct(strength)}. Moving it starts it again`;
   if (kind === 'armoured') return `+${pct(strength)} hit points${less}`;
   if (kind === 'efficient') return `-${pct(strength)} upkeep${less}`;
   if (kind === 'insulated') return `Full speed in the cold (below ${harm.coldBelow}°), -${pct(strength)} upkeep`;
@@ -2236,7 +2287,7 @@ function chipNotes(w: World, b: World['buildings'][number]): string[] {
     notes.push(`+${Math.round(cluster * n * 100)}%: Cluster chip, ${n} neighbour${n === 1 ? '' : 's'}`);
   }
   const learning = w.sockets[b.type]?.find((c) => c?.kind === 'learning');
-  if (learning) notes.push(`+${Math.round((learning.learned ?? 0) * 100)}%: Learning chip`);
+  if (learning) notes.push(`+${wholePct(learning.learned ?? 0)}: Learning chip`);
   return notes;
 }
 
@@ -2244,6 +2295,14 @@ function chipNotes(w: World, b: World['buildings'][number]): string[] {
 function ease(t: number) {
   return t * t * (3 - 2 * t);
 }
+
+/** A clock's share (0 to 1) in steps of a second on a minute's clock, so the screen isn't told of every tiny change. Any progress at all shows. */
+function clockStep<T extends number | null>(share: T): T {
+  return (share === null ? share : Math.min(1, share > 0 && share < 1 / 60 ? 1 / 60 : Math.floor(share * 60 + 1e-6) / 60)) as T;
+}
+
+/** What a Learning chip has learned, in whole percents: it goes up as its clock comes round. */
+const wholePct = (share: number) => `${Math.floor(share * 100 + 1e-6)}%`;
 
 /** To one decimal place at most (upkeep is small: 1.3 mustn't show as 1). */
 const tenths = (n: number) => Math.round(n * 10) / 10;

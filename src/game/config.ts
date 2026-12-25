@@ -1623,6 +1623,13 @@ export const CONFIG = {
      * in from the edge it is, its size (pixels), and its colour.
      */
     alertArrows: { seconds: 10, fadeSeconds: 1, inset: 22, size: 24, color: '#ff4a3a' },
+    /**
+     * Announcements (a chip or technology finished, a chip slot opened), apart from the warnings:
+     * how long each stays (seconds), how many show at most (the oldest go first), and their colour.
+     */
+    announcements: { seconds: 20, most: 3, color: '#4ad0e0' },
+    /** The clock over a chip that's charging up, and over a locked chip slot that's on its way to opening: its colour, and how solid it is (0 to 1). */
+    chipClock: { color: '#40e8ff', opacity: 0.35 },
     /** Resource amounts roll up to a higher number like an odometer, over this many seconds (going down is instant). */
     odometer: { seconds: 0.6 },
     /**

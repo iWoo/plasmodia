@@ -40,7 +40,8 @@ const COLORS = {
   placeBad: '#ff6060',
   hover: '#ffffff',
   selected: '#ffd24a',
-  tierPip: '#ffd24a',
+  tierPip: '#40e8ff',
+  topTierPip: '#ffa030',
   hpBack: '#202030',
   hpGood: '#7dff8a',
   hpLow: '#ff6060',
@@ -187,8 +188,6 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
         if (fill > 0) r.fillRect(left + bx, top + by, fill, ph, def.progressColor ?? '#5aff6a');
       });
     }
-    // One small dot per tier above 1, in rows of 5 from the bottom-left corner.
-    for (let i = 0; i < b.tier - 1; i++) r.fillRect(x + 2 + (i % 5) * 4, y + bh - 4 - Math.floor(i / 5) * 3, 2, 2, COLORS.tierPip);
   }
   if (lit) {
     shadowsOnBuildings(r, assets, w, casts);
@@ -227,6 +226,11 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const bh = def.tilesHigh * ts;
     const y = b.ty * ts;
     const x = b.tx * ts + off;
+    // One small dot per tier above 1, in a row just above it (over the night, so they can be read).
+    if (b.status === 'ok') {
+      const left = x + Math.round((bw - (b.tier - 1) * 3 + 1) / 2);
+      for (let i = 0; i < b.tier - 1; i++) r.fillRect(left + i * 3, y - 4, 2, 2, b.tier >= def.maxTier ? COLORS.topTierPip : COLORS.tierPip);
+    }
     // Being built: a pie timer over it. The slice that's left starts at the top and shrinks
     // back counterclockwise, revealing the building as the work gets done.
     if (b.buildLeft > 0) {

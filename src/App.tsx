@@ -319,6 +319,20 @@ export default function App() {
           canEnd={!landing}
         />
       )}
+      {/* Things finished or earned: a stack of their own, apart from the warnings. Click one to go to its building and open its window. */}
+      {!booting && !!hud?.announcements.length && (
+        <div className="announcements" role="status">
+          {hud.announcements.map((a) => (
+            <button key={a.id} className="panel announcement" title={a.hint} onClick={() => game.current?.goToAnnouncement(a.id)} onWheel={wheelOver}>
+              {a.icon && <img src={a.icon} alt="" draggable={false} />}
+              <span>
+                <span className="announcement-title">{a.title}</span>
+                <span>{a.text}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       </div>
 
       {/* In Thermal View: the temperature around the mouse, beside it. */}

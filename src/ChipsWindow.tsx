@@ -185,6 +185,8 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
                   onClick={(e) => tapSlot(e, t.type, i, s.chip, locked)}
                 >
                   {s.chip ? <ChipIcon icon={s.chip.icon} /> : locked ? <span className="slot-lock" /> : null}
+                  {/* How far a chip that charges up is toward its next step, or a locked slot toward opening. */}
+                  <ChipClock share={s.chip ? s.chip.charge : s.progress} />
                 </button>
               )
             })}
@@ -231,6 +233,11 @@ function drop(game: Game | null, d: Drag) {
     game.unsocket(d.source.type, d.source.slot)
   }
   game.socket(d.chip.id, to.type, to.slot)
+}
+
+/** A pie that fills clockwise from the top (nothing at 0). */
+function ChipClock({ share }: { share: number | null }) {
+  return share ? <span className="chip-clock" style={{ '--share': `${share * 100}%` } as React.CSSProperties} /> : null
 }
 
 function ChipIcon({ icon }: { icon: string }) {

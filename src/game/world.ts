@@ -249,7 +249,12 @@ export interface World {
   slowTime: number;
   /** Sounds to play, by manifest name. Game.ts plays and clears them. */
   sounds: string[];
+  /** Good news to announce on screen. Game.ts takes and clears it. */
+  notices: Notice[];
 }
+
+/** Something finished or earned: a chip made, a technology researched, or a chip slot opened (`slot`: 0 = the first; at: a building of that type). */
+export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -310,6 +315,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     version: 0,
     slowTime: 0,
     sounds: [],
+    notices: [],
   };
   place(w, CONFIG.startBuilding, w.home.tx, w.home.ty);
   addHeatVents(w);
@@ -1629,8 +1635,18 @@ export function slotLock(w: World, type: BuildingType, n: number): string {
   const cfg = CONFIG.chipSlots;
   const name = defOf(type).name;
   if (n === 1) return `Opens the first time a ${name} is upgraded to tier ${cfg.tierFor2nd}`;
+  if (n === 2 && slotProgress(w, type, n) >= 1) return 'Earned: opens as soon as the 2nd slot does';
   if (n === 2) return `Opens once ${name}s have made ${cfg.resourcesFor3rd.toLocaleString('en-US')} resources (${Math.floor(w.madeBy[type] ?? 0).toLocaleString('en-US')} so far)`;
   return 'Not open yet: a way to open it is still to come';
+}
+
+/** How far a building type is toward opening its chip slot `n` (0 to 1; 0 when there's no way to open it yet). */
+export function slotProgress(w: World, type: BuildingType, n: number): number {
+  const cfg = CONFIG.chipSlots;
+  let done = 0;
+  if (n === 1) for (const b of w.buildings) if (b.type === type) done = Math.max(done, (b.tier - 1) / Math.max(1, cfg.tierFor2nd - 1));
+  if (n === 2) done = (w.madeBy[type] ?? 0) / cfg.resourcesFor3rd;
+  return Math.min(1, done);
 }
 
 /** Opens building types' next chip slots once they've earned them (see CONFIG.chipSlots). */
@@ -1639,11 +1655,10 @@ function openChipSlots(w: World) {
   for (const type of Object.keys(w.sockets) as BuildingType[]) {
     const slots = w.sockets[type]!;
     if (slots.length >= cfg.shown) continue;
-    const ready =
-      slots.length === 1
-        ? w.buildings.some((b) => b.type === type && b.tier >= cfg.tierFor2nd)
-        : slots.length === 2 && (w.madeBy[type] ?? 0) >= cfg.resourcesFor3rd;
-    if (!ready) continue;
+    if (slotProgress(w, type, slots.length) < 1) continue;
+    // (Its highest building: the one that opened the 2nd slot.)
+    const best = w.buildings.filter((b) => b.type === type).sort((a, b) => b.tier - a.tier)[0];
+    w.notices.push({ kind: 'slot', type, slot: slots.length, at: best ? { tx: best.tx, ty: best.ty } : null });
     slots.push(null);
     w.sounds.push('sfx.build');
   }
@@ -1919,6 +1934,18 @@ export function chipOutput(w: World, b: Building): number {
   return k;
 }
 
+/**
+ * A fitted chip that charges up: how far it is toward its next step (0 to 1), or null if it
+ * doesn't charge, or is full. Learning: a step a minute. Later chips can count anything else here.
+ */
+export function chipCharge(c: Chip): number | null {
+  if (c.kind !== 'learning') return null;
+  const learned = c.learned ?? 0;
+  const step = chipDef(c.kind).perMinute ?? 0;
+  if (step <= 0 || learned >= c.strength) return null;
+  return (learned / step) % 1;
+}
+
 /** Learning chips learn while a building of their type works. */
 function updateLearning(w: World, dt: number) {
   for (const type of CHIP_TYPES) {
@@ -1972,9 +1999,11 @@ function updateResearch(w: World, dt: number) {
   if (r.left > 0) return;
   if (isTech(r.kind)) {
     if (!w.techs.includes(r.kind)) w.techs.push(r.kind);
+    w.notices.push({ kind: 'tech', tech: r.kind });
   } else {
     w.chips.push({ id: w.nextChipId++, kind: r.kind, strength: chipDef(r.kind).strength });
     w.researched[r.kind]++;
+    w.notices.push({ kind: 'chip', chip: r.kind });
   }
   w.research = null;
   w.sounds.push('sfx.build');

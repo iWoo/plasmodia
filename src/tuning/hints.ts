@@ -39,6 +39,8 @@ const ranges: SliderHints['ranges'] = {
   'ui.alertArrows.fadeSeconds': { min: 0, max: 5, step: 0.1 },
   'ui.alertArrows.inset': { min: 10, max: 100, step: 1 },
   'ui.alertArrows.size': { min: 8, max: 64, step: 1 },
+  'ui.announcements.seconds': { min: 3, max: 120, step: 1 },
+  'ui.announcements.most': { min: 1, max: 6, step: 1 },
   'ui.landing.gap': { min: 0, max: 100, step: 1 },
   'ui.idleHide.seconds': { min: 5, max: 600, step: 5 },
   'ui.resourceBar.pulseSeconds': { min: 0.2, max: 5, step: 0.1 },

@@ -272,8 +272,9 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .resources { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 0.15em; font-variant-numeric: tabular-nums; user-select: none; }
 .res { display: grid; width: 4.4em; padding: 0; background: none; border: none; font-size: inherit; line-height: 1.1; text-align: center; white-space: nowrap; }
 .res:hover:not(:disabled) { background: none; }
-.res-held { display: flex; align-items: center; justify-content: center; gap: 0.15em; }
-.res-held .res-icon { flex: none; width: 1.1em; height: 1.1em; margin: -0.1em 0; }
+/* (The icon hangs off the number's left side, so the number itself is centred over the limit.) */
+.res-held { position: relative; justify-self: center; }
+.res-held .res-icon { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); width: 1.1em; height: 1.1em; margin: 0 0.15em 0 0; }
 .res-bar { position: relative; height: var(--res-bar-height, 0.1875rem); margin: 0.2em 0; background: var(--res-bar-bg, #3a3d42); overflow: hidden; }
 .res-bar i { position: absolute; top: 0; bottom: 0; transition: left 0.4s ease-out, width 0.4s ease-out; }
 .res-have { left: 0; background: var(--res-bar-fill, #aab4be); }
@@ -291,8 +292,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 @media (min-width: 600px) {
   .resources { justify-content: center; gap: 2.5em; }
   .res { width: 4.7em; }
-  .res-held { gap: 0.25em; }
-  .res-held .res-icon { width: 1.25em; height: 1.25em; }
+  .res-held .res-icon { width: 1.25em; height: 1.25em; margin-right: 0.25em; }
   .res-under { font-size: 0.85em; word-spacing: normal; }
 }
 

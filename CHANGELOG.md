@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v258 (2026-12-26)
 
 - **A new welcome screen:** bring two rings together to connect to the planet. Drag them, or hold the button, and let go when they turn white. An expedition under way waits until you do.
 - **A new opening:** the planet now appears in far orbit, inside the ring, and the view glides in if an expedition is under way. The startup log has sounds.

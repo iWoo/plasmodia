@@ -33,7 +33,7 @@
     <div class="line">
       <label>Signals look like <select id="search"><option value="waves">small waves</option><option value="dots">pinging dots</option><option value="static" selected>static with a ring in it</option><option value="none">no search: straight to the rings</option></select></label>
       <label>How many <input id="count" type="range" min="2" max="9" step="1" value="6" /><output></output></label>
-      <label>The real one stands out <input id="stands" type="range" min="0.1" max="1" step="0.1" value="0.5" /><output></output></label>
+      <label>The real one stands out <input id="stands" type="range" min="0.1" max="1" step="0.1" value="0.3" /><output></output></label>
       <label>Returning player <select id="back"><option value="same">searches too</option><option value="one">sees only the real one</option></select></label>
     </div>
     <div class="line">
@@ -45,6 +45,8 @@
       <label>While aligning <select id="modem"><option value="near">modem, close by</option><option value="far">modem, far away with an echo</option><option value="none">nothing</option></select></label>
       <label>It starts with <select id="modemStart"><option value="static">breaking through static</option><option value="hunt">hunting for the frequency</option><option value="pulse">homing pulses</option><option value="chirp">telemetry chirps</option><option value="dial">dialling (as before)</option></select></label>
       <button id="hearStart">Hear only the start</button>
+      <label>Near the end <select id="modemEnd"><option value="step">falling into step</option><option value="channels">channels opening</option><option value="grid">subcarriers locking</option><option value="twin">closing the delay</option><option value="clear">resolution rising</option><option value="rush">rush of noise (as before)</option></select></label>
+      <button id="hearEnd">Hear only the end</button>
       <label>Modem volume <input id="modemLoud" type="range" min="0.1" max="1" step="0.1" value="0.5" /><output></output></label>
       <span id="blocked">(No sound until you tap or click.)</span>
     </div>
@@ -57,8 +59,8 @@
       <button id="copy">Copy my choice for Claude</button>
     </div>
     <div class="line">
-      <label>Apart <input id="apart" type="range" min="0.2" max="1" step="0.05" value="1" /><output></output></label>
-      <label>Jitter <input id="jitter" type="range" min="0" max="2" step="0.1" value="1.1" /><output></output></label>
+      <label>Apart <input id="apart" type="range" min="0.2" max="1" step="0.05" value="0.9" /><output></output></label>
+      <label>Jitter <input id="jitter" type="range" min="0" max="2" step="0.1" value="2" /><output></output></label>
       <label>Glitch <input id="glitch" type="range" min="0" max="2" step="0.1" value="0" /><output></output></label>
       <label>Peaks <input id="peaks" type="range" min="6" max="24" step="1" value="24" /><output></output></label>
       <label>Peak height <input id="height" type="range" min="0.02" max="0.12" step="0.01" value="0.04" /><output></output></label>

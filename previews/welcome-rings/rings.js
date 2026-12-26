@@ -7,7 +7,7 @@ export const PLANET = 0.42 * 0.5;
 export const HOLD = 0.8;
 export const APPEAR = 1.2;
 /** The chosen look. The welcome-rings page's sliders change it, and are kept in this browser under this name. */
-export const LOOK = { times: 'middle', apart: 1, jitter: 1.1, glitch: 0, peaks: 24, height: 0.04, fit: 0, snap: 6, glide: 2, then: 'glide' };
+export const LOOK = { times: 'middle', apart: 0.9, jitter: 2, glitch: 0, peaks: 24, height: 0.04, fit: 0, snap: 6, glide: 2, then: 'glide' };
 export const KEPT = 'plasmodia.preview.welcomeRings';
 
 /** Screen points per pixel of the drawing. */

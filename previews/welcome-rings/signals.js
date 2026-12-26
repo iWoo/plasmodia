@@ -184,8 +184,10 @@ export function createSearch(screen, rings, set, on = () => {}) {
     root.classList.toggle('small', Math.min(w, h) < 500);
     const foot = rings.root.querySelector('.rings-signal').getBoundingClientRect();
     says.style.top = `${foot.bottom - root.getBoundingClientRect().top + 6}px`;
-    if (size !== `${w} ${h}`) {
-      size = `${w} ${h}`;
+    // (Placed again when the screen changes, or the words on it have moved to fit.)
+    const fits = `${w} ${h} ${Math.round(foot.bottom - foot.top)} ${says.style.top}`;
+    if (size !== fits) {
+      size = fits;
       Object.assign(scope, { width: Math.ceil(w / PIXEL), height: Math.ceil(h / PIXEL) });
       Object.assign(scope.style, { width: `${scope.width * PIXEL}px`, height: `${scope.height * PIXEL}px` });
       place();

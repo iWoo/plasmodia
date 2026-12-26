@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v274 (2026-12-26)
 
 - **Find the signal:** the game now opens with several weak signals in the static. Tap the strongest to bring up the two rings; the others turn out to be something else.
 - **Hear the connection:** a modem-like sound follows your hand as you bring the rings together, from static to one clear tone. On phones, sound now works from that first tap.

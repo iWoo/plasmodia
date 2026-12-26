@@ -413,7 +413,8 @@ export default function App() {
 
 
       {/* While placing something the field station can't afford yet: what's missing, beside the pointed tile. */}
-      {hud?.placeShort && (
+      {/* (On touch, the build bar's tooltip is up at the same time and says the same.) */}
+      {hud?.placeShort && !buildTip?.touch && (
         <div className="place-short" style={{ left: hud.placeShort.x, top: hud.placeShort.y }}>
           <ShortLines lines={hud.placeShort.lines} />
         </div>

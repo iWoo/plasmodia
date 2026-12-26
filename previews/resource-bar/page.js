@@ -1,5 +1,7 @@
 // The page: the line along the top of the game in several styles, controls for the resources, and the pick.
 
+import { chosenVersion } from './chosen.js';
+
 const PICK = 'plasmodia-previews.resource-bar';
 const CYCLE = 5;
 const RES = [
@@ -22,13 +24,15 @@ const SCENES = [
   { name: 'Just landed', have: [300, 300, 200, 200], rate: [25, 25, 25, 25] },
   { name: 'Night shortage', have: [240, 700, 500, 640], rate: [-85, 40, 30, 50] },
   { name: 'Big income', have: [150, 380, 90, 260], rate: [220, 160, 180, 125] },
+  { name: 'Late game', have: [48200, 121000, 9300, 25600], rate: [3850, 12400, -1250, 940], cap: [64000, 180000, 25600, 25600] },
   { name: 'Almost full', have: [980, 940, 790, 800], rate: [60, 55, 30, 50] },
 ];
 
+let caps = RES.map((r) => r.cap);
 let have = [];
 let rate = [];
 let picked = null;
-let running = false;
+let running = true;
 try {
   picked = localStorage.getItem(PICK);
 } catch {
@@ -49,9 +53,9 @@ function topLine(style, open) {
     const income = el('span', { className: 'rate' });
     const box = el('span', { className: 'r' },
       el('img', { src: `./art/${r.id}.png`, alt: r.name }),
-      el('span', { className: 'sum' }, now, el('span', { className: 'bar' }, white, green, red), el('span', { className: 'cap', textContent: r.cap.toLocaleString('en-US') })),
+      el('span', { className: 'sum' }, now, el('span', { className: 'bar' }, white, green, red), el('span', { className: 'cap', textContent: '' })),
       income);
-    return { box, now, white, green, red, income };
+    return { box, cap: box.querySelector('.cap'), now, white, green, red, income };
   });
   const top = el('div', { className: `top ${open ? 'open' : 'closed'}${style.old ? ' old' : ''}` },
     el('span', { className: 'menu' }, el('i'), el('i'), el('i')),
@@ -59,12 +63,13 @@ function topLine(style, open) {
     el('span', { className: 'temp' }, el('img', { src: './art/temperature.png', alt: '' }), '16°'));
   const draw = (showRates) => RES.forEach((r, i) => {
     const p = parts[i];
-    const pct = (n) => `${(n / r.cap) * 100}%`;
+    const pct = (n) => `${(n / caps[i]) * 100}%`;
     const change = rate[i] * style.ahead;
-    const gain = Math.min(r.cap - have[i], Math.max(0, change));
+    const gain = Math.min(caps[i] - have[i], Math.max(0, change));
     const loss = Math.min(have[i], Math.max(0, -change));
     p.now.textContent = Math.floor(have[i]).toLocaleString('en-US');
-    p.box.classList.toggle('full', have[i] >= r.cap);
+    p.box.classList.toggle('full', have[i] >= caps[i]);
+    p.cap.textContent = caps[i].toLocaleString('en-US');
     p.white.style.width = pct(have[i]);
     p.green.style.left = pct(have[i]);
     p.green.style.width = pct(gain);
@@ -127,36 +132,38 @@ thickness.onclick = () => {
   draw();
 };
 
-const copy = el('button', { textContent: 'Copy my pick for Claude' });
+const copy = el('button', { textContent: 'Copy my choice for Claude' });
 copy.onclick = async () => {
-  const name = STYLES.find((s) => s.id === picked)?.name ?? 'none yet';
-  const text = `Resource bar (previews/resource-bar): ${name}. Line ${thick}px, income numbers ${showRates ? 'shown' : 'hidden'}.`;
+  const text = `Resource bar (previews/resource-bar): the chosen version, ${chosen.look()}.`;
   try {
     await navigator.clipboard.writeText(text);
     copy.textContent = 'Copied!';
-    setTimeout(() => (copy.textContent = 'Copy my pick for Claude'), 1500);
+    setTimeout(() => (copy.textContent = 'Copy my choice for Claude'), 1500);
   } catch {
     prompt('Copy this:', text);
   }
 };
 
+const chosen = chosenVersion(RES, []);
 const page = document.getElementById('page');
 page.classList.add('phone');
 page.append(
   el('div', { className: 'line' }, ...SCENES.map((s) => el('button', { textContent: s.name, onclick: () => scene(s) }))),
   el('div', { className: 'sliders' }, ...rows.flatMap((r) => [r.held.row, r.income.row])),
   el('div', { className: 'line' },
-    toggle('Time running', false, (on) => (running = on)),
+    toggle('Time running', true, (on) => (running = on)),
     toggle('Phone width', true, (on) => page.classList.toggle('phone', on)),
-    toggle('Income numbers', false, (on) => (showRates = on)),
-    thickness),
+    copy),
+  chosen.box,
+  el('h2', { className: 'earlier', textContent: 'Earlier: the styles it was picked from' }),
+  el('div', { className: 'line' }, toggle('Income numbers', false, (on) => (showRates = on)), thickness),
   ...cards.map((c) => c.box),
-  el('div', { className: 'line' }, copy),
 );
 
 function scene(s) {
   have = [...s.have];
   rate = [...s.rate];
+  caps = s.cap ?? RES.map((r) => r.cap);
   draw();
 }
 
@@ -174,7 +181,11 @@ function pick(id) {
 function draw() {
   page.style.setProperty('--thick', `${thick}px`);
   thickness.textContent = `Line: ${thick}px`;
+  chosen.draw({ have, rate, cap: caps });
   rows.forEach((r, i) => {
+    r.held.input.max = caps[i];
+    r.income.input.min = -caps[i] / 5;
+    r.income.input.max = caps[i] / 4;
     r.held.input.value = have[i];
     r.held.text.textContent = Math.floor(have[i]);
     r.income.input.value = rate[i];
@@ -189,8 +200,17 @@ function draw() {
 }
 
 scene(SCENES[0]);
+let elapsed = 0;
+let last = performance.now();
 setInterval(() => {
-  if (!running) return;
-  have = have.map((n, i) => Math.min(RES[i].cap, Math.max(0, n + rate[i])));
-  draw();
-}, CYCLE * 1000);
+  const now = performance.now();
+  const dt = running ? Math.min(1, (now - last) / 1000) : 0;
+  last = now;
+  elapsed += dt;
+  if (elapsed >= CYCLE) {
+    elapsed -= CYCLE;
+    have = have.map((n, i) => Math.min(caps[i], Math.max(0, n + rate[i])));
+    draw();
+  }
+  chosen.tick(dt, elapsed);
+}, 100);

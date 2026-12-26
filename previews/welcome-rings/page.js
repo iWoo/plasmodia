@@ -1,5 +1,5 @@
 // The two-ring welcome screen's own page: sliders for its look (rings.js draws it).
-import { APPEAR, HOLD, KEPT, between, calm, createRings, keptLook, smooth } from './rings.js';
+import { APPEAR, HOLD, KEPT, between, createRings, keptLook, smooth } from './rings.js';
 
 const $ = (id) => document.getElementById(id);
 /** The planet's size when an expedition is under way, against far orbit (1 / CONFIG.globe.far.scale). */
@@ -57,7 +57,6 @@ for (const c of controls) {
   });
 }
 changed();
-$('still').hidden = !calm.matches;
 // (Dragging or holding again lets go of a frozen picture.)
 rings.root.addEventListener('pointerdown', () => (frozen = false));
 rings.button.addEventListener('keydown', () => (frozen = false));

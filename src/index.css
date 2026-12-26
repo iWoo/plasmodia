@@ -79,7 +79,6 @@
 @media (hover: hover) { .slime-alert:hover:not(:disabled) { background: #1e2632; } }
 .slime-alert-title { text-transform: uppercase; letter-spacing: 0.08em; color: #ffd24a; animation: alert-blink 1s steps(2, jump-none) infinite; }
 @keyframes alert-blink { 50% { opacity: 0.6; } }
-@media (prefers-reduced-motion: reduce) { .slime-alert-title { animation: none; } }
 /* Announcements: on the right, under the clock. */
 .announcements { position: fixed; top: calc(var(--top-bar) + 3rem); right: calc(0.375rem + env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 0.375rem; max-width: 16rem; }
 /* (Clear of the Look settings drawer while it's open.) */
@@ -403,7 +402,6 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
   background: currentColor;
   animation: alert-blink 0.8s steps(2, jump-none) infinite;
 }
-@media (prefers-reduced-motion: reduce) { .boot-cursor { animation: none; } .boot-console { transition: none; } }
 /* Narrow screens: across the top instead, still clear of the middle. */
 @media (max-width: 700px) {
   .boot-console {
@@ -612,7 +610,6 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
   animation: res-glow var(--res-pulse, 1s) ease-in-out infinite;
 }
 @keyframes res-glow { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) { .res.full .res-number::after { animation: none; opacity: 0.4; } }
 
 /* Hidden with the interface on the globe (kit.css), though they aren't inside .ui. */
 body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }

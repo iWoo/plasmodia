@@ -132,7 +132,6 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 }
 .drawer.open { height: var(--drawer-height, 75dvh); background: #10141cf5; animation: drawer-open 0.25s ease-out; }
 @keyframes drawer-open { from { height: calc(3rem + env(safe-area-inset-top)); } }
-@media (prefers-reduced-motion: reduce) { .drawer.open { animation: none; } }
 /* (Swipes on it are the drawer's own. The text shrinks on narrow phones, so it always fits on one line.) */
 .drawer-line { flex: none; display: flex; align-items: center; gap: 0.3em; padding-right: 0.3em; font-size: min(0.8125rem, 3.3vw); touch-action: none; }
 .drawer-button { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; width: min(2.75rem, 11vw); height: min(2.75rem, 44px); padding: 0 min(0.6875rem, 2.75vw); background: none; border: none; }
@@ -164,7 +163,6 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .odo-wheel { display: block; transform: translateY(var(--odo-end)); animation: odo-roll var(--odo-seconds, 0.6s) cubic-bezier(0.2, 0.7, 0.3, 1); }
 .odo-wheel > span { display: block; }
 @keyframes odo-roll { from { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .odo-wheel { animation: none; } }
 
 /* ---------- Hiding the interface ---------- */
 /* Hiding the interface (useIdleUi.ts, UiSwitch.tsx): what's inside .ui fades out slowly while <body> has

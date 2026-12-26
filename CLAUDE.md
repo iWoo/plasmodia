@@ -29,6 +29,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - `npm run dev` -> http://localhost:5173. Keep polling in `vite.config.ts` (Windows folder shared into Docker).
 - **Plan First:** Before editing code, output a 3-to-5 bullet plan naming the exact files you will touch and any balance values affected.
 - **Respect Untouchables:** When adding new buildings, hazards, or UI polish, **do not alter** core tick rates, wave escalation curves, camera/input controls, or existing layout unless explicitly asked.
+- Ignore the device's Reduce Motion setting (no `prefers-reduced-motion`): animations the user asked for play everywhere, phones too. Raise any concern in words instead.
 - Never run the game to test it (screenshot tool, rule simulations) unless the user says yes. When a test would help, suggest it and ask.
   The tool, when allowed: `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` for an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`). `--profile <dir>` keeps the save between runs (end with `reload`).
 - Before finishing: `npm run build`. Commit when it works. Push or publish only when asked.

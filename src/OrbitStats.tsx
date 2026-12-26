@@ -165,8 +165,7 @@ function useTally(last: Orbit['last'], stage: Stage): number | null {
   const id = last ? String(last.endedAt) : null
   const [done, setDone] = useState(() => loadSetting('tallied'))
   const [t, setT] = useState(0)
-  const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-  const pending = id !== null && done !== id && !calm && (stage === 'signal' || stage === 'leaving' || stage === 'waiting')
+  const pending = id !== null && done !== id && (stage === 'signal' || stage === 'leaving' || stage === 'waiting')
   const playing = pending && stage === 'waiting'
   useEffect(() => {
     if (!playing || id === null) return

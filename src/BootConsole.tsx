@@ -32,12 +32,11 @@ const timeData = (seconds: number): Piece[] => longTime(seconds).split(/(\d+)/).
 /** A line of statistics, `t` seconds after it appeared. Where it's too long for the console it wraps between them, never inside one. */
 function Stats({ stats, t, row }: { stats: Piece[][]; t: number; row: number }) {
   const { wait, digit } = CONFIG.bootConsole.decode
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   let n = 0
   const show = (p: Piece) =>
     typeof p === 'string' ? p : [...p.data].map((letter) => {
       const i = n++
-      return calm || letter === ' ' || t >= wait + i * digit ? letter : noiseAt(t, row, i)
+      return letter === ' ' || t >= wait + i * digit ? letter : noiseAt(t, row, i)
     }).join('')
   return stats.map((pieces, i) => (
     <span key={i}>{i > 0 && ' '}<span className="boot-part">{pieces.map(show).join('')}{i < stats.length - 1 && ' /'}</span></span>

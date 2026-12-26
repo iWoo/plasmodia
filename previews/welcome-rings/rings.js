@@ -31,7 +31,6 @@ export const between = (a, b, t) => a + (b - a) * t;
 export const smooth = (t) => t * t * (3 - 2 * t);
 /** From orange (far apart) to cyan (close). White is only for close enough to let go. */
 const colour = (t) => `rgb(${[[255, 95], [150, 244], [50, 255]].map(([a, b]) => Math.round(between(a, b, t))).join(' ')})`;
-export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The look as kept in this browser, over the chosen one. */
 export function keptLook() {
@@ -100,7 +99,7 @@ export function createRings(screen, set, on = () => {}) {
     ring(W / 2 + d / PIXEL, H / 2, r, s, clean, m < 1 ? 5000 : 0);
     scope.style.opacity = seen;
     // The glitch: now and then the picture tears for a moment. Wide bands slip sideways and stay there, leaving a darker copy behind.
-    const strength = calm.matches ? 0 : set.glitch * (1 - m);
+    const strength = set.glitch * (1 - m);
     const beat = Math.floor(s / 0.22);
     if (steady(beat * 3 + 7) >= 0.3 * Math.min(1.6, strength)) {
       g.drawImage(layer, 0, 0);

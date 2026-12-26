@@ -5,7 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Welcome screen:** the rings always start fully apart, and they jitter even if your phone has Reduce Motion on.
+- **Welcome screen:** the rings always start fully apart, and they jitter on every phone.
+- **Animations:** the startup log, score tally, rolling numbers, drawer and alerts now animate on phones with Reduce Motion on, too.
 - **Sound on phones:** if your phone hasn't let the game play sound by the time the rings join, the button asks for one tap to connect.
 
 ## v258 (2026-12-26)

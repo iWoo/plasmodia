@@ -34,6 +34,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
   The tool, when allowed: `node tools/screenshot.mjs --out screenshots 'wait:1500' 'shot:game'`. Add `--mobile` for an iPhone 13 (touch steps: `tap`, `touchdrag`, `pinch`). `--profile <dir>` keeps the save between runs (end with `reload`).
 - Before finishing: `npm run build`. Commit when it works. Push or publish only when asked.
 - Publishing (only when asked): first turn CHANGELOG.md's "Unreleased" into `## vN (date)`: succinct but complete, for players. N = `git rev-list --count HEAD` after committing it. The deploy workflow then makes the GitHub release and the Discord post (secret DISCORD_WEBHOOK_URL). Custom notices instead: `docs/announcements/*.md` (≤2000 chars), deploy with `-f discord=false`, then run `discord-post.yml` per file.
+- Statistics on making the game: `npm run stats` (after each publish, or when asked) updates `stats/index.html`. Private: `stats/` is never committed (the repository is public), and holds counts only, never chat text.
 - The dev container's firewall only allows npm, GitHub and Claude.
 
 ## Decisions

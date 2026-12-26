@@ -39,7 +39,7 @@ export default defineConfig({
   server: {
     // The folder is shared from Windows into Docker, where file-change alerts
     // don't always arrive. Check for changes on a timer instead.
-    watch: { usePolling: true, interval: 300, ignored: ['**/pixel-game-starter/**', '**/dist/**', '**/screenshots/**'] },
+    watch: { usePolling: true, interval: 1000, binaryInterval: 1000, ignored: ['**/pixel-game-starter/**', '**/dist/**', '**/screenshots/**'] },
   },
   // (Only this game's pages: not the starter template's, in its own folder in here.)
   optimizeDeps: { entries: ['index.html', 'tuning.html'] },

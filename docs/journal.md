@@ -41,6 +41,12 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** the orbiter's upgrades are next extended or rebalanced, or players have so many upgrades that investing by hand gets repetitive.
 - **Where:** `investUpgrade` in `src/game/world.ts` (already takes part-payments), the list saved in `Orbiter` (`src/game/orbiter.ts`), and the wheel's clocks in `src/OrbiterWindow.tsx` for showing it happen, after the statistics' tally.
 
+### 6. Planets with uneven days and nights
+- **Added:** 2026-12-25. **Status:** waiting
+- **Idea:** the day/night cycle could have a different ratio on each planet, not two equal halves. A long night would give the feeling of a weaker or more distant star, and probably bring a more noticeable cycle of cooling and heating with it.
+- **Bring up when:** a second planet is planned, planets get their own settings, or the temperature or solar power rules are next reworked.
+- **Where:** `daylight` and `lightFromHeight` in `src/game/sun.ts` (the sun's height above the horizon: moving that horizon makes the night longer) and `CONFIG.day` (the day's length is there too); the day's warming and cooling in `src/game/cold.ts` and `ice.ts`; the night on the map and the globe; the day clock's colours; and `upkeepForecast.ts`, which already follows `daylight`.
+
 ## Done
 
 (None yet.)

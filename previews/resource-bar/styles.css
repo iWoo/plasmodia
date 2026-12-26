@@ -72,13 +72,22 @@ button.on { border-color: #ffb050; color: #ffb050; }
 .pips { position: absolute; left: 50%; bottom: 0.1875rem; transform: translateX(-50%); display: flex; gap: 4px; }
 .pips i { width: 4px; height: 3px; background: #2c3642; }
 .pips i.lit { background: #4ad0e0; }
-/* The day clock: noon, sunrise, night and sunset, clockwise from the top. It turns clockwise under a dot that stays. */
-.clock { position: relative; flex: none; width: 1.375em; height: 1.375em; margin: 0 0.25em; }
-.wheel { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from -45deg, #a8dcff 0 90deg, #ffd84a 0 180deg, #6a3fb0 0 270deg, #ff8a3a 0); }
-.soft .wheel { background: conic-gradient(#a8dcff 0 25deg, #ffd84a 80deg 100deg, #6a3fb0 145deg 215deg, #ff8a3a 260deg 280deg, #a8dcff 335deg); }
-.dot { position: absolute; left: 50%; top: 0.0625em; width: 0.3125em; height: 0.3125em; transform: translateX(-50%); border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #10141c; }
-.closer { background: #10141c; padding: 0.5rem; width: max-content; font-size: 1.625rem; }
-.closer .clock { display: block; }
+/* The day clock, as tall as the numbers in the bar: sky blue, sunset, purple night and sunrise, turning
+   clockwise. A dome (the Command Center's, seen from the side) covers half of it; its lights are holes. */
+.big { position: relative; min-height: 8rem; }
+.corner { position: absolute; left: 0.5rem; top: 3.625rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; text-shadow: 0 1px 2px #000; }
+.corner .temp img { width: 1rem; height: 1rem; }
+.clock { position: relative; flex: none; display: block; width: 36px; height: 36px; cursor: help; }
+.wheel { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 1px #10141c; background: conic-gradient(#7cc4ff 0 28deg, #ffd84a 82deg 98deg, #5a34a0 145deg 215deg, #ff8a3a 262deg 278deg, #7cc4ff 332deg); }
+.dome { position: absolute; left: 0; top: 4px; width: 36px; height: 15px; image-rendering: pixelated; }
+.clock.below { border-radius: 50%; }
+.below .dome { top: 20px; }
+.below .wheel, .below .dome { clip-path: none; }
+.tip { display: none; position: absolute; left: 0; top: calc(100% + 0.375rem); width: max-content; padding: 0.375rem 0.5rem; background: #10141cf0; border: 1px solid #3a4656; border-radius: 0.25rem; z-index: 2; }
+.clock:hover .tip, .clock:focus .tip { display: block; }
+.closer { display: flex; gap: 5rem; padding: 0.75rem; background: #3b3029; }
+.closer .clock { zoom: 3; }
+.closer { gap: 1.5rem; flex-wrap: wrap; }
 .planet { position: relative; height: 2.5rem; cursor: ew-resize; touch-action: pan-y; }
 .strip { display: block; width: 100%; height: 100%; }
 .view { position: absolute; top: 0; bottom: 0; width: 1.25rem; transform: translateX(-50%); border: 1px solid #fff; box-sizing: border-box; pointer-events: none; }
@@ -92,4 +101,16 @@ button.on { border-color: #ffb050; color: #ffb050; }
 .phone .chosen .r > img { width: 1.1em; height: 1.1em; }
 .phone .chosen .sum { min-width: 0; width: 3.65em; }
 .phone .chosen .cap { font-size: 0.75em; word-spacing: -0.3em; }
-.phone .chosen .clock { margin: 0 0.1em; }
+
+/* Seven resources. On phones: one line with smaller pictures and no "/5s" (the pips show the time), or two lines. */
+.chosen.seven .all { gap: 1.25em; }
+.phone .seven .all { gap: 0.1em; }
+.phone .seven .r { font-size: 0.9em; gap: 0.1em; }
+.phone .seven .r > img { width: 0.95em; height: 0.95em; }
+.phone .seven .sum { width: 2.95em; }
+.phone .two .all { flex-wrap: wrap; justify-content: center; gap: 0.35em 0.6em; }
+.phone .two .r { font-size: inherit; }
+.phone .two .r > img { width: 1.1em; height: 1.1em; }
+.phone .two .sum { width: 4.4em; }
+.phone .big:has(.two) .corner { top: 6rem; }
+.phone .big:has(.two) { min-height: 10.25rem; }

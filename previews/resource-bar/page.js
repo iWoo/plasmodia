@@ -25,6 +25,7 @@ const SCENES = [
   { name: 'Night shortage', have: [240, 700, 500, 640], rate: [-85, 40, 30, 50] },
   { name: 'Big income', have: [150, 380, 90, 260], rate: [220, 160, 180, 125] },
   { name: 'Late game', have: [48200, 121000, 9300, 25600], rate: [3850, 12400, -1250, 940], cap: [64000, 180000, 25600, 25600] },
+  { name: 'Millions', have: [999400, 1250000, 48200, 7300000], rate: [38500, 124000, -1250, 94000], cap: [1500000, 2000000, 64000, 12000000] },
   { name: 'Almost full', have: [980, 940, 790, 800], rate: [60, 55, 30, 50] },
 ];
 
@@ -209,6 +210,7 @@ setInterval(() => {
   elapsed += dt;
   if (elapsed >= CYCLE) {
     elapsed -= CYCLE;
+    chosen.pay();
     have = have.map((n, i) => Math.min(caps[i], Math.max(0, n + rate[i])));
     draw();
   }

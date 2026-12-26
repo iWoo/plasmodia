@@ -9,7 +9,7 @@ import { clamp } from '../engine/math';
 import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds, type SoundKind, type SoundLevel } from '../engine/sound';
-import { SOUNDS } from './sounds';
+import { SOUNDS, investPitch } from './sounds';
 import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
 } from './config';
@@ -581,6 +581,11 @@ export class Game {
     this.sounds.play('sfx.orbiter');
     findSites(this.world);
     this.save();
+  }
+
+  /** The tone while an upgrade is held down and paid: `step` 1 to 9 for 10% to 90% of its price. */
+  investTone(step: number) {
+    this.sounds.play('sfx.invest', { pitch: investPitch(step), always: true });
   }
 
   /** Between expeditions: choose where the next Command Center lands. */

@@ -189,8 +189,6 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .build-key { font-size: var(--build-key-font, 0.6875rem); color: #8a96a2; line-height: 1; text-align: center; }
 .build-icon { width: var(--build-icon, 2rem); height: var(--build-icon, 2rem); image-rendering: pixelated; flex: none; }
 .build-button.poor .build-icon { filter: grayscale(1); opacity: 0.6; }
-/* What's short in the build bar's tooltip: the same lines as beside the pointer. */
-.build-tip .place-short-line { max-width: 12rem; }
 /* The tooltip's costs: one per line (they can grow large). */
 .tip-costs .price { flex-direction: column; gap: var(--tip-cost-gap, 0.125rem); font-size: var(--tip-cost-font, 0.8125rem); line-height: 1.15; }
 .build-tip {
@@ -444,10 +442,10 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
   pointer-events: none;
   z-index: 4;
 }
-.place-short-line { display: grid; grid-template-columns: auto auto; gap: 0.125rem 0.5rem; align-items: center; }
+.place-short-line { display: grid; grid-template-columns: 6rem auto; justify-content: start; gap: 0.125rem 0.5rem; align-items: center; }
 .place-short-amount { display: flex; align-items: center; gap: 0.25rem; grid-column: 1 / -1; }
 .place-short-amount img { width: 1rem; height: 1rem; image-rendering: pixelated; }
-.place-short-bar { height: 2px; min-width: 4rem; background: #ffffff26; }
+.place-short-bar { height: 2px; background: #ffffff26; }
 .place-short-bar > div { height: 100%; background: #ffd24a; transition: width 0.1s linear; }
 .place-short-time { color: #aab6c6; font-size: 0.6875rem; }
 /* The chips window: square slots (a chip's picture in each), dark when not open yet. */

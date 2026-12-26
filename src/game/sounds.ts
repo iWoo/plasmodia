@@ -81,7 +81,18 @@ const SONAR: Recipe = {
   loudness: 0.1,
 };
 
+/**
+ * While Telemetry is invested by holding: a tone at every 10% of the price, up to 90%, in semitones like
+ * the notes above. They climb to the lowest note of sfx.orbiter, which follows at 100%. One soft
+ * tone (sfx.invest, made at INVEST_BASE), played higher or lower.
+ */
+const INVEST_BASE = -15;
+const INVEST_STEPS = [-24, -22, -20, -17, -15, -12, -10, -8, -5];
+/** The pitch to play sfx.invest at for step 1 to 9 (10% to 90%). */
+export const investPitch = (step: number) => 2 ** (((INVEST_STEPS[step - 1] ?? INVEST_BASE) - INVEST_BASE) / 12);
+
 export const SOUNDS: Record<string, Recipe> = {
+  'sfx.invest': tune(WARM, 0.4, [[INVEST_BASE, 0, 0.8, 0.4]]),
   'sfx.place': CERAMIC,
   'sfx.slot': CRYSTAL,
   'sfx.slime': SONAR,

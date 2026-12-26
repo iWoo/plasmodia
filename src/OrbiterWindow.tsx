@@ -94,11 +94,16 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
       setHolding(p)
       const start = performance.now()
       let sent = 0
+      let tenths = Math.floor((paid / cost) * 10)
       const tick = (now: number) => {
         const pays = Math.min(most, (Math.max(0, now - start) / 1000 / look.holdSeconds) * cost)
         const whole = Math.floor(pays)
         if (whole > sent) game?.investUpgrade(p.spoke, whole - sent)
         sent = whole
+        // (Reaching 100% has its own sound.)
+        const step = Math.floor(((paid + pays) / cost) * 10 + 1e-6)
+        if (step > tenths && step < 10) game?.investTone(step)
+        tenths = step
         if (pays >= most) return letGo()
         button.style.setProperty('--held', `${((paid + pays) / cost) * 100}`)
         held.current = { button, frame: requestAnimationFrame(tick) }

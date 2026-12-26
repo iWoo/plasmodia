@@ -25,6 +25,7 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 ### 3. Tips and hints as text lines
 - **Added:** 2026-12-25. **Status:** waiting
 - **Idea:** we may add some tips or hints as lines of text. First example: the planet keeps turning while you wait to deploy, so it's strategic to deploy at the beginning of the day cycle rather than during the night (Solar Panels make little or nothing in the dark).
+- **Another tip:** 1 minute = 1 Earth hour. Just say it: no explanation of why (no complicated relativity).
 - **Bring up when:** new players' first expeditions are next worked on, another rule turns up that players wouldn't guess, or the far orbit messages are next reworked.
 - **Where:** the far orbit message above the orbiter (`landing-hint` in `src/App.tsx`, first-time words in `FIRST_DEPLOY_LINES`) and the boot console's words (`src/game/bootText.ts`) already show lines like this.
 
@@ -49,10 +50,16 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 
 ### 7. Lore words for time and technology
 - **Added:** 2026-12-25. **Status:** waiting
-- **Idea:** I explored lore-related time terminology here: https://share.google/aimode/oVBeKGQiNMLEaEBVS (the user's own research; Claude hasn't read it). It goes with the idea of local time on each planet: a day is a "spin", one real minute is one hour in the lore, and local time is either centispins (percent of the day) or hours.
+- **Idea:** I explored lore-related time terminology here: https://share.google/aimode/I3jD8t5YzBDOQPRE5 (the user's own research; Claude hasn't read it). It goes with the idea of local time on each planet: a day is a "spin", one real minute is one hour in the lore, and local time is in centispins (percent of the day: 50.0 is noon; decided 2026-12-26, because hours look too much like station time).
 - **Also:** TV Tropes has some good references for how to describe tech in science fiction: https://tvtropes.org/pmwiki/pmwiki.php/Main/SubspaceAnsible (the welcome screen's "Ansible signal" is one of these).
 - **Bring up when:** the words for local time are chosen, the welcome screen is built into the game, or a second planet is planned (note 6).
 - **Where:** the welcome screen in `previews/boot-console/` shows both kinds of clock; the day's length is `CONFIG.day.length`, the time of day `timeAt` in `src/game/sun.ts`.
+
+### 8. More ways to earn Telemetry
+- **Added:** 2026-12-26. **Status:** waiting
+- **Idea:** there will eventually be many more upgrades, so we'll probably be looking at how to grant more currency, not at raising prices. Rewards that slow down for the same metric (like total resources gathered) make sense for now. In the future, steady rewards may be a viable form of "grinding" currency, so longer survival = more reward. The time part is the first step: a flat 1 per spin.
+- **Bring up when:** the orbiter's upgrades are next extended or rebalanced (see note 5), enemy waves are added, or progress while away is next worked on (a flat rate for time would pay for that too).
+- **Where:** `CONFIG.orbiter.award` and `awardFor` in `src/game/orbiter.ts`.
 
 ## Done
 

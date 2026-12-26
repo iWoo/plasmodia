@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Saves and settings** are now stored under the game's own name, so another game at the same web address can't mix with them. Yours move over by themselves the first time you open it.
+
 ## v245 (2026-12-25)
 
 - **The clock** now only shows at the closer zooms (32px and up). Further out, you can see day and night on the planet itself.

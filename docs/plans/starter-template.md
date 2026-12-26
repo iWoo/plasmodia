@@ -18,7 +18,7 @@ Everything planned is separated.
 ## The template: built (2026-12-24)
 `pixel-game-starter/` in this folder, a project of its own with its own git history (Plasmodia ignores it). It has a tiny example game (windmills on a field), the reusable folders, the dev container, workflows, tools, a CLAUDE.md with the working rules, and `START-HERE.md`. On GitHub: https://github.com/iWoo/pixel-game-starter (private, marked as a template).
 
-**Keeping it up to date:** `src/engine/`, `src/devtools/` and `src/kit/` are the same files in both, except `GAME_ID` in `src/engine/settings.ts`. After improving one here, copy it over (not `settings.ts`), build there, and push it when asked.
+**Keeping it up to date:** `src/engine/`, `src/devtools/` and `src/kit/` are the same files in both, except `GAME_ID` in `src/engine/settings.ts` (here `plasmodia`; it was `my-game` until v245, moved by `src/game/oldName.ts`). After improving one here, copy it over (not `settings.ts`), build there, and push it when asked.
 
 ## Still to do
 - Try it on a real phone. (Checked in a test browser at desktop and phone sizes, 2026-12-24: all passed.)

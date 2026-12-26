@@ -161,7 +161,7 @@ try {
     } else if (cmd === 'setting') {
       const [key, value] = arg.split('=');
       // (Same names as src/engine/settings.ts: GAME_ID, a dot, then the setting.)
-      await page.evaluate(([k, v]) => localStorage.setItem(`my-game.${k}`, v), [key, value]);
+      await page.evaluate(([k, v]) => localStorage.setItem(`plasmodia.${k}`, v), [key, value]);
       await page.reload({ waitUntil: 'networkidle' });
       if (!mobile) await page.mouse.move(mouseX, mouseY);
     } else if (cmd === 'reload') {

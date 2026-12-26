@@ -1,3 +1,5 @@
+// (First of all: older saves and settings move to the game's name before anything reads them.)
+import './game/oldName.ts'
 import { createRoot } from 'react-dom/client'
 // (In this order: the game's own styles last, so they win.)
 import './kit/kit.css'

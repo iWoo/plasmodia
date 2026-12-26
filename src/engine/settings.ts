@@ -1,8 +1,8 @@
 // Small settings remembered in this browser (localStorage).
 // Storage can be blocked (private windows), so failures are ignored.
 
-/** CHANGE THIS for each new game: it keeps games on the same address from mixing up their saved data. */
-export const GAME_ID = 'my-game';
+/** Each game has its own: it keeps games on the same address from mixing up their saved data. Changing it hides every save (see game/oldName.ts for how this one's were moved). */
+export const GAME_ID = 'plasmodia';
 
 export function loadSetting(key: string): string | null {
   try {

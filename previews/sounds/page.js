@@ -60,9 +60,23 @@ async function play(list) {
 }
 // ---------- Picks ----------
 /** Where the picks are remembered in this browser. */
-const PICKS = 'my-game.soundPicks3';
-const TUNINGS = 'my-game.soundTunings';
-const DISCARDS = 'my-game.soundDiscards';
+const PICKS = 'plasmodia.soundPicks3';
+const TUNINGS = 'plasmodia.soundTunings';
+const DISCARDS = 'plasmodia.soundDiscards';
+// (They used to be stored as "my-game...": moved once. Opening the game moves them too: src/game/oldName.ts.)
+for (const name of [PICKS, TUNINGS, DISCARDS])
+  try {
+    const old = name.replace('plasmodia', 'my-game');
+    const text = localStorage.getItem(old);
+    if (text !== null && localStorage.getItem('plasmodia.movedIn') === null) {
+      if (localStorage.getItem(name) === null)
+        localStorage.setItem(name, text);
+      localStorage.removeItem(old);
+    }
+  }
+  catch {
+    // Storage blocked: nothing to move.
+  }
 function saved(name) {
   try {
     return JSON.parse(localStorage.getItem(name) ?? '{}');

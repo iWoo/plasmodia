@@ -47,9 +47,10 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** a second planet is planned, planets get their own settings, or the temperature or solar power rules are next reworked.
 - **Where:** `daylight` and `lightFromHeight` in `src/game/sun.ts` (the sun's height above the horizon: moving that horizon makes the night longer) and `CONFIG.day` (the day's length is there too); the day's warming and cooling in `src/game/cold.ts` and `ice.ts`; the night on the map and the globe; the day clock's colours; and `upkeepForecast.ts`, which already follows `daylight`.
 
-### 7. Lore words for time
+### 7. Lore words for time and technology
 - **Added:** 2026-12-25. **Status:** waiting
 - **Idea:** I explored lore-related time terminology here: https://share.google/aimode/oVBeKGQiNMLEaEBVS (the user's own research; Claude hasn't read it). It goes with the idea of local time on each planet: a day is a "spin", one real minute is one hour in the lore, and local time is either centispins (percent of the day) or hours.
+- **Also:** TV Tropes has some good references for how to describe tech in science fiction: https://tvtropes.org/pmwiki/pmwiki.php/Main/SubspaceAnsible (the welcome screen's "Ansible signal" is one of these).
 - **Bring up when:** the words for local time are chosen, the welcome screen is built into the game, or a second planet is planned (note 6).
 - **Where:** the welcome screen in `previews/boot-console/` shows both kinds of clock; the day's length is `CONFIG.day.length`, the time of day `timeAt` in `src/game/sun.ts`.
 

@@ -1680,6 +1680,7 @@ export const CONFIG = {
     /**
      * The clock at the top right: the sky over the Command Center (DayClock.tsx). Sizes are its own
      * pixels (it's 40 across), at 100% interface size.
+     * - fromTilePx: shown from this zoom in (pixels per tile); further out, day and night can be seen on the planet itself.
      * - night: the night sky. sun: the sun, before sun.hue shifts it. sunInSky: how much of the
      *   sun's colour is in the white day sky (0.2 = 20%).
      * - sunSize: the sun's radius; sunPath: the radius of its circle round the clock's middle.
@@ -1689,6 +1690,7 @@ export const CONFIG = {
      * - lampDay, lampNight: the Command Center's lights. steps: how many times a day it's redrawn.
      */
     clock: {
+      fromTilePx: 32,
       night: '#4a2a8c',
       sun: '#ffb84c',
       sunInSky: 0.2,

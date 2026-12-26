@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **The clock** now only shows at the closer zooms (32px and up). Further out, you can see day and night on the planet itself.
+
 ## v231 (2026-12-25)
 
 - **New resource line:** each resource now shows what you hold over what you can store. Its bar shows in green what the next income will add, or in red what you'll lose, and small marks count down to it. Click or tap a resource to see how full each one is and its income instead.

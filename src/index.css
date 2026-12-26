@@ -302,7 +302,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .sky-corner:has(.temp-tip) { z-index: 3; }
 body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) + 2.25rem); }
 /* The clock (DayClock.tsx): the round sky, cut off flat at the bottom; the strip of light behind the windows; the Command Center. */
-.day-clock { position: relative; flex: none; width: 2.5rem; height: 2.25rem; cursor: help; user-select: none; }
+.day-clock { position: relative; flex: none; width: 2.5rem; height: 2.25rem; cursor: help; user-select: none; animation: zoom-list-in 0.4s ease-out; }
 .day-clock-sky { position: absolute; inset: 0; overflow: hidden; }
 .day-clock canvas { display: block; width: 2.5rem; height: 2.5rem; image-rendering: pixelated; }
 .day-clock-lamp { position: absolute; left: 0.5rem; bottom: 0.4375rem; width: 1.5rem; height: 0.1875rem; }

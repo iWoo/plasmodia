@@ -155,7 +155,7 @@ export interface Hud {
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
-  /** The time of day at the Command Center (0 noon, 0.25 sunset, 0.5 midnight, 0.75 sunrise) and the clock's picture. Null without one. */
+  /** The time of day at the Command Center (0 noon, 0.25 sunset, 0.5 midnight, 0.75 sunrise) and the clock's picture. Null without one, or zoomed out far enough to see day and night on the planet. */
   clock: { time: number; icon: string } | null;
   /** Far orbit: where the planet is on screen (CSS pixels), and the expeditions' statistics to write round it (current: null between expeditions; last: null before any expedition has ended; previous: the one before that, if any; drone: a salvage drone's picture, for the tally; telemetry: null when no record has it). Null at any other zoom. */
   orbit: { x: number; y: number; r: number; current: ExpeditionStats | null; last: ExpeditionRecord | null; previous: ExpeditionRecord | null; all: ExpeditionStats & { expeditions: number; telemetry: number | null }; drone: { file: string; w: number; h: number; frames: number; fps: number } } | null;
@@ -1870,9 +1870,9 @@ export class Game {
   private clockReading(): Hud['clock'] {
     const w = this.world;
     const command = commandOf(w);
-    if (!command) return null;
+    const { steps, fromTilePx } = CONFIG.ui.clock;
+    if (!command || CONFIG.camera.zoomSteps[this.zoomIndex] * CONFIG.map.tileSize < fromTilePx) return null;
     const time = timeAt(w.dayPhase, command.tx + defOf(command.type).tilesWide / 2);
-    const { steps } = CONFIG.ui.clock;
     return { time: (Math.round(time * steps) % steps) / steps, icon: this.fileFor('icon.clock-station') };
   }
 

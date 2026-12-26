@@ -158,6 +158,7 @@ const DESCRIPTIONS: Record<string, string> = {
   // ---- Interface ----
   'ui.temperature.seconds': "How often the planet's average temperature is updated, in seconds.",
   'ui.temperature.around': 'The temperature beside the cursor is the average of the tiles this far round it (1 = 9 tiles, 2 = 25 tiles).',
+  'ui.clock.fromTilePx': 'The clock shows from this zoom in, in pixels per tile.',
   'ui.clock.night': 'The colour of the night sky.',
   'ui.clock.sun': "The sun's colour, before the sun's colour shift.",
   'ui.clock.sunInSky': "How much of the sun's colour is in the white day sky (0.2 = 20%).",

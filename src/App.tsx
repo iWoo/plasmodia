@@ -366,7 +366,7 @@ export default function App() {
       >
         {options}
       </Drawer>
-      {/* Under it, at the right: the planet's temperature, and the time of day at the Command Center (when there is one). */}
+      {/* Under it, at the right: the planet's temperature, and the time of day at the Command Center (zoomed in). */}
       {hud && (
         <div className="sky-corner">
           <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />

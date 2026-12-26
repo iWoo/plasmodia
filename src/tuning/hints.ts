@@ -45,6 +45,7 @@ const ranges: SliderHints['ranges'] = {
   'ui.landing.gap': { min: 0, max: 100, step: 1 },
   'ui.idleHide.seconds': { min: 5, max: 600, step: 5 },
   'ui.resourceBar.height': { min: 1, max: 8, step: 1 },
+  'ui.clock.fromTilePx': { min: 1, max: 96, step: 1 },
   'ui.clock.sunInSky': { min: 0, max: 1, step: 0.05 },
   'ui.clock.sunSize': { min: 1, max: 8, step: 0.2 },
   'ui.clock.sunPath': { min: 5, max: 20, step: 0.2 },

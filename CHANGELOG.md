@@ -6,6 +6,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **The clock** now only shows at the closer zooms (32px and up). Further out, you can see day and night on the planet itself.
+- **Startup log:** long lines, like the last expedition's results, are no longer cut off.
 
 ## v231 (2026-12-25)
 

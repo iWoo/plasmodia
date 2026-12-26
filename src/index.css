@@ -387,14 +387,16 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 }
 .boot-console.folded { max-height: 1.35em; }
 .boot-console.fading { opacity: 0; }
-.boot-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (A line too long for the console goes on below, indented.) */
+.boot-line { flex: none; padding-left: 2ch; text-indent: -2ch; overflow-wrap: anywhere; }
 .boot-line.warn { color: #ffb050; }
-.boot-console.folded .boot-line { white-space: normal; }
+.boot-console.folded .boot-line { padding-left: 0; text-indent: 0; }
 .boot-cursor {
   display: inline-block;
   width: 0.6em;
   height: 1em;
-  margin-left: 0.25em;
+  /* (Takes no room, so it never wraps onto a line of its own.) */
+  margin: 0 -0.85em 0 0.25em;
   vertical-align: -0.15em;
   background: currentColor;
   animation: alert-blink 0.8s steps(2, jump-none) infinite;

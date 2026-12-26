@@ -27,6 +27,9 @@ function duration(seconds: number) {
 
 const HOW: Record<string, string> = { overrun: 'OVERRUN', ended: 'ENDED', update: 'UPDATED', lost: 'CC LOST' }
 
+/** Statistics on one line. Where it's too long for the console it wraps between them, never inside one. */
+const stats = (...parts: string[]) => parts.map((p) => p.replace(/ /g, '\u00a0')).join(' / ')
+
 function pick<T>(list: T[]): T {
   return list[Math.floor(Math.random() * list.length)]
 }
@@ -58,12 +61,12 @@ function script(r: BootReport): Line[] {
     { text: 'Xenocontamination of surface:', spin: { to: r.slime * 100, decimals: 1, unit: '%' } },
     {
       text: last
-        ? `Last expedition: ${duration(last.time)} / ${fmt(last.built)} built / ${fmt(last.gathered)} gathered / ${HOW[last.how] ?? 'ENDED'}`
+        ? stats(`Last expedition: ${duration(last.time)}`, `${fmt(last.built)} built`, `${fmt(last.gathered)} gathered`, HOW[last.how] ?? 'ENDED')
         : 'Last expedition: no record',
     },
-    { text: `Restoration Program: ${PLANET_NAME} / ${r.total.expeditions} expedition${r.total.expeditions === 1 ? '' : 's'}` },
+    { text: stats(`Restoration Program: ${PLANET_NAME}`, `${r.total.expeditions} expedition${r.total.expeditions === 1 ? '' : 's'}`) },
     {
-      text: `Program total: ${duration(r.total.time)} played / ${fmt(r.total.built)} built / ${fmt(r.total.gathered)} gathered`,
+      text: stats(`Program total: ${duration(r.total.time)} played`, `${fmt(r.total.built)} built`, `${fmt(r.total.gathered)} gathered`),
     },
     !r.underway
       ? { text: isFirst(r) ? STATUS_LINES.first : STATUS_LINES.noStation }

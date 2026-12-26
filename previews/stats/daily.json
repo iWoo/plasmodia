@@ -1,0 +1,484 @@
+{
+  "2026-12-18": {
+    "commits": 0,
+    "added": 0,
+    "removed": 0,
+    "versions": [],
+    "changes": 0,
+    "messages": 1,
+    "words": 8,
+    "letters": 46,
+    "claudeTokens": 1769,
+    "activeMinutes": 1,
+    "lines": 0,
+    "typedTokens": 12
+  },
+  "2026-12-19": {
+    "commits": 0,
+    "added": 0,
+    "removed": 0,
+    "versions": [],
+    "changes": 0,
+    "messages": 0,
+    "words": 0,
+    "letters": 0,
+    "claudeTokens": 0,
+    "activeMinutes": 0,
+    "lines": 0,
+    "typedTokens": 0
+  },
+  "2026-12-20": {
+    "commits": 0,
+    "added": 0,
+    "removed": 0,
+    "versions": [],
+    "changes": 0,
+    "messages": 0,
+    "words": 0,
+    "letters": 0,
+    "claudeTokens": 0,
+    "activeMinutes": 0,
+    "lines": 0,
+    "typedTokens": 0
+  },
+  "2026-12-21": {
+    "commits": 30,
+    "added": 10202,
+    "removed": 1199,
+    "versions": [
+      {
+        "name": "v23",
+        "date": "2026-12-21",
+        "titles": [
+          "Bigger, wider planet",
+          "Income every 5 seconds",
+          "Construction takes time",
+          "Frame rate limit",
+          "FPS meter",
+          "Smoother and lighter",
+          "Tidier screen"
+        ]
+      },
+      {
+        "name": "v17",
+        "date": "2026-12-21",
+        "titles": []
+      },
+      {
+        "name": "v6",
+        "date": "2026-12-21",
+        "titles": []
+      }
+    ],
+    "changes": 24,
+    "messages": 43,
+    "words": 1970,
+    "letters": 11117,
+    "claudeTokens": 634067,
+    "activeMinutes": 278,
+    "lines": 9003,
+    "typedTokens": 2779
+  },
+  "2026-12-22": {
+    "commits": 71,
+    "added": 9823,
+    "removed": 2308,
+    "versions": [
+      {
+        "name": "v77",
+        "date": "2026-12-22",
+        "titles": [
+          "Build next to your colony",
+          "Power wires",
+          "Whole numbers",
+          "Repairs",
+          "Upkeep",
+          "Shortages",
+          "Biomass",
+          "A lost Command Center isn't the end",
+          "Wrecks to salvage",
+          "Build keys",
+          "Mines are weaker",
+          "Command Center",
+          "Fast time for testers"
+        ]
+      },
+      {
+        "name": "v67",
+        "date": "2026-12-22",
+        "titles": [
+          "Storage limits",
+          "Storage buildings",
+          "Storage research",
+          "Geothermal vents",
+          "Hungry slime",
+          "Geothermal Power",
+          "Wind",
+          "Living slime mould",
+          "Faster zoomed-out views",
+          "The globe, straight on",
+          "A deep sky",
+          "A new nebula",
+          "Balance and looks",
+          "Touchpad pinch",
+          "The sun",
+          "Lens flare and frost",
+          "Two globe cameras",
+          "The sky moves the right way",
+          "Globe start-up",
+          "Glitchy zoom"
+        ]
+      },
+      {
+        "name": "v39",
+        "date": "2026-12-22",
+        "titles": [
+          "A new kind of planet",
+          "Rivers",
+          "Slime follows the slope",
+          "Where you build matters",
+          "Smooth zooms",
+          "The poles on the flat map",
+          "Command Module light",
+          "Buildings in the sun",
+          "Natural-looking ground",
+          "Zooming over the Command Module icon",
+          "CRT screen",
+          "Your old colony"
+        ]
+      },
+      {
+        "name": "v31",
+        "date": "2026-12-22",
+        "titles": [
+          "Day and night",
+          "Slime and sunlight",
+          "The planet from space",
+          "A whole planet",
+          "Slime looks alive",
+          "Terrain art",
+          "Craters",
+          "Lakes"
+        ]
+      }
+    ],
+    "changes": 53,
+    "messages": 102,
+    "words": 5254,
+    "letters": 30199,
+    "claudeTokens": 1040225,
+    "activeMinutes": 636,
+    "lines": 16518,
+    "typedTokens": 7550
+  },
+  "2026-12-23": {
+    "commits": 37,
+    "added": 6094,
+    "removed": 1470,
+    "versions": [
+      {
+        "name": "v126",
+        "date": "2026-12-23",
+        "titles": [
+          "Far orbit",
+          "Six Command Centers",
+          "A new end to a run",
+          "Dangerous beginnings",
+          "Fragile Command Centers",
+          "New research, three tiers each",
+          "Sit back and watch",
+          "Compact resources at every zoom",
+          "Thermometer",
+          "Options",
+          "Look settings",
+          "Health bars"
+        ]
+      },
+      {
+        "name": "v117",
+        "date": "2026-12-23",
+        "titles": [
+          "Much lighter on phones",
+          "Thermal View",
+          "Zoom list you can use",
+          "Compact resources on the globe",
+          "Cleaner start-up"
+        ]
+      },
+      {
+        "name": "v112",
+        "date": "2026-12-23",
+        "titles": [
+          "Ice and snow that come and go",
+          "Heater and Cooler",
+          "Temperature readout",
+          "Branching slime",
+          "Pulsing slime",
+          "Zoom level list",
+          "Always opens on the globe",
+          "Look settings"
+        ]
+      },
+      {
+        "name": "v107",
+        "date": "2026-12-23",
+        "titles": [
+          "Compact build bar",
+          "Build bar on phones",
+          "Tips stay visible",
+          "Interface look settings"
+        ]
+      },
+      {
+        "name": "v104",
+        "date": "2026-12-23",
+        "titles": [
+          "The whole planet",
+          "Polar regions are locked",
+          "Slime spills forward",
+          "Uses less memory",
+          "Sharpness option for phones",
+          "CRT screen effect off by default",
+          "Look settings",
+          "Lab progress lights",
+          "Steady glints",
+          "Chips window",
+          "More chip slots",
+          "Lab",
+          "Wreck variety",
+          "Ten new wrecks",
+          "Wrecks lie at angles",
+          "Salvage drones do the work",
+          "Drone research",
+          "Salvager upgrades",
+          "Salvagers wait when metal is full",
+          "What's missing",
+          "Boot console",
+          "Frost glints",
+          "Dazzled camera",
+          "Sun size and colour",
+          "Slime warning"
+        ]
+      }
+    ],
+    "changes": 56,
+    "messages": 41,
+    "words": 3430,
+    "letters": 19430,
+    "claudeTokens": 606010,
+    "activeMinutes": 324,
+    "lines": 21142,
+    "typedTokens": 4858
+  },
+  "2026-12-24": {
+    "commits": 62,
+    "added": 9021,
+    "removed": 4449,
+    "versions": [
+      {
+        "name": "v184",
+        "date": "2026-12-24",
+        "titles": [
+          "Move your game to another device",
+          "Quicker saving",
+          "Smooth zooming everywhere",
+          "Warnings take you there",
+          "Battery saver",
+          "Options menu",
+          "New players start in orbit"
+        ]
+      },
+      {
+        "name": "v166",
+        "date": "2026-12-24",
+        "titles": [
+          "Expedition tally",
+          "Beat your last expedition",
+          "Rolling numbers",
+          "New words for a scientific story",
+          "Far orbit statistics",
+          "Slime looks"
+        ]
+      },
+      {
+        "name": "v153",
+        "date": "2026-12-24",
+        "titles": [
+          "Easier orbiter upgrades",
+          "Smoother cold snaps",
+          "Clearer warnings"
+        ]
+      },
+      {
+        "name": "v149",
+        "date": "2026-12-24",
+        "titles": [
+          "Orbiter upgrades",
+          "Telemetry",
+          "Heatwaves and cold snaps",
+          "Rainstorms",
+          "New chips",
+          "Terrain and climate",
+          "Slime",
+          "Chip slots",
+          "Saves",
+          "Looks"
+        ]
+      }
+    ],
+    "changes": 28,
+    "messages": 83,
+    "words": 3854,
+    "letters": 21768,
+    "claudeTokens": 829702,
+    "activeMinutes": 517,
+    "lines": 25714,
+    "typedTokens": 5442
+  },
+  "2026-12-25": {
+    "commits": 50,
+    "added": 2707,
+    "removed": 826,
+    "versions": [
+      {
+        "name": "v245",
+        "date": "2026-12-25",
+        "titles": [
+          "The clock",
+          "Startup log",
+          "Resource line",
+          "Overgrown buildings"
+        ]
+      },
+      {
+        "name": "v231",
+        "date": "2026-12-25",
+        "titles": [
+          "New resource line",
+          "A clock",
+          "Shorter numbers",
+          "Early expeditions",
+          "New orbiter upgrades",
+          "Invest Telemetry bit by bit",
+          "Upkeep warnings",
+          "Build bar",
+          "Switching back on"
+        ]
+      },
+      {
+        "name": "v220",
+        "date": "2026-12-25",
+        "titles": [
+          "Look settings",
+          "CRT screen",
+          "Slime seen from orbit",
+          "Wrecks and ruins zoomed out",
+          "Crisper at 16px",
+          "Less work close up",
+          "Less work zoomed out"
+        ]
+      },
+      {
+        "name": "v210",
+        "date": "2026-12-25",
+        "titles": [
+          "Sound on phones",
+          "Volume controls",
+          "Erase Data",
+          "Far orbit",
+          "The planet keeps turning"
+        ]
+      },
+      {
+        "name": "v205",
+        "date": "2026-12-25",
+        "titles": [
+          "A new top line",
+          "Building details",
+          "Announcements",
+          "Chip clocks",
+          "Tier dots",
+          "See what an upgrade does",
+          "Clearer building details",
+          "Climate Regulator",
+          "Drag to build on touch screens",
+          "Smoother slime from afar",
+          "Music",
+          "New sounds",
+          "Zoom levels",
+          "Faster when zoomed out",
+          "Clearer prices"
+        ]
+      }
+    ],
+    "changes": 42,
+    "messages": 63,
+    "words": 3839,
+    "letters": 21325,
+    "claudeTokens": 599687,
+    "activeMinutes": 361,
+    "lines": 27595,
+    "typedTokens": 5331
+  },
+  "2026-12-26": {
+    "commits": 28,
+    "added": 1279,
+    "removed": 127,
+    "versions": [
+      {
+        "name": "v274",
+        "date": "2026-12-26",
+        "titles": [
+          "Find the signal",
+          "Hear the connection"
+        ]
+      },
+      {
+        "name": "v268",
+        "date": "2026-12-26",
+        "titles": [],
+        "previewsOnly": true
+      },
+      {
+        "name": "v265",
+        "date": "2026-12-26",
+        "titles": [],
+        "previewsOnly": true
+      },
+      {
+        "name": "v263",
+        "date": "2026-12-26",
+        "titles": [],
+        "previewsOnly": true
+      },
+      {
+        "name": "v261",
+        "date": "2026-12-26",
+        "titles": [
+          "Welcome screen",
+          "Animations",
+          "Sound on phones"
+        ]
+      },
+      {
+        "name": "v258",
+        "date": "2026-12-26",
+        "titles": [
+          "A new welcome screen",
+          "A new opening",
+          "Telemetry",
+          "New sounds",
+          "Saves and settings"
+        ]
+      }
+    ],
+    "changes": 11,
+    "messages": 34,
+    "words": 1225,
+    "letters": 6732,
+    "claudeTokens": 278994,
+    "activeMinutes": 168,
+    "lines": 28747,
+    "typedTokens": 1683
+  }
+}

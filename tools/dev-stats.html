@@ -3,10 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
     <title>Making Plasmodia</title>
     <style>
-      /* Filled in and saved as stats/index.html by dev-stats.mjs. */
+      /* Filled in and saved as previews/stats/index.html by tools/dev-stats.mjs. */
       :root { color-scheme: light dark; --page: #f6f6f5; --card: #fff; --ink: #191919; --dim: #666; --grid: #e4e4e2; --bar: #257de0; --bar2: #f47230; }
       @media (prefers-color-scheme: dark) { :root { --page: #111; --card: #191919; --ink: #efefef; --dim: #9c9c9c; --grid: #2e2e2e; --bar: #338ced; --bar2: #e76624; } }
       body { margin: 0 auto; max-width: 64rem; padding: 1.5rem 1rem 3rem; background: var(--page); color: var(--ink); font: 0.9375rem/1.45 system-ui, sans-serif; }
@@ -30,6 +34,7 @@
   </head>
   <body>
     <h1>Making Plasmodia</h1>
+    <p>How much work has gone into the game: the designer's words, and the code Claude wrote from them.</p>
     <p id="span"></p>
     <div class="tiles" id="tiles"></div>
     <h2>Day by day</h2>
@@ -38,7 +43,7 @@
     <div class="scroll"><ol id="versions"></ol></div>
     <h2>All the numbers</h2>
     <div class="scroll days" tabindex="0" aria-label="All the numbers, day by day"><table id="table"></table></div>
-    <p>Lines per day are those added, less those removed: together, the game's size now. Active time counts the chat's activity without breaks over 15 minutes, so it includes time Claude worked alone. Tokens are word pieces, the way language models count text; yours are estimated at 4 letters each, and leave out settings copied from the tuning pages. Claude's include code and thinking.</p>
+    <p>Lines per day are those added, less those removed: together, the game's size now. Active time counts the chat's activity without breaks over 15 minutes, so it includes time Claude worked alone. Tokens are word pieces, the way language models count text; the designer's are estimated at 4 letters each, and leave out settings copied from the tuning pages. Claude's include code and thinking.</p>
     <div id="tip" hidden></div>
     <script>
       const DATA = /*DATA*/ {};
@@ -58,8 +63,8 @@
         [full(versions.length), 'Versions', `${full(total('changes'))} changes in their notes`],
         [full(days.at(-1).lines), 'Lines of game code', `${short(total('added'))} added, ${short(total('removed'))} removed`],
         [hours(total('activeMinutes')), 'Active time', 'without breaks over 15 minutes'],
-        [full(total('messages')), 'Messages you wrote', `${full(total('words'))} words`],
-        [`~${short(total('typedTokens'))}`, 'Tokens you wrote', 'estimated'],
+        [full(total('messages')), 'Messages typed', `${full(total('words'))} words`],
+        [`~${short(total('typedTokens'))}`, 'Tokens typed', 'estimated'],
         [short(total('claudeTokens')), 'Tokens Claude wrote', 'code and thinking included'],
       ]) {
         const tile = add($('tiles'), 'div');
@@ -85,10 +90,10 @@
       const CHARTS = [
         ['Commits', 'commits', 1, full],
         ['Active time (hours)', 'activeMinutes', 60, (v) => v.toFixed(1)],
-        ['Tokens you wrote (estimated)', 'typedTokens', 1, short],
+        ['Tokens typed (estimated)', 'typedTokens', 1, short],
         ['Tokens Claude wrote', 'claudeTokens', 1, short],
         ['Lines of game code, in all', 'lines', 1, short],
-        ['Your words and new lines of code', ['words', 'added'], 1, full, ['Words you wrote', 'Lines of code added']],
+        ['Words typed and new lines of code', ['words', 'added'], 1, full, ['Words typed', 'Lines of code added']],
       ];
       const plots = CHARTS.map(([title, keys, unit, show, names]) => {
         const series = [keys].flat();
@@ -157,7 +162,7 @@
         add(when, 'time', name(v.date));
         add(li, 'span', v.titles.join(' · ') || (v.previewsOnly ? 'Design preview pages only' : 'Smaller changes'));
       }
-      const COLUMNS = [['Day', (d) => name(d.date)], ['Commits', (d) => full(d.commits)], ['Versions', (d) => d.versions.length], ['Code added', (d) => full(d.added)], ['Removed', (d) => full(d.removed)], ['Lines per day', (d) => full(d.added - d.removed)], ['Active', (d) => hours(d.activeMinutes)], ['Your messages', (d) => full(d.messages)], ['Your words', (d) => full(d.words)], ['Your tokens', (d) => `~${full(d.typedTokens)}`], ["Claude's tokens", (d) => full(d.claudeTokens)]];
+      const COLUMNS = [['Day', (d) => name(d.date)], ['Commits', (d) => full(d.commits)], ['Versions', (d) => d.versions.length], ['Code added', (d) => full(d.added)], ['Removed', (d) => full(d.removed)], ['Lines per day', (d) => full(d.added - d.removed)], ['Active', (d) => hours(d.activeMinutes)], ['Messages', (d) => full(d.messages)], ['Words typed', (d) => full(d.words)], ['Tokens typed', (d) => `~${full(d.typedTokens)}`], ["Claude's tokens", (d) => full(d.claudeTokens)]];
       const heading = add($('table'), 'thead');
       const head = add(heading, 'tr');
       for (const [title] of COLUMNS) add(head, 'th', title);

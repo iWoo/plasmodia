@@ -1,6 +1,6 @@
 // Statistics on making the game, one line of totals per day: npm run stats
-// Writes stats/daily.json and stats/index.html (open it in a browser). That folder is private: it's in .gitignore,
-// because this repository is public. Only counts are kept, never what was said.
+// Writes previews/stats/ (daily.json and index.html), which goes online with the other preview pages. So only
+// counts are kept, never what was said, and nothing private may be added.
 //
 // From the project's history: commits, code, versions (CHANGELOG.md). Counted again every time.
 // From the Claude Code chat logs: messages, words, tokens, active time. Those logs live only in the dev container and
@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 const ROOT = join(import.meta.dirname, '..')
-const OUT = join(ROOT, 'stats')
+const OUT = join(ROOT, 'previews', 'stats')
 const LOGS = join(homedir(), '.claude', 'projects', ROOT.replace(/[^A-Za-z0-9]/g, '-'))
 /** A longer break than this (minutes) doesn't count as active time. */
 const BREAK = 15
@@ -142,4 +142,4 @@ writeFileSync(join(OUT, 'index.html'), page.replace('/*DATA*/ {}', () => JSON.st
 
 const sum = (k) => Object.values(saved).reduce((a, d) => a + d[k], 0)
 console.log(`${Object.keys(saved).length} days, ${sum('commits')} commits, ${lines} lines of code, ${sum('messages')} messages typed: ${sum('words')} words, about ${sum('typedTokens')} tokens. Claude wrote ${sum('claudeTokens')} tokens. Active: ${Math.round(sum('activeMinutes') / 60)} hours.`)
-console.log('Saved in stats/ (private). Open stats/index.html in a browser.')
+console.log('Saved in previews/stats/, which goes online with the next publish.')

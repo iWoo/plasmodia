@@ -23,8 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 screenshots
-# Statistics on making the game (npm run stats): private, and this repository is public
-/stats
 # The starter template, its own project (docs/plans/starter-template.md)
 pixel-game-starter
 

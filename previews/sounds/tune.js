@@ -12,8 +12,8 @@ export const CONTROLS = [
   { id: 'wobble', name: 'Wobble', about: 'Unsteady pitch, like a worn motor (100 = a semitone)', min: 0, max: 100, step: 2, off: 0 },
   { id: 'throb', name: 'Throb', about: 'Loudness that beats, like fan blades or mains hum', min: 0, max: 1, step: 0.05, off: 0 },
   { id: 'throbRate', name: 'Throb speed', about: 'Beats a second (does nothing without Throb)', min: 3, max: 120, step: 1, off: 20 },
-  { id: 'room', name: 'Own echo', about: 'The faint echo and room that some sounds were made with (0 = none)', min: 0, max: 3, step: 0.05, off: 1, unit: 'x' },
-  { id: 'reverb', name: 'Reverb', about: 'A real reverb: none, to nearly all reverb', min: 0, max: 1, step: 0.05, off: 0 },
+  { id: 'room', name: 'Own echo', about: 'The echo, room or reverb that a sound was made with (0 = none)', min: 0, max: 3, step: 0.05, off: 1, unit: 'x' },
+  { id: 'reverb', name: 'Reverb', about: 'A real reverb: none, to nearly all reverb. Takes the place of one the sound was made with', min: 0, max: 1, step: 0.05, off: 0 },
   { id: 'reverbLength', name: 'Reverb length', about: 'Seconds until it has died away (does nothing without Reverb)', min: 0.3, max: 6, step: 0.1, off: 2, unit: ' s' },
   { id: 'volume', name: 'Volume', about: 'Beside the other sounds', min: 0.2, max: 2, step: 0.05, off: 1, unit: 'x' },
 ];
@@ -65,7 +65,7 @@ export function tuned(recipe, changes) {
     echo: recipe.echo && { ...recipe.echo, time: Math.min(1, recipe.echo.time * c.length), mix: Math.min(1, recipe.echo.mix * c.room) },
     room: recipe.room ? { ...recipe.room, seconds: recipe.room.seconds * c.length, mix: Math.min(1, recipe.room.mix * c.room) } : c.room > 1 ? { mix: (c.room - 1) * 0.15, seconds: 0.8 } : undefined,
     speaker,
-    reverb: c.reverb ? { kind: c.reverbKind, mix: c.reverb, seconds: c.reverbLength } : undefined,
+    reverb: c.reverb ? { kind: c.reverbKind, mix: c.reverb, seconds: c.reverbLength } : recipe.reverb && c.room ? { ...recipe.reverb, mix: Math.min(1, recipe.reverb.mix * c.room), seconds: recipe.reverb.seconds * c.length } : undefined,
     loudness: recipe.loudness * c.volume,
   };
 }

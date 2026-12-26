@@ -168,7 +168,7 @@ function show() {
   for (const { event, key, used } of setCards) {
     const users = SOUND_EVENTS.filter((e) => soundOf(e) === key);
     cards.get(key).classList.toggle('picked', users.length > 0);
-    used.textContent = users.length ? `Used: ${users.map((e) => e.name).join(', ')}` : `${event.name.slice(0, -1)}, unused`;
+    used.textContent = users.length ? `Used: ${users.map((e) => e.name).join(', ')}` : `${event.name.replace(/s$/, '')}, unused`;
   }
   for (const { key, b } of flags) {
     const used = inUse(key);

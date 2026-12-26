@@ -254,8 +254,37 @@ export const MORE = {
       ]), echo: { time: 0.19, feedback: 0.3, mix: 0.2 }, room: { mix: 0.18, seconds: 1.2 } },
   ],
 };
+// The parts the Artillery family is built from. (The deepest part of a boom can't be heard on a phone's
+// speaker, so each is pushed hard, which adds the higher tones that a small speaker can play.)
+const BLAST = { drive: 2.6, low: 45, high: 11000, ring: 420, ringGain: 3 };
+const AFAR = { drive: 2, low: 42, high: 850, ring: 300, ringGain: 4 };
+/** A gun going off close by: the crack, the burst of gas, and the blow. `long`: how drawn out it is. */
+const shot = (at, gain, pitch = 1, long = 1, pan = 0) => [
+  { wave: 'noise', at, attack: 0.0005, decay: 0.05, gain: gain * 3, band: { from: 3200 * pitch, to: 1300 * pitch, q: 0.5 }, pan },
+  { wave: 'noise', at: at + 0.002, attack: 0.002, hold: 0.02, decay: 0.32 * long, gain: gain * 3, lowpass: { from: 2600 * pitch, to: 260 * pitch }, pan },
+  { wave: 'sine', freq: 190 * pitch, to: 42 * pitch, glide: 0.14 * long, at, attack: 0.002, hold: 0.04 * long, decay: 0.5 * long, gain: gain * 0.7, pan: pan * 0.4 },
+  { wave: 'triangle', freq: 420 * pitch, to: 95 * pitch, glide: 0.11 * long, at, attack: 0.001, decay: 0.2 * long, gain: gain * 0.9, pan },
+];
+/** The air and ground still moving after it. */
+const rumble = (at, seconds, gain) => [
+  { wave: 'noise', at, attack: 0.08, hold: seconds * 0.15, decay: seconds, gain, lowpass: { from: 600, to: 150 }, throb: { rate: 13, to: 5, depth: 0.45 }, pan: -0.3 },
+  { wave: 'noise', at: at + 0.05, attack: 0.12, hold: seconds * 0.1, decay: seconds * 0.8, gain: gain * 0.8, lowpass: { from: 450, to: 130 }, throb: { rate: 9, to: 4, depth: 0.5 }, pan: 0.4 },
+];
+/** A gun a long way off: the high tones never arrive, and the start is blurred. */
+const far = (at, gain, pitch = 1, pan = 0) => [
+  { wave: 'sine', freq: 98 * pitch, to: 44 * pitch, glide: 0.22, at, attack: 0.022, hold: 0.05, decay: 0.55, gain: gain * 0.6, pan: pan * 0.5 },
+  { wave: 'noise', at, attack: 0.03, hold: 0.04, decay: 0.55, gain: gain * 3, lowpass: { from: 620 * pitch, to: 170 * pitch }, pan },
+  { wave: 'triangle', freq: 150 * pitch, to: 80 * pitch, glide: 0.18, at, attack: 0.02, decay: 0.28, gain: gain * 0.4, pan },
+];
+/** Heavy steel on steel. */
+const clank = (at, gain, pitch) => [
+  { wave: 'noise', at, attack: 0.0008, decay: 0.03, gain: gain * 0.9, band: { from: 1900 * pitch, to: 1100 * pitch, q: 1 } },
+  ...[[331, 0.13, 0.8], [787, 0.2, 0.45], [1243, 0.16, 0.3], [2087, 0.1, 0.16]].map(([freq, decay, part]) => ({ wave: 'sine', freq: freq * pitch, at, attack: 0.001, decay, gain: gain * part })),
+];
+
 /**
  * Sounds made as a family of their own, not for one of the game's sounds: any of them can be picked for any.
+ * Artillery: big guns, close by and far off.
  * Glitch and tech: old electric machines, each built from what makes the noise in the real one (a motor, a coil, a
  * contact), most through a small speaker. `tune`: the slider settings chosen for it (for `tuned()` in
  * tune.js); its recipe stays as first made. Ping and Stutter are from a first, cleaner round; the rest of it is in git.
@@ -369,6 +398,42 @@ export const SETS = [
         { wave: 'sine', freq, at, attack: 0.004, hold: 0.07, decay: 0.012, gain: 0.45, wobble: [{ rate: 2.3, cents: 3 }] }
       ))), speaker: { drive: 1.5, low: 320, high: 2900, ring: 1000, ringGain: 2 } },
   ] },
+  { id: 'near', set: 'Artillery', name: 'Nearby', when: 'Big guns close by: a crack, a blow you feel, and the air rushing back.', level: 1.15, sounds: [
+    { name: 'Field gun', about: 'One clean shot: a hard crack, a punch, and a short tail across open ground',
+      voices: [...shot(0, 1), ...rumble(0.03, 0.9, 0.4)], speaker: BLAST, reverb: { kind: 'hall', mix: 0.3, seconds: 1.8 } },
+    { name: 'Howitzer', about: 'A much heavier gun: slower, deeper, and the ground keeps shaking',
+      voices: [...shot(0, 1, 0.76, 1.5), ...rumble(0.05, 2.2, 1.1), { wave: 'sine', freq: 47, to: 34, glide: 1.4, at: 0.06, attack: 0.05, hold: 0.2, decay: 1.6, gain: 0.25, throb: { rate: 11, to: 6, depth: 0.5 } }],
+      speaker: { ...BLAST, drive: 3.4 }, reverb: { kind: 'hall', mix: 0.35, seconds: 2.8 } },
+    { name: 'Quick battery', about: 'Four guns firing one after another, no two quite alike',
+      voices: [[0, 1, 1, -0.5], [0.21, 0.8, 1.12, 0.2], [0.39, 0.9, 0.92, 0.55], [0.63, 1, 0.84, -0.1]].flatMap(([at, gain, pitch, pan]) => shot(at, gain, pitch, 0.75, pan)).concat(rumble(0.65, 1, 0.4)),
+      speaker: BLAST, reverb: { kind: 'hall', mix: 0.28, seconds: 1.8 } },
+    { name: 'Breech and fire', about: 'The breech slams shut, a held breath, the shot, and the empty case ringing on the floor',
+      voices: [...clank(0, 0.32, 1), ...clank(0.09, 0.4, 0.72), ...shot(0.55, 1), ...rumble(0.58, 0.8, 0.4), ...clank(1.35, 0.13, 2.1), ...clank(1.5, 0.08, 2.2), ...clank(1.59, 0.05, 2.16)],
+      speaker: BLAST, reverb: { kind: 'room', mix: 0.4, seconds: 1.1 } },
+    { name: 'Shell burst', about: 'A falling whistle, the burst, and earth pattering back down',
+      voices: [
+        { wave: 'sine', freq: 1500, to: 520, glide: 0.8, at: 0, attack: 0.45, hold: 0.27, decay: 0.05, gain: 0.13, wobble: [{ rate: 9, cents: 20 }] },
+        { wave: 'noise', at: 0, attack: 0.6, hold: 0.14, decay: 0.05, gain: 0.16, band: { from: 1700, to: 700, q: 2 } },
+        ...shot(0.8, 1, 0.8, 1.3), ...rumble(0.83, 1.3, 0.6),
+        ...[0.38, 0.47, 0.53, 0.64, 0.7, 0.83, 0.91, 1.06, 1.2, 1.42].map((after, n) => ({ wave: 'noise', at: 0.8 + after, attack: 0.002, decay: 0.05 + (n % 3) * 0.02, gain: 0.2 - n * 0.013, band: { from: 1100 - (n % 4) * 190, to: 500, q: 1.3 }, pan: ((n * 0.37) % 1.4) - 0.7 })),
+      ], speaker: BLAST, reverb: { kind: 'hall', mix: 0.25, seconds: 1.6 } },
+  ] },
+  { id: 'distant', set: 'Artillery', name: 'Distant', when: 'The same guns from far off: no crack, only what carries, arriving soft and late.', level: 0.8, sounds: [
+    { name: 'Far thud', about: 'A single muffled boom from beyond the ridge',
+      voices: far(0, 1), speaker: AFAR, reverb: { kind: 'hall', mix: 0.5, seconds: 2.4 } },
+    { name: 'Rolling boom', about: 'One shot that rolls around the hills like thunder and dies away',
+      voices: [...far(0, 1, 0.9), ...[[0.34, 0.55, -0.6], [0.72, 0.7, 0.5], [1.18, 0.42, -0.3], [1.75, 0.3, 0.7], [2.4, 0.16, 0]].map(([at, gain, pan]) => ({ wave: 'noise', at, attack: 0.16, hold: 0.05, decay: 0.75, gain: gain * 2.4, lowpass: { from: 480, to: 160 }, pan }))],
+      speaker: AFAR, reverb: { kind: 'hall', mix: 0.55, seconds: 3.6 } },
+    { name: 'Horizon barrage', about: 'Many guns over the horizon, uneven, near and nearer still, then quiet',
+      voices: [[0, 0.5, 1.1, -0.7], [0.26, 0.35, 0.95, 0.3], [0.41, 0.6, 1, -0.2], [0.83, 0.45, 1.2, 0.7], [0.97, 0.8, 0.85, 0], [1.4, 0.4, 1.05, -0.5], [1.52, 0.65, 0.92, 0.5], [2.05, 1, 0.78, -0.1], [2.62, 0.3, 1.1, 0.6]].flatMap(([at, gain, pitch, pan]) => far(at, gain, pitch, pan)),
+      speaker: AFAR, reverb: { kind: 'hall', mix: 0.45, seconds: 2.4 } },
+    { name: 'Valley echo', about: 'A shot down a valley, thrown back from the far wall, twice',
+      voices: [...far(0, 1, 1.15), { wave: 'noise', at: 0, attack: 0.006, decay: 0.08, gain: 0.5, band: { from: 700, to: 350, q: 0.9 } }],
+      speaker: AFAR, echo: { time: 0.62, feedback: 0.42, mix: 0.6 }, reverb: { kind: 'hall', mix: 0.4, seconds: 2.2 } },
+    { name: 'Through the hull', about: 'Felt more than heard, from inside: a low blow, and loose fittings rattling after it',
+      voices: [...far(0, 1, 0.8), ...Array.from({ length: 9 }, (_, n) => ({ wave: 'triangle', freq: 410 + (n % 3) * 64, at: 0.09 + n * (0.034 + n * 0.0022), attack: 0.001, decay: 0.03, gain: 0.17 * 0.82 ** n, pan: 0.4 }))],
+      speaker: { ...AFAR, high: 1500, ring: 160 }, reverb: { kind: 'room', mix: 0.45, seconds: 0.9 } },
+  ] },
 ];
 /** What an event's versions are: 0 to 4 are FAMILIES, then MORE. A set has only its own sounds. */
 export const versionsOf = (event) => event.sounds ?? [...FAMILIES, ...(MORE[event.id] ?? [])];
@@ -379,8 +444,8 @@ export const recipeFor = (key, event) => ({ ...recipeOf(LIBRARY.get(key).event, 
 /** The recipe of an event's version. */
 export function recipeOf(event, version) {
   if (event.sounds) {
-    const { voices, echo, room, speaker } = event.sounds[version];
-    return { voices, echo, room, speaker, loudness: 0.1 * event.level };
+    const { voices, echo, room, speaker, reverb } = event.sounds[version];
+    return { voices, echo, room, speaker, reverb, loudness: 0.1 * event.level };
   }
   if (version >= FAMILIES.length) {
     const { voices, echo, room } = MORE[event.id][version - FAMILIES.length];

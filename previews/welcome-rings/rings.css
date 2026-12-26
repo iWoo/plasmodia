@@ -16,3 +16,11 @@
 .rings-press { position: relative; } .rings-press label { position: absolute; inset: 0; cursor: pointer; touch-action: none; } .rings-press label[hidden] { display: none; } .rings-press input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .rings-press button { min-height: 2.75rem; padding: 0.5rem 1.5rem; font: inherit; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.12em; color: #5ff4ff; border: 1px solid #5ff4ff; border-radius: 0.25rem; background: linear-gradient(90deg, #7a4a10 var(--held, 0%), #06222a var(--held, 0%)); }
 .rings-press button:focus-visible { outline: none; box-shadow: 0 0 12px rgba(60, 230, 255, 0.45); } .rings-press button.ready { color: #fff; border-color: #fff; background: #1c2a30; } .rings-press button.gone { visibility: hidden; }
+/* The search for a signal, before the rings (signals.js). */
+.rings.searching canvas, .rings.searching .rings-time, .rings.searching .rings-press { visibility: hidden; }
+.search { position: absolute; inset: 0; overflow: hidden; cursor: crosshair; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.search canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.search-says { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1.5rem); text-align: center; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8125rem; line-height: 1.5; color: #5ff4ff; text-shadow: 0 0 6px rgba(60, 230, 255, 0.45); }
+.search.small .search-says { font-size: 0.75rem; letter-spacing: 0.04em; }
+.search .search-signal { position: absolute; width: 56px; height: 56px; padding: 0; transform: translate(-50%, -50%); border: 0; background: none; cursor: pointer; }
+.search .search-signal:focus-visible { outline: 1px dashed #ff9632; }

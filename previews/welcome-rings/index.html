@@ -8,13 +8,14 @@
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="referrer" content="no-referrer" />
-    <title>Welcome screen, two rings: preview</title>
+    <title>Welcome screen, signals and rings: preview</title>
     <link rel="stylesheet" href="./rings.css" />
     <style>
       body { margin: 0 auto; max-width: 62rem; padding: 1rem 1rem 3rem; box-sizing: border-box; background: #0b0e14; color: #e8eef4; font: 0.9375rem/1.45 ui-monospace, Consolas, monospace; }
       h1 { font-size: 1.25rem; margin: 0; } p { margin: 0.25rem 0; color: #8a96a2; }
       button, select { font: inherit; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; padding: 0.375rem 0.625rem; cursor: pointer; }
       .line { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 0.625rem; }
+      .line select { max-width: 15rem; } [hidden] { display: none !important; }
       .line label { display: flex; gap: 0.5rem; align-items: center; } output { min-width: 3ch; color: #ffb050; }
       .window { margin-top: 0.75rem; overflow-x: auto; }
       /* The game's screen. The rings are placed in it by rings.js. */
@@ -26,8 +27,25 @@
     </style>
   </head>
   <body>
-    <h1>Welcome screen: two rings</h1>
-    <p>Drag the rings together (they can slide past each other), or hold the button. Let go while they're white and they snap into one, the size of the planet in far orbit. Let go any other time and they drift apart again. No sounds here: those are on the startup log page.</p>
+    <h1>Welcome screen: find the signal, then join the rings</h1>
+    <p>Several weak signals flicker, somewhere else each time. Tap the strongest and it opens into two rings; a wrong one says what it was, and fades. Any tap turns the sound on, so the rings can be heard from the first touch.</p>
+    <p>Drag the rings together (they can slide past each other), or hold the button. Let go while they're white and they snap into one, the size of the planet in far orbit. Let go any other time and they drift apart again.</p>
+    <div class="line">
+      <label>Signals look like <select id="search"><option value="waves">small waves</option><option value="dots">pinging dots</option><option value="static">static with a ring in it</option><option value="none">no search: straight to the rings</option></select></label>
+      <label>How many <input id="count" type="range" min="2" max="9" step="1" value="6" /><output></output></label>
+      <label>The real one stands out <input id="stands" type="range" min="0.1" max="1" step="0.1" value="0.5" /><output></output></label>
+      <label>Returning player <select id="back"><option value="same">searches too</option><option value="one">sees only the real one</option></select></label>
+    </div>
+    <div class="line">
+      <label>Wrong signal <select id="s-false"></select></label>
+      <label>Found <select id="s-found"></select></label>
+      <label>Rings picked up <select id="s-press"></select></label>
+      <label>Rings turn white <select id="s-white"></select></label>
+      <label>Connected <select id="s-link"></select></label>
+      <label>While aligning <select id="modem"><option value="near">modem, close by</option><option value="far">modem, far away with an echo</option><option value="none">nothing</option></select></label>
+      <label>Modem volume <input id="modemLoud" type="range" min="0.1" max="1" step="0.1" value="0.5" /><output></output></label>
+      <span id="blocked">(No sound until you tap or click.)</span>
+    </div>
     <div class="line">
       <label>Screen <select id="size"><option value="">computer</option><option value="phone">phone</option><option value="sideways">phone, sideways</option><option value="fill">fill this window</option></select></label>
       <label>Player <select id="player"><option value="new">first time</option><option value="back">returning</option></select></label>

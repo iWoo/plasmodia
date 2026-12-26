@@ -22,6 +22,8 @@ const WAITS = { new: 1, back: 1 };
 const SNAP = 0.12;
 /** Let go early: the rings drift apart this many times faster than the button brings them together. */
 const REVERT = 1.5;
+/** After the search (signals.js): one signal opening into the two rings (seconds). */
+const OPEN = 0.9;
 
 const steady = (n) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
@@ -82,9 +84,9 @@ export function createRings(screen, set, on = () => {}) {
   }
 
   /** `d`: how far each ring is from the middle, in screen points (below 0: past each other). `m`: how well they're aligned (0 to 1). `seen`: how much of them shows. */
-  function drawRings(s, d, m, white, R, seen) {
+  function drawRings(s, d, m, white, R, seen, open) {
     // (The peaks' outer edge, two pixels thick, lies on the planet's edge.)
-    const r = Math.max(8, (R + set.fit) / PIXEL - 2) / (1 + set.height);
+    const r = (Math.max(8, (R + set.fit) / PIXEL - 2) / (1 + set.height)) * between(0.15, 1, open);
     const W = Math.ceil((R / PIXEL) * 5.2) * 2;
     const H = Math.ceil((R / PIXEL) * 1.6) * 2;
     if (scope.width !== W || scope.height !== H) {
@@ -130,20 +132,22 @@ export function createRings(screen, set, on = () => {}) {
   let drag = null; // a drag: { id, x, side, from }: which ring it has hold of (-1 left, 1 right)
   let since = -1; // seconds since the rings connected (-1: not yet)
   let snapFrom = 0;
+  let searching = false; // the search for a signal is in front: only the words above show
+  let opening = -1; // seconds since the found signal began to open into the rings (-1: it isn't)
   let frozen = null; // held still at this alignment, to look at it (0 to 2; 1: aligned)
   let buzzed = false;
   let wasNear = false;
   const radius = () => Math.min(root.clientWidth, root.clientHeight) * PLANET;
   const apart = () => radius() * set.apart;
   const rest = () => apart() * WAITS[set.player];
-  const near = () => since < 0 && d !== null && Math.abs(d) <= set.snap;
+  const near = () => since < 0 && opening < 0 && d !== null && Math.abs(d) <= set.snap;
   /** A short buzz. Browsers allow it once a finger has been lifted; iPhones don't have it at all (there, the switch under the button may tick instead). */
   function buzz() {
     if (!buzzed) buzzed = navigator.vibrate?.([18, 40, 30]) ?? false;
   }
   function reset() {
     d = drag = frozen = null;
-    since = -1;
+    since = opening = -1;
     holding = buzzed = wasNear = false;
     root.classList.remove('dragging');
   }
@@ -158,11 +162,14 @@ export function createRings(screen, set, on = () => {}) {
     root.classList.toggle('short', h < 450);
     const R = radius();
     const whole = apart();
+    if (opening >= 0 && (opening += dt) >= OPEN) opening = -1;
+    const open = opening < 0 ? 1 : smooth(opening / OPEN);
     if (frozen !== null) d = whole * (1 - frozen);
     else if (since >= 0) {
       since += dt;
       d = snapFrom * Math.max(0, 1 - since / SNAP);
-    } else {
+    } else if (opening >= 0) d = rest() * open;
+    else {
       d ??= rest();
       const move = (rest() / MERGE[set.player]) * dt;
       if (holding) d = Math.sign(d) * Math.max(0, Math.abs(d) - move);
@@ -172,7 +179,7 @@ export function createRings(screen, set, on = () => {}) {
         d = side * (Math.abs(d) < rest() ? Math.min(rest(), Math.abs(d) + move * REVERT) : Math.max(rest(), Math.abs(d) - move * REVERT));
       }
     }
-    const m = Math.max(0, 1 - Math.abs(d) / whole);
+    const m = opening >= 0 ? 0 : Math.max(0, 1 - Math.abs(d) / whole);
     if (near() && !wasNear && (holding || drag)) {
       navigator.vibrate?.(8);
       on('white');
@@ -180,7 +187,8 @@ export function createRings(screen, set, on = () => {}) {
     wasNear = near();
     const seen = 1 - Math.min(1, Math.max(0, (since - HOLD) / APPEAR));
     root.classList.toggle('connected', since >= 0);
-    drawRings(s, d, m, near() || since >= 0, R, seen);
+    root.classList.toggle('searching', searching);
+    if (!searching) drawRings(s, d, m, near() || since >= 0, R, seen, open);
 
     // The three clocks: where they wait, and stacked in the middle once merged.
     const row = spin.offsetHeight + 2;
@@ -188,7 +196,7 @@ export function createRings(screen, set, on = () => {}) {
     for (const [e, x, y, line] of [[station, loops ? -whole : 0, loops ? 0 : -row, -row], [spin, 0, loops ? R + row * 0.7 : 0, 0], [local, loops ? whole : 0, loops ? 0 : row, row]]) {
       const at = [between(x, 0, m), between(y, line, m)];
       clearBehind(e, ...at);
-      Object.assign(e.style, { left: `${w / 2 + at[0]}px`, top: `${h / 2 + at[1]}px`, opacity: seen });
+      Object.assign(e.style, { left: `${w / 2 + at[0]}px`, top: `${h / 2 + at[1]}px`, opacity: seen * Math.max(0, open * 2 - 1) });
     }
     station.lastElementChild.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     // (Centispins: hundredths of a day, from midnight. 50.0 is noon. A made-up start.)
@@ -199,7 +207,7 @@ export function createRings(screen, set, on = () => {}) {
     hail.style.bottom = `${h / 2 + gap}px`;
     foot.style.top = `${h / 2 + gap + (loops ? row * (h < 450 ? 0.9 : 1.1) * (1 - m) : 0)}px`;
     hail.style.opacity = foot.style.opacity = seen;
-    const text = `Ansible signal: ${since >= 0 ? 100 : Math.floor(m * 100)}%`;
+    const text = `Ansible signal: ${searching ? 'searching' : `${since >= 0 ? 100 : Math.floor(m * 100)}%`}`;
     if (signal.textContent !== text) signal.textContent = text;
     const says = near() ? 'Release to connect' : 'Hold to synchronize signal';
     if (button.textContent !== says) button.textContent = says;
@@ -227,7 +235,7 @@ export function createRings(screen, set, on = () => {}) {
   // Dragging, anywhere on the screen: the ring on that side goes with the pointer, and the other mirrors it.
   // The button can be dragged from too: pressing it holds, and moving sideways turns that into a drag.
   root.onpointerdown = (e) => {
-    if (e.button || !e.isPrimary || since >= 0) return;
+    if (e.button || !e.isPrimary || since >= 0 || opening >= 0 || searching) return;
     if (frozen !== null) reset();
     root.setPointerCapture(e.pointerId);
     d = Math.abs(d ?? rest());
@@ -256,7 +264,7 @@ export function createRings(screen, set, on = () => {}) {
   button.onkeydown = (e) => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
     e.preventDefault();
-    if (e.repeat || since >= 0) return;
+    if (e.repeat || since >= 0 || opening >= 0 || searching) return;
     if (frozen !== null) reset();
     holding = true;
     on('press');
@@ -273,6 +281,19 @@ export function createRings(screen, set, on = () => {}) {
     freeze(at) {
       reset();
       frozen = at;
+    },
+    /** The search is in front (or done with). */
+    search(on) {
+      searching = on;
+    },
+    /** The found signal, in the middle, opens into the two rings. */
+    open() {
+      reset();
+      opening = 0;
+    },
+    /** Being dragged, or held together. */
+    get held() {
+      return Boolean(holding || drag);
     },
     /** Seconds since the rings connected (-1: not yet), and how they're aligned (0 to 2; 1: aligned). */
     get since() {

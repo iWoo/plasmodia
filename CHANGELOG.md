@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v231 (2026-12-25)
 
 - **New resource line:** each resource now shows what you hold over what you can store. Its bar shows in green what the next income will add, or in red what you'll lose, and small marks count down to it. Click or tap a resource to see how full each one is and its income instead.
 - **A clock** at the top right shows the time of day at your Command Center, with the sun and stars passing over it. The temperature is beside it.

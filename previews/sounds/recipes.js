@@ -256,112 +256,124 @@ export const MORE = {
 };
 /**
  * Sounds made as a family of their own, not for one of the game's sounds: any of them can be picked for any.
- * Glitch and tech: small machines, switches and data. Soft edges and filtered tones, so they stay modern, not chiptune.
+ * Glitch and tech: old electric machines, each built from what makes the noise in the real one (a motor, a coil, a
+ * contact), most through a small speaker. Ping and Stutter are from a first, cleaner round; the rest of it is in git.
  */
 export const SETS = [
-  { id: 'whirr', set: 'Glitch and tech', name: 'Whirrs', when: 'Small motors and drives turning.', level: 0.75, sounds: [
-    { name: 'Servo', about: 'A small motor turns, slows and settles into place',
+  { id: 'whirr', set: 'Glitch and tech', name: 'Whirrs', when: 'Electric motors, reels and fans.', level: 0.7, sounds: [
+    { name: 'Tape reel', about: 'A tape machine clunks into gear and runs up to speed, a little unevenly',
       voices: [
-        { wave: 'sawtooth', freq: 230, to: 520, glide: 0.2, at: 0, attack: 0.05, hold: 0.16, decay: 0.12, gain: 0.7, lowpass: { from: 1900, to: 700 }, pan: -0.1 },
-        { wave: 'sawtooth', freq: 465, to: 1046, glide: 0.2, at: 0, attack: 0.05, hold: 0.16, decay: 0.12, gain: 0.25, band: { from: 1200, to: 2400, q: 3 }, pan: 0.2 },
-        { wave: 'triangle', freq: 440, to: 330, glide: 0.09, at: 0.27, attack: 0.02, decay: 0.14, gain: 0.6, lowpass: { from: 1500, to: 600 } },
-        { wave: 'noise', at: 0.4, attack: 0.001, decay: 0.03, gain: 0.45, band: { from: 1900, to: 1200, q: 2 } },
-      ], room: { mix: 0.1, seconds: 0.6 } },
-    { name: 'Spin-up', about: 'A turbine gathers speed, then coasts away',
+        { wave: 'sine', freq: 330, to: 220, glide: 0.03, at: 0, attack: 0.002, decay: 0.1, gain: 0.7 },
+        { wave: 'noise', at: 0, attack: 0.001, decay: 0.025, gain: 0.5, band: { from: 1500, to: 900, q: 1.4 } },
+        { wave: 'sawtooth', freq: 120, to: 240, glide: 0.4, at: 0.05, attack: 0.12, hold: 0.55, decay: 0.35, gain: 0.45, lowpass: { from: 1100, to: 900 }, wobble: [{ rate: 5.5, cents: 22 }, { rate: 13, cents: 9 }] },
+        { wave: 'noise', at: 0.08, attack: 0.25, hold: 0.45, decay: 0.35, gain: 0.35, band: { from: 1300, to: 1900, q: 1.5 }, throb: { rate: 9, depth: 0.55 } },
+      ], speaker: { drive: 1.4, ring: 700 }, room: { mix: 0.06, seconds: 0.5 } },
+    { name: 'Stepper', about: 'A plotter motor: fast steps out, a stop, and slower steps back',
       voices: [
-        { wave: 'noise', at: 0, attack: 0.6, decay: 0.7, gain: 0.9, band: { from: 500, to: 2600, q: 2.2 }, pan: -0.3 },
-        { wave: 'sawtooth', freq: 210, to: 700, glide: 0.7, at: 0, attack: 0.45, hold: 0.2, decay: 0.6, gain: 0.45, lowpass: { from: 600, to: 1500 }, pan: 0.2 },
-        { wave: 'sine', freq: 630, to: 2100, glide: 0.7, at: 0.05, attack: 0.5, hold: 0.1, decay: 0.6, gain: 0.14, pan: 0.35 },
-      ], room: { mix: 0.2, seconds: 1.2 } },
-    { name: 'Gimbal', about: 'Three short, exact turns, each a little different',
-      voices: [[0, 330, 494, 0.09], [0.17, 494, 392, 0.07], [0.3, 392, 587, 0.13]].flatMap(([at, freq, to, glide], i) => [
-        { wave: 'sawtooth', freq, to, glide, at, attack: 0.015, hold: glide * 0.7, decay: 0.05, gain: 0.7, lowpass: { from: 1700, to: 800 }, pan: (i - 1) * 0.35 },
-        { wave: 'noise', at: at + glide, attack: 0.001, decay: 0.02, gain: 0.35, band: { from: 2400, to: 1800, q: 2.5 }, pan: (i - 1) * 0.35 },
-      ]), room: { mix: 0.12, seconds: 0.7 } },
-    { name: 'Data drive', about: 'A disc hums while its reader flutters over it',
+        { wave: 'sawtooth', freq: 90, to: 210, glide: 0.18, at: 0, attack: 0.006, hold: 0.24, decay: 0.03, gain: 0.8, band: { from: 900, to: 1500, q: 1.3 } },
+        { wave: 'square', freq: 180, to: 420, glide: 0.18, at: 0, attack: 0.006, hold: 0.24, decay: 0.03, gain: 0.2, lowpass: { from: 1300, to: 1000 } },
+        { wave: 'sawtooth', freq: 140, at: 0.36, attack: 0.006, hold: 0.13, decay: 0.03, gain: 0.8, band: { from: 1100, to: 900, q: 1.3 } },
+        { wave: 'square', freq: 280, at: 0.36, attack: 0.006, hold: 0.13, decay: 0.03, gain: 0.2, lowpass: { from: 1200, to: 900 } },
+      ], speaker: { drive: 1.6, ring: 850 }, room: { mix: 0.07, seconds: 0.4 } },
+    { name: 'Rack fan', about: 'A cabinet fan switched on, blades chopping the air over a mains hum',
       voices: [
-        { wave: 'triangle', freq: 262, to: 277, glide: 0.6, at: 0, attack: 0.12, hold: 0.35, decay: 0.3, gain: 0.5, lowpass: { from: 900, to: 600 } },
-        ...[0.06, 0.1, 0.14, 0.23, 0.27, 0.36, 0.39, 0.42, 0.45, 0.56].map((at, i) => (
-          { wave: 'noise', at, attack: 0.004, decay: 0.035, gain: 0.8 - (i % 3) * 0.2, band: { from: 1500 + ((i * 5) % 4) * 380, to: 1200, q: 6 }, pan: i % 2 ? 0.3 : -0.3 }
-        )),
-      ], room: { mix: 0.12, seconds: 0.7 } },
-    { name: 'Rewind', about: 'Data spooling backwards, skipping once on the way',
-      voices: [[0, 1320, 740, 0.2], [0.24, 988, 620, 0.09], [0.36, 988, 277, 0.34]].flatMap(([at, freq, to, glide], i) => [
-        { wave: 'sine', freq, to, glide, at, attack: 0.02, hold: glide * 0.6, decay: 0.09, gain: 0.55, fm: { ratio: 0.06, depth: 0.14, decay: 2 }, pan: 0.4 - i * 0.4 },
-        { wave: 'noise', at, attack: 0.02, hold: glide * 0.5, decay: 0.1, gain: 0.7, band: { from: freq * 1.9, to: to * 1.9, q: 5 }, pan: -0.4 + i * 0.4 },
-      ]), room: { mix: 0.16, seconds: 0.9 } },
+        { wave: 'noise', at: 0, attack: 0.4, hold: 0.35, decay: 0.7, gain: 0.8, band: { from: 420, to: 900, q: 0.9 }, throb: { rate: 14, to: 27, depth: 0.7 } },
+        { wave: 'sawtooth', freq: 120, at: 0, attack: 0.05, hold: 0.7, decay: 0.6, gain: 0.3, lowpass: { from: 700, to: 500 }, wobble: [{ rate: 0.9, cents: 6 }] },
+        { wave: 'triangle', freq: 290, to: 560, glide: 0.6, at: 0, attack: 0.35, hold: 0.35, decay: 0.6, gain: 0.2, wobble: [{ rate: 7, cents: 14 }] },
+      ], speaker: { drive: 1.2, low: 200, ring: 600, ringGain: 3 }, room: { mix: 0.1, seconds: 0.7 } },
+    { name: 'Dial sweep', about: 'A radio tuned across a station: a whistle dives, passes and climbs away in the hiss',
+      voices: [
+        { wave: 'sine', freq: 1900, to: 230, glide: 0.42, at: 0, attack: 0.05, hold: 0.32, decay: 0.08, gain: 0.55, wobble: [{ rate: 6, cents: 18 }] },
+        { wave: 'sine', freq: 240, to: 1500, glide: 0.4, at: 0.46, attack: 0.05, hold: 0.2, decay: 0.25, gain: 0.5, wobble: [{ rate: 6, cents: 18 }] },
+        { wave: 'noise', at: 0, attack: 0.08, hold: 0.6, decay: 0.3, gain: 0.35, band: { from: 1700, to: 1300, q: 0.8 }, throb: { rate: 11, depth: 0.4 } },
+      ], speaker: { drive: 1.5, low: 320, high: 2800 }, room: { mix: 0.05, seconds: 0.4 } },
+    { name: 'Projector', about: 'Film ticking through a gate, with the motor behind it, running down',
+      voices: [
+        ...[0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.302, 0.358, 0.42, 0.492, 0.58, 0.695].flatMap((at, i) => [
+          { wave: 'noise', at, attack: 0.001, decay: 0.022, gain: 0.8 - (i % 2) * 0.25, band: { from: 1900 - (i % 2) * 500, to: 1100, q: 1.6 } },
+          { wave: 'sine', freq: 360 - (i % 2) * 50, at, attack: 0.001, decay: 0.03, gain: 0.35 },
+        ]),
+        { wave: 'sawtooth', freq: 160, to: 95, glide: 0.75, at: 0, attack: 0.03, hold: 0.3, decay: 0.45, gain: 0.25, lowpass: { from: 900, to: 400 }, wobble: [{ rate: 10, cents: 20 }] },
+      ], speaker: { drive: 1.5, ring: 900 }, room: { mix: 0.08, seconds: 0.5 } },
   ] },
-  { id: 'click', set: 'Glitch and tech', name: 'Clicks', when: 'Switches, latches and static.', level: 0.45, sounds: [
-    { name: 'Relay', about: 'One clean contact closing, with a tiny bounce',
-      voices: [[0, 1], [0.032, 0.35]].flatMap(([at, gain]) => [
-        { wave: 'noise', at, attack: 0.001, decay: 0.022, gain, band: { from: 2700, to: 1700, q: 1.8 } },
-        { wave: 'sine', freq: 740, to: 440, glide: 0.02, at, attack: 0.001, decay: 0.05, gain: gain * 0.7 },
-      ]), room: { mix: 0.08, seconds: 0.4 } },
-    { name: 'Key', about: 'A soft key on a glass panel: down, then up',
+  { id: 'click', set: 'Glitch and tech', name: 'Clicks', when: 'Switches, relays and contacts.', level: 0.45, sounds: [
+    { name: 'Toggle', about: 'A heavy metal switch: the spring loads, then snaps over',
       voices: [
-        { wave: 'sine', freq: 520, to: 392, glide: 0.03, at: 0, attack: 0.002, decay: 0.07, gain: 0.9, pan: -0.1 },
-        { wave: 'noise', at: 0, attack: 0.001, decay: 0.014, gain: 0.5, band: { from: 1700, to: 1200, q: 1.2 }, pan: -0.1 },
-        { wave: 'sine', freq: 1175, at: 0.085, attack: 0.002, decay: 0.05, gain: 0.3, fm: { ratio: 2.4, depth: 0.5, decay: 0.03 }, pan: 0.15 },
-      ], room: { mix: 0.12, seconds: 0.5 } },
-    { name: 'Ratchet', about: 'Six quick teeth, slowing to a stop',
-      voices: [0, 0.035, 0.075, 0.125, 0.19, 0.28].flatMap((at, i) => [
-        { wave: 'noise', at, attack: 0.001, decay: 0.016, gain: 0.55 + i * 0.09, band: { from: 2900 - i * 220, to: 1700, q: 2.6 }, pan: -0.3 + i * 0.12 },
-        { wave: 'sine', freq: 620 - i * 45, at, attack: 0.001, decay: 0.03, gain: 0.35 + i * 0.06, pan: -0.3 + i * 0.12 },
-      ]), room: { mix: 0.1, seconds: 0.5 } },
-    { name: 'Static', quiet: 0.55, about: 'A scatter of electric ticks, like a loose signal',
-      voices: [[0, 1, 3400], [0.018, 0.4, 2200], [0.061, 0.7, 4100], [0.07, 0.35, 2600], [0.118, 0.9, 1900], [0.171, 0.3, 3700], [0.183, 0.5, 2900]].map(([at, gain, from], i) => (
-        { wave: 'noise', at, attack: 0.0005, decay: 0.009 + (i % 3) * 0.004, gain, band: { from, to: from * 0.7, q: 1.4 }, pan: Math.sin(i * 2.4) * 0.6 }
-      )), echo: { time: 0.09, feedback: 0.2, mix: 0.12 }, room: { mix: 0.08, seconds: 0.4 } },
-    { name: 'Latch', about: 'A bolt slides across and locks',
+        { wave: 'noise', at: 0, attack: 0.001, decay: 0.012, gain: 0.25, band: { from: 2400, to: 1800, q: 2 } },
+        { wave: 'noise', at: 0.055, attack: 0.0008, decay: 0.02, gain: 1, band: { from: 2100, to: 1300, q: 1.1 } },
+        ...[[1310, 0.05, 0.3], [2170, 0.035, 0.2], [430, 0.06, 0.6]].map(([freq, decay, gain]) => ({ wave: 'sine', freq, at: 0.055, attack: 0.001, decay, gain })),
+      ], speaker: { drive: 1.3, high: 4200, ring: 1500, ringGain: 3 }, room: { mix: 0.08, seconds: 0.35 } },
+    { name: 'Relay coil', about: 'A coil hums, pulls its contact shut, and lets go',
       voices: [
-        { wave: 'noise', at: 0, attack: 0.001, decay: 0.02, gain: 0.5, band: { from: 2300, to: 1600, q: 2 }, pan: -0.25 },
-        { wave: 'noise', at: 0.02, attack: 0.05, decay: 0.05, gain: 0.3, band: { from: 1100, to: 2100, q: 3 } },
-        { wave: 'noise', at: 0.13, attack: 0.001, decay: 0.03, gain: 1, band: { from: 1700, to: 900, q: 1.4 }, pan: 0.2 },
-        { wave: 'sine', freq: 392, to: 247, glide: 0.03, at: 0.13, attack: 0.002, decay: 0.13, gain: 0.9, pan: 0.1 },
-      ], room: { mix: 0.12, seconds: 0.6 } },
+        { wave: 'sawtooth', freq: 120, at: 0, attack: 0.015, hold: 0.2, decay: 0.03, gain: 0.22, lowpass: { from: 900, to: 800 } },
+        ...[[0.03, 1], [0.043, 0.45], [0.05, 0.2], [0.24, 0.6]].flatMap(([at, gain]) => [
+          { wave: 'noise', at, attack: 0.0008, decay: 0.014, gain, band: { from: 2300, to: 1500, q: 1.6 } },
+          { wave: 'sine', freq: 620, to: 480, glide: 0.02, at, attack: 0.001, decay: 0.035, gain: gain * 0.6 },
+        ]),
+      ], speaker: { drive: 1.4 }, room: { mix: 0.06, seconds: 0.3 } },
+    { name: 'Rotary dial', about: 'A telephone dial running back: seven even ticks and a stop',
+      voices: [
+        ...Array.from({ length: 7 }, (_, i) => [i * 0.066, 0.7]).concat([[0.5, 1]]).flatMap(([at, gain], i) => [
+          { wave: 'noise', at, attack: 0.0008, decay: i === 7 ? 0.03 : 0.012, gain, band: { from: i === 7 ? 1400 : 2000, to: 1200, q: 1.8 } },
+          { wave: 'triangle', freq: i === 7 ? 340 : 560, at, attack: 0.001, decay: i === 7 ? 0.07 : 0.025, gain: gain * 0.6 },
+        ]),
+        { wave: 'noise', at: 0, attack: 0.02, hold: 0.43, decay: 0.04, gain: 0.16, band: { from: 1000, to: 1200, q: 2 }, throb: { rate: 30, depth: 0.8 } },
+      ], speaker: { drive: 1.3, high: 3000 }, room: { mix: 0.06, seconds: 0.35 } },
+    { name: 'Counter tube', about: 'A radiation counter: bare pops at uneven moments',
+      voices: [[0, 1], [0.07, 0.8], [0.095, 0.9], [0.21, 1], [0.35, 0.85], [0.372, 0.7], [0.4, 0.9], [0.56, 1]].flatMap(([at, gain]) => [
+        { wave: 'triangle', freq: 1050, to: 700, glide: 0.004, at, attack: 0.0004, decay: 0.009, gain },
+        { wave: 'noise', at, attack: 0.0004, decay: 0.005, gain: gain * 0.5, band: { from: 2600, to: 2000, q: 1 } },
+      ]), speaker: { drive: 2.2, low: 400, ring: 1300, ringGain: 7 }, room: { mix: 0.03, seconds: 0.3 } },
+    { name: 'Solenoid', about: 'A magnet throws a steel bolt: a dull thunk with a ring in the frame',
+      voices: [
+        { wave: 'sawtooth', freq: 120, at: 0, attack: 0.02, hold: 0.02, decay: 0.05, gain: 0.3, lowpass: { from: 800, to: 500 } },
+        { wave: 'sine', freq: 420, to: 215, glide: 0.035, at: 0.04, attack: 0.001, decay: 0.16, gain: 1 },
+        { wave: 'noise', at: 0.04, attack: 0.001, decay: 0.03, gain: 0.8, band: { from: 1300, to: 700, q: 1 } },
+        { wave: 'sine', freq: 987, at: 0.042, attack: 0.001, decay: 0.2, gain: 0.13 },
+        { wave: 'sine', freq: 1523, at: 0.042, attack: 0.001, decay: 0.12, gain: 0.09 },
+      ], speaker: { drive: 1.7, low: 190, ring: 500, ringGain: 3 }, room: { mix: 0.1, seconds: 0.5 } },
   ] },
-  { id: 'beep', set: 'Glitch and tech', name: 'Beeps', when: 'Instruments and data talking.', level: 0.7, sounds: [
+  { id: 'beep', set: 'Glitch and tech', name: 'Beeps', when: 'Tone generators and buzzers.', level: 0.7, sounds: [
     { name: 'Ping', about: 'One small, rounded tone with a trace behind it',
       voices: [
         { wave: 'sine', freq: 880, at: 0, attack: 0.006, hold: 0.045, decay: 0.12, gain: 0.9 },
         { wave: 'sine', freq: 1764, at: 0, attack: 0.006, decay: 0.06, gain: 0.12, pan: 0.2 },
       ], echo: { time: 0.12, feedback: 0.3, mix: 0.18 }, room: { mix: 0.1, seconds: 0.7 } },
-    { name: 'Handshake', about: 'Two machines: a question, then a quicker answer',
-      voices: [[0, 587.3, 0.05, -0.45], [0.09, 740, 0.05, -0.45], [0.25, 880, 0.025, 0.45], [0.3, 740, 0.025, 0.45], [0.35, 988, 0.05, 0.45]].map(([at, freq, hold, pan]) => (
-        { wave: 'triangle', freq, at, attack: 0.006, hold, decay: 0.05, gain: 0.8, lowpass: { from: 2200, to: 1400 }, pan }
-      )), room: { mix: 0.12, seconds: 0.8 } },
+    { name: 'Test tone', about: 'A bench tone generator: a knob clicks, and a plain tone warms up and drifts',
+      voices: [
+        { wave: 'noise', at: 0, attack: 0.001, decay: 0.012, gain: 0.35, band: { from: 1900, to: 1300, q: 1.5 } },
+        { wave: 'sine', freq: 588, to: 600, glide: 0.12, at: 0.03, attack: 0.02, hold: 0.42, decay: 0.05, gain: 0.7, wobble: [{ rate: 1.7, cents: 7 }, { rate: 4.3, cents: 3 }] },
+        { wave: 'sine', freq: 120, at: 0.03, attack: 0.02, hold: 0.42, decay: 0.05, gain: 0.25 },
+        { wave: 'noise', at: 0.47, attack: 0.001, decay: 0.01, gain: 0.25, band: { from: 1700, to: 1200, q: 1.5 } },
+      ], speaker: { drive: 1.8, low: 220, ring: 900, ringGain: 3 } },
     { name: 'Stutter', about: 'A tone that catches, repeats, and comes through',
       voices: [
         ...[0, 0.045, 0.09, 0.15].map((at, i) => ({ wave: 'sine', freq: 740, at, attack: 0.003, hold: 0.016, decay: 0.018, gain: 0.5 + i * 0.08, fm: { ratio: 1.41, depth: 0.7 - i * 0.18, decay: 0.05 }, pan: i % 2 ? 0.3 : -0.3 })),
         { wave: 'sine', freq: 740, at: 0.23, attack: 0.006, hold: 0.07, decay: 0.24, gain: 0.85 },
         { wave: 'noise', at: 0.13, attack: 0.001, decay: 0.02, gain: 0.35, band: { from: 3000, to: 2000, q: 2 } },
       ], room: { mix: 0.14, seconds: 0.9 } },
-    { name: 'Readout', about: 'A quick run of figures scrolling past',
-      voices: [988, 1175, 880, 1319, 988, 740, 1175, 880, 1480].map((freq, i) => (
-        { wave: 'sine', freq, at: i * 0.042, attack: 0.004, hold: 0.012, decay: 0.028, gain: 0.7 - (i % 3) * 0.12, pan: -0.4 + i * 0.1 }
-      )), echo: { time: 0.13, feedback: 0.25, mix: 0.14 }, room: { mix: 0.1, seconds: 0.7 } },
-    { name: 'Resolve', about: 'A garbled chirp that clears into a steady pair',
-      voices: [
-        { wave: 'sine', freq: 1480, to: 523, glide: 0.11, at: 0, attack: 0.004, hold: 0.07, decay: 0.03, gain: 0.5, fm: { ratio: 0.37, depth: 0.8, decay: 0.3 } },
-        { wave: 'noise', at: 0.02, attack: 0.01, hold: 0.05, decay: 0.03, gain: 0.35, band: { from: 3300, to: 1500, q: 4 }, pan: 0.3 },
-        { wave: 'sine', freq: 659.3, at: 0.16, attack: 0.006, hold: 0.05, decay: 0.09, gain: 0.8, pan: -0.15 },
-        { wave: 'sine', freq: 988, at: 0.27, attack: 0.006, hold: 0.07, decay: 0.26, gain: 0.75, pan: 0.15 },
-      ], room: { mix: 0.16, seconds: 1 } },
+    { name: 'Board buzzer', about: 'A small buzzer soldered to a circuit board: two short, rough buzzes',
+      voices: [[0, 0.07], [0.15, 0.13]].flatMap(([at, hold]) => [
+        { wave: 'square', freq: 392, to: 410, glide: 0.02, at, attack: 0.004, hold, decay: 0.018, gain: 0.5, throb: { rate: 98, depth: 0.45 }, wobble: [{ rate: 31, cents: 16 }] },
+        { wave: 'square', freq: 397, at, attack: 0.004, hold, decay: 0.018, gain: 0.25 },
+      ]), speaker: { drive: 1.6, low: 480, high: 2600, ring: 1700, ringGain: 7 }, room: { mix: 0.05, seconds: 0.3 } },
+    { name: 'Dual tone', about: 'Telephone keypad tones: three pairs of plain notes down a line',
+      voices: [[0, 770, 1336], [0.13, 697, 1209], [0.26, 852, 1477]].flatMap(([at, a, b]) => [a, b].map((freq) => (
+        { wave: 'sine', freq, at, attack: 0.004, hold: 0.07, decay: 0.012, gain: 0.45, wobble: [{ rate: 2.3, cents: 3 }] }
+      ))), speaker: { drive: 1.5, low: 320, high: 2900, ring: 1000, ringGain: 2 } },
   ] },
 ];
 /** What an event's versions are: 0 to 4 are FAMILIES, then MORE. A set has only its own sounds. */
 export const versionsOf = (event) => event.sounds ?? [...FAMILIES, ...(MORE[event.id] ?? [])];
 /** Every sound made so far, by key (event:version). */
 export const LIBRARY = new Map([...SOUND_EVENTS, ...SETS].flatMap((event) => versionsOf(event).map(({ name, about }, version) => [`${event.id}:${version}`, { event, version, name, about }])));
-/** Sharp ones in a set are turned down a little. */
-const quietOf = ({ event, version }) => event.sounds?.[version].quiet ?? 1;
 /** The recipe of a sound in the library, as loud as the event it's used for should be. */
-export const recipeFor = (key, event) => ({ ...recipeOf(LIBRARY.get(key).event, LIBRARY.get(key).version), loudness: 0.1 * event.level * quietOf(LIBRARY.get(key)) });
+export const recipeFor = (key, event) => ({ ...recipeOf(LIBRARY.get(key).event, LIBRARY.get(key).version), loudness: 0.1 * event.level });
 /** The recipe of an event's version. */
 export function recipeOf(event, version) {
   if (event.sounds) {
-    const { voices, echo, room } = event.sounds[version];
-    return { voices, echo, room, loudness: 0.1 * event.level };
+    const { voices, echo, room, speaker } = event.sounds[version];
+    return { voices, echo, room, speaker, loudness: 0.1 * event.level };
   }
   if (version >= FAMILIES.length) {
     const { voices, echo, room } = MORE[event.id][version - FAMILIES.length];

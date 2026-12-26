@@ -1,6 +1,9 @@
 // Makes short sounds from recipes: notes and noise, each with its own shape, through a shared echo and
 // room. Only the browser's own Web Audio: no files, no library. A recipe is worked out once into an
 // AudioBuffer (render), which then plays like any loaded sound.
+//
+// Only here so far, not in the game's copy (src/engine/synth.ts): `wobble`, `throb` and `speaker`, for old
+// electric machines. When a sound that uses them is picked, they have to be added there too.
 const RATE = 44100;
 /** Quieter than this at the end is cut off as silence. */
 const SILENCE = 0.0006;
@@ -41,6 +44,16 @@ function addVoice(ctx, v, out) {
     o.frequency.setValueAtTime(freq, v.at);
     if (v.to)
       o.frequency.exponentialRampToValueAtTime(v.to, v.at + (v.glide ?? v.attack + v.decay));
+    // Unsteady pitch, like a worn motor or a warm oscillator: how fast, and how far (100 = a semitone).
+    for (const w of v.wobble ?? []) {
+      const sway = ctx.createOscillator();
+      const far = ctx.createGain();
+      sway.frequency.value = w.rate;
+      far.gain.value = w.cents;
+      sway.connect(far).connect(o.detune);
+      sway.start(v.at);
+      sway.stop(end);
+    }
     if (v.fm) {
       const bend = ctx.createOscillator();
       const depth = ctx.createGain();
@@ -66,22 +79,56 @@ function addVoice(ctx, v, out) {
     filter('lowpass', v.lowpass.from, v.lowpass.to, 0.5);
   if (v.band)
     filter('bandpass', v.band.from, v.band.to, v.band.q);
+  // Loudness that beats (blades passing, mains hum, a contact breaking): times a second, and how deep (0 to 1).
+  if (v.throb) {
+    const beat = ctx.createOscillator();
+    const deep = ctx.createGain();
+    const level = ctx.createGain();
+    beat.type = v.throb.wave ?? 'sine';
+    beat.frequency.setValueAtTime(v.throb.rate, v.at);
+    if (v.throb.to)
+      beat.frequency.exponentialRampToValueAtTime(v.throb.to, end);
+    deep.gain.value = v.throb.depth / 2;
+    level.gain.value = 1 - v.throb.depth / 2;
+    beat.connect(deep).connect(level.gain);
+    beat.start(v.at);
+    beat.stop(end);
+    last = last.connect(level);
+  }
   const pan = ctx.createStereoPanner();
   pan.pan.value = v.pan ?? 0;
   last.connect(env).connect(pan).connect(out);
   source.start(v.at);
   source.stop(end);
 }
+/** Everything through a small old speaker: pushed a little too hard (drive), nothing below `low` or above `high`, and a ring at `ring`. */
+function smallSpeaker(ctx, from, { drive = 1.5, low = 260, high = 3400, ring = 1100, ringGain = 5 }) {
+  const push = ctx.createWaveShaper();
+  // (Lopsided, as a single transistor is: that adds the even, warmer overtones.)
+  push.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(drive * (i / 512 - 1) + 0.15) - Math.tanh(0.15));
+  push.oversample = '4x';
+  let last = from.connect(push);
+  for (const [type, freq, q, gain] of [['highpass', low, 0.7, 0], ['peaking', ring, 1.6, ringGain], ['lowpass', high, 0.7, 0], ['lowpass', high * 1.3, 0.5, 0]]) {
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    f.gain.value = gain;
+    last = last.connect(f);
+  }
+  return last;
+}
 /** Works a recipe out into a sound (stereo), as loud as it says and with the silence at its end cut off. */
 export async function render(recipe) {
-  const { voices, echo, room } = recipe;
+  const { voices, echo, room, speaker } = recipe;
   const dry = Math.max(...voices.map((v) => v.at + v.attack + (v.hold ?? 0) + v.decay * 1.5));
   const tail = (room?.seconds ?? 0) + (echo ? echo.time * 8 : 0) + 0.1;
   const ctx = new OfflineAudioContext(2, Math.ceil((dry + tail) * RATE), RATE);
-  const bus = ctx.createGain();
+  const mix = ctx.createGain();
+  const bus = speaker ? smallSpeaker(ctx, mix, speaker) : mix;
   bus.connect(ctx.destination);
   for (const v of voices)
-    addVoice(ctx, v, bus);
+    addVoice(ctx, v, mix);
   const roomIn = ctx.createGain();
   if (echo) {
     const delay = ctx.createDelay(2);

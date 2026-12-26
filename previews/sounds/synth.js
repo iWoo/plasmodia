@@ -1,9 +1,7 @@
 // Makes short sounds from recipes: notes and noise, each with its own shape, through a shared echo and
 // room. Only the browser's own Web Audio: no files, no library. A recipe is worked out once into an
 // AudioBuffer (render), which then plays like any loaded sound.
-//
-// Only here so far, not in the game's copy (src/engine/synth.ts): `wobble`, `throb` and `speaker`, for old
-// electric machines, and `reverb`. When a sound that uses them is picked, they have to be added there too.
+// The game has the same in src/engine/synth.ts (and tune.js in soundTune.ts): change both together.
 const RATE = 44100;
 /** Quieter than this at the end is cut off as silence. */
 const SILENCE = 0.0006;

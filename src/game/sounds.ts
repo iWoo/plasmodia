@@ -1,6 +1,8 @@
 // The game's short sounds, as recipes (engine/synth.ts), picked on the preview page (previews/sounds/).
+// The numbers in tuned() are that page's sliders, as copied from it.
 // A sound file in the manifest with the same name replaces one.
 
+import { tuned } from '../engine/soundTune';
 import type { Recipe, Voice } from '../engine/synth';
 
 /** One note: semitones above the D above middle C, when (seconds), how loud, how long. */
@@ -41,17 +43,25 @@ function tune({ play, echo, room }: Instrument, level: number, notes: Note[]): R
   return { voices: notes.flatMap(([n, at, gain, length]) => play(293.66 * 2 ** (n / 12), at, gain, length)), echo, room, loudness: 0.1 * level };
 }
 
-/** Two small, dry taps, like fitted tiles. */
-const CERAMIC: Recipe = {
+/** A tone that catches, repeats, and comes through. */
+const STUTTER: Recipe = {
   voices: [
-    [0, 640, 0.7],
-    [0.085, 480, 1],
-  ].flatMap(([at, freq, gain]): Voice[] => [
-    { wave: 'sine', freq, at, attack: 0.002, decay: 0.1, gain, fm: { ratio: 1.47, depth: 0.7, decay: 0.05 } },
-    { wave: 'noise', at, attack: 0.001, decay: 0.02, gain: gain * 0.4, band: { from: 3000, to: 1800, q: 1.2 } },
-  ]),
-  room: { mix: 0.14, seconds: 0.6 },
-  loudness: 0.07,
+    ...[0, 0.045, 0.09, 0.15].map((at, i): Voice => ({
+      wave: 'sine',
+      freq: 740,
+      at,
+      attack: 0.003,
+      hold: 0.016,
+      decay: 0.018,
+      gain: 0.5 + i * 0.08,
+      fm: { ratio: 1.41, depth: 0.7 - i * 0.18, decay: 0.05 },
+      pan: i % 2 ? 0.3 : -0.3,
+    })),
+    { wave: 'sine', freq: 740, at: 0.23, attack: 0.006, hold: 0.07, decay: 0.24, gain: 0.85 },
+    { wave: 'noise', at: 0.13, attack: 0.001, decay: 0.02, gain: 0.35, band: { from: 3000, to: 2000, q: 2 } },
+  ],
+  room: { mix: 0.14, seconds: 0.9 },
+  loudness: 0.1,
 };
 
 /** A scatter of tiny glints, left to right. */
@@ -83,7 +93,7 @@ const SONAR: Recipe = {
 
 /**
  * While Telemetry is invested by holding: a tone at every 10% of the price, up to 90%, in semitones like
- * the notes above. They climb to the lowest note of sfx.orbiter, which follows at 100%. One soft
+ * the notes above. They climb to the A below middle C; sfx.orbiter, far higher and brighter, follows at 100%. One soft
  * tone (sfx.invest, made at INVEST_BASE), played higher or lower.
  */
 const INVEST_BASE = -15;
@@ -93,12 +103,12 @@ export const investPitch = (step: number) => 2 ** (((INVEST_STEPS[step - 1] ?? I
 
 export const SOUNDS: Record<string, Recipe> = {
   'sfx.invest': tune(WARM, 0.4, [[INVEST_BASE, 0, 0.8, 0.4]]),
-  'sfx.place': CERAMIC,
-  'sfx.slot': CRYSTAL,
-  'sfx.slime': SONAR,
-  'sfx.upgrade': tune(SIGNAL, 0.85, [[0, 0, 0.8, 1], [4, 0.09, 0.8, 1], [7, 0.18, 0.8, 1], [12, 0.27, 1, 1.4]]),
-  'sfx.research': tune(GLASS, 1, [[0, 0, 0.8, 1], [7, 0.17, 0.8, 1], [14, 0.34, 0.8, 1], [16, 0.55, 0.7, 1.6]]),
-  'sfx.chip': tune(SIGNAL, 0.9, [[14, 0, 0.8, 0.7], [14, 0.08, 0.8, 0.7], [21, 0.16, 0.8, 1.3]]),
-  'sfx.orbiter': tune(WARM, 1, [[-5, 0, 0.9, 2], [2, 0.1, 0.7, 2], [4, 0.45, 0.6, 1.9]]),
-  'sfx.weather': tune(WARM, 1, [[-3, 0, 0.9, 1.2], [4, 0, 0.6, 1.2], [-3, 0.6, 0.9, 1.4], [4, 0.6, 0.6, 1.4]]),
+  'sfx.place': tuned(tune(SIGNAL, 0.7, [[7, 0, 0.8, 1], [0, 0.075, 1, 1]]), { pitch: -9, length: 0.6, volume: 2 }),
+  'sfx.slot': tuned(CRYSTAL, { pitch: -13, length: 2, bright: 0.95, noise: 0, room: 0.95 }),
+  'sfx.slime': tuned(SONAR, { pitch: -14, length: 1.45, bright: 3, throb: 1, throbRate: 10, room: 0.35 }),
+  'sfx.upgrade': tuned(tune(SIGNAL, 0.85, [[0, 0, 0.8, 1], [4, 0.09, 0.8, 1], [7, 0.18, 0.8, 1], [12, 0.27, 1, 1.4]]), { pitch: 23, length: 0.3, bright: 0.95, noise: 0.95, room: 1.7, volume: 0.55 }),
+  'sfx.research': tuned(tune(GLASS, 1, [[0, 0, 0.8, 1], [7, 0.17, 0.8, 1], [14, 0.34, 0.8, 1], [16, 0.55, 0.7, 1.6]]), { pitch: -7, length: 1.3, soften: 120, bright: 2.35, noise: 0, room: 0, volume: 0.6 }),
+  'sfx.chip': tuned(tune(SIGNAL, 0.9, [[14, 0, 0.8, 0.7], [14, 0.08, 0.8, 0.7], [21, 0.16, 0.8, 1.3]]), { length: 1.9, volume: 0.55 }),
+  'sfx.orbiter': tuned(STUTTER, { pitch: 24, soften: 5, bright: 1.35, noise: 0, volume: 0.65 }),
+  'sfx.weather': tuned(tune(WARM, 1, [[-3, 0, 0.9, 1.2], [4, 0, 0.6, 1.2], [-3, 0.6, 0.9, 1.4], [4, 0.6, 0.6, 1.4]]), { pitch: 24, length: 0.3, soften: 120, bright: 0.3, rough: 1.75, throb: 1, volume: 0.5 }),
 };

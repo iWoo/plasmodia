@@ -6,6 +6,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **Telemetry:** expeditions now pay 1 Telemetry for every spin (day on the planet) they last, however long they go on. Before, time paid less and less: an hour paid 3, and now pays 12.
+- **New sounds** for placing a building and for orbiter upgrades, and all the others retuned.
 - **Saves and settings** are now stored under the game's own name, so another game at the same web address can't mix with them. Yours move over by themselves the first time you open it.
 
 ## v245 (2026-12-25)

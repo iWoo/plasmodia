@@ -95,6 +95,8 @@ function save(name, what) {
 }
 /** Event id -> the sound picked (a key in LIBRARY), or 'none' for "none of these". Only what's different from the game. */
 const picks = saved(PICKS);
+// (One that's in the game by now isn't a change any more.)
+for (const { id, chosen } of SOUND_EVENTS) if (picks[id] === chosen) delete picks[id];
 /** Sound -> its slider changes (tune.js), where they differ from the ones chosen for it in recipes.js (`tune`). */
 const tunings = saved(TUNINGS);
 const tuningOf = (key) => real(tunings[key] ?? LIBRARY.get(key).tune);
@@ -170,7 +172,8 @@ function show() {
       list.value = '';
     use.disabled = !list.value;
     none.classList.toggle('on', picks[event.id] === 'none');
-    versionsOf(event).forEach((_, v) => {
+    versionsOf(event).forEach((sound, v) => {
+      if (!sound) return;
       const key = `${event.id}:${v}`;
       const card = cards.get(key);
       const user = SOUND_EVENTS.find((e) => soundOf(e) === key);
@@ -252,6 +255,7 @@ for (const [i, event] of SETS.entries()) {
     page.append(el('h2', { textContent: `New family: ${event.set}` }), el('p', { className: 'dim', textContent: "Not made for one of the game's sounds. Listen here; to use one, choose it from the list beside any sound below." }));
   const grid = el('div', { className: 'versions' });
   event.sounds.forEach((v, n) => {
+    if (!v) return; // (Discarded.)
     const key = `${event.id}:${n}`;
     const used = el('span', { className: 'set-use' });
     const card = el('div', { className: 'version' }, el('button', { onclick: () => void play([{ key, event }]) }, `▶ ${v.name}`, el('span', { className: 'about', textContent: v.about })), used, flagButton(key));
@@ -259,11 +263,12 @@ for (const [i, event] of SETS.entries()) {
     setCards.push({ event, key, used });
     grid.append(card);
   });
-  page.append(el('div', { className: 'line' }, el('strong', { textContent: event.name }), el('span', { className: 'dim', textContent: event.when }), el('button', { textContent: `Play all ${event.name.toLowerCase()}`, onclick: () => void play(event.sounds.map((_, n) => ({ key: `${event.id}:${n}`, event }))) })), grid);
+  page.append(el('div', { className: 'line' }, el('strong', { textContent: event.name }), el('span', { className: 'dim', textContent: event.when }), el('button', { textContent: `Play all ${event.name.toLowerCase()}`, onclick: () => void play(event.sounds.flatMap((v, n) => (v ? [{ key: `${event.id}:${n}`, event }] : []))) })), grid);
 }
 for (const event of SOUND_EVENTS) {
   const grid = el('div', { className: 'versions' });
   versionsOf(event).forEach((v, n) => {
+    if (!v) return; // (Discarded.)
     const key = `${event.id}:${n}`;
     const listen = el('button', { onclick: () => void play([{ key, event }]) }, `▶ ${v.name}`, el('span', { className: 'about', textContent: v.about }));
     const card = el('div', { className: 'version' }, listen);
@@ -286,7 +291,7 @@ for (const event of SOUND_EVENTS) {
     el('h2', { textContent: event.name }),
     el('p', { className: 'dim', textContent: event.when }),
     el('div', { className: 'stage' }, scene(event.id, () => soundOf(event) && void play([{ key: soundOf(event), event }])), el('div', { className: 'line' }, now.play, now.note, now.undo, list, use, none)),
-    el('details', { open: true }, el('summary', { textContent: `All ${versionsOf(event).length} versions made for it` }), el('div', { className: 'line' }, el('button', { textContent: `Play all ${versionsOf(event).length}`, onclick: () => void play(versionsOf(event).map((_, n) => ({ key: `${event.id}:${n}`, event }))) })), grid),
+    el('details', { open: true }, el('summary', { textContent: `All ${versionsOf(event).filter(Boolean).length} versions made for it` }), el('div', { className: 'line' }, el('button', { textContent: `Play all ${versionsOf(event).length}`, onclick: () => void play(versionsOf(event).map((_, n) => ({ key: `${event.id}:${n}`, event }))) })), grid),
   );
 }
 page.append(

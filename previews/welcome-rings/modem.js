@@ -1,24 +1,16 @@
 // An old telephone modem making its connection, played live: how well the rings line up (0 to 1) is how far it has
-// got, so moving them apart runs it backwards. Built from what the real ones sent, but softer.
+// got, so moving them apart runs it backwards. Built from what the real ones sent, but softer. Its last part plays
+// notes made beforehand (endings.js), so those can be tuned like any other sound.
+import { PATTERN } from './endings.js';
 
 /** The stages, by alignment: [from, to]. They overlap a little. */
-export const STAGES = { dial: [-1, 0.2], answer: [0.2, 0.38], talk: [0.38, 0.6], rush: [0.6, 0.86], carrier: [0.86, 2] };
+export const STAGES = { dial: [-1, 0.2], answer: [0.2, 0.38], talk: [0.38, 0.6], merge: [0.6, 0.86], carrier: [0.86, 2] };
 const BLEND = 0.03;
 /** What the first stage can be. All but the dialling head for the answer tone (ANSWER), which comes next. */
 export const STARTS = ['static', 'hunt', 'pulse', 'chirp', 'dial'];
 const ANSWER = 2100;
-/** What the fourth stage can be: all but the rush of noise go from disorder to order, and end on the carrier's two tones. */
-export const ENDS = ['step', 'channels', 'grid', 'twin', 'clear', 'rush'];
+/** The two tones it ends on, calm. */
 const CARRIER = [600, 900];
-/** Channels opening: the tones that join, one after another. */
-const CHANNELS = [600, 900, 1200, 1500, 1800];
-/** The subcarriers' grid: this many, this far apart (Hz), from the first. */
-const GRID = { count: 8, first: 600, apart: 300 };
-/** Closing the delay: the pattern both sides send, how often a note comes, and the longest delay (seconds). */
-const PATTERN = [900, 600, 1200, 900, 1350, 600];
-const NOTE = 0.19;
-const LAG = 0.15;
-const mix = (a, b, t) => a + (b - a) * t;
 /** Telephone keys: a low and a high tone each. The number is made up. */
 const LOW = [697, 770, 852, 941];
 const HIGH = [1209, 1336, 1477];
@@ -54,6 +46,16 @@ export function createModem(ctx, target) {
     return { f: osc.frequency, g: level.gain };
   };
   const parts = Object.fromEntries(Object.keys(STAGES).map((id) => [id, stage()]));
+  // (The ending isn't squeezed through the telephone line, unless it's far away: its own sliders decide how it sounds.)
+  const open = new GainNode(ctx, { gain: 1 });
+  const squeezed = new GainNode(ctx, { gain: 0 });
+  open.connect(out);
+  squeezed.connect(low);
+  for (const id of ['merge', 'carrier']) {
+    parts[id].disconnect();
+    parts[id].connect(open);
+    parts[id].connect(squeezed);
+  }
   // The first stage, in each of its forms: only the chosen one is let through.
   const starts = Object.fromEntries(STARTS.map((id) => {
     const into = new GainNode(ctx, { gain: 0 });
@@ -70,86 +72,56 @@ export function createModem(ctx, target) {
   const answer = tone(parts.answer, ANSWER, 0.3);
   tone(parts.answer, 1050, 0.12);
   const talk = [tone(parts.talk, TALK[0][0], 0.26), tone(parts.talk, TALK[1][0], 0.18)];
-  // The rush: noise around the line's middle, over the two carriers that hold it.
   const noise = new AudioBuffer({ length: ctx.sampleRate * 2, sampleRate: ctx.sampleRate, numberOfChannels: 1 });
   noise.copyToChannel(Float32Array.from({ length: noise.length }, () => Math.random() * 2 - 1), 0);
-  const rush = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true });
-  const band = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 1700, Q: 0.9 });
-  const rushLevel = new GainNode(ctx, { gain: 0.5 });
-  const ends = Object.fromEntries(ENDS.map((id) => {
-    const into = new GainNode(ctx, { gain: 0 });
-    into.connect(parts.rush);
-    return [id, { into }];
-  }));
-  rush.connect(band).connect(rushLevel).connect(ends.rush.into);
-  rush.start();
-  // (The same noise, narrower, behind the whistle, and a trace of it behind the hunting tone.)
+  const air = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true });
+  air.start();
+  // (Soft noise behind the whistle, and a trace of it behind the hunting tone.)
   const hiss = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 1100, Q: 0.8 });
   const hissLevel = new GainNode(ctx, { gain: 0.4 });
   const trace = new GainNode(ctx, { gain: 0.06 });
-  rush.connect(hiss).connect(hissLevel).connect(starts.static.into);
+  air.connect(hiss).connect(hissLevel).connect(starts.static.into);
   hiss.connect(trace).connect(starts.hunt.into);
-  tone(ends.rush.into, 1200, 0.07);
-  tone(ends.rush.into, 2400, 0.03);
-  // Falling into step: the two machines from the stage before, each with its own next note.
-  const pair = CARRIER.map((f, i) => ({ ...tone(ends.step.into, f, 0), next: 0, loud: 0.26 - i * 0.12 }));
-  const channels = CHANNELS.map((f) => tone(ends.channels.into, f, 0));
-  const grid = Array.from({ length: GRID.count }, (_, i) => ({ ...tone(ends.grid.into, GRID.first + i * GRID.apart, 0.17 / (1 + i * 0.45)), drift: Math.random() * 9 }));
-  const twins = [-1, 1].map((side) => {
-    const pan = new StereoPannerNode(ctx, { pan: 0.8 * side });
-    pan.connect(ends.twin.into);
-    return { ...tone(pan, 900, 0), pan: pan.pan, side };
-  });
-  // Resolution rising: the same two tones through coarser and finer steps, then none.
-  const whole = new GainNode(ctx, { gain: 1 });
-  const packets = new GainNode(ctx, { gain: 1 });
-  packets.connect(ends.clear.into);
-  tone(whole, CARRIER[0], 0.55);
-  tone(whole, CARRIER[1], 0.35);
-  const grades = [2, 4, 9, 0].map((steps) => {
-    const level = new GainNode(ctx, { gain: 0 });
-    if (steps) {
-      const curve = Float32Array.from({ length: 2049 }, (_, i) => Math.round((i / 1024 - 1) * steps) / steps);
-      whole.connect(new WaveShaperNode(ctx, { curve })).connect(level);
-    } else whole.connect(level);
-    level.connect(packets);
-    return level.gain;
-  });
   // Connected: only the carrier, calm, with a second tone a fifth above.
-  tone(parts.carrier, 600, 0.26);
-  tone(parts.carrier, 900, 0.14);
+  const carrier = [0.26, 0.14].map((gain, i) => tone(parts.carrier, CARRIER[i], gain));
+  // The two sides of the ending.
+  const sides = [-1, 1].map((side) => {
+    const pan = new StereoPannerNode(ctx, { pan: side });
+    pan.connect(parts.merge);
+    return { side, pan };
+  });
 
-  let send = 0; // when the twins' next note is due
+  let send = 0; // when the ending's next note is due
   let sent = 0;
   let beat = 0; // when the next pulse, or chirp, is due
   let done = 0; // everything up to here is already planned
-  /** Called every frame: at time `at`, aligned this well, this loud (0: silent). */
-  function set(at, aligned, loud, line = 'near', start = 'static', end = 'step') {
+  /** Called every frame: at time `at`, aligned this well, this loud (0: silent). `ending`: from prepare() in endings.js, once it's ready. */
+  function set(at, aligned, loud, line = 'near', start = 'static', ending = null) {
     const { low: from, high: to, echo: back, loud: more } = LINES[line];
     out.gain.setTargetAtTime(loud * more, at, loud ? 0.02 : 0.08);
     low.frequency.setTargetAtTime(from, at, 0.02);
     high.frequency.setTargetAtTime(to, at, 0.02);
     echo.gain.setTargetAtTime(back, at, 0.02);
+    open.gain.setTargetAtTime(line === 'far' ? 0 : 1, at, 0.02);
+    squeezed.gain.setTargetAtTime(line === 'far' ? 1 : 0, at, 0.02);
     for (const [id, span] of Object.entries(STAGES)) {
-      // (Opened channels stay open: they take the carrier's place.)
-      const stays = end === 'channels';
-      const s = id === 'rush' && stays ? share(aligned, [span[0], 2]) : id === 'carrier' && stays ? 0 : share(aligned, span);
-      parts[id].gain.setTargetAtTime(s, at, 0.012);
+      // (The ending's last notes ring on over the carrier.)
+      parts[id].gain.setTargetAtTime(share(aligned, id === 'merge' ? [span[0], 2] : span), at, 0.012);
     }
-    for (const [id, e] of Object.entries(ends)) e.into.gain.setTargetAtTime(id === end ? 1 : 0, at, 0.02);
-    // How far through the fourth stage it is, 0 to 1.
-    const order = Math.min(1, Math.max(0, (aligned - STAGES.rush[0]) / (STAGES.rush[1] - STAGES.rush[0])));
-    channels.forEach((c, i) => c.g.setTargetAtTime([0.26, 0.14, 0.09, 0.06, 0.04][i] * Math.min(1, Math.max(0, order * 5.5 - i + 0.5)), at, 0.06));
-    twins.forEach((t) => t.pan.setTargetAtTime(0.8 * t.side * (1 - order), at, 0.03));
-    // (Each grade of steps takes over from the last.)
-    const grade = order * 3;
-    grades.forEach((g, i) => g.setTargetAtTime(Math.max(0, 1 - Math.abs(grade - i)) * [0.36, 0.38, 0.4, 0.44][i], at, 0.02));
+    // How far the two sides have come together, 0 to 1.
+    const order = Math.min(1, Math.max(0, (aligned - STAGES.merge[0]) / (STAGES.merge[1] - STAGES.merge[0])));
+    for (const s of sides) s.pan.pan.setTargetAtTime(s.side * (1 - order), at, 0.03);
+    if (ending) {
+      carrier.forEach((c, i) => {
+        c.f.setTargetAtTime(CARRIER[i] * ending.up, at, 0.02);
+        c.g.setTargetAtTime([0.26, 0.14][i] * ending.volume, at, 0.02);
+      });
+    }
     for (const [id, s] of Object.entries(starts)) s.into.gain.setTargetAtTime(id === start ? 1 : 0, at, 0.02);
     // How far through the first stage it is, 0 to 1.
     const near = Math.min(1, Math.max(0, aligned / STAGES.dial[1]));
     hiss.frequency.setTargetAtTime(900 + 900 * near, at, 0.05);
     hissLevel.gain.setTargetAtTime(0.42 - 0.22 * near, at, 0.05);
-    band.frequency.setTargetAtTime(1300 + 900 * Math.min(1, Math.max(0, (aligned - 0.6) / 0.26)), at, 0.03);
     // The quick changes are planned a little ahead, so a slow frame doesn't leave a gap.
     if (done < at) done = at;
     if (beat < at) beat = at;
@@ -192,37 +164,17 @@ export function createModem(ctx, target) {
           beat = done + many * 0.045 + 0.08 + (0.1 + Math.random() * 0.15) * (1 - near);
         }
       }
-      // In step: random notes at uneven moments, nearer to the right one at the right moment each time.
-      pair.forEach((v, i) => {
-        if (done < v.next) return;
-        const away = 1 - order;
-        const f = mix(CARRIER[i], TALK[i][0] + 100, away) * 2 ** ((Math.floor(Math.random() * 9 - 4) / 12) * away);
-        v.f.setTargetAtTime(f, done, 0.004);
-        v.g.setTargetAtTime(v.loud, done, 0.004);
-        const next = (Math.floor(done / 0.12 + 0.01) + 1) * 0.12 + (Math.random() - 0.3) * 0.09 * away;
-        v.next = Math.max(done + 0.04, next);
-        v.g.setTargetAtTime(v.loud * (1 - 0.85 * Math.min(1, away * 1.6)), v.next - 0.02, 0.005);
-      });
-      // Subcarriers: wandering, until their turn to lock comes.
-      grid.forEach((c, i) => {
-        const loose = 1 - Math.min(1, Math.max(0, (order * (GRID.count + 1) - i) * 1.2));
-        const wander = Math.sin(done * (2.1 + i * 0.37) + c.drift) * 90 + Math.sin(done * (5.3 - i * 0.29) + c.drift * 2) * 50;
-        c.f.setTargetAtTime(GRID.first + i * GRID.apart + wander * loose, done, 0.012);
-      });
-      // Twins: one note on the left, the same one on the right a little later, until there's no later.
-      if (done >= send) {
-        const f = PATTERN[sent++ % PATTERN.length];
-        twins.forEach((t, i) => {
-          const when = done + i * LAG * (1 - order);
-          t.f.setValueAtTime(f, when);
-          t.g.setTargetAtTime(0.34, when, 0.004);
-          t.g.setTargetAtTime(0, when + 0.05 + 0.08 * order, 0.018);
+      // The ending: one note on the left, the same one on the right a little later, until there's no later.
+      if (done >= send && ending && loud && aligned > STAGES.merge[0] - BLEND && order < 1) {
+        const buffer = ending.notes.get(PATTERN[sent++ % PATTERN.length]);
+        sides.forEach((s, i) => {
+          const note = new AudioBufferSourceNode(ctx, { buffer, detune: s.side * ending.apart * (1 - order) });
+          // (Louder as they meet: moving to the middle takes some of it away, and it should sound stronger, not weaker.)
+          note.connect(new GainNode(ctx, { gain: 0.5 + 0.35 * order })).connect(s.pan);
+          note.start(done + i * ending.lag * (1 - order));
         });
-        send = done + NOTE;
+        send = done + ending.pace;
       }
-      // Packets: one in two is lost at first, and none at the end.
-      const packet = Math.floor(done / 0.048);
-      if (packet !== Math.floor((done - BIT) / 0.048)) packets.gain.setTargetAtTime(Math.random() < 0.5 * (1 - order) ** 1.3 ? 0.04 : 1, done, 0.002);
       // (The answer tone hiccups twice a second, as the real one did.)
       answer.g.setTargetAtTime(done % 0.45 < 0.03 ? 0 : 0.3, done, 0.004);
       // (One machine talks, then the other, then both.)
@@ -231,7 +183,6 @@ export function createModem(ctx, target) {
         t.f.setValueAtTime(TALK[i][Math.random() < 0.5 ? 0 : 1], done);
         t.g.setTargetAtTime(turn === i || turn === 2 ? 0.24 - i * 0.07 : 0, done, 0.004);
       });
-      rushLevel.gain.setTargetAtTime(0.4 + Math.random() * 0.3, done, 0.006);
     }
   }
   return { set };

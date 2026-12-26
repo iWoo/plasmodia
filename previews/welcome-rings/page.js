@@ -1,6 +1,8 @@
 // The welcome screen's own page: the search for a signal (signals.js), then the two rings (rings.js), with sliders for their look.
 import { APPEAR, HOLD, KEPT, between, createRings, keptLook, smooth } from './rings.js';
 import { LOOKS, createSearch } from './signals.js';
+import { ENDINGS, prepare } from './endings.js';
+import { allTunings, createTuning, tuningOf } from './tuning.js';
 import { choices, ctx, play, ready, setModem, wake } from './sounds.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +21,8 @@ const sound = (what) => {
   if (MOMENTS[id]) play($(`s-${id}`).value, MOMENTS[id][1] * (what === 'empty' ? 0.4 : 1));
 };
 
+for (const [id, { name }] of Object.entries(ENDINGS)) $('modemEnd').append(new Option(name, id));
+
 const controls = ['search', 'count', 'stands', 'back', 'modem', 'modemStart', 'modemEnd', 'modemLoud', ...Object.keys(MOMENTS).map((id) => `s-${id}`), 'size', 'player', 'times', 'then', 'apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map($);
 const set = { ...keptLook(), player: 'new' };
 const rings = createRings($('screen'), set, sound);
@@ -26,17 +30,31 @@ const search = createSearch($('screen'), rings, set, sound);
 
 let before = performance.now();
 let frozen = false;
-let hearing = null; // playing only a part of the modem: { t, from, to, seconds }
+let hearing = null; // playing only a part of the modem: { t, from, to, seconds }, and `original` for an ending without its tuning
+let ending = null; // the ending's notes, once they're made
+let making = 0;
+/** Gets the chosen ending ready. The old one stays until then, so dragging a slider doesn't leave a gap. */
+async function makeEnding(original = false) {
+  const mine = ++making;
+  await new Promise((r) => setTimeout(r, 60));
+  if (mine !== making) return;
+  const next = await prepare(set.modemEnd, original ? {} : tuningOf(set.modemEnd));
+  if (mine === making) ending = next;
+}
 function frame(now) {
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
   rings.step(now, dt);
   search.step(now, dt);
   $('blocked').style.visibility = ctx.state === 'running' ? 'hidden' : 'visible'; // (Keeps its place: the page mustn't move under a finger.)
-  if (hearing && (hearing.t += dt / hearing.seconds) > 1) hearing = null;
+  if (hearing && (hearing.t += dt / hearing.seconds) > 1) {
+    const again = hearing.end && $('repeat').checked;
+    if (!again && hearing.original) void makeEnding();
+    hearing = again ? { ...hearing, t: -0.1 } : null;
+  }
   const heard = set.modem !== 'none' && rings.held;
-  const at = hearing ? between(hearing.from, hearing.to, hearing.t) : Math.max(0, 1 - Math.abs(1 - rings.aligned));
-  setModem(at, hearing || heard ? set.modemLoud * 0.4 : 0, set.modem === 'far' ? 'far' : 'near', set.modemStart, set.modemEnd);
+  const at = hearing ? between(hearing.from, hearing.to, Math.max(0, hearing.t)) : Math.max(0, 1 - Math.abs(1 - rings.aligned));
+  setModem(at, (hearing && hearing.t >= 0) || heard ? set.modemLoud * 0.4 : 0, set.modem === 'far' ? 'far' : 'near', set.modemStart, ending);
   const past = rings.since - HOLD;
   const glide = set.then === 'glide' ? smooth(Math.min(1, Math.max(0, (past - APPEAR) / set.glide))) : 0;
   const size = `${rings.radius() * 2 * between(1, CLOSER, glide)}px`;
@@ -99,10 +117,20 @@ $('hearStart').onclick = () => {
   void wake();
   hearing = { t: 0, from: 0, to: 0.26, seconds: 3.6 };
 };
-$('hearEnd').onclick = () => {
+async function hearEnd(original = false) {
   void wake();
-  hearing = { t: 0, from: 0.5, to: 1, seconds: 5 };
-};
+  await makeEnding(original);
+  hearing = { t: 0, from: 0.55, to: 0.95, seconds: 4.5, end: true, original };
+}
+$('hearEnd').onclick = () => hearEnd();
+const tuning = createTuning(() => set.modemEnd, hearEnd, () => void makeEnding());
+$('modemEnd').addEventListener('input', () => {
+  tuning.show();
+  void hearEnd();
+});
+$('repeat').onchange = () => !$('repeat').checked || hearing || void hearEnd();
+tuning.show();
+void makeEnding();
 $('by').oninput = () => {
   frozen = true;
   search.stop();
@@ -115,7 +143,7 @@ $('leave').onclick = () => {
 $('copy').onclick = async () => {
   const picks = Object.keys(MOMENTS).map((id) => `${id}: ${$(`s-${id}`).selectedOptions[0].text}${$(`s-${id}`).value && ` [${$(`s-${id}`).value}]`}`).join('; ');
   const opening = LOOKS[set.search] ? `search ${$('search').selectedOptions[0].text}, ${set.count} signals, stands out ${set.stands}, returning player: ${$('back').selectedOptions[0].text}` : 'no search';
-  const text = `Welcome screen (previews/welcome-rings): ${opening}. While aligning: ${$('modem').selectedOptions[0].text}, starts with ${$('modemStart').selectedOptions[0].text} [${set.modemStart}], then ${$('modemEnd').selectedOptions[0].text} [${set.modemEnd}], volume ${set.modemLoud}. Sounds: ${picks}. Two rings, times ${$('times').selectedOptions[0].text}, ${['apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map((id) => `${id} ${$(id).value}`).join(', ')}. Looked at last: ${$('size').selectedOptions[0].text}, ${$('player').selectedOptions[0].text}.`;
+  const text = `Welcome screen (previews/welcome-rings): ${opening}. While aligning: ${$('modem').selectedOptions[0].text}, starts with ${$('modemStart').selectedOptions[0].text} [${set.modemStart}], then ${$('modemEnd').selectedOptions[0].text} [${set.modemEnd}]${allTunings().length ? ` (tuned: ${allTunings().join('; ')})` : ''}, volume ${set.modemLoud}. Sounds: ${picks}. Two rings, times ${$('times').selectedOptions[0].text}, ${['apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map((id) => `${id} ${$(id).value}`).join(', ')}. Looked at last: ${$('size').selectedOptions[0].text}, ${$('player').selectedOptions[0].text}.`;
   try {
     await navigator.clipboard.writeText(text);
     $('copy').textContent = 'Copied!';

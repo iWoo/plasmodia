@@ -22,7 +22,9 @@
       .key { display: flex; gap: 1rem; } .key span::before { content: ''; display: inline-block; width: 0.625rem; height: 0.625rem; margin-right: 0.375rem; border-radius: 2px; background: var(--bar); } .key span + span::before { background: var(--bar2); }
       #tip { position: fixed; z-index: 1; pointer-events: none; background: var(--ink); color: var(--card); border-radius: 0.25rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; white-space: nowrap; } #tip[hidden] { display: none; }
       .scroll { overflow-x: auto; background: var(--card); border-radius: 0.5rem; padding: 0.5rem 1rem; }
-      table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } th { font-weight: 600; } th, td { padding: 0.3125rem 0.75rem 0.3125rem 0; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); } th:first-child, td:first-child { text-align: left; }
+      table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; font-variant-numeric: tabular-nums; } th { font-weight: 600; } th, td { padding: 0.3125rem 0.75rem 0.3125rem 0; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); } th:first-child, td:first-child { text-align: left; }
+      /* The headings and the totals stay in view while the days scroll. */
+      .scroll.days { max-height: 32rem; overflow-y: auto; padding-top: 0; } thead { position: sticky; top: 0; background: var(--card); box-shadow: 0 2px var(--dim); } thead th { padding-top: 0.5rem; } thead tr + tr th { border: 0; padding-top: 0.3125rem; }
       ol { list-style: none; margin: 0; padding: 0; } ol li { display: grid; grid-template-columns: 5rem 1fr; gap: 0.75rem; padding: 0.4375rem 0; border-bottom: 1px solid var(--grid); } ol li:last-child { border: 0; } ol time { color: var(--dim); }
     </style>
   </head>
@@ -35,8 +37,8 @@
     <h2>Versions</h2>
     <div class="scroll"><ol id="versions"></ol></div>
     <h2>All the numbers</h2>
-    <div class="scroll"><table id="table"></table></div>
-    <p>Active time counts the chat's activity without breaks over 15 minutes, so it includes time Claude worked alone. Tokens are word pieces, the way language models count text; yours are estimated at 4 letters each, and leave out settings copied from the tuning pages. Claude's include code and thinking.</p>
+    <div class="scroll days" tabindex="0" aria-label="All the numbers, day by day"><table id="table"></table></div>
+    <p>Lines per day are those added, less those removed: together, the game's size now. Active time counts the chat's activity without breaks over 15 minutes, so it includes time Claude worked alone. Tokens are word pieces, the way language models count text; yours are estimated at 4 letters each, and leave out settings copied from the tuning pages. Claude's include code and thinking.</p>
     <div id="tip" hidden></div>
     <script>
       const DATA = /*DATA*/ {};
@@ -155,11 +157,17 @@
         add(when, 'time', name(v.date));
         add(li, 'span', v.titles.join(' · ') || (v.previewsOnly ? 'Design preview pages only' : 'Smaller changes'));
       }
-      const COLUMNS = [['Day', (d) => name(d.date)], ['Commits', (d) => full(d.commits)], ['Versions', (d) => d.versions.length], ['Code added', (d) => full(d.added)], ['Removed', (d) => full(d.removed)], ['Lines in all', (d) => full(d.lines)], ['Active', (d) => hours(d.activeMinutes)], ['Your messages', (d) => full(d.messages)], ['Your words', (d) => full(d.words)], ['Your tokens', (d) => `~${full(d.typedTokens)}`], ["Claude's tokens", (d) => full(d.claudeTokens)]];
-      const head = add($('table'), 'tr');
+      const COLUMNS = [['Day', (d) => name(d.date)], ['Commits', (d) => full(d.commits)], ['Versions', (d) => d.versions.length], ['Code added', (d) => full(d.added)], ['Removed', (d) => full(d.removed)], ['Lines per day', (d) => full(d.added - d.removed)], ['Active', (d) => hours(d.activeMinutes)], ['Your messages', (d) => full(d.messages)], ['Your words', (d) => full(d.words)], ['Your tokens', (d) => `~${full(d.typedTokens)}`], ["Claude's tokens", (d) => full(d.claudeTokens)]];
+      const heading = add($('table'), 'thead');
+      const head = add(heading, 'tr');
       for (const [title] of COLUMNS) add(head, 'th', title);
+      const sums = Object.fromEntries(['commits', 'added', 'removed', 'activeMinutes', 'messages', 'words', 'typedTokens', 'claudeTokens'].map((k) => [k, total(k)]));
+      const all = { ...sums, versions };
+      const totals = add(heading, 'tr');
+      COLUMNS.forEach(([, show], i) => add(totals, 'th', i ? show(all) : 'Total'));
+      const body = add($('table'), 'tbody');
       for (const d of [...days].reverse()) {
-        const row = add($('table'), 'tr');
+        const row = add(body, 'tr');
         for (const [, show] of COLUMNS) add(row, 'td', show(d));
       }
     </script>

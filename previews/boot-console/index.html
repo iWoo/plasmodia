@@ -35,7 +35,7 @@
       /* The welcome screen: its button is what lets the browser play sound. */
       .welcome { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; background: #000; text-align: center; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; line-height: 1.6; color: #5ff4ff; text-shadow: 0 0 6px rgba(60, 230, 255, 0.45); }
       .welcome canvas { width: 480px; max-width: 100%; image-rendering: pixelated; }
-      .hail { padding: 0 1rem; min-height: 5em; } .hail b { font-weight: normal; color: #ffb050; } .hail .big { font-size: 1.125rem; letter-spacing: 0.2em; } .phone .hail .big { font-size: 0.875rem; letter-spacing: 0.12em; }
+      .hail { padding: 0 1rem; min-height: 5em; } .hail b { font-weight: normal; color: #ffb050; } .hail em { font-style: normal; color: #fff; } .hail .times { margin: 0.375rem 0; color: #8fb8c0; } .hail .times i { font-style: normal; } .hail .times span { white-space: nowrap; } .phone .hail .times span { display: block; } .phone .hail .times i { display: none; } .hail .big { font-size: 1.125rem; letter-spacing: 0.2em; } .phone .hail .big { font-size: 0.875rem; letter-spacing: 0.12em; }
       #connect { min-height: 2.75rem; padding: 0.5rem 1.5rem; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.12em; color: #5ff4ff; background: #06222a; border-color: #5ff4ff; }
       #connect:hover:enabled, #connect:focus-visible { background: #0c3a46; outline: none; box-shadow: 0 0 12px rgba(60, 230, 255, 0.45); } #connect:disabled { color: #ffb050; border-color: #ffb050; background: #2a1c08; cursor: default; }
       .welcome.console { align-items: flex-start; text-align: left; padding: 0 1.5rem; } .welcome.console canvas { display: none; } .welcome.console .hail { padding: 0; min-height: 12em; }
@@ -53,6 +53,9 @@
     <div class="line">
       <button id="phone">Phone</button>
       <label>Welcome screen <select id="style"><option>Signal</option><option>Orbiter</option><option>Console</option><option>None</option></select></label>
+      <label>Waveform <select id="wave"><option>Trace</option><option>Bars</option><option>Digital</option><option>Ring</option><option>Ridges</option></select></label>
+      <label>Player <select id="player"><option value="new">first time</option><option value="back">returning</option></select></label>
+      <label>Local time in <select id="units"><option value="centi">centispins</option><option value="hours">hours</option><option value="both">both</option></select></label>
       <label>Expedition ended by <select id="how"><option>CC lost</option><option>Overrun</option><option>Ended</option></select></label>
       <label>Extra pause <input id="hold" type="range" min="0" max="4" step="0.25" value="1" /><span id="holdText"></span></label>
       <label>Decode, per digit <input id="digit" type="range" min="0.02" max="0.25" step="0.01" value="0.09" /><span id="digitText"></span></label>

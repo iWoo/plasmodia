@@ -180,20 +180,122 @@ let playing = false;
 
 // ---------- The welcome screen ----------
 
-/** How long connecting takes, in seconds. */
-const CONNECT = 1.8;
+/** How long connecting takes, in seconds: the first time, and for a returning player. */
+const connectTime = () => ($('player').value === 'back' ? 0.5 : 1.8);
+/** The planet's day ("spin"), in seconds (CONFIG.day.length), and in hours of the story: a minute of play is an hour there. */
+const DAY = 300;
+const DAY_HOURS = DAY / 60;
+const two = (n) => String(Math.floor(n)).padStart(2, '0');
+/** The station's local time (0 and 1 are midnight, 0.5 noon). A made-up start, running at the game's pace. */
+function localTime(s) {
+  const spin = (0.314 + s / DAY) % 1;
+  const minutes = spin * DAY_HOURS * 60;
+  const centi = (spin * 100).toFixed(1);
+  const clock = `${two(minutes / 60)}:${two(minutes % 60)}`;
+  return { centi, hours: clock, both: `${clock} (${centi})` }[$('units').value];
+}
+const timesLine = (s) => `<div class="times"><span>Station time: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span><i> &nbsp;|&nbsp; </i><span>Spin: ${DAY_HOURS}h day cycle</span><i> &nbsp;|&nbsp; </i><span>Local time: ${localTime(s)}</span></div>`;
 /** 'welcome': waiting for the button. 'linking': connecting. 'log': the startup log. */
 let stage = 'welcome';
 let linked = 0;
 const HAIL = {
-  Signal: ['<span class="big">Plasmodia Restoration Program</span>', 'Recovery Orbiter now holding', 'geostationary around <b>Plasmodia</b>', 'Carrier signal weak'],
-  Orbiter: ['<span class="big">Plasmodia</span>', 'Restoration Program orbiter', 'now holding geostationary', 'Awaiting its Commander'],
-  Console: ['Restoration Program terminal', 'Orbiter .... holding geostationary', 'Planet ..... <b>Plasmodia</b>', 'Status ..... awaiting Commander', 'Uplink ..... <b>not connected</b>', '&nbsp;', 'Connect to take command.'],
+  Signal: ['<span class="big">Restoration Program</span>', 'Recovery Orbiter now holding', 'geostationary around <em>Plasmodia</em>', '', ''],
+  Orbiter: ['<span class="big"><em>Plasmodia</em></span>', 'Restoration Program orbiter', 'now holding geostationary', 'Awaiting its Commander'],
+  Console: ['Restoration Program terminal', 'Orbiter .... holding geostationary', 'Planet ..... <em>Plasmodia</em>', 'Status ..... awaiting Commander', 'Uplink ..... <b>not connected</b>', '&nbsp;', 'Connect to take command.'],
 };
 const orbiter = Object.assign(new Image(), { src: './orbiter.png' });
 const scope = $('scope');
 const g = scope.getContext('2d');
 
+// Each waveform: noise that gives way to something clean and regular as `clean` goes from 0 to 1.
+const CYAN = '#5ff4ff';
+const lit = (clean) => (clean > 0.97 ? '#ffffff' : CYAN);
+/** Jumpy values between -1 and 1, new ones 24 times a second. */
+const hiss = (n, s) => steady(n * 3 + Math.floor(s * 24) * 977) * 2 - 1;
+/** Slower patches of louder and quieter noise. */
+const swell = (n, s) => 0.35 + 0.65 * steady(Math.floor(n / 9) + Math.floor(s * 24) * 13);
+const WAVES = {
+  // One line across a scope: static, then a single pure wave.
+  Trace(W, H, s, clean) {
+    g.fillStyle = '#0c3a46';
+    for (let x = 0; x < W; x += 24) g.fillRect(x, H / 2, 12, 1);
+    let last = null;
+    for (let x = 0; x < W; x++) {
+      const edge = Math.sin((Math.PI * x) / W);
+      const y = Math.round(H / 2 + edge * (Math.sin(x / 9 - s * 6) * (3 + 15 * clean) + hiss(x, s) * 17 * swell(x, s) * (1 - clean)));
+      g.fillStyle = lit(clean);
+      g.fillRect(x, Math.min(y, last ?? y), 1, Math.abs(y - (last ?? y)) + 1);
+      last = y;
+    }
+  },
+  // A row of level bars: jumping about, then one smooth swell rolling across.
+  Bars(W, H, s, clean) {
+    for (let n = 0; n < 40; n++) {
+      const edge = 0.25 + 0.75 * Math.sin((Math.PI * (n + 0.5)) / 40);
+      const wild = steady(n * 7 + Math.floor(s * 12) * 311) ** 2;
+      const tall = Math.max(1, Math.round(edge * (H / 2 - 2) * (wild * (1 - clean) + (0.5 + 0.5 * Math.sin(n / 3 - s * 5)) * clean)));
+      for (let k = 0; k < tall; k += 3) {
+        g.fillStyle = k > 18 ? '#ffffff' : k > 9 ? CYAN : '#2a9aa8';
+        g.fillRect(n * 6 + 1, H / 2 - 2 - k, 4, 2);
+        g.fillRect(n * 6 + 1, H / 2 + 1 + k, 4, 2);
+      }
+    }
+  },
+  // Data: broken, flickering blocks, then a steady square pulse marching past.
+  Digital(W, H, s, clean) {
+    let last = null;
+    for (let x = 0; x < W; x += 2) {
+      const cell = Math.floor((x + s * 40) / 12);
+      const broken = steady(Math.floor(x / 4) * 5 + Math.floor(s * 14) * 71);
+      const good = steady(Math.floor(x / 12) * 17 + 5) < clean * 1.02;
+      const high = good ? cell % 2 === 0 : broken > 0.5;
+      if (!good && broken > 0.82) {
+        last = null;
+        continue;
+      }
+      const y = H / 2 + (high ? -12 : 12);
+      g.fillStyle = good ? lit(clean) : '#2a9aa8';
+      g.fillRect(x, y, 2, 2);
+      if (last !== null && last !== y) g.fillRect(x, Math.min(y, last), 2, Math.abs(y - last) + 2);
+      last = y;
+    }
+  },
+  // A ring: ragged all round, then an even circle with ripples going out from its middle.
+  Ring(W, H, s, clean) {
+    const dot = (r, a, colour) => {
+      g.fillStyle = colour;
+      g.fillRect(Math.round(W / 2 + Math.cos(a) * r), Math.round(H / 2 + Math.sin(a) * r), 1, 1);
+    };
+    for (let k = 0; k < 3; k++) {
+      const out = (s * 0.5 + k / 3) % 1;
+      if (steady(k + Math.floor(s * 3)) < 0.25 + clean) for (let a = 0; a < 90; a++) if (a % 3) dot(4 + out * 22, (a / 90) * Math.PI * 2, out > 0.6 ? '#0c3a46' : '#1c6a78');
+    }
+    for (let n = 0; n < 420; n++) {
+      const a = (n / 420) * Math.PI * 2;
+      const r = 33 + hiss(Math.floor(n / 3), s) * 11 * swell(n / 4, s) * (1 - clean) + Math.sin(a * 12 + s * 4) * 3.5 * clean;
+      dot(r, a, lit(clean));
+      if (n % 2) dot(r + 1, a, lit(clean));
+    }
+  },
+  // Rows of ridges, like a pulsar's trace: scattered, then the same peak lined up in every row.
+  Ridges(W, H, s, clean) {
+    const rows = 9;
+    for (let k = 0; k < rows; k++) {
+      const base = 22 + k * 6;
+      const peak = W / 2 + (steady(k * 31 + Math.floor(s * 1.5)) - 0.5) * 120 * (1 - clean);
+      for (let x = 40; x < W - 40; x++) {
+        const near = Math.exp(-(((x - peak) / 17) ** 2));
+        const up = near * (12 + 5 * Math.sin(s * 5 - k * 0.7)) * (0.45 + 0.55 * clean) + Math.abs(hiss(x + k * 400, s)) * (1 - clean) * 5 * (0.3 + near);
+        const y = Math.round(base - up);
+        // (Each row hides what's behind it.)
+        g.fillStyle = '#000000';
+        g.fillRect(x, y, 1, base + 1 - y);
+        g.fillStyle = up > 9 ? lit(clean) : up > 3 ? CYAN : '#2a9aa8';
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+  },
+};
 function drawWelcome(now) {
   const style = $('style').value;
   const shown = stage !== 'log';
@@ -201,12 +303,17 @@ function drawWelcome(now) {
   if (!shown) return;
   const s = now / 1000;
   /** How far the connection is (0 to 1), a little unevenly. */
-  const p = stage === 'linking' ? Math.min(1, linked / CONNECT) : 0;
+  const p = stage === 'linking' ? Math.min(1, linked / connectTime()) : 0;
   $('welcome').classList.toggle('console', style === 'Console');
   const text = [...HAIL[style]];
+  const back = $('player').value === 'back';
+  if (style === 'Signal') {
+    text[3] = timesLine(s);
+    text[4] = `Ansible signal: ${back ? 'locked' : 'weak'}`;
+  }
   if (stage === 'linking') {
     const dots = '.'.repeat(1 + Math.min(4, Math.floor(p * 7))).padEnd(5, '\u00a0');
-    if (style === 'Signal') text[3] = p > 0.75 ? 'Signal locked' : `Locking signal ${Math.floor(p * 133)}%`;
+    if (style === 'Signal' && !back) text[4] = `Ansible signal: ${p > 0.75 ? 'locked' : `locking ${Math.floor(p * 133)}%`}`;
     if (style === 'Orbiter') text[3] = p > 0.75 ? 'Connection established' : 'Beam acquired';
     if (style === 'Console') text[4] = `Uplink ${dots} <b>${p > 0.75 ? 'connected' : 'connecting'}</b>`;
   }
@@ -216,24 +323,13 @@ function drawWelcome(now) {
   $('connect').textContent = stage === 'linking' ? (p > 0.75 ? 'Connected' : 'Connecting') : 'Establish connection';
   if (style === 'Console') return;
   const W = 240;
-  const H = style === 'Signal' ? 60 : 110;
+  const H = style === 'Orbiter' ? 110 : { Ring: 96, Ridges: 80 }[$('wave').value] ?? 60;
   if (scope.width !== W || scope.height !== H) Object.assign(scope, { width: W, height: H });
   g.clearRect(0, 0, W, H);
   if (style === 'Signal') {
-    g.fillStyle = '#0c3a46';
-    for (let x = 0; x < W; x += 24) g.fillRect(x, H / 2, 12, 1);
-    // Noise that gives way to one clean wave.
-    const clean = p * p * (3 - 2 * p);
-    const step = Math.floor(s * 24);
-    let last = null;
-    for (let x = 0; x < W; x++) {
-      const edge = Math.sin((Math.PI * x) / W);
-      const hiss = (steady(x * 3 + step * 977) - 0.5) * 34 * (0.35 + 0.65 * steady(Math.floor(x / 9) + step * 13));
-      const y = Math.round(H / 2 + edge * (Math.sin(x / 9 - s * 6) * (3 + 15 * clean) + hiss * (1 - clean)));
-      g.fillStyle = clean > 0.9 ? '#ffffff' : '#5ff4ff';
-      g.fillRect(x, Math.min(y, last ?? y), 1, Math.abs(y - (last ?? y)) + 1);
-      last = y;
-    }
+    // (A returning player's signal is nearly clean from the start.)
+    const eased = p * p * (3 - 2 * p);
+    WAVES[$('wave').value](W, H, s, back ? 0.85 + 0.15 * eased : eased);
     return;
   }
   for (let i = 0; i < 46; i++) {
@@ -273,7 +369,7 @@ function begin() {
   drawWelcome(performance.now());
   if (stage === 'welcome') $('connect').focus({ preventScroll: true });
 }
-$('style').onchange = () => {
+$('style').onchange = $('player').onchange = $('wave').onchange = () => {
   $('from').value = '0';
   begin();
   draw();
@@ -334,7 +430,7 @@ $('phone').onclick = () => {
   draw();
 };
 $('copy').onclick = async () => {
-  const text = `Startup log (previews/boot-console): welcome screen ${$('style').value}, extra pause ${hold()} s, decode ${$('digit').value} s per digit.\nSounds (${$('mix').value}; from previews/sounds): ${moments.map((m) => `${m.name}: ${m.pick.value ? `${SOUNDS.get(m.pick.value).name} [${m.pick.value}] at ${m.loud.value}` : 'none'}`).join('; ')}.`;
+  const text = `Startup log (previews/boot-console): welcome screen ${$('style').value}, waveform ${$('wave').value}, local time in ${$('units').value}, extra pause ${hold()} s, decode ${$('digit').value} s per digit.\nSounds (${$('mix').value}; from previews/sounds): ${moments.map((m) => `${m.name}: ${m.pick.value ? `${SOUNDS.get(m.pick.value).name} [${m.pick.value}] at ${m.loud.value}` : 'none'}`).join('; ')}.`;
   try {
     await navigator.clipboard.writeText(text);
     $('copy').textContent = 'Copied!';
@@ -349,7 +445,7 @@ let before = performance.now();
 function frame(now) {
   if (playing && stage === 'linking') {
     linked += (now - before) / 1000;
-    if (linked >= CONNECT) {
+    if (linked >= connectTime()) {
       stage = 'log';
       t = 0;
     }

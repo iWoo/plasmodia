@@ -4,7 +4,8 @@
 // words: CONFIG.orbiter. Looks: CONFIG.ui.orbiter. Drag anywhere (mouse or finger) to
 // move the wheel around, or use the mouse wheel.
 // Click or tap an upgrade to keep its details up (and use its button), or press and hold it to
-// invest Telemetry in it bit by bit. A clock on it shows how much of its price is paid; what's paid stays.
+// invest Telemetry in it bit by bit. A clock shows it being paid; what's paid stays, marked on
+// the upgrade's circle.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Game, OrbiterHud } from './game/Game'
@@ -223,12 +224,18 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                     }}
                   >
                     <img src={orbiter.icons[s.spoke]} alt="" draggable={false} />
+                    {/* What's paid, on its own circle: this stays. */}
                     {(isHeld || paid > 0) && (
+                      <svg className="orbiter-clock paid" viewBox={`0 0 ${look.node} ${look.node}`}>
+                        <circle className="done" cx={look.node / 2} cy={look.node / 2} r={look.node / 2 - 1.5} pathLength="100" strokeWidth="3" stroke={look.paidColor} />
+                      </svg>
+                    )}
+                    {/* While it's held: a clock over it, and (as a finger covers that one) a big ring round it. */}
+                    {isHeld && (
                       <svg className="orbiter-clock" viewBox="0 0 100 100">
                         <circle className="done" cx="50" cy="50" r="25" pathLength="100" strokeWidth="50" stroke={BUILD_CLOCK.color} strokeOpacity={BUILD_CLOCK.alpha} />
                       </svg>
                     )}
-                    {/* (A finger covers that one, so a ring round it as well while it's held.) */}
                     {isHeld && (
                       <svg className="orbiter-clock ring" viewBox={`0 0 ${look.ring} ${look.ring}`}>
                         {['back', 'done'].map((part) => (
@@ -295,7 +302,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
               <div className="dim">{pick.level.cost} {CONFIG.orbiter.currency}. Needs {pick.def.name} {pick.n} first.</div>
             ) : (
               <>
-                {pick.paid > 0 && <div className="orbiter-have">{pick.paid} of {pick.level.cost} {CONFIG.orbiter.currency} invested</div>}
+                {pick.paid > 0 && <div style={{ color: look.paidColor }}>{pick.paid} of {pick.level.cost} {CONFIG.orbiter.currency} invested</div>}
                 <div className="orbiter-pay">
                   <button disabled={!orbiter.canBuy || orbiter.telemetry < pick.left} onClick={() => game?.investUpgrade(pick.spoke, pick.left)}>
                     Fit for <img className="res-icon" src={orbiter.icon} alt="" />{pick.left}

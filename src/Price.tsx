@@ -1,6 +1,6 @@
-import type { PriceLine, ShortageLine, UpkeepLine } from './game/Game'
+import type { PriceLine, ShortLine, ShortageLine, UpkeepLine } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
-import { roughTime, whole } from './format'
+import { roughTime, wait, whole } from './format'
 
 /** A price as resource icons and whole numbers, with the resources the field station is short of in red. */
 export function Price({ price }: { price: PriceLine[] }) {
@@ -40,4 +40,20 @@ export function ShortageNote({ shortage: s }: { shortage: ShortageLine | null })
   if (!s) return null
   const change = s.perCycle < 0 ? ` (${s.perCycle.toLocaleString('en-US')} /${CONFIG.income.cycleSeconds}s)` : ', as nights use more than is made'
   return <div className="shortage">⚠ {RESOURCE_NAMES[s.resource]} would run out in about {roughTime(s.seconds)}{change}</div>
+}
+
+/** Each resource there isn't enough of: how much there is and has to be, and how long until there is. */
+export function ShortLines({ lines }: { lines: ShortLine[] }) {
+  return lines.map((l) => (
+    <div className="place-short-line" key={l.resource}>
+      <div className="place-short-amount">
+        <img src={l.icon} alt={RESOURCE_NAMES[l.resource]} />
+        {whole(l.have)} / {whole(l.need)}
+      </div>
+      <div className="place-short-bar">
+        <div style={{ width: `${Math.min(100, (l.have / Math.max(1, l.need)) * 100)}%` }} />
+      </div>
+      <div className="place-short-time">{l.overCap ? 'needs more storage' : l.seconds === null ? 'no income' : wait(l.seconds)}</div>
+    </div>
+  ))
 }

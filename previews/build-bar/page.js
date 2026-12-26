@@ -11,7 +11,8 @@ const STYLES = [
   { id: 'fill', name: 'B. Fills up', look: 'new fill', text: 'Grey pictures fill with colour from the bottom as you save. Full brightness means ready.' },
   { id: 'missing', name: 'C. What’s missing', look: 'new missing', text: 'Grey, with the icon of the resource you’re furthest from having in the corner.' },
   { id: 'strips', name: 'D. Status strip', look: 'new strips', text: 'A strip under each picture: orange grows as you save, solid cyan is ready, broken orange needs more storage.' },
-  { id: 'mix', name: 'E. Lit edge + fills up + what’s missing (suggested)', look: 'new lit fill missing', text: 'Cyan edge when ready. Until then, the picture fills up and the corner shows what to save. A short flash when one becomes ready.' },
+  { id: 'chosen', name: 'F. Chosen: a cup that fills, then the lit edge', look: 'new lit cup', text: 'The background fills from the bottom with the share of the whole price you have. Cyan edge and a brighter background when ready. Dashed orange edge when you need more storage.' },
+  { id: 'mix', name: 'E. Lit edge + fills up + what’s missing', look: 'new lit fill missing', text: 'Cyan edge when ready. Until then, the picture fills up and the corner shows what to save. A short flash when one becomes ready.' },
 ];
 
 // Prices of the first of each building (copied from the game in v220).
@@ -195,6 +196,8 @@ function draw() {
     for (const x of c.buttons) {
       const s = look(x.b);
       x.e.style.setProperty('--p', s.p.toFixed(3));
+      const all = Object.entries(x.b.cost);
+      x.e.style.setProperty('--share', all.reduce((a, [r, n]) => a + Math.min(n, state.have[r]), 0) / all.reduce((a, [, n]) => a + n, 0));
       x.e.setAttribute('aria-label', describe(x.b));
       if (s.short) x.badge.src = `./art/${s.short}.png`;
       if (s.is === x.was) continue;

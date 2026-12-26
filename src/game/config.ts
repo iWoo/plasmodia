@@ -1738,7 +1738,7 @@ export const CONFIG = {
      * dark the view behind it gets (0 to 1). holdSeconds: how long to press and hold an upgrade to buy it;
      * on touch screens a ring round it shows the time left too, clear of the finger: ring (its size across) and ringWidth.
      */
-    orbiter: { holdSeconds: 5, ring: 104, ringWidth: 8, node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', dim: 0.8 },
+    orbiter: { holdSeconds: 5, ring: 104, ringWidth: 8, node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', paidColor: '#4ad0e0', dim: 0.8 },
     /**
      * Between expeditions, round the ship: the space (screen pixels, at every interface size) from its
      * hull to the Telemetry line above it, and to the Deploy button (or the landing sites) below it.
@@ -1758,6 +1758,13 @@ export const CONFIG = {
       /** A button whose building the field station can't afford yet: its background and text colour. */
       unaffordableBg: '#16181c',
       unaffordableText: '#6e7680',
+      /** ...and the colour rising behind its picture, like water in a cup: the share of the whole price the field station has. */
+      fill: '#1a3f4b',
+      /** A button whose building can be built now: its edge and background. */
+      readyEdge: '#4ad0e0',
+      readyBg: '#23687a',
+      /** The dashed edge of one that costs more than the field station can hold. */
+      storageEdge: '#c87a30',
     },
     /** Tooltips (build buttons, and the tips above the build bar: slime, the cold, the ground). */
     tips: {

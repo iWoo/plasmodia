@@ -35,6 +35,12 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Where:** numbers should be read from `src/game/config.ts`, so the manual never goes out of date when the balance changes. First page: upkeep (`CONFIG.upkeep`; `switchOff`, `switchOnOne` and `updateDecay` in `src/game/world.ts`). It could open from the Options menu or a building's card.
 - **To decide:** the name. "Commander" sounds military, and the game's words are scientific: Field Manual, Field Guide or Expedition Handbook would fit.
 
+### 5. A queue for Telemetry upgrades
+- **Added:** 2026-12-25. **Status:** waiting
+- **Idea:** a later upgrade lets the player queue their next Telemetry upgrades, in order. On each return to the orbiter, the "hold to invest" happens by itself on the queued items, one after another, until the Telemetry is used up.
+- **Bring up when:** the orbiter's upgrades are next extended or rebalanced, or players have so many upgrades that investing by hand gets repetitive.
+- **Where:** `investUpgrade` in `src/game/world.ts` (already takes part-payments), the list saved in `Orbiter` (`src/game/orbiter.ts`), and the wheel's clocks in `src/OrbiterWindow.tsx` for showing it happen, after the statistics' tally.
+
 ## Done
 
 (None yet.)

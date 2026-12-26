@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES, type BuildingType } from './game/config'
-import { clock, fmt, roughTime, wait, whole } from './format'
+import { clock, fmt, roughTime, whole } from './format'
 import { LabWindow } from './LabWindow'
 import { ChipsWindow } from './ChipsWindow'
 import { OrbiterWindow } from './OrbiterWindow'
 import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
-import { Price, ShortageNote, Upkeep } from './Price'
+import { Price, ShortageNote, ShortLines, Upkeep } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting } from './engine/settings'
@@ -415,18 +415,7 @@ export default function App() {
       {/* While placing something the field station can't afford yet: what's missing, beside the pointed tile. */}
       {hud?.placeShort && (
         <div className="place-short" style={{ left: hud.placeShort.x, top: hud.placeShort.y }}>
-          {hud.placeShort.lines.map((l) => (
-            <div className="place-short-line" key={l.resource}>
-              <div className="place-short-amount">
-                <img src={l.icon} alt={RESOURCE_NAMES[l.resource]} />
-                {whole(l.have)} / {whole(l.need)}
-              </div>
-              <div className="place-short-bar">
-                <div style={{ width: `${Math.min(100, (l.have / Math.max(1, l.need)) * 100)}%` }} />
-              </div>
-              <div className="place-short-time">{l.overCap ? 'needs more storage' : l.seconds === null ? 'no income' : wait(l.seconds)}</div>
-            </div>
-          ))}
+          <ShortLines lines={hud.placeShort.lines} />
         </div>
       )}
 
@@ -574,7 +563,8 @@ export default function App() {
           {hud?.build.map((b) => (
             <button
               key={b.type}
-              className={`build-button${b.active ? ' active' : ''}${!b.affordable && !b.limitReached ? ' poor' : ''}`}
+              className={`build-button ${b.limitReached ? 'built' : b.affordable ? 'ready' : b.short.some((l) => l.overCap) ? 'poor storage' : 'poor saving'}${b.active ? ' active' : ''}`}
+              style={{ '--p': b.saved } as React.CSSProperties}
               disabled={b.limitReached}
               aria-label={b.name}
               onPointerEnter={(e) => e.pointerType === 'mouse' && tipAt(b.type, e.currentTarget, false)}
@@ -590,6 +580,7 @@ export default function App() {
             >
               <img className="build-icon" src={b.icon} alt="" draggable={false} />
               <span className="build-key">{b.key}</span>
+              {b.limitReached && <span className="build-tick">✓</span>}
             </button>
           ))}
           </div>
@@ -607,11 +598,15 @@ export default function App() {
               <span className="key">{b.key}. </span>
               {b.name}
             </div>
-            {b.limitReached ? <div className="dim">Only one allowed</div> : <div className="tip-costs"><Price price={b.price} /></div>}
+            {b.limitReached ? <div className="dim">Only one allowed</div> : (
+              <>
+                {b.price.some((p) => p.enough) && <div className="tip-costs"><Price price={b.price.filter((p) => p.enough)} /></div>}
+                <ShortLines lines={b.short} />
+              </>
+            )}
             {b.upkeep.length > 0 && <div className="upkeep">Uses <Upkeep lines={b.upkeep} cycle={CONFIG.income.cycleSeconds} /> while working</div>}
             {b.hint && <div className="dim">{b.hint}</div>}
             <ShortageNote shortage={b.shortage} />
-            {!b.affordable && !b.limitReached && <div className="problem">Not enough resources yet</div>}
           </div>,
           document.body,
         )

@@ -199,6 +199,9 @@ export interface Hud {
     hint: string;
     /** What it uses up while it works (empty: nothing). */
     upkeep: UpkeepLine[];
+    /** The resources there isn't enough of (empty: it can be afforded), and how much of the whole price there is (whole percent). */
+    short: ShortLine[];
+    saved: number;
     /** A resource that would run out with one more of these (null: none soon). */
     shortage: ShortageLine | null;
   }[];
@@ -252,7 +255,7 @@ export interface Hud {
    * about how many seconds until income covers it (null: never at this income; overCap: it needs
    * more storage first). Null when it can be afforded (or nothing is being placed).
    */
-  placeShort: { x: number; y: number; lines: { resource: Resource; icon: string; have: number; need: number; seconds: number | null; overCap: boolean }[] } | null;
+  placeShort: { x: number; y: number; lines: ShortLine[] } | null;
   /** The field station's sensors saw slime grow near a building: where ('' otherwise). */
   slimeAlert: string;
   /** Things finished or earned, newest first (see Game.goToAnnouncement). */
@@ -1830,22 +1833,48 @@ export class Game {
     else this.lookAt(tx, ty);
   }
 
-  /** Zoomed far out: where the Command Center is on screen (CSS pixels, its nearest copy), for its clickable icon. */
-  /** What's missing to build what's being placed, shown beside the pointed tile (see Hud.placeShort). */
-  private placeShort(hover: { tx: number; ty: number }, rates: Record<Resource, number>, caps: Record<Resource, number>): Hud['placeShort'] {
+  /**
+   * The amounts on screen: they go up only when a resource's income cycle ends (salvage drones
+   * bring metal in between), and down at once.
+   */
+  private shown = { of: '', amount: {} as Record<Resource, number>, elapsed: {} as Record<Resource, number> };
+  private updateShown() {
     const w = this.world;
-    if (!this.placing || this.globe) return null;
-    const cost = buildCost(w, this.placing);
-    const lines = RESOURCES.filter((r) => (cost[r] ?? 0) > w.resources[r]).map((r) => {
+    const s = this.shown;
+    // (Another planet or expedition: everything at once.)
+    const of = `${w.coldSeed} ${w.expeditionCount} ${this.stage}`;
+    for (const r of RESOURCES) {
+      const { elapsed } = w.income[r];
+      if (s.of !== of || elapsed < s.elapsed[r] || w.resources[r] < s.amount[r]) s.amount[r] = w.resources[r];
+      s.elapsed[r] = elapsed;
+    }
+    s.of = of;
+  }
+
+  /** Whether the amounts on screen are enough. */
+  private affords(cost: Amounts) {
+    return RESOURCES.every((r) => this.shown.amount[r] >= (cost[r] ?? 0));
+  }
+
+  /** Each resource there isn't enough of for a price: how much there is, and how long until there is. */
+  private shortLines(cost: Amounts, rates: Record<Resource, number>, caps: Record<Resource, number>): ShortLine[] {
+    return RESOURCES.filter((r) => (cost[r] ?? 0) > this.shown.amount[r]).map((r) => {
       const need = cost[r]!;
-      const have = Math.floor(w.resources[r]);
+      const have = this.shown.amount[r];
       const overCap = need > caps[r];
       // Income arrives once per cycle: how many cycles it takes, less how far into this one it is.
       const cycle = cycleSeconds();
-      const cycles = Math.ceil((need - w.resources[r]) / (rates[r] * cycle));
-      const seconds = overCap || rates[r] <= 0 ? null : Math.max(0, Math.ceil(cycles * cycle - w.income[r].elapsed));
-      return { resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), have, need, seconds, overCap };
+      const cycles = Math.ceil((need - have) / (rates[r] * cycle));
+      const seconds = overCap || rates[r] <= 0 ? null : Math.max(0, Math.ceil(cycles * cycle - this.world.income[r].elapsed));
+      return { resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), have: Math.floor(have), need, seconds, overCap };
     });
+  }
+
+  /** What's missing to build what's being placed, shown beside the pointed tile (see Hud.placeShort). */
+  private placeShort(hover: { tx: number; ty: number }, rates: Record<Resource, number>, caps: Record<Resource, number>): Hud['placeShort'] {
+    if (!this.placing || this.globe) return null;
+    const cost = buildCost(this.world, this.placing);
+    const lines = this.shortLines(cost, rates, caps);
     if (!lines.length) return null;
     const ts = CONFIG.map.tileSize;
     const k = this.worldPerCssPixel();
@@ -1855,6 +1884,7 @@ export class Game {
     return { x: Math.round(x), y: Math.round(y), lines };
   }
 
+  /** Zoomed far out: where the Command Center is on screen (CSS pixels, its nearest copy), for its clickable icon. */
   private commandIcon(): Hud['commandIcon'] {
     const cc = this.world.buildings.find((b) => b.type === CONFIG.startBuilding);
     if (!cc || !this.overview || this.animating || (this.stage && !this.landed)) return null;
@@ -2287,13 +2317,14 @@ export class Game {
 
     const rates = productionRates(w);
     const caps = capsOf(w);
+    this.updateShown();
     const price = (cost: Amounts): PriceLine[] =>
       RESOURCES.filter((r) => cost[r]).map((r) => ({
         resource: r,
         amount: cost[r]!,
-        enough: w.resources[r] >= cost[r]!,
+        enough: this.shown.amount[r] >= cost[r]!,
         // (Not when there's enough anyway: a stopped depot lowers the cap, but what's stored stays.)
-        overCap: cost[r]! > caps[r] && w.resources[r] < cost[r]!,
+        overCap: cost[r]! > caps[r] && this.shown.amount[r] < cost[r]!,
         icon: this.fileFor(RESOURCE_ICONS[r]),
       }));
     const list = (a: Amounts) => RESOURCES.filter((r) => a[r]).map((r) => ({ resource: r, amount: Math.round(a[r]!) }));
@@ -2310,7 +2341,7 @@ export class Game {
           id: r,
           name: RESOURCE_NAMES[r],
           icon: this.fileFor(RESOURCE_ICONS[r]),
-          amount: Math.floor(w.resources[r]),
+          amount: Math.floor(this.shown.amount[r]),
           perCycle: Math.round(rates[r] * cycle),
           cycle,
           progress: Math.floor((w.income[r].elapsed / cycle) * 100),
@@ -2328,9 +2359,11 @@ export class Game {
           icon: this.fileFor(defOf(type).sprite),
           key: n + 1,
           price: price(cost),
-          affordable: canAfford(w, cost),
+          affordable: this.affords(cost),
           active: this.placing === type,
           limitReached: atLimit(w, type),
+          short: this.shortLines(cost, rates, caps),
+          saved: savedShare(cost, this.shown.amount),
           hint: buildHint(w, type),
           upkeep: this.upkeepLines(defOf(type).upkeep ?? {}),
           shortage: this.stage || this.globe || atLimit(w, type) ? null : shortageLine(shortageIfBuilt(w, this.comingDay(), type, cost)),
@@ -2366,7 +2399,7 @@ export class Game {
               ? `No wreck or ruin within ${Math.floor(droneRange(w, s))} tiles`
               : '',
         upgrade: up
-          ? { price: price(up), affordable: canAfford(w, up), changes: upgradeChanges(w, s, cycle, (r) => this.fileFor(RESOURCE_ICONS[r])), shortage: shortageLine(shortageIfUpgraded(w, this.comingDay(), s, up)) }
+          ? { price: price(up), affordable: this.affords(up), changes: upgradeChanges(w, s, cycle, (r) => this.fileFor(RESOURCE_ICONS[r])), shortage: shortageLine(shortageIfUpgraded(w, this.comingDay(), s, up)) }
           : null,
       },
       salvage: this.selectedSalvage && {
@@ -2448,12 +2481,12 @@ export class Game {
       // (Not done yet, and any it needs done first.)
       techs: TECH_KINDS.filter((kind) => !w.techs.includes(kind) && (!techDef(kind).needs || w.techs.includes(techDef(kind).needs!))).map((kind) => {
         const def = techDef(kind);
-        return { kind, name: def.name, icon: techIcon(kind), effect: def.effect, time: def.researchTime, price: price(def.researchCost), affordable: canAfford(w, def.researchCost) };
+        return { kind, name: def.name, icon: techIcon(kind), effect: def.effect, time: def.researchTime, price: price(def.researchCost), affordable: this.affords(def.researchCost) };
       }),
       options: CHIP_KINDS.map((kind) => {
         const cost = researchCost(w, kind);
         const def = chipDef(kind);
-        return { kind, name: def.name, icon: icon(kind), effect: chipEffect(kind, def.strength), time: def.researchTime, price: price(cost), affordable: canAfford(w, cost) };
+        return { kind, name: def.name, icon: icon(kind), effect: chipEffect(kind, def.strength), time: def.researchTime, price: price(cost), affordable: this.affords(cost) };
       }),
     };
   }
@@ -2543,6 +2576,28 @@ function storageOf(w: World, b: Building): Amounts {
 }
 
 /** One resource a building uses up, per income cycle. */
+/** A resource there isn't enough of. seconds: until income covers it (null: never at this income); overCap: it needs more storage first. */
+export interface ShortLine {
+  resource: Resource;
+  icon: string;
+  have: number;
+  need: number;
+  seconds: number | null;
+  overCap: boolean;
+}
+
+/** How much of a price there is, all its resources together, in whole percent. */
+function savedShare(cost: Amounts, have: Record<Resource, number>): number {
+  let all = 0;
+  let there = 0;
+  for (const r of RESOURCES) {
+    const n = cost[r] ?? 0;
+    all += n;
+    there += Math.min(n, Math.max(0, have[r]));
+  }
+  return all > 0 ? Math.floor((there / all) * 100) : 100;
+}
+
 /** A resource that would run out, for the warnings (rounded, so it changes less often). */
 export interface ShortageLine {
   resource: Resource;

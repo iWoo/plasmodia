@@ -341,6 +341,11 @@ export class Sounds {
     return !this.ctx || !this.enabled || this.ctx.state === 'running';
   }
 
+  /** For sound made live (not from a file or a recipe): where to send it. Null while nothing would be heard. */
+  get live(): { ctx: AudioContext; out: AudioNode } | null {
+    return this.ctx?.state === 'running' && this.outputs && this.heard('effects') ? { ctx: this.ctx, out: this.outputs.effects } : null;
+  }
+
   /** Plays a sound that may be what wakes the sound output (the first tap): it waits a moment for that, and is left out if it'd come too late. */
   playSoon(name: string, opts: PlayOptions = {}) {
     if (!this.ctx || !this.enabled) return;

@@ -1788,17 +1788,19 @@ export const CONFIG = {
      */
     landing: { gap: 30 },
     /**
-     * The welcome screen's two rings (WelcomeScreen.tsx; tried out in previews/welcome-rings/), the size of
-     * the planet in far orbit. A change shows the next time the game is opened.
-     * - alignSeconds: how long the button is held to bring them together; returningSeconds: for a returning
-     *   player, whose rings can start closer (returningApart: the share of the way that's left; 1: just as far apart).
+     * The welcome screen (WelcomeScreen.tsx; tried out in previews/welcome-rings/): a search among several weak
+     * signals, then two rings, the size of the planet in far orbit. A change shows the next time the game is opened.
+     * - signals: how many there are (1: only the real one). standsOut: how much stronger the real one is (0 to 1).
+     * - modemVolume: how loud the modem is while the rings are moved (modem.ts).
+     * - apart: how far apart the rings wait (1: each a whole planet's radius from the middle).
+     * - alignSeconds: how long the button is held to bring them together; returningSeconds: for a returning player.
      * - snap: how close they must be to turn white and connect when let go (screen points, each ring).
      * - jitter: how ragged they are. peaks, peakHeight: the wave they clear up into. ringOffset: bigger or smaller than the planet (points).
      * - farColor, nearColor: far apart, and close.
      * - holdSeconds: the white ring by itself; fadeSeconds: fading as the planet appears; glideSeconds: then
      *   the view glides in from far orbit, if an expedition is under way.
      */
-    welcome: { alignSeconds: 1.8, returningSeconds: 0.8, returningApart: 1, snap: 6, jitter: 1.1, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2, glideSeconds: 2 },
+    welcome: { signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 1.8, returningSeconds: 0.8, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2, glideSeconds: 4 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

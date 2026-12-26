@@ -1,4 +1,5 @@
-// The welcome screen: two rings, the station's and the planet's, to bring together before the game shows.
+// The welcome screen: a search for the real signal among weak ones (welcomeSearch.ts), which opens into two
+// rings, the station's and the planet's, to bring together before the game shows.
 // Drag them (they can slide past each other), or hold the button; let go while they're white and they
 // snap into one, the size of the planet in far orbit, which then appears in it. Letting go is also what
 // lets the browser play sound. Its look: CONFIG.ui.welcome. Tried out in previews/welcome-rings/.
@@ -6,6 +7,7 @@
 import { useEffect, useRef } from 'react'
 import { CONFIG, PLANET_NAME } from './game/config'
 import type { Signal } from './game/sounds'
+import { createSearch } from './welcomeSearch'
 
 /** Screen points per pixel of the drawing. */
 const PIXEL = 2
@@ -13,6 +15,8 @@ const PIXEL = 2
 const SNAP_SECONDS = 0.12
 /** Let go too early: the rings drift apart this many times faster than the button brings them together. */
 const REVERT = 1.5
+/** The found signal opening into the two rings (seconds). */
+const OPEN_SECONDS = 0.9
 /** The planet starts loading in this long before the white ring fades (it's black at first: globe.reveal.blackSeconds). */
 const HEAD_START = 0.3
 
@@ -43,13 +47,15 @@ function ring(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, s:
 }
 
 interface Props {
-  /** A new player, with no expedition yet: their rings start further apart. */
+  /** A new player, with no expedition yet: the button takes longer to bring the rings together. */
   first: boolean
   /** The time at the field station (0 noon, 0.5 midnight). Null once connected: it keeps showing the last one. */
   time: number | null
   sound: (what: Signal) => void
   /** Whether the browser lets sound play yet. */
   soundAwake: () => boolean
+  /** Every frame: how well the rings line up while they're held (0 to 1), or null. */
+  modem: (aligned: number | null) => void
   /** Connected: the game can start. */
   onConnect: () => void
   /** It has faded away. */
@@ -89,11 +95,23 @@ export function WelcomeScreen(props: Props) {
     let tapped = false
     let owed = false // the joining sound, played as soon as sound is awake
     let gone = false
+    let searching = true
+    let opening = -1 // seconds since the found signal began to open into the rings (-1: it isn't)
     let buzzed = false
     let time = 0
     const radius = () => Math.min(root.clientWidth, root.clientHeight) * CONFIG.globe.radius * CONFIG.globe.far.scale
-    const rest = () => radius() * (first ? 1 : look.returningApart)
-    const near = () => since < 0 && d !== null && Math.abs(d) <= look.snap
+    const rest = () => radius() * look.apart
+    /** The rings can be moved. */
+    const ready = () => !searching && opening < 0 && since < 0
+    const near = () => ready() && d !== null && Math.abs(d) <= look.snap
+
+    const search = createSearch(find('.welcome-search'), [...hail.children, signal] as HTMLElement[], (what) => now.current.sound(what), () => {
+      searching = false
+      opening = 0
+      root.classList.remove('searching')
+      button.focus({ preventScroll: true })
+    })
+    root.classList.add('searching')
 
     let id = 0
     let before = performance.now()
@@ -107,6 +125,11 @@ export function WelcomeScreen(props: Props) {
       root.classList.toggle('welcome-small', Math.min(w, h) < 500)
       root.classList.toggle('welcome-short', h < 450)
       const R = radius()
+      if (opening >= 0) {
+        opening += dt
+        if (opening >= OPEN_SECONDS) opening = -1
+      }
+      const open = opening < 0 ? 1 : smooth(opening / OPEN_SECONDS)
       if (owed && now.current.soundAwake()) {
         owed = false
         now.current.sound('link')
@@ -114,14 +137,16 @@ export function WelcomeScreen(props: Props) {
       if (since >= 0) {
         since += dt
         // (Phones may not count a long hold or a drag as a tap, which is what lets sound play: then ask for one.)
-        const ready = tapped || started || now.current.soundAwake()
-        if (since >= look.holdSeconds - HEAD_START && !ready) {
+        const awake = tapped || started || now.current.soundAwake()
+        if (since >= look.holdSeconds - HEAD_START && !awake) {
           since = look.holdSeconds - HEAD_START
           waiting = true
-        } else if (waiting && ready) {
+        } else if (waiting && awake) {
           waiting = false
         }
         d = snapFrom * Math.max(0, 1 - since / SNAP_SECONDS)
+      } else if (opening >= 0) {
+        d = rest() * open
       } else {
         d ??= rest()
         const move = (rest() / (first ? look.alignSeconds : look.returningSeconds)) * dt
@@ -131,7 +156,8 @@ export function WelcomeScreen(props: Props) {
         // (Let go: back to where they waited, on whichever side they are. The two look the same.)
         else if (!drag) d = side * (off < rest() ? Math.min(rest(), off + move * REVERT) : Math.max(rest(), off - move * REVERT))
       }
-      const aligned = clamp01(1 - Math.abs(d) / R)
+      const aligned = opening >= 0 ? 0 : clamp01(1 - Math.abs(d) / rest())
+      now.current.modem(holding || drag ? aligned : null)
       const white = near() || since >= 0
       if (near() && !wasNear && (holding || drag)) {
         navigator.vibrate?.(8)
@@ -140,7 +166,7 @@ export function WelcomeScreen(props: Props) {
       wasNear = near()
 
       // The rings. (The peaks' outer edge, two pixels thick, lies on the planet's edge.)
-      const r = Math.max(8, (R + look.ringOffset) / PIXEL - 2) / (1 + look.peakHeight)
+      const r = Math.max(8, (R + look.ringOffset) / PIXEL - 2) / (1 + look.peakHeight) * (0.15 + 0.85 * open)
       const W = Math.ceil((R / PIXEL) * 2.6) * 2
       const H = Math.ceil((R / PIXEL) * 1.6) * 2
       if (canvas.width !== W * 2 || canvas.height !== H) {
@@ -148,10 +174,13 @@ export function WelcomeScreen(props: Props) {
         Object.assign(canvas.style, { width: `${W * 2 * PIXEL}px`, height: `${H * PIXEL}px` })
       }
       g.clearRect(0, 0, canvas.width, H)
-      g.fillStyle = white ? '#ffffff' : mix(look.farColor, look.nearColor, aligned)
-      const s = ms / 1000
-      ring(g, W - d / PIXEL, H / 2, r, s, smooth(aligned), 0)
-      ring(g, W + d / PIXEL, H / 2, r, s, smooth(aligned), aligned < 1 ? 5000 : 0)
+      if (!searching) {
+        g.fillStyle = white ? '#ffffff' : mix(look.farColor, look.nearColor, aligned)
+        const s = ms / 1000
+        ring(g, W - d / PIXEL, H / 2, r, s, smooth(aligned), 0)
+        ring(g, W + d / PIXEL, H / 2, r, s, smooth(aligned), aligned < 1 ? 5000 : 0)
+      }
+      times.style.opacity = String(clamp01(open * 2 - 1))
       // (Cleared behind the clocks, so they stay readable.)
       for (const e of times.children as unknown as HTMLElement[]) {
         const cw = Math.round(e.offsetWidth / PIXEL + 3)
@@ -167,12 +196,14 @@ export function WelcomeScreen(props: Props) {
       const gap = R * 1.12 + (h < 450 ? 4 : 20)
       hail.style.bottom = `${h / 2 + gap}px`
       foot.style.top = `${h / 2 + gap}px`
-      signal.textContent = `Ansible signal: ${since >= 0 ? 100 : Math.floor(aligned * 100)}%`
+      signal.textContent = `Ansible signal: ${searching ? 'searching' : `${since >= 0 ? 100 : Math.floor(aligned * 100)}%`}`
       button.textContent = waiting ? 'Tap to connect' : near() ? 'Release to connect' : 'Hold to synchronize signal'
       button.className = waiting ? 'ready' : since >= 0 ? 'gone' : near() ? 'ready' : ''
       button.style.setProperty('--held', `${aligned * 100}%`)
       pad.hidden = since >= 0 && !waiting
       root.classList.toggle('connected', since >= 0 && !waiting)
+      // (After the words above are in place: the signals keep clear of them.)
+      if (searching) search.step(ms, dt)
 
       if (since < 0) return
       if (!started && !waiting && since >= look.holdSeconds - HEAD_START) {
@@ -206,7 +237,7 @@ export function WelcomeScreen(props: Props) {
     // Dragging, anywhere: the ring on that side goes with the pointer, and the other mirrors it. The
     // button can be dragged from too: pressing it holds, and moving sideways turns that into a drag.
     root.onpointerdown = (e) => {
-      if (e.button || !e.isPrimary || since >= 0) return
+      if (e.button || !e.isPrimary || !ready()) return
       root.setPointerCapture(e.pointerId)
       d = Math.abs(d ?? rest())
       const waits = !!(e.target as HTMLElement).closest('label')
@@ -223,7 +254,7 @@ export function WelcomeScreen(props: Props) {
         holding = false
         root.classList.add('dragging')
       }
-      d = Math.max(-radius(), Math.min(radius(), drag.from + drag.side * (e.clientX - drag.x)))
+      d = Math.max(-rest(), Math.min(rest(), drag.from + drag.side * (e.clientX - drag.x)))
     }
     root.onpointerup = () => letGo()
     root.onpointercancel = () => letGo(true)
@@ -240,16 +271,17 @@ export function WelcomeScreen(props: Props) {
       if (e.key !== ' ' && e.key !== 'Enter') return
       e.preventDefault()
       if (waiting) tapped = true
-      if (e.repeat || since >= 0) return
+      if (e.repeat || !ready()) return
       holding = true
       now.current.sound('press')
     }
     button.onkeyup = () => letGo()
     const cancel = () => letGo(true)
     window.addEventListener('blur', cancel)
-    button.focus({ preventScroll: true })
     return () => {
       cancelAnimationFrame(id)
+      search.stop()
+      now.current.modem(null)
       window.removeEventListener('blur', cancel)
     }
   }, [])
@@ -276,6 +308,8 @@ export function WelcomeScreen(props: Props) {
           <label aria-hidden="true"><input type="checkbox" tabIndex={-1} {...{ switch: '' }} /></label>
         </div>
       </div>
+      {/* (Filled by welcomeSearch.ts.) */}
+      <div className="welcome-search" />
     </div>
   )
 }

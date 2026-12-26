@@ -10,6 +10,7 @@ import { clamp } from '../engine/math';
 import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds, type SoundKind, type SoundLevel } from '../engine/sound';
+import { type Modem, type ModemNotes, createModem, makeModemNotes } from './modem';
 import { SIGNALS, SOUNDS, investPitch, type Signal } from './sounds';
 import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
@@ -344,6 +345,9 @@ export class Game {
    * expedition stands still. `first`: a new player. `since`: when it came up (performance.now() ms).
    */
   private welcome: { first: boolean; since: number } | null = { first: false, since: performance.now() };
+  /** The sound while the welcome screen's rings are moved, and its notes (null: not made yet, or done with). */
+  private modem: Modem | null = null;
+  private modemNotes: ModemNotes | null = null;
   /** After connecting, seconds until the view glides in from far orbit (null: it doesn't, or already has). */
   private glideIn: number | null = null;
   /** How long the planet takes to change size between the globe and far orbit now. */
@@ -449,6 +453,8 @@ export class Game {
     // All the art in one picture: faster to draw and lighter on memory.
     assets.packAtlas();
     const game = new Game(canvas, assets, sounds, onHud, loaded, terrain, orbiter);
+    // (Without them, the modem only lacks its last part.)
+    void makeModemNotes().then((notes) => (game.modemNotes = notes)).catch(() => {});
     if (ended) {
       game.justEnded = ended;
       game.openExpeditionLog();
@@ -610,6 +616,9 @@ export class Game {
     // (The ship's printing doesn't stand still, as when the game is closed.)
     if (!this.stage) printWhileAway(this.world, (performance.now() - this.welcome.since) / 1000);
     this.welcome = null;
+    this.modem?.close();
+    this.modem = null;
+    this.modemNotes = null;
     this.hudAt = 0;
     const c = CONFIG.ui.welcome;
     if (!this.stage) this.glideIn = c.fadeSeconds + 0.3;
@@ -623,6 +632,15 @@ export class Game {
   /** A sound of the welcome screen or the startup log. */
   signal(what: Signal) {
     this.sounds.playSoon(SIGNALS[what].sound, { volume: SIGNALS[what].volume });
+  }
+
+  /** While the welcome screen's rings are held: how well they line up (0 to 1). Null once they're let go. Call it every frame. */
+  tuneModem(aligned: number | null) {
+    const live = this.sounds.live;
+    if (!this.welcome || !live || (!this.modem && aligned === null)) return;
+    this.modem ??= createModem(live.ctx, live.out, () => this.modemNotes);
+    // (0.4: as on the preview page, where the volume was picked.)
+    this.modem.set(aligned ?? 0, aligned === null ? 0 : CONFIG.ui.welcome.modemVolume * 0.4);
   }
 
   /** The tone while an upgrade is held down and paid: `step` 1 to 9 for 10% to 90% of its price. */

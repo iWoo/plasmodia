@@ -141,9 +141,36 @@ const DIAL: Recipe = {
   loudness: 0.045,
 };
 
-/** The welcome screen's and the startup log's moments: which sound, and how loud (picked on previews/boot-console/). */
-export type Signal = 'press' | 'white' | 'link' | 'line' | 'welcome';
+/** A small buzzer soldered to a circuit board: two short buzzes (Board buzzer on the preview page). */
+const BUZZER: Recipe = {
+  voices: [[0, 0.07], [0.15, 0.13]].flatMap(([at, hold]): Voice[] => [
+    { wave: 'square', freq: 392, to: 410, glide: 0.02, at, attack: 0.004, hold, decay: 0.018, gain: 0.5, throb: { rate: 98, depth: 0.45 }, wobble: [{ rate: 31, cents: 16 }] },
+    { wave: 'square', freq: 397, at, attack: 0.004, hold, decay: 0.018, gain: 0.25 },
+  ]),
+  speaker: { drive: 1.6, low: 480, high: 2600, ring: 1700, ringGain: 7 },
+  room: { mix: 0.05, seconds: 0.3 },
+  loudness: 0.07,
+};
+
+/** A radio tuned across a station: a whistle dives, passes and climbs away (Dial sweep on the preview page). */
+const SWEEP: Recipe = {
+  voices: [
+    { wave: 'sine', freq: 1900, to: 230, glide: 0.42, at: 0, attack: 0.05, hold: 0.32, decay: 0.08, gain: 0.55, wobble: [{ rate: 6, cents: 18 }] },
+    { wave: 'sine', freq: 240, to: 1500, glide: 0.4, at: 0.46, attack: 0.05, hold: 0.2, decay: 0.25, gain: 0.5, wobble: [{ rate: 6, cents: 18 }] },
+    { wave: 'noise', at: 0, attack: 0.08, hold: 0.6, decay: 0.3, gain: 0.35, band: { from: 1700, to: 1300, q: 0.8 }, throb: { rate: 11, depth: 0.4 } },
+  ],
+  speaker: { drive: 1.5, low: 320, high: 2800 },
+  room: { mix: 0.05, seconds: 0.4 },
+  loudness: 0.07,
+};
+
+/** The welcome screen's and the startup log's moments: which sound, and how loud (picked on previews/welcome-rings/ and previews/boot-console/). */
+export type Signal = 'false' | 'empty' | 'found' | 'press' | 'white' | 'link' | 'line' | 'welcome';
 export const SIGNALS: Record<Signal, { sound: string; volume: number }> = {
+  // (The search: a wrong signal, nothing there, and the right one.)
+  false: { sound: 'sfx.buzzer', volume: 0.6 },
+  empty: { sound: 'sfx.buzzer', volume: 0.24 },
+  found: { sound: 'sfx.sweep', volume: 0.6 },
   press: { sound: 'sfx.chip', volume: 0.7 },
   white: { sound: 'sfx.ping', volume: 0.4 },
   link: { sound: 'sfx.dial', volume: 0.5 },
@@ -154,6 +181,8 @@ export const SIGNALS: Record<Signal, { sound: string; volume: number }> = {
 
 // (Made one after another, in this order: the welcome screen's first.)
 export const SOUNDS: Record<string, Recipe> = {
+  'sfx.buzzer': tuned(BUZZER, { pitch: 24, length: 1.1, soften: 20, bright: 0.3, noise: 0, reverb: 0.6, volume: 0.75 }),
+  'sfx.sweep': tuned(SWEEP, { pitch: 24, length: 2, noise: 0, throb: 1, throbRate: 76, room: 0 }),
   'sfx.chip': tuned(tune(SIGNAL, 0.9, [[14, 0, 0.8, 0.7], [14, 0.08, 0.8, 0.7], [21, 0.16, 0.8, 1.3]]), { length: 1.9, volume: 0.55 }),
   'sfx.dial': tuned(DIAL, { pitch: 24, length: 3, soften: 10, noise: 0, reverb: 0.3, reverbLength: 3 }),
   'sfx.ping': tuned(PING, { pitch: 24, length: 1.35, bright: 0.3, rough: 2.5, reverb: 0.3, volume: 2 }),

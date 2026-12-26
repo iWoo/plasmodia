@@ -1,4 +1,4 @@
-// This game's tuning page (http://localhost:5173/tuning.html while npm run dev is running): every
+// This game's tuning page (tuning.html: on the dev server, and published with the game): every
 // number and colour in src/game/config.ts. The page itself is devtools/tuningPage.ts.
 
 import { tuningPage } from '../devtools/tuningPage';

@@ -148,3 +148,25 @@ tr.changed .reset {
 /* Colour settings: a little square of the previous colour, and the colour box in the slider column. */
 .swatch { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid #0006; vertical-align: -0.1em; }
 td.slider input[type='color'] { width: 100%; height: 1.6em; padding: 0; border: none; background: none; cursor: pointer; }
+
+/* On a phone: each setting is a small block (name, then old value, slider and new value) instead of a table row. */
+@media (max-width: 47rem) {
+  header { padding: 0.5rem 0.75rem; }
+  header p, thead { display: none; }
+  h1 { font-size: 0.875rem; }
+  .bar { gap: 0.375rem; }
+  .search { flex-basis: 100%; max-width: none; }
+  .scroll { overflow-x: visible; padding: 0 0.75rem 2.5rem; }
+  table { min-width: 0; }
+  table, tbody, tr, th, td { display: block; }
+  tr[hidden], tbody[hidden] { display: none; }
+  tr.row:not([hidden]) { display: grid; grid-template-columns: auto 1fr auto; gap: 0.25rem 0.625rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #1f2733; }
+  tr.row td { padding: 0; border: none; }
+  td.name, td.diff { grid-column: 1 / -1; width: auto; }
+  td.slider input { min-width: 0; height: 1.75rem; }
+  .path { overflow-wrap: anywhere; }
+  tr.row:not(.changed) td.diff { display: none; }
+  .reset { padding: 0.25rem 0.75rem; }
+  /* (Smaller than 16px, iPhones zoom the page in when it's tapped.) */
+  input.value, .search { font-size: 16px; }
+}

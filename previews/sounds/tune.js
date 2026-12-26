@@ -12,7 +12,9 @@ export const CONTROLS = [
   { id: 'wobble', name: 'Wobble', about: 'Unsteady pitch, like a worn motor (100 = a semitone)', min: 0, max: 100, step: 2, off: 0 },
   { id: 'throb', name: 'Throb', about: 'Loudness that beats, like fan blades or mains hum', min: 0, max: 1, step: 0.05, off: 0 },
   { id: 'throbRate', name: 'Throb speed', about: 'Beats a second (does nothing without Throb)', min: 3, max: 120, step: 1, off: 20 },
-  { id: 'room', name: 'Echo and room', about: 'Close and dry, or far away', min: 0, max: 3, step: 0.05, off: 1, unit: 'x' },
+  { id: 'room', name: 'Own echo', about: 'The faint echo and room that some sounds were made with (0 = none)', min: 0, max: 3, step: 0.05, off: 1, unit: 'x' },
+  { id: 'reverb', name: 'Reverb', about: 'A real reverb: none, to nearly all reverb', min: 0, max: 1, step: 0.05, off: 0 },
+  { id: 'reverbLength', name: 'Reverb length', about: 'Seconds until it has died away (does nothing without Reverb)', min: 0.3, max: 6, step: 0.1, off: 2, unit: ' s' },
   { id: 'volume', name: 'Volume', about: 'Beside the other sounds', min: 0.2, max: 2, step: 0.05, off: 1, unit: 'x' },
 ];
 /** What it's heard through. 'made': as the recipe has it. */
@@ -24,13 +26,19 @@ export const SPEAKERS = {
   tiny: { name: 'Tiny buzzer', low: 600, high: 2600, ring: 1800, ringGain: 9, drive: 2.2 },
 };
 
+/** The kinds of reverb. 'hall' is the usual one. */
+export const REVERBS = { hall: 'Hall (large, dark)', room: 'Room (close walls)', plate: 'Plate (bright, smooth)', spring: 'Spring (old amplifier)' };
+/** These do nothing without the control they belong to. */
+export const NEEDS = { throbRate: 'throb', reverbLength: 'reverb', reverbKind: 'reverb' };
+const usual = (id) => (id === 'speaker' ? 'made' : id === 'reverbKind' ? 'hall' : CONTROLS.find((c) => c.id === id)?.off);
+
 /** Only the changes that do something. */
 export const real = (changes = {}) =>
-  Object.fromEntries(Object.entries(changes).filter(([id, v]) => (id === 'speaker' ? v !== 'made' : v !== CONTROLS.find((c) => c.id === id)?.off) && !(id === 'throbRate' && !changes.throb)));
+  Object.fromEntries(Object.entries(changes).filter(([id, v]) => v !== usual(id) && (!NEEDS[id] || changes[NEEDS[id]])));
 
 export function tuned(recipe, changes) {
   if (!Object.keys(real(changes)).length) return recipe;
-  const c = { ...Object.fromEntries(CONTROLS.map(({ id, off }) => [id, off])), speaker: 'made', ...changes };
+  const c = { ...Object.fromEntries(CONTROLS.map(({ id, off }) => [id, off])), speaker: 'made', reverbKind: 'hall', ...changes };
   const up = 2 ** (c.pitch / 12);
   const hz = (f, k = 1) => Math.min(18000, Math.max(30, f * k));
   const filter = (f) => f && { ...f, from: hz(f.from, up * c.bright), to: hz(f.to, up * c.bright) };
@@ -57,6 +65,7 @@ export function tuned(recipe, changes) {
     echo: recipe.echo && { ...recipe.echo, time: Math.min(1, recipe.echo.time * c.length), mix: Math.min(1, recipe.echo.mix * c.room) },
     room: recipe.room ? { ...recipe.room, seconds: recipe.room.seconds * c.length, mix: Math.min(1, recipe.room.mix * c.room) } : c.room > 1 ? { mix: (c.room - 1) * 0.15, seconds: 0.8 } : undefined,
     speaker,
+    reverb: c.reverb ? { kind: c.reverbKind, mix: c.reverb, seconds: c.reverbLength } : undefined,
     loudness: recipe.loudness * c.volume,
   };
 }

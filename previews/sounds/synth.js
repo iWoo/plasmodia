@@ -3,12 +3,14 @@
 // AudioBuffer (render), which then plays like any loaded sound.
 //
 // Only here so far, not in the game's copy (src/engine/synth.ts): `wobble`, `throb` and `speaker`, for old
-// electric machines. When a sound that uses them is picked, they have to be added there too.
+// electric machines, and `reverb`. When a sound that uses them is picked, they have to be added there too.
 const RATE = 44100;
 /** Quieter than this at the end is cut off as silence. */
 const SILENCE = 0.0006;
 /** Never louder than this at any moment (1 = the limit before it distorts). */
 const PEAK = 0.7;
+/** Short sounds excite a reverb far less than long ones: this makes it plain to hear anyway. */
+const REVERB_GAIN = 1.2;
 /** The same "random" noise every time, so a sound always comes out the same. */
 function noise(ctx, seconds, shape, channels = 1) {
   const buffer = ctx.createBuffer(channels, Math.max(1, Math.ceil(seconds * ctx.sampleRate)), ctx.sampleRate);
@@ -118,15 +120,71 @@ function smallSpeaker(ctx, from, { drive = 1.5, low = 260, high = 3400, ring = 1
   }
   return last;
 }
+/**
+ * What a place answers to one clap, for each ear: the sound of every reverb is this, laid over each moment of the sound.
+ * `wait`: seconds before the first answer. `walls`: how many separate first bounces. `swell`: seconds until the
+ * tail is full. `bright`, `dull`: the highest tones in it at the start, and at the end (air and walls eat the high ones first).
+ */
+const PLACES = {
+  room: { wait: 0.004, walls: 14, swell: 0.012, bright: 7000, dull: 1800 },
+  plate: { wait: 0, walls: 0, swell: 0.002, bright: 13000, dull: 4500 },
+  hall: { wait: 0.028, walls: 9, swell: 0.07, bright: 6500, dull: 1100 },
+};
+function answer(ctx, { kind, seconds }) {
+  const rate = ctx.sampleRate;
+  const buffer = ctx.createBuffer(2, Math.ceil((seconds + 0.05) * rate), rate);
+  let seed = 7654321;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // (Down to a thousandth after `seconds`, which is how reverbs are measured.)
+  const fade = (t) => Math.exp((-6.9 * t) / seconds);
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c);
+    if (kind === 'spring') {
+      // A wave runs along a coiled spring and back, again and again. High tones run slower, so each
+      // return is a little more of a chirp than the last: the "boing" of old amplifiers.
+      const trip = c ? 0.041 : 0.037;
+      for (let n = 1; n * trip < seconds; n++) {
+        const long = 0.012 + 0.007 * n;
+        const from = Math.round(n * trip * rate);
+        const count = Math.min(data.length - from, Math.round(long * rate));
+        let turn = 0;
+        for (let i = 0; i < count; i++) {
+          const along = i / (long * rate);
+          turn += (2 * Math.PI * (150 + 3600 * along ** 1.5)) / rate;
+          data[from + i] += Math.sin(turn) * Math.sin(Math.PI * along) * fade(n * trip + i / rate) * (n % 2 ? 1 : -1) / Math.sqrt(long * 60);
+        }
+      }
+      continue;
+    }
+    const { wait, walls, swell, bright, dull } = PLACES[kind];
+    const start = Math.round(wait * rate);
+    let soft = 0;
+    for (let i = start; i < data.length; i++) {
+      const t = (i - start) / rate;
+      const top = bright * (dull / bright) ** Math.min(1, t / (seconds * 0.6));
+      soft += (1 - Math.exp((-2 * Math.PI * top) / rate)) * (random() * 2 - 1 - soft);
+      data[i] = soft * Math.min(1, t / swell) * fade(t);
+    }
+    // The first bounces, off the nearest walls: these tell the ear how big the place is.
+    for (let n = 0; n < walls; n++) {
+      const t = wait + (0.004 + 0.07 * random()) * (kind === 'hall' ? 1.3 : 0.7);
+      const i = Math.round(t * rate);
+      if (i < data.length)
+        data[i] += (random() < 0.5 ? -1 : 1) * 2.5 * (1 - n / (walls * 1.5));
+    }
+  }
+  return buffer;
+}
 /** Works a recipe out into a sound (stereo), as loud as it says and with the silence at its end cut off. */
 export async function render(recipe) {
-  const { voices, echo, room, speaker } = recipe;
+  const { voices, echo, room, speaker, reverb } = recipe;
   const dry = Math.max(...voices.map((v) => v.at + v.attack + (v.hold ?? 0) + v.decay * 1.5));
-  const tail = (room?.seconds ?? 0) + (echo ? echo.time * 8 : 0) + 0.1;
+  const tail = (room?.seconds ?? 0) + (echo ? echo.time * 8 : 0) + (reverb ? reverb.seconds : 0) + 0.1;
   const ctx = new OfflineAudioContext(2, Math.ceil((dry + tail) * RATE), RATE);
   const mix = ctx.createGain();
   const bus = speaker ? smallSpeaker(ctx, mix, speaker) : mix;
-  bus.connect(ctx.destination);
+  const direct = ctx.createGain();
+  bus.connect(direct).connect(ctx.destination);
   for (const v of voices)
     addVoice(ctx, v, mix);
   const roomIn = ctx.createGain();
@@ -155,6 +213,17 @@ export async function render(recipe) {
     wet.gain.value = room.mix;
     bus.connect(roomIn);
     roomIn.connect(c).connect(soft).connect(wet).connect(ctx.destination);
+  }
+  // (`mix`: 0 is none of it, 1 is nearly all of it, as if heard from far off.)
+  if (reverb) {
+    const c = ctx.createConvolver();
+    const wet = ctx.createGain();
+    c.buffer = answer(ctx, reverb);
+    wet.gain.value = reverb.mix ** 2 * REVERB_GAIN;
+    direct.gain.value = 1 - reverb.mix * 0.8;
+    bus.connect(c);
+    roomIn.connect(c);
+    c.connect(wet).connect(ctx.destination);
   }
   return finish(await ctx.startRendering(), recipe.loudness ?? 0.1);
 }

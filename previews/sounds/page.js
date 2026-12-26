@@ -2,9 +2,10 @@
 // the picks for Claude. Each has its own versions, and a list of every unused sound beside it.
 // The panel at the bottom tunes the last sound played, and unused sounds can be flagged to discard.
 // Below them: try out a long track from this computer, streamed the way the game would.
+import { scene } from './scenes.js';
 import { StreamLoop } from './stream.js';
 import { render } from './synth.js';
-import { CONTROLS, SPEAKERS, real, tuned } from './tune.js';
+import { CONTROLS, NEEDS, REVERBS, SPEAKERS, real, tuned } from './tune.js';
 import { FAMILIES, LIBRARY, SETS, SOUND_EVENTS, recipeFor, versionsOf } from './recipes.js';
 const page = document.getElementById('sounds');
 const el = (tag, props = {}, ...inside) => {
@@ -228,7 +229,7 @@ setVolume();
 const playSet = () => void play(SOUND_EVENTS.map((event) => ({ key: soundOf(event), event })).filter((s) => s.key));
 page.append(
   el('h1', { textContent: 'Sound preview' }),
-  el('p', { className: 'dim', textContent: "The game's sounds, all made by code. Click a name to hear it. To change one, pick another version of it, or choose any unused sound from the list beside it: it plays as soon as you choose it, and Use it makes it your pick. The panel at the bottom tunes the last sound you played. Flag unused sounds you never want to hear again with Discard. Then copy your picks for Claude." }),
+  el('p', { className: 'dim', textContent: "The game's sounds, all made by code. Click a name to hear it, or use the small window beside each of the game's sounds to hear it where it happens: it always plays your pick, with its tuning. To change one, pick another version of it, or choose any unused sound from the list beside it: it plays as soon as you choose it, and Use it makes it your pick. Every sound here can be tuned: play one, and the panel at the bottom opens for it. Flag unused sounds you never want to hear again with Discard. Then copy your picks for Claude." }),
   el('div', { className: 'bar' }, el('label', {}, 'Volume', volume), el('button', { textContent: 'Play the whole set', title: "The game's sounds, with your picks", onclick: playSet }), copy, count),
   manual,
 );
@@ -250,9 +251,7 @@ for (const event of SOUND_EVENTS) {
   const grid = el('div', { className: 'versions' });
   versionsOf(event).forEach((v, n) => {
     const key = `${event.id}:${n}`;
-    const listen = el('button', { title: v.about, onclick: () => void play([{ key, event }]) }, `▶ ${v.name}`);
-    if (n >= FAMILIES.length)
-      listen.append(el('span', { className: 'about', textContent: v.about }));
+    const listen = el('button', { onclick: () => void play([{ key, event }]) }, `▶ ${v.name}`, el('span', { className: 'about', textContent: v.about }));
     const card = el('div', { className: 'version' }, listen);
     card.pick = el('button', { onclick: () => pick(event, key) });
     card.append(card.pick, flagButton(key));
@@ -272,8 +271,8 @@ for (const event of SOUND_EVENTS) {
   page.append(
     el('h2', { textContent: event.name }),
     el('p', { className: 'dim', textContent: event.when }),
-    el('div', { className: 'line' }, now.play, now.note, now.undo, list, use, none),
-    el('details', { open: !event.chosen }, el('summary', { textContent: `All ${versionsOf(event).length} versions made for it` }), grid),
+    el('div', { className: 'stage' }, scene(event.id, () => soundOf(event) && void play([{ key: soundOf(event), event }])), el('div', { className: 'line' }, now.play, now.note, now.undo, list, use, none)),
+    el('details', { open: true }, el('summary', { textContent: `All ${versionsOf(event).length} versions made for it` }), el('div', { className: 'line' }, el('button', { textContent: `Play all ${versionsOf(event).length}`, onclick: () => void play(versionsOf(event).map((_, n) => ({ key: `${event.id}:${n}`, event }))) })), grid),
   );
 }
 page.append(
@@ -293,6 +292,7 @@ const sliders = CONTROLS.map((c) => {
   return { c, input, text, row: el('label', { title: c.about }, el('span', { textContent: c.name }), input, text) };
 });
 const speaker = el('select', { ariaLabel: 'Speaker', onchange: () => { change('speaker', speaker.value); void play([tuning]); } }, ...Object.entries(SPEAKERS).map(([value, { name }]) => el('option', { value, textContent: name })));
+const reverbKind = el('select', { ariaLabel: 'Kind of reverb', onchange: () => { change('reverbKind', reverbKind.value); void play([tuning]); } }, ...Object.entries(REVERBS).map(([value, textContent]) => el('option', { value, textContent })));
 const tuneName = el('strong');
 const tuneNote = el('span', { className: 'dim' });
 const hear = el('button', { textContent: '▶ Tuned', onclick: () => void play([tuning]) });
@@ -301,10 +301,15 @@ const reset = el('button', { textContent: 'Reset', onclick: () => { setTuning(tu
 const fold = el('button', { textContent: 'Hide sliders', onclick: () => { panel.classList.toggle('folded'); fold.textContent = panel.classList.contains('folded') ? 'Show sliders' : 'Hide sliders'; } });
 const panel = el('div', { className: 'tuning', hidden: true },
   el('div', { className: 'line' }, tuneName, tuneNote, hear, hearFirst, reset, fold),
-  el('div', { className: 'knobs' }, ...sliders.map((s) => s.row), el('label', { title: "What it's heard through" }, el('span', { textContent: 'Speaker' }), speaker)));
+  el('div', { className: 'knobs' }, ...sliders.map((s) => s.row), el('label', { title: "What it's heard through" }, el('span', { textContent: 'Speaker' }), speaker), el('label', { title: 'What kind of place or machine makes the reverb (does nothing without Reverb)' }, el('span', { textContent: 'Reverb kind' }), reverbKind)));
 page.append(panel);
+// (On a phone the sliders would cover the sounds, so they start folded away.)
+if (matchMedia('(max-width: 40rem)').matches)
+  fold.click();
+/** What's set on the controls that need another one first (they're kept there until it's on). */
+const waiting = () => ({ ...Object.fromEntries(sliders.filter((s) => NEEDS[s.c.id]).map((s) => [s.c.id, Number(s.input.value)])), reverbKind: reverbKind.value });
 function change(id, value) {
-  setTuning(tuning.key, real({ ...tuningOf(tuning.key), throbRate: Number(sliders.find((s) => s.c.id === 'throbRate').input.value), [id]: value }));
+  setTuning(tuning.key, real({ ...tuningOf(tuning.key), ...waiting(), [id]: value }));
   showTuning(id);
   show();
 }
@@ -314,14 +319,17 @@ function showTuning(moving) {
   const yours = !same(now, LIBRARY.get(tuning.key).tune);
   const n = Object.keys(now).length;
   for (const { c, input, text, row } of sliders) {
-    // (Throb's speed is kept on its slider while there's no throb yet.)
-    if (c.id !== moving && !(c.id === 'throbRate' && moving && now[c.id] === undefined))
+    // (Throb's speed and the reverb's length stay on their sliders while there's no throb or reverb yet.)
+    if (c.id !== moving && !(NEEDS[c.id] && moving && now[c.id] === undefined))
       input.value = now[c.id] ?? c.off;
     text.textContent = `${input.value}${c.unit ?? ''}`;
     row.classList.toggle('changed', now[c.id] !== undefined);
   }
   speaker.value = now.speaker ?? 'made';
   speaker.parentElement.classList.toggle('changed', now.speaker !== undefined);
+  if (!moving || now.reverb)
+    reverbKind.value = now.reverbKind ?? 'hall';
+  reverbKind.parentElement.classList.toggle('changed', now.reverbKind !== undefined);
   tuneNote.textContent = n ? `${n} change${n === 1 ? '' : 's'}${yours ? '' : ', saved in the page'}` : 'as made';
   hearFirst.disabled = !n;
   reset.disabled = !yours;

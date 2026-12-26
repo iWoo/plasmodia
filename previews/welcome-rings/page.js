@@ -1,14 +1,14 @@
 // The welcome screen's own page: the search for a signal (signals.js), then the two rings (rings.js), with sliders for their look.
 import { APPEAR, HOLD, KEPT, between, createRings, keptLook, smooth } from './rings.js';
 import { LOOKS, createSearch } from './signals.js';
-import { choices, ctx, play, ready, setModem } from './sounds.js';
+import { choices, ctx, play, ready, setModem, wake } from './sounds.js';
 
 const $ = (id) => document.getElementById(id);
 /** The planet's size when an expedition is under way, against far orbit (1 / CONFIG.globe.far.scale). */
 const CLOSER = 2;
 
 /** The sounds: moment -> [sound, volume]. The last three are the game's. */
-const MOMENTS = { false: ['click:3', 0.6], found: ['whirr:3', 0.6], press: ['chip:4', 0.7], white: ['beep:0', 0.4], link: ['click:2', 0.5] };
+const MOMENTS = { false: ['beep:3', 0.6], found: ['whirr:3', 0.6], press: ['chip:4', 0.7], white: ['beep:0', 0.4], link: ['click:2', 0.5] };
 for (const id of Object.keys(MOMENTS)) {
   choices($(`s-${id}`));
   $(`s-${id}`).value = MOMENTS[id][0];
@@ -19,21 +19,24 @@ const sound = (what) => {
   if (MOMENTS[id]) play($(`s-${id}`).value, MOMENTS[id][1] * (what === 'empty' ? 0.4 : 1));
 };
 
-const controls = ['search', 'count', 'stands', 'back', 'modem', 'modemLoud', ...Object.keys(MOMENTS).map((id) => `s-${id}`), 'size', 'player', 'times', 'then', 'apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map($);
+const controls = ['search', 'count', 'stands', 'back', 'modem', 'modemStart', 'modemLoud', ...Object.keys(MOMENTS).map((id) => `s-${id}`), 'size', 'player', 'times', 'then', 'apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map($);
 const set = { ...keptLook(), player: 'new' };
 const rings = createRings($('screen'), set, sound);
 const search = createSearch($('screen'), rings, set, sound);
 
 let before = performance.now();
 let frozen = false;
+let hearing = -1; // seconds into playing only the modem's start (-1: it isn't)
 function frame(now) {
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
   rings.step(now, dt);
   search.step(now, dt);
   $('blocked').hidden = ctx.state === 'running';
+  if (hearing >= 0 && (hearing += dt) > 3.6) hearing = -1;
   const heard = set.modem !== 'none' && rings.held;
-  setModem(Math.max(0, 1 - Math.abs(1 - rings.aligned)), heard ? set.modemLoud * 0.4 : 0, set.modem === 'far' ? 'far' : 'near');
+  if (hearing >= 0) setModem((hearing / 3.6) * 0.26, set.modemLoud * 0.4, set.modem === 'far' ? 'far' : 'near', set.modemStart);
+  else setModem(Math.max(0, 1 - Math.abs(1 - rings.aligned)), heard ? set.modemLoud * 0.4 : 0, set.modem === 'far' ? 'far' : 'near', set.modemStart);
   const past = rings.since - HOLD;
   const glide = set.then === 'glide' ? smooth(Math.min(1, Math.max(0, (past - APPEAR) / set.glide))) : 0;
   const size = `${rings.radius() * 2 * between(1, CLOSER, glide)}px`;
@@ -90,6 +93,11 @@ restart();
 rings.root.addEventListener('pointerdown', () => (frozen = false));
 rings.button.addEventListener('keydown', () => (frozen = false));
 $('again').onclick = restart;
+// Only the modem's start, without the rings: as if they came slowly towards each other, on into the answer tone.
+$('hearStart').onclick = () => {
+  void wake();
+  hearing = 0;
+};
 $('by').oninput = () => {
   frozen = true;
   search.stop();
@@ -102,7 +110,7 @@ $('leave').onclick = () => {
 $('copy').onclick = async () => {
   const picks = Object.keys(MOMENTS).map((id) => `${id}: ${$(`s-${id}`).selectedOptions[0].text}${$(`s-${id}`).value && ` [${$(`s-${id}`).value}]`}`).join('; ');
   const opening = LOOKS[set.search] ? `search ${$('search').selectedOptions[0].text}, ${set.count} signals, stands out ${set.stands}, returning player: ${$('back').selectedOptions[0].text}` : 'no search';
-  const text = `Welcome screen (previews/welcome-rings): ${opening}. While aligning: ${$('modem').selectedOptions[0].text}, volume ${set.modemLoud}. Sounds: ${picks}. Two rings, times ${$('times').selectedOptions[0].text}, ${['apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map((id) => `${id} ${$(id).value}`).join(', ')}. Looked at last: ${$('size').selectedOptions[0].text}, ${$('player').selectedOptions[0].text}.`;
+  const text = `Welcome screen (previews/welcome-rings): ${opening}. While aligning: ${$('modem').selectedOptions[0].text}, starts with ${$('modemStart').selectedOptions[0].text} [${set.modemStart}], volume ${set.modemLoud}. Sounds: ${picks}. Two rings, times ${$('times').selectedOptions[0].text}, ${['apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map((id) => `${id} ${$(id).value}`).join(', ')}. Looked at last: ${$('size').selectedOptions[0].text}, ${$('player').selectedOptions[0].text}.`;
   try {
     await navigator.clipboard.writeText(text);
     $('copy').textContent = 'Copied!';

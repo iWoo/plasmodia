@@ -55,8 +55,8 @@ export function choices(select) {
 
 /** The modem heard while the rings are moved (modem.js), made once sound is allowed. */
 let modem = null;
-export function setModem(aligned, loud, line) {
+export function setModem(aligned, loud, line, start) {
   if (ctx.state !== 'running' || (!modem && !loud)) return;
   modem ??= createModem(ctx, ctx.destination);
-  modem.set(ctx.currentTime, aligned, loud, line);
+  modem.set(ctx.currentTime, aligned, loud, line, start);
 }

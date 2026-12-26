@@ -107,6 +107,7 @@ export default function App() {
   // The welcome screen: up until the player connects, and fading for a moment after.
   const [welcomeFading, setWelcomeFading] = useState(false)
   const playSignal = useCallback((what: Signal) => game.current?.signal(what), [])
+  const soundAwake = useCallback(() => game.current?.soundAwake ?? true, [])
   const connect = () => {
     setWelcomeFading(true)
     game.current?.connect()
@@ -260,7 +261,7 @@ export default function App() {
     <>
       <canvas ref={canvas} />
       {hud && (hud.welcome || welcomeFading) && (
-        <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} sound={playSignal} onConnect={connect} onGone={() => setWelcomeFading(false)} />
+        <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} sound={playSignal} soundAwake={soundAwake} onConnect={connect} onGone={() => setWelcomeFading(false)} />
       )}
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 

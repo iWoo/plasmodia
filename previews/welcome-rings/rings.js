@@ -15,9 +15,9 @@ const PIXEL = 2;
 /** The planet's day in seconds (CONFIG.day.length). */
 const DAY = 300;
 /** Holding the button brings the rings together in this long (seconds; first time, returning). */
-const MERGE = { new: 1.8, back: 0.5 };
-/** How far apart the rings wait, as a share of the whole way: a returning player's signal is already partly aligned. */
-const WAITS = { new: 1, back: 0.4 };
+const MERGE = { new: 1.8, back: 0.8 };
+/** How far apart the rings wait, as a share of the whole way. (A returning player's started partly aligned, at 0.4, until it was tried on a phone.) */
+const WAITS = { new: 1, back: 1 };
 /** Letting go while they're white: how long the snap takes. */
 const SNAP = 0.12;
 /** Let go early: the rings drift apart this many times faster than the button brings them together. */

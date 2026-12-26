@@ -615,6 +615,11 @@ export class Game {
     if (!this.stage) this.glideIn = c.fadeSeconds + 0.3;
   }
 
+  /** Whether the browser lets sound play yet. */
+  get soundAwake() {
+    return this.sounds.awake;
+  }
+
   /** A sound of the welcome screen or the startup log. */
   signal(what: Signal) {
     this.sounds.playSoon(SIGNALS[what].sound, { volume: SIGNALS[what].volume });

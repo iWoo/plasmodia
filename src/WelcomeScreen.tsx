@@ -48,6 +48,8 @@ interface Props {
   /** The time at the field station (0 noon, 0.5 midnight). Null once connected: it keeps showing the last one. */
   time: number | null
   sound: (what: Signal) => void
+  /** Whether the browser lets sound play yet. */
+  soundAwake: () => boolean
   /** Connected: the game can start. */
   onConnect: () => void
   /** It has faded away. */
@@ -72,7 +74,6 @@ export function WelcomeScreen(props: Props) {
     const pad = find<HTMLLabelElement>('label')
     const times = find('.welcome-times')
     const g = canvas.getContext('2d')!
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const look = CONFIG.ui.welcome
     // (Kept as it was when it opened: connecting mustn't change it.)
     const first = now.current.first
@@ -84,6 +85,9 @@ export function WelcomeScreen(props: Props) {
     let snapFrom = 0
     let wasNear = false
     let started = false
+    let waiting = false // joined, but sound is still asleep: a plain tap wakes it
+    let tapped = false
+    let owed = false // the joining sound, played as soon as sound is awake
     let gone = false
     let buzzed = false
     let time = 0
@@ -103,8 +107,20 @@ export function WelcomeScreen(props: Props) {
       root.classList.toggle('welcome-small', Math.min(w, h) < 500)
       root.classList.toggle('welcome-short', h < 450)
       const R = radius()
+      if (owed && now.current.soundAwake()) {
+        owed = false
+        now.current.sound('link')
+      }
       if (since >= 0) {
         since += dt
+        // (Phones may not count a long hold or a drag as a tap, which is what lets sound play: then ask for one.)
+        const ready = tapped || started || now.current.soundAwake()
+        if (since >= look.holdSeconds - HEAD_START && !ready) {
+          since = look.holdSeconds - HEAD_START
+          waiting = true
+        } else if (waiting && ready) {
+          waiting = false
+        }
         d = snapFrom * Math.max(0, 1 - since / SNAP_SECONDS)
       } else {
         d ??= rest()
@@ -133,7 +149,7 @@ export function WelcomeScreen(props: Props) {
       }
       g.clearRect(0, 0, canvas.width, H)
       g.fillStyle = white ? '#ffffff' : mix(look.farColor, look.nearColor, aligned)
-      const s = calm ? 0 : ms / 1000
+      const s = ms / 1000
       ring(g, W - d / PIXEL, H / 2, r, s, smooth(aligned), 0)
       ring(g, W + d / PIXEL, H / 2, r, s, smooth(aligned), aligned < 1 ? 5000 : 0)
       // (Cleared behind the clocks, so they stay readable.)
@@ -152,13 +168,14 @@ export function WelcomeScreen(props: Props) {
       hail.style.bottom = `${h / 2 + gap}px`
       foot.style.top = `${h / 2 + gap}px`
       signal.textContent = `Ansible signal: ${since >= 0 ? 100 : Math.floor(aligned * 100)}%`
-      button.textContent = near() ? 'Release to connect' : 'Hold to synchronize signal'
-      button.className = since >= 0 ? 'gone' : near() ? 'ready' : ''
+      button.textContent = waiting ? 'Tap to connect' : near() ? 'Release to connect' : 'Hold to synchronize signal'
+      button.className = waiting ? 'ready' : since >= 0 ? 'gone' : near() ? 'ready' : ''
       button.style.setProperty('--held', `${aligned * 100}%`)
-      pad.hidden = since >= 0
+      pad.hidden = since >= 0 && !waiting
+      root.classList.toggle('connected', since >= 0 && !waiting)
 
       if (since < 0) return
-      if (!started && since >= look.holdSeconds - HEAD_START) {
+      if (!started && !waiting && since >= look.holdSeconds - HEAD_START) {
         started = true
         now.current.onConnect()
       }
@@ -183,9 +200,8 @@ export function WelcomeScreen(props: Props) {
       if (!was || cancelled || !near()) return
       snapFrom = d ?? 0
       since = 0
-      root.classList.add('connected')
       buzz()
-      now.current.sound('link')
+      owed = true
     }
     // Dragging, anywhere: the ring on that side goes with the pointer, and the other mirrors it. The
     // button can be dragged from too: pressing it holds, and moving sideways turns that into a drag.
@@ -216,9 +232,14 @@ export function WelcomeScreen(props: Props) {
     pad.onclick = (e) => {
       if (since < 0) e.preventDefault()
     }
+    // (Anywhere will do. The sound output listens for the same tap: Sounds.wake.)
+    root.onclick = () => {
+      if (waiting) tapped = true
+    }
     button.onkeydown = (e) => {
       if (e.key !== ' ' && e.key !== 'Enter') return
       e.preventDefault()
+      if (waiting) tapped = true
       if (e.repeat || since >= 0) return
       holding = true
       now.current.sound('press')

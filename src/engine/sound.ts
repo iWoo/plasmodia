@@ -336,10 +336,17 @@ export class Sounds {
     loop.source.playbackRate.setTargetAtTime(pitch, now, 0.15);
   }
 
+  /** Whether sound can play now (or is switched off, so there's nothing to wait for). */
+  get awake() {
+    return !this.ctx || !this.enabled || this.ctx.state === 'running';
+  }
+
   /** Plays a sound that may be what wakes the sound output (the first tap): it waits a moment for that, and is left out if it'd come too late. */
   playSoon(name: string, opts: PlayOptions = {}) {
     if (!this.ctx || !this.enabled) return;
     if (this.ctx.state === 'running') return this.play(name, opts);
+    // (Not yet as a finger touches down: asking too early can leave a phone's sound stuck asleep.)
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
     const asked = performance.now();
     void this.ctx.resume().then(() => performance.now() - asked < 400 && this.play(name, opts)).catch(() => {});
   }

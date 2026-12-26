@@ -3,6 +3,11 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Welcome screen:** the rings always start fully apart, and they jitter even if your phone has Reduce Motion on.
+- **Sound on phones:** if your phone hasn't let the game play sound by the time the rings join, the button asks for one tap to connect.
+
 ## v258 (2026-12-26)
 
 - **A new welcome screen:** bring two rings together to connect to the planet. Drag them, or hold the button, and let go when they turn white. An expedition under way waits until you do.

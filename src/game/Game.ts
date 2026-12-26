@@ -348,10 +348,6 @@ export class Game {
   /** The sound while the welcome screen's rings are moved, and its notes (null: not made yet, or done with). */
   private modem: Modem | null = null;
   private modemNotes: ModemNotes | null = null;
-  /** After connecting, seconds until the view glides in from far orbit (null: it doesn't, or already has). */
-  private glideIn: number | null = null;
-  /** How long the planet takes to change size between the globe and far orbit now. */
-  private farSeconds: number | null = null;
   /** A new Command Center on its way: where the ship and the camera were, the seconds since it set off, and which slot it's from. */
   private drop: { fromTx: number; fromTy: number; fromCamX: number; fromTilt: number; t: number; slot: number } | null = null;
   /** The finished expeditions' statistics, for far orbit (null: to be worked out again). */
@@ -477,7 +473,7 @@ export class Game {
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
     if (this.world.landing) this.waitToDeploy();
     else {
-      // The planet appears in the welcome screen's ring: in far orbit. Then the view glides in.
+      // The planet appears in the welcome screen's ring: in far orbit, where the view stays.
       this.far = true;
       this.farT = 1;
     }
@@ -620,8 +616,6 @@ export class Game {
     this.modem = null;
     this.modemNotes = null;
     this.hudAt = 0;
-    const c = CONFIG.ui.welcome;
-    if (!this.stage) this.glideIn = c.fadeSeconds + 0.3;
   }
 
   /** Whether the browser lets sound play yet. */
@@ -1598,17 +1592,8 @@ export class Game {
       } else this.renderer.setZoom(zoom, true, true);
     }
     this.followZoomList();
-    if (this.glideIn !== null && (this.glideIn -= dt) <= 0) {
-      this.glideIn = null;
-      // (Unless the player has already gone somewhere else.)
-      if (!this.stage && this.globe && this.far && !this.animating && this.zoomWant === null) {
-        this.far = false;
-        this.farSeconds = CONFIG.ui.welcome.glideSeconds;
-      }
-    }
-    if (!this.resizingGlobe) this.farSeconds = null;
-    else {
-      const step = dt / Math.max(0.01, this.farSeconds ?? CONFIG.globe.far.seconds);
+    if (this.resizingGlobe) {
+      const step = dt / Math.max(0.01, CONFIG.globe.far.seconds);
       this.farT = clamp(this.farT + (this.far ? step : -step), 0, 1);
       // (Its last frame at rest has a picture of its own size.)
       this.redraw.ask();

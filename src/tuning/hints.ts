@@ -56,7 +56,6 @@ const ranges: SliderHints['ranges'] = {
   'ui.welcome.ringOffset': { min: -12, max: 12, step: 1 },
   'ui.welcome.holdSeconds': { min: 0.3, max: 3, step: 0.1 },
   'ui.welcome.fadeSeconds': { min: 0.2, max: 4, step: 0.1 },
-  'ui.welcome.glideSeconds': { min: 0.6, max: 6, step: 0.2 },
   'ui.idleHide.seconds': { min: 5, max: 600, step: 5 },
   'ui.resourceBar.height': { min: 1, max: 8, step: 1 },
   'ui.clock.fromTilePx': { min: 1, max: 96, step: 1 },

@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- The game now stays in far orbit when it opens, instead of gliding in by itself during an expedition. Zoom in whenever you're ready.
+
 ## v274 (2026-12-26)
 
 - **Find the signal:** the game now opens with several weak signals in the static. Tap the strongest to bring up the two rings; the others turn out to be something else.

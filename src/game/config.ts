@@ -1797,10 +1797,9 @@ export const CONFIG = {
      * - snap: how close they must be to turn white and connect when let go (screen points, each ring).
      * - jitter: how ragged they are. peaks, peakHeight: the wave they clear up into. ringOffset: bigger or smaller than the planet (points).
      * - farColor, nearColor: far apart, and close.
-     * - holdSeconds: the white ring by itself; fadeSeconds: fading as the planet appears; glideSeconds: then
-     *   the view glides in from far orbit, if an expedition is under way.
+     * - holdSeconds: the white ring by itself; fadeSeconds: fading as the planet appears (in far orbit, where the view stays).
      */
-    welcome: { signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 1.8, returningSeconds: 0.8, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2, glideSeconds: 4 },
+    welcome: { signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 1.8, returningSeconds: 0.8, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

@@ -217,7 +217,6 @@ const DESCRIPTIONS: Record<string, string> = {
   'ui.welcome.nearColor': 'The rings\' colour when close (white when close enough to let go).',
   'ui.welcome.holdSeconds': 'How long the white ring stays by itself (seconds).',
   'ui.welcome.fadeSeconds': 'How long it fades while the planet appears in it (seconds).',
-  'ui.welcome.glideSeconds': 'How long the view then takes to glide in from far orbit, during an expedition (seconds).',
   'ui.orbitStats.updateSeconds': "How often the current expedition's statistics are updated, in seconds.",
   'ui.orbitStats.font': "The statistics' text size, in pixels. It shrinks if it wouldn't fit the screen.",
   'ui.orbitStats.lineHeight': 'The space from one line to the next, as a multiple of the text size.',

@@ -1,8 +1,10 @@
 // The sound preview page: hear every sound made so far, pick for each of the game's sounds, and copy
 // the picks for Claude. Each has its own versions, and a list of every unused sound beside it.
+// The panel at the bottom tunes the last sound played, and unused sounds can be flagged to discard.
 // Below them: try out a long track from this computer, streamed the way the game would.
 import { StreamLoop } from './stream.js';
 import { render } from './synth.js';
+import { CONTROLS, SPEAKERS, real, tuned } from './tune.js';
 import { FAMILIES, LIBRARY, SETS, SOUND_EVENTS, recipeFor, versionsOf } from './recipes.js';
 const page = document.getElementById('sounds');
 const el = (tag, props = {}, ...inside) => {
@@ -18,21 +20,27 @@ master.connect(ctx.destination);
 const made = new Map();
 let playing = [];
 let run = 0;
-function buffer(key, event) {
-  const id = `${key}|${event.level}`;
+/** A sound worked out, with its tuning (or as it was made). The latest few dozen are kept. */
+function buffer(key, event, original) {
+  const changes = original ? {} : real(tunings[key]);
+  const id = `${key}|${event.level}|${JSON.stringify(changes)}`;
   if (!made.has(id))
-    made.set(id, render(recipeFor(key, event)));
+    made.set(id, render(tuned(recipeFor(key, event), changes)));
+  if (made.size > 90)
+    made.delete(made.keys().next().value);
   return made.get(id);
 }
-/** Plays sounds one after another (whatever was playing stops). `key`: the sound; `event`: what it's played for. */
+/** Plays sounds one after another (whatever was playing stops). `key`: the sound; `event`: what it's played for; `original`: without its tuning. */
 async function play(list) {
   const mine = ++run;
+  if (list.length === 1)
+    tuneThis(list[0]);
   void ctx.resume();
   for (const p of playing)
     p.stop();
   playing = [];
-  for (const { key, event } of list) {
-    const sound = await buffer(key, event);
+  for (const { key, event, original } of list) {
+    const sound = await buffer(key, event, original);
     if (mine !== run)
       return;
     const source = new AudioBufferSourceNode(ctx, { buffer: sound });
@@ -52,15 +60,31 @@ async function play(list) {
 // ---------- Picks ----------
 /** Where the picks are remembered in this browser. */
 const PICKS = 'my-game.soundPicks3';
-/** Event id -> the sound picked (a key in LIBRARY), or 'none' for "none of these". Only what's different from the game. */
-const picks = (() => {
+const TUNINGS = 'my-game.soundTunings';
+const DISCARDS = 'my-game.soundDiscards';
+function saved(name) {
   try {
-    return JSON.parse(localStorage.getItem(PICKS) ?? '{}');
+    return JSON.parse(localStorage.getItem(name) ?? '{}');
   }
   catch {
     return {};
   }
-})();
+}
+function save(name, what) {
+  try {
+    localStorage.setItem(name, JSON.stringify(what));
+  }
+  catch {
+    // Storage blocked: it still works for this visit.
+  }
+}
+/** Event id -> the sound picked (a key in LIBRARY), or 'none' for "none of these". Only what's different from the game. */
+const picks = saved(PICKS);
+/** Sound -> its slider changes (tune.js). */
+const tunings = saved(TUNINGS);
+/** Sound -> true: flagged to throw away. Only a flag: Claude removes them when the list is sent. */
+const discards = saved(DISCARDS);
+const inUse = (key) => SOUND_EVENTS.some((e) => soundOf(e) === key);
 /** The sound an event has now: your pick, or the one in the game. */
 const soundOf = ({ id, chosen }) => (picks[id] === 'none' ? undefined : (picks[id] ?? chosen));
 const nameOf = (key, event) => {
@@ -70,24 +94,37 @@ const nameOf = (key, event) => {
 const cards = new Map();
 const rows = [];
 const setCards = [];
+const flags = [];
 function pick(event, key) {
   if (key === event.chosen || picks[event.id] === key)
     delete picks[event.id];
   else
     picks[event.id] = key;
-  try {
-    localStorage.setItem(PICKS, JSON.stringify(picks));
-  }
-  catch {
-    // Storage blocked: the picks still work for this visit.
-  }
+  // (Something in use can't be thrown away too.)
+  delete discards[key];
+  save(PICKS, picks);
+  save(DISCARDS, discards);
   show();
+}
+function flag(key) {
+  if (discards[key])
+    delete discards[key];
+  else
+    discards[key] = true;
+  save(DISCARDS, discards);
+  show();
+}
+/** The button that flags a sound to discard. */
+function flagButton(key) {
+  const b = el('button', { className: 'flag', onclick: () => flag(key) });
+  flags.push({ key, b });
+  return b;
 }
 /** The list of sounds that no event uses, by what they were made for. */
 function unusedList(event) {
   const used = new Set(SOUND_EVENTS.map(soundOf));
   const groups = [event, ...SETS, ...SOUND_EVENTS.filter((e) => e !== event)].map((from) => {
-    const free = [...LIBRARY].filter(([key, s]) => s.event === from && !used.has(key));
+    const free = [...LIBRARY].filter(([key, s]) => s.event === from && !used.has(key) && !discards[key]);
     return el('optgroup', { label: from === event ? `Made for this` : from.set ? `${from.set}: ${from.name.toLowerCase()}` : `Made for: ${from.name}` }, ...free.map(([key, s]) => el('option', { value: key, textContent: `${s.name}: ${s.about}` })));
   });
   return [el('option', { value: '', textContent: 'Try an unused sound…' }), ...groups.filter((g) => g.children.length)];
@@ -113,8 +150,8 @@ function show() {
       const card = cards.get(key);
       const user = SOUND_EVENTS.find((e) => soundOf(e) === key);
       card.classList.toggle('picked', !!user);
-      card.lastElementChild.textContent = !user ? 'Pick' : user !== event ? `Used: ${user.name}` : picks[event.id] ? 'Picked' : 'In the game';
-      card.lastElementChild.disabled = !!user;
+      card.pick.textContent = !user ? 'Pick' : user !== event ? `Used: ${user.name}` : picks[event.id] ? 'Picked' : 'In the game';
+      card.pick.disabled = !!user;
     });
   }
   for (const { event, key, used } of setCards) {
@@ -122,16 +159,41 @@ function show() {
     cards.get(key).classList.toggle('picked', users.length > 0);
     used.textContent = users.length ? `Used: ${users.map((e) => e.name).join(', ')}` : `${event.name.slice(0, -1)}, unused`;
   }
+  for (const { key, b } of flags) {
+    const used = inUse(key);
+    b.hidden = used;
+    b.textContent = discards[key] ? '⚑ Discard: undo' : '⚐ Discard';
+    cards.get(key).classList.toggle('discarded', !used && !!discards[key]);
+    cards.get(key).classList.toggle('tuned', Object.keys(real(tunings[key])).length > 0);
+  }
   const n = Object.keys(picks).length;
+  const t = tunedKeys().length;
+  const thrown = discarded().length;
   const open = SOUND_EVENTS.filter((e) => !e.chosen && picks[e.id] === undefined).length;
-  count.textContent = `${n} change${n === 1 ? '' : 's'} from the game${open ? `, ${open} not chosen yet` : ''}`;
+  count.textContent = `${n} change${n === 1 ? '' : 's'} from the game${open ? `, ${open} not chosen yet` : ''}${t ? `, ${t} tuned` : ''}${thrown ? `, ${thrown} to discard` : ''}`;
 }
+const tunedKeys = () => Object.keys(tunings).filter((key) => LIBRARY.has(key) && Object.keys(real(tunings[key])).length);
+const discarded = () => Object.keys(discards).filter((key) => LIBRARY.has(key) && !inUse(key));
+/** A sound's name and where it's from, for the list to copy. */
+const fullName = (key) => {
+  const { name, event } = LIBRARY.get(key);
+  return `${name} (${event.name}) [${key}]`;
+};
 function words() {
   const lines = SOUND_EVENTS.filter((e) => picks[e.id] !== undefined || !e.chosen).map((e) => {
     const key = picks[e.id];
     return `- ${e.id} (${e.name}): ${key === undefined ? 'not decided' : key === 'none' ? 'none of these' : `${nameOf(key, e)} [${key}]`}`;
   });
-  return lines.length ? ['Use these sounds from previews/sounds/recipes.js (picked on the sound preview page):', ...lines].join('\n') : 'Sound preview page: no changes from the sounds in the game.';
+  const parts = [];
+  if (lines.length)
+    parts.push('Use these sounds from previews/sounds/recipes.js (picked on the sound preview page):', ...lines);
+  const t = tunedKeys();
+  if (t.length)
+    parts.push('Tune these sounds (changes for tuned() in previews/sounds/tune.js):', ...t.map((key) => `- ${fullName(key)}${inUse(key) ? ', in use' : ''}: ${JSON.stringify(real(tunings[key]))}`));
+  const thrown = discarded();
+  if (thrown.length)
+    parts.push('Discard these unused sounds from previews/sounds/recipes.js:', ...thrown.map((key) => `- ${fullName(key)}`));
+  return parts.length ? parts.join('\n') : 'Sound preview page: no changes from the sounds in the game.';
 }
 const count = el('span', { className: 'dim' });
 const manual = el('textarea', { hidden: true, readOnly: true, rows: 10, cols: 60 });
@@ -156,7 +218,7 @@ setVolume();
 const playSet = () => void play(SOUND_EVENTS.map((event) => ({ key: soundOf(event), event })).filter((s) => s.key));
 page.append(
   el('h1', { textContent: 'Sound preview' }),
-  el('p', { className: 'dim', textContent: "The game's sounds, all made by code. Click a name to hear it. To change one, pick another version of it, or choose any unused sound from the list beside it: it plays as soon as you choose it, and Use it makes it your pick. Then copy your picks for Claude." }),
+  el('p', { className: 'dim', textContent: "The game's sounds, all made by code. Click a name to hear it. To change one, pick another version of it, or choose any unused sound from the list beside it: it plays as soon as you choose it, and Use it makes it your pick. The panel at the bottom tunes the last sound you played. Flag unused sounds you never want to hear again with Discard. Then copy your picks for Claude." }),
   el('div', { className: 'bar' }, el('label', {}, 'Volume', volume), el('button', { textContent: 'Play the whole set', title: "The game's sounds, with your picks", onclick: playSet }), copy, count),
   manual,
 );
@@ -167,7 +229,7 @@ for (const [i, event] of SETS.entries()) {
   event.sounds.forEach((v, n) => {
     const key = `${event.id}:${n}`;
     const used = el('span', { className: 'set-use' });
-    const card = el('div', { className: 'version' }, el('button', { onclick: () => void play([{ key, event }]) }, `▶ ${v.name}`, el('span', { className: 'about', textContent: v.about })), used);
+    const card = el('div', { className: 'version' }, el('button', { onclick: () => void play([{ key, event }]) }, `▶ ${v.name}`, el('span', { className: 'about', textContent: v.about })), used, flagButton(key));
     cards.set(key, card);
     setCards.push({ event, key, used });
     grid.append(card);
@@ -181,7 +243,9 @@ for (const event of SOUND_EVENTS) {
     const listen = el('button', { title: v.about, onclick: () => void play([{ key, event }]) }, `▶ ${v.name}`);
     if (n >= FAMILIES.length)
       listen.append(el('span', { className: 'about', textContent: v.about }));
-    const card = el('div', { className: 'version' }, listen, el('button', { onclick: () => pick(event, key) }));
+    const card = el('div', { className: 'version' }, listen);
+    card.pick = el('button', { onclick: () => pick(event, key) });
+    card.append(card.pick, flagButton(key));
     cards.set(key, card);
     grid.append(card);
   });
@@ -207,6 +271,61 @@ page.append(
   el('p', { className: 'dim', textContent: 'All eight sounds in one style. Staying mostly in one family makes a game feel consistent, but mixing is fine.' }),
   ...FAMILIES.map((f, version) => el('div', { className: 'line' }, el('button', { textContent: `Play ${f.name}`, onclick: () => void play(SOUND_EVENTS.map((event) => ({ key: `${event.id}:${version}`, event }))) }), el('span', { className: 'dim', textContent: f.about }))),
 );
+// ---------- Tuning ----------
+/** What the panel tunes: a sound, and what it's played for. */
+let tuning = null;
+const sliders = CONTROLS.map((c) => {
+  const input = el('input', { type: 'range', min: c.min, max: c.max, step: c.step, value: c.off });
+  const text = el('span');
+  // (Dragging changes the number; letting go plays it.)
+  input.oninput = () => change(c.id, Number(input.value));
+  input.onchange = () => play([tuning]);
+  return { c, input, text, row: el('label', { title: c.about }, el('span', { textContent: c.name }), input, text) };
+});
+const speaker = el('select', { ariaLabel: 'Speaker', onchange: () => { change('speaker', speaker.value); void play([tuning]); } }, ...Object.entries(SPEAKERS).map(([value, { name }]) => el('option', { value, textContent: name })));
+const tuneName = el('strong');
+const tuneNote = el('span', { className: 'dim' });
+const hear = el('button', { textContent: '▶ Tuned', onclick: () => void play([tuning]) });
+const hearFirst = el('button', { textContent: '▶ Original', onclick: () => void play([{ ...tuning, original: true }]) });
+const reset = el('button', { textContent: 'Reset', onclick: () => { delete tunings[tuning.key]; save(TUNINGS, tunings); showTuning(); show(); void play([tuning]); } });
+const fold = el('button', { textContent: 'Hide sliders', onclick: () => { panel.classList.toggle('folded'); fold.textContent = panel.classList.contains('folded') ? 'Show sliders' : 'Hide sliders'; } });
+const panel = el('div', { className: 'tuning', hidden: true },
+  el('div', { className: 'line' }, tuneName, tuneNote, hear, hearFirst, reset, fold),
+  el('div', { className: 'knobs' }, ...sliders.map((s) => s.row), el('label', { title: "What it's heard through" }, el('span', { textContent: 'Speaker' }), speaker)));
+page.append(panel);
+function change(id, value) {
+  tunings[tuning.key] = real({ ...tunings[tuning.key], throbRate: Number(sliders.find((s) => s.c.id === 'throbRate').input.value), [id]: value });
+  if (!Object.keys(tunings[tuning.key]).length)
+    delete tunings[tuning.key];
+  save(TUNINGS, tunings);
+  showTuning(id);
+  show();
+}
+/** `moving`: the slider being dragged, which already is where it should be. */
+function showTuning(moving) {
+  const now = tunings[tuning.key] ?? {};
+  const n = Object.keys(now).length;
+  for (const { c, input, text, row } of sliders) {
+    // (Throb's speed is kept on its slider while there's no throb yet.)
+    if (c.id !== moving && !(c.id === 'throbRate' && moving && now[c.id] === undefined))
+      input.value = now[c.id] ?? c.off;
+    text.textContent = `${input.value}${c.unit ?? ''}`;
+    row.classList.toggle('changed', now[c.id] !== undefined);
+  }
+  speaker.value = now.speaker ?? 'made';
+  speaker.parentElement.classList.toggle('changed', now.speaker !== undefined);
+  tuneNote.textContent = n ? `${n} change${n === 1 ? '' : 's'}` : 'as made';
+  hearFirst.disabled = reset.disabled = !n;
+}
+/** Opens the panel for a sound (called when one is played on its own). */
+function tuneThis({ key, event }) {
+  const other = tuning?.key !== key;
+  tuning = { key, event };
+  panel.hidden = false;
+  tuneName.textContent = `Tuning: ${LIBRARY.get(key).name}`;
+  if (other)
+    showTuning();
+}
 show();
 // ---------- Long tracks ----------
 let track = null;

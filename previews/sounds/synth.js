@@ -108,7 +108,7 @@ function smallSpeaker(ctx, from, { drive = 1.5, low = 260, high = 3400, ring = 1
   push.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(drive * (i / 512 - 1) + 0.15) - Math.tanh(0.15));
   push.oversample = '4x';
   let last = from.connect(push);
-  for (const [type, freq, q, gain] of [['highpass', low, 0.7, 0], ['peaking', ring, 1.6, ringGain], ['lowpass', high, 0.7, 0], ['lowpass', high * 1.3, 0.5, 0]]) {
+  for (const [type, freq, q, gain] of [['highpass', low, 0.7, 0], ['peaking', ring, 1.6, ringGain], ['lowpass', high, 0.7, 0], ['lowpass', Math.min(18000, high * 1.3), 0.5, 0]]) {
     const f = ctx.createBiquadFilter();
     f.type = type;
     f.frequency.value = freq;

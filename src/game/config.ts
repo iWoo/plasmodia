@@ -1031,10 +1031,11 @@ export const CONFIG = {
    * - enabled: false switches it off.
    * - distances: tiles from the Command Center (as the slime has to go), first expedition first.
    * Simulated with nothing built (30 to 46 tries each; half end sooner, half later): 7 tiles 4:50,
-   * 9 6:40, 12 7:40, 16 10:10, 19 13:40, 21 15:10. The aim: 5:00, then 25% longer each time.
+   * 9 6:40, 12 7:40, 16 10:10, 19 13:40, 21 15:10. So the distances
+   * below should give about 5:45 for the first and 9:30 for the sixth, about 10% longer each time (estimated, not simulated).
    * It varies a lot: daylight stops the slime spreading, and each landing has its own time of day.
    */
-  pressure: { enabled: true, distances: [7, 9, 12, 16, 18, 21] },
+  pressure: { enabled: true, distances: [8, 9, 11, 12, 14, 15] },
 
   slime: {
     /** Slime vents on the map at the start. */

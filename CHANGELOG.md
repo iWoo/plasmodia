@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Early expeditions:** the extra slime vent near your first six Command Centers now starts 8 to 15 tiles away (was 7 to 21). The first expedition is a little gentler, and the later ones are tougher than before.
+
 ## v220 (2026-12-25)
 
 - **Look settings** on computers are now a drawer with a tab on the right edge of the screen. It stays open while you move and zoom, and no longer covers the FPS graph. On phones, they're still in Options.

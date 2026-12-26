@@ -32,7 +32,7 @@ function frame(now) {
   before = now;
   rings.step(now, dt);
   search.step(now, dt);
-  $('blocked').hidden = ctx.state === 'running';
+  $('blocked').style.visibility = ctx.state === 'running' ? 'hidden' : 'visible'; // (Keeps its place: the page mustn't move under a finger.)
   if (hearing >= 0 && (hearing += dt) > 3.6) hearing = -1;
   const heard = set.modem !== 'none' && rings.held;
   if (hearing >= 0) setModem((hearing / 3.6) * 0.26, set.modemLoud * 0.4, set.modem === 'far' ? 'far' : 'near', set.modemStart);

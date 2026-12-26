@@ -653,7 +653,7 @@ body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
 .welcome .welcome-search canvas { left: 0; top: 0; transform: none; }
 .welcome-says { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1.5rem); font-size: 0.8125rem; line-height: 1.5; }
 .welcome.welcome-small .welcome-says { font-size: 0.75rem; letter-spacing: 0.04em; }
-.welcome-search button { position: absolute; width: 56px; height: 56px; padding: 0; transform: translate(-50%, -50%); border: 0; background: none; cursor: pointer; }
+.welcome-search button, .welcome-search button:is(:hover, :active, :focus) { position: absolute; width: 56px; height: 56px; padding: 0; transform: translate(-50%, -50%); border: 0; background: none; cursor: pointer; }
 .welcome-search button:focus-visible { outline: 1px dashed #ff9632; }
 
 /* While booting (App.tsx), the panels are hidden; they fade in once the boot console closes. */

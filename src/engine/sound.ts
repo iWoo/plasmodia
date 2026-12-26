@@ -336,6 +336,14 @@ export class Sounds {
     loop.source.playbackRate.setTargetAtTime(pitch, now, 0.15);
   }
 
+  /** Plays a sound that may be what wakes the sound output (the first tap): it waits a moment for that, and is left out if it'd come too late. */
+  playSoon(name: string, opts: PlayOptions = {}) {
+    if (!this.ctx || !this.enabled) return;
+    if (this.ctx.state === 'running') return this.play(name, opts);
+    const asked = performance.now();
+    void this.ctx.resume().then(() => performance.now() - asked < 400 && this.play(name, opts)).catch(() => {});
+  }
+
   /** Play a sound by name. Quietly does nothing if it's missing, muted or playing too often. */
   play(name: string, opts: PlayOptions = {}) {
     const ctx = this.ctx;

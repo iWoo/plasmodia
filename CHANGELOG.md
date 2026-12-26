@@ -5,8 +5,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **A new welcome screen:** bring two rings together to connect to the planet. Drag them, or hold the button, and let go when they turn white. An expedition under way waits until you do.
+- **A new opening:** the planet now appears in far orbit, inside the ring, and the view glides in if an expedition is under way. The startup log has sounds.
 - **Telemetry:** expeditions now pay 1 Telemetry for every spin (day on the planet) they last, however long they go on. Before, time paid less and less: an hour paid 3, and now pays 12.
-- **New sounds** for placing a building and for orbiter upgrades, and all the others retuned.
+- **New sounds** for placing a building, orbiter upgrades and investing Telemetry, and all the others retuned.
 - **Saves and settings** are now stored under the game's own name, so another game at the same web address can't mix with them. Yours move over by themselves the first time you open it.
 
 ## v245 (2026-12-25)

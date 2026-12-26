@@ -9,6 +9,7 @@ import { CONFIG, PLANET_NAME } from './game/config'
 import { BUILDING_NOTES, FIRST_WELCOME_MESSAGES, NO_STATION_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
 import { fmt, longTime } from './format'
 import { noiseAt } from './tally'
+import type { Signal } from './game/sounds'
 
 /** One line: its text, and for some a number that spins up to `to` (shown after the text). */
 interface Line {
@@ -94,7 +95,14 @@ function spinning(to: number, p: number, seed: number) {
   return Math.min(to, Math.max(0, to * (p + (noise - 0.5) * 0.3)))
 }
 
-export function BootConsole({ report, done, onClose }: { report: () => BootReport | null; done: boolean; onClose: () => void }) {
+/** Seconds between lines: they're spread over the planet's load-in. */
+function gapFor(lines: number) {
+  const rv = CONFIG.globe.reveal
+  return Math.max(1, rv.blackSeconds + rv.paintSeconds + rv.clearSeconds - CONFIG.bootConsole.endEarly) / Math.max(1, lines)
+}
+
+/** `sound`: plays as each line appears, and with the welcome. */
+export function BootConsole({ report, done, onClose, sound }: { report: () => BootReport | null; done: boolean; onClose: () => void; sound: (what: Signal) => void }) {
   const cfg = CONFIG.bootConsole
   const [t, setT] = useState(0)
   const [lines, setLines] = useState<Line[] | null>(null)
@@ -109,7 +117,9 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
 
   useEffect(() => {
     const start = performance.now()
-    let made = false
+    let made = 0
+    let heard = 0
+    let welcomed = false
     let welcomes = WELCOME_MESSAGES
     let loadedAt: number | null = null
     let foldAt: number | null = null
@@ -119,26 +129,34 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
       if (!made) {
         const r = report()
         if (r) {
-          made = true
-          setLines(script(r))
+          const all = script(r)
+          made = all.length
+          setLines(all)
           if (isFirst(r)) welcomes = FIRST_WELCOME_MESSAGES
         }
+      }
+      // (Several at once, after a hitch, make one sound.)
+      const showing = Math.min(made, Math.floor(now / gapFor(made)) + 1)
+      if (made && foldAt === null && showing > heard) {
+        heard = showing
+        sound('line')
       }
       if (doneNow.current) loadedAt ??= now
       if (foldAt === null && loadedAt !== null && now - loadedAt >= cfg.hold) {
         foldAt = now
         setFold({ at: now, text: pick(welcomes) })
       }
+      if (foldAt !== null && !welcomed && now - foldAt >= cfg.fold) {
+        welcomed = true
+        sound('welcome')
+      }
       if (foldAt !== null && now - foldAt > cfg.fold + cfg.welcome) closeNow.current()
     }, 50)
     return () => clearInterval(id)
-  }, [report, cfg])
+  }, [report, cfg, sound])
 
   if (!lines) return null
-  // The lines are spread over the planet's load-in.
-  const rv = CONFIG.globe.reveal
-  const span = Math.max(1, rv.blackSeconds + rv.paintSeconds + rv.clearSeconds - cfg.endEarly)
-  const gap = span / lines.length
+  const gap = gapFor(lines.length)
   const shown = lines.map((l, i) => ({ l, at: i * gap })).filter((x) => x.at <= t)
   const text = (l: Line, at: number, i: number) => {
     if (l.stats) return <Stats stats={l.stats} t={t - at} row={Math.round(at / gap)} />

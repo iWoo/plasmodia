@@ -10,7 +10,7 @@ import { clamp } from '../engine/math';
 import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds, type SoundKind, type SoundLevel } from '../engine/sound';
-import { SOUNDS, investPitch } from './sounds';
+import { SIGNALS, SOUNDS, investPitch, type Signal } from './sounds';
 import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
 } from './config';
@@ -154,6 +154,8 @@ export interface Hud {
   alertArrows: { key: string; x: number; y: number; angle: number; fading: boolean }[];
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
+  /** The welcome screen is up (null: the player has connected): whether they're new, and the time of day at the field station, or where the next one would be (0 noon, 0.5 midnight). */
+  welcome: { first: boolean; time: number } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
   /** The time of day at the Command Center (0 noon, 0.25 sunset, 0.5 midnight, 0.75 sunrise) and the clock's picture. Null without one, or zoomed out far enough to see day and night on the planet. */
@@ -337,6 +339,15 @@ export class Game {
   /** Far orbit: the globe view again, with the planet smaller (globe.far) and the ship in view. farT: how far out it is now (0 to 1). */
   private far = false;
   private farT = 0;
+  /**
+   * The welcome screen (WelcomeScreen.tsx) is up until the player connects: nothing is drawn yet, and an
+   * expedition stands still. `first`: a new player. `since`: when it came up (performance.now() ms).
+   */
+  private welcome: { first: boolean; since: number } | null = { first: false, since: performance.now() };
+  /** After connecting, seconds until the view glides in from far orbit (null: it doesn't, or already has). */
+  private glideIn: number | null = null;
+  /** How long the planet takes to change size between the globe and far orbit now. */
+  private farSeconds: number | null = null;
   /** A new Command Center on its way: where the ship and the camera were, the seconds since it set off, and which slot it's from. */
   private drop: { fromTx: number; fromTy: number; fromCamX: number; fromTilt: number; t: number; slot: number } | null = null;
   /** The finished expeditions' statistics, for far orbit (null: to be worked out again). */
@@ -459,6 +470,12 @@ export class Game {
     prepareSky();
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
     if (this.world.landing) this.waitToDeploy();
+    else {
+      // The planet appears in the welcome screen's ring: in far orbit. Then the view glides in.
+      this.far = true;
+      this.farT = 1;
+    }
+    this.welcome!.first = !this.underway && loadExpeditions().length === 0;
     window.addEventListener('resize', this.onResize);
     this.cleanup.push(() => this.frameRate.destroy());
     const enter = () => (this.mouseOnMap = true);
@@ -585,6 +602,22 @@ export class Game {
     this.sounds.play('sfx.orbiter');
     findSites(this.world);
     this.save();
+  }
+
+  /** The welcome screen's rings have joined: the planet loads in. */
+  connect() {
+    if (!this.welcome) return;
+    // (The ship's printing doesn't stand still, as when the game is closed.)
+    if (!this.stage) printWhileAway(this.world, (performance.now() - this.welcome.since) / 1000);
+    this.welcome = null;
+    this.hudAt = 0;
+    const c = CONFIG.ui.welcome;
+    if (!this.stage) this.glideIn = c.fadeSeconds + 0.3;
+  }
+
+  /** A sound of the welcome screen or the startup log. */
+  signal(what: Signal) {
+    this.sounds.playSoon(SIGNALS[what].sound, { volume: SIGNALS[what].volume });
   }
 
   /** The tone while an upgrade is held down and paid: `step` 1 to 9 for 10% to 90% of its price. */
@@ -1052,6 +1085,11 @@ export class Game {
     // Between expeditions (and before the first) the orbit's music; from the drop on, the expedition's.
     this.sounds.setStream(this.stage && this.stage !== 'dropping' ? 'music.orbit' : 'music.expedition');
     if (this.stage) return this.updateLanding(dt);
+    if (this.welcome) {
+      this.clicks.length = 0;
+      this.input.clearPresses();
+      return;
+    }
     const i = this.input;
     // Clicks first: they happened before any key handled in this same step.
     this.handleMouse();
@@ -1537,8 +1575,17 @@ export class Game {
       } else this.renderer.setZoom(zoom, true, true);
     }
     this.followZoomList();
-    if (this.resizingGlobe) {
-      const step = dt / Math.max(0.01, CONFIG.globe.far.seconds);
+    if (this.glideIn !== null && (this.glideIn -= dt) <= 0) {
+      this.glideIn = null;
+      // (Unless the player has already gone somewhere else.)
+      if (!this.stage && this.globe && this.far && !this.animating && this.zoomWant === null) {
+        this.far = false;
+        this.farSeconds = CONFIG.ui.welcome.glideSeconds;
+      }
+    }
+    if (!this.resizingGlobe) this.farSeconds = null;
+    else {
+      const step = dt / Math.max(0.01, this.farSeconds ?? CONFIG.globe.far.seconds);
       this.farT = clamp(this.farT + (this.far ? step : -step), 0, 1);
       // (Its last frame at rest has a picture of its own size.)
       this.redraw.ask();
@@ -2238,6 +2285,7 @@ export class Game {
   // ---------- Drawing and the on-screen text ----------
 
   private render(frameDt: number) {
+    if (this.welcome) return this.updateHud(null);
     freeIdle(CONFIG.memory.idleSeconds);
     const w = this.world;
     this.animate(frameDt);
@@ -2460,6 +2508,7 @@ export class Game {
         ? { mode: this.globeCamera, icons: { station: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
       boot: this.globe && revealPlaying(),
+      welcome: this.welcome && { first: this.welcome.first, time: Math.round(timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx) * 1000) / 1000 },
       temperature: this.temperatureReading(),
       clock: this.clockReading(),
       lab: this.labHud(price),

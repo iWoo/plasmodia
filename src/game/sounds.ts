@@ -92,23 +92,77 @@ const SONAR: Recipe = {
 };
 
 /**
- * While Telemetry is invested by holding: a tone at every 10% of the price, up to 90%, in semitones like
- * the notes above. They climb to the A below middle C; sfx.orbiter, far higher and brighter, follows at 100%. One soft
- * tone (sfx.invest, made at INVEST_BASE), played higher or lower.
+ * While Telemetry is invested by holding: a tone at every 10% of the price, up to 90%, in semitones below
+ * sfx.orbiter's pitch. They climb, and sfx.orbiter, the same tone far higher, follows at 100%. One soft
+ * tone (sfx.invest: Stutter catching, and barely coming through; made at INVEST_BASE), played higher or lower.
  */
-const INVEST_BASE = -15;
-const INVEST_STEPS = [-24, -22, -20, -17, -15, -12, -10, -8, -5];
+const INVEST_BASE = -20;
+const INVEST_STEPS = [-29, -27, -24, -22, -20, -17, -15, -12, -10];
 /** The pitch to play sfx.invest at for step 1 to 9 (10% to 90%). */
 export const investPitch = (step: number) => 2 ** (((INVEST_STEPS[step - 1] ?? INVEST_BASE) - INVEST_BASE) / 12);
 
+const INVEST: Recipe = {
+  voices: [
+    { wave: 'sine', freq: 740, at: 0, attack: 0.003, hold: 0.016, decay: 0.018, gain: 0.5, fm: { ratio: 1.41, depth: 0.7, decay: 0.05 }, pan: -0.3 },
+    { wave: 'sine', freq: 740, at: 0.045, attack: 0.003, hold: 0.016, decay: 0.018, gain: 0.6, fm: { ratio: 1.41, depth: 0.5, decay: 0.05 }, pan: 0.3 },
+    { wave: 'sine', freq: 740, at: 0.1, attack: 0.006, hold: 0.02, decay: 0.12, gain: 0.7 },
+  ],
+  room: { mix: 0.14, seconds: 0.9 },
+  loudness: 0.035,
+};
+
+/** A small, rounded tone with a trace behind it (Ping on the preview page). */
+const PING: Recipe = {
+  voices: [
+    { wave: 'sine', freq: 880, at: 0, attack: 0.006, hold: 0.045, decay: 0.12, gain: 0.9 },
+    { wave: 'sine', freq: 1764, at: 0, attack: 0.006, decay: 0.06, gain: 0.12, pan: 0.2 },
+  ],
+  echo: { time: 0.12, feedback: 0.3, mix: 0.18 },
+  room: { mix: 0.1, seconds: 0.7 },
+  loudness: 0.07,
+};
+
+/** A telephone dial running back: seven even ticks and a stop. */
+const DIAL: Recipe = {
+  voices: [
+    ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((i): Voice[] => {
+      const last = i === 7;
+      const at = last ? 0.5 : i * 0.066;
+      const gain = last ? 1 : 0.7;
+      return [
+        { wave: 'noise', at, attack: 0.0008, decay: last ? 0.03 : 0.012, gain, band: { from: last ? 1400 : 2000, to: 1200, q: 1.8 } },
+        { wave: 'triangle', freq: last ? 340 : 560, at, attack: 0.001, decay: last ? 0.07 : 0.025, gain: gain * 0.6 },
+      ];
+    }),
+    { wave: 'noise', at: 0, attack: 0.02, hold: 0.43, decay: 0.04, gain: 0.16, band: { from: 1000, to: 1200, q: 2 }, throb: { rate: 30, depth: 0.8 } },
+  ],
+  speaker: { drive: 1.3, high: 3000 },
+  room: { mix: 0.06, seconds: 0.35 },
+  loudness: 0.045,
+};
+
+/** The welcome screen's and the startup log's moments: which sound, and how loud (picked on previews/boot-console/). */
+export type Signal = 'press' | 'white' | 'link' | 'line' | 'welcome';
+export const SIGNALS: Record<Signal, { sound: string; volume: number }> = {
+  press: { sound: 'sfx.chip', volume: 0.7 },
+  white: { sound: 'sfx.ping', volume: 0.4 },
+  link: { sound: 'sfx.dial', volume: 0.5 },
+  // (Stutter is quieter here than after an orbiter upgrade, as on the preview page.)
+  line: { sound: 'sfx.orbiter', volume: 0.35 * 0.7 },
+  welcome: { sound: 'sfx.dial', volume: 0.6 },
+};
+
+// (Made one after another, in this order: the welcome screen's first.)
 export const SOUNDS: Record<string, Recipe> = {
-  'sfx.invest': tune(WARM, 0.4, [[INVEST_BASE, 0, 0.8, 0.4]]),
+  'sfx.chip': tuned(tune(SIGNAL, 0.9, [[14, 0, 0.8, 0.7], [14, 0.08, 0.8, 0.7], [21, 0.16, 0.8, 1.3]]), { length: 1.9, volume: 0.55 }),
+  'sfx.dial': tuned(DIAL, { pitch: 24, length: 3, soften: 10, noise: 0, reverb: 0.3, reverbLength: 3 }),
+  'sfx.ping': tuned(PING, { pitch: 24, length: 1.35, bright: 0.3, rough: 2.5, reverb: 0.3, volume: 2 }),
+  'sfx.orbiter': tuned(STUTTER, { pitch: 24, soften: 5, bright: 1.35, noise: 0, volume: 0.65 }),
+  'sfx.invest': tuned(INVEST, { pitch: 24 + INVEST_BASE, soften: 5, bright: 1.35 }),
   'sfx.place': tuned(tune(SIGNAL, 0.7, [[7, 0, 0.8, 1], [0, 0.075, 1, 1]]), { pitch: -9, length: 0.6, volume: 2 }),
   'sfx.slot': tuned(CRYSTAL, { pitch: -13, length: 2, bright: 0.95, noise: 0, room: 0.95 }),
   'sfx.slime': tuned(SONAR, { pitch: -14, length: 1.45, bright: 3, throb: 1, throbRate: 10, room: 0.35 }),
   'sfx.upgrade': tuned(tune(SIGNAL, 0.85, [[0, 0, 0.8, 1], [4, 0.09, 0.8, 1], [7, 0.18, 0.8, 1], [12, 0.27, 1, 1.4]]), { pitch: 23, length: 0.3, bright: 0.95, noise: 0.95, room: 1.7, volume: 0.55 }),
   'sfx.research': tuned(tune(GLASS, 1, [[0, 0, 0.8, 1], [7, 0.17, 0.8, 1], [14, 0.34, 0.8, 1], [16, 0.55, 0.7, 1.6]]), { pitch: -7, length: 1.3, soften: 120, bright: 2.35, noise: 0, room: 0, volume: 0.6 }),
-  'sfx.chip': tuned(tune(SIGNAL, 0.9, [[14, 0, 0.8, 0.7], [14, 0.08, 0.8, 0.7], [21, 0.16, 0.8, 1.3]]), { length: 1.9, volume: 0.55 }),
-  'sfx.orbiter': tuned(STUTTER, { pitch: 24, soften: 5, bright: 1.35, noise: 0, volume: 0.65 }),
   'sfx.weather': tuned(tune(WARM, 1, [[-3, 0, 0.9, 1.2], [4, 0, 0.6, 1.2], [-3, 0.6, 0.9, 1.4], [4, 0.6, 0.6, 1.4]]), { pitch: 24, length: 0.3, soften: 120, bright: 0.3, rough: 1.75, throb: 1, volume: 0.5 }),
 };

@@ -1,0 +1,260 @@
+// The welcome screen: two rings, the station's and the planet's, to bring together before the game shows.
+// Drag them (they can slide past each other), or hold the button; let go while they're white and they
+// snap into one, the size of the planet in far orbit, which then appears in it. Letting go is also what
+// lets the browser play sound. Its look: CONFIG.ui.welcome. Tried out in previews/welcome-rings/.
+
+import { useEffect, useRef } from 'react'
+import { CONFIG, PLANET_NAME } from './game/config'
+import type { Signal } from './game/sounds'
+
+/** Screen points per pixel of the drawing. */
+const PIXEL = 2
+/** Letting go while they're white: how long the snap takes (seconds). */
+const SNAP_SECONDS = 0.12
+/** Let go too early: the rings drift apart this many times faster than the button brings them together. */
+const REVERT = 1.5
+/** The planet starts loading in this long before the white ring fades (it's black at first: globe.reveal.blackSeconds). */
+const HEAD_START = 0.3
+
+const steady = (n: number) => {
+  const v = Math.sin(n * 127.1 + 11.7) * 43758.5453
+  return v - Math.floor(v)
+}
+const smooth = (t: number) => t * t * (3 - 2 * t)
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+const mix = (from: string, to: string, t: number) => {
+  const b = rgb(to)
+  return `rgb(${rgb(from).map((v, i) => Math.round(v + (b[i] - v) * t)).join(' ')})`
+}
+
+/** One ring: ragged dots, then (as `clean` goes to 1) a wave with peaks all the way round. */
+function ring(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, s: number, clean: number, seed: number) {
+  const look = CONFIG.ui.welcome
+  const steps = Math.ceil(r * 7)
+  const tick = Math.floor(s * 24)
+  for (let n = 0; n < steps; n++) {
+    const a = (n / steps) * Math.PI * 2
+    const loud = 0.3 + 0.7 * steady(Math.floor(n / 14) + tick * 13 + seed)
+    const wild = (steady(Math.floor(n / 3) * 3 + tick * 977 + seed) * 2 - 1) * 0.2 * loud * look.jitter * (1 - clean)
+    const at = r * (1 + wild + Math.sin(a * look.peaks + s * 2) * look.peakHeight * (0.35 + 0.65 * clean))
+    for (const thick of [0, 1]) g.fillRect(Math.round(cx + Math.cos(a) * (at + thick)), Math.round(cy + Math.sin(a) * (at + thick)), 1, 1)
+  }
+}
+
+interface Props {
+  /** A new player, with no expedition yet: their rings start further apart. */
+  first: boolean
+  /** The time at the field station (0 noon, 0.5 midnight). Null once connected: it keeps showing the last one. */
+  time: number | null
+  sound: (what: Signal) => void
+  /** Connected: the game can start. */
+  onConnect: () => void
+  /** It has faded away. */
+  onGone: () => void
+}
+
+export function WelcomeScreen(props: Props) {
+  const now = useRef(props)
+  useEffect(() => {
+    now.current = props
+  })
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const root = rootRef.current!
+    const find = <E extends HTMLElement>(what: string) => root.querySelector<E>(what)!
+    const canvas = find<HTMLCanvasElement>('canvas')
+    const hail = find('.welcome-hail')
+    const foot = find('.welcome-foot')
+    const signal = find('.welcome-signal')
+    const button = find<HTMLButtonElement>('button')
+    const pad = find<HTMLLabelElement>('label')
+    const times = find('.welcome-times')
+    const g = canvas.getContext('2d')!
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const look = CONFIG.ui.welcome
+    // (Kept as it was when it opened: connecting mustn't change it.)
+    const first = now.current.first
+
+    let d: number | null = null // how far each ring is from the middle, in points (below 0: they've passed each other)
+    let holding = false // the button, or its key, is held
+    let drag: { id: number; x: number; side: number; from: number; waits: boolean } | null = null // which ring it has hold of (side: -1 left, 1 right)
+    let since = -1 // seconds since the rings connected (-1: not yet)
+    let snapFrom = 0
+    let wasNear = false
+    let started = false
+    let gone = false
+    let buzzed = false
+    let time = 0
+    const radius = () => Math.min(root.clientWidth, root.clientHeight) * CONFIG.globe.radius * CONFIG.globe.far.scale
+    const rest = () => radius() * (first ? 1 : look.returningApart)
+    const near = () => since < 0 && d !== null && Math.abs(d) <= look.snap
+
+    let id = 0
+    let before = performance.now()
+    const frame = (ms: number) => {
+      id = requestAnimationFrame(frame)
+      const dt = Math.min(0.1, (ms - before) / 1000)
+      before = ms
+      const w = root.clientWidth
+      const h = root.clientHeight
+      if (!w || !h || gone) return
+      root.classList.toggle('welcome-small', Math.min(w, h) < 500)
+      root.classList.toggle('welcome-short', h < 450)
+      const R = radius()
+      if (since >= 0) {
+        since += dt
+        d = snapFrom * Math.max(0, 1 - since / SNAP_SECONDS)
+      } else {
+        d ??= rest()
+        const move = (rest() / (first ? look.alignSeconds : look.returningSeconds)) * dt
+        const off = Math.abs(d)
+        const side = d < 0 ? -1 : 1
+        if (holding) d = side * Math.max(0, off - move)
+        // (Let go: back to where they waited, on whichever side they are. The two look the same.)
+        else if (!drag) d = side * (off < rest() ? Math.min(rest(), off + move * REVERT) : Math.max(rest(), off - move * REVERT))
+      }
+      const aligned = clamp01(1 - Math.abs(d) / R)
+      const white = near() || since >= 0
+      if (near() && !wasNear && (holding || drag)) {
+        navigator.vibrate?.(8)
+        now.current.sound('white')
+      }
+      wasNear = near()
+
+      // The rings. (The peaks' outer edge, two pixels thick, lies on the planet's edge.)
+      const r = Math.max(8, (R + look.ringOffset) / PIXEL - 2) / (1 + look.peakHeight)
+      const W = Math.ceil((R / PIXEL) * 2.6) * 2
+      const H = Math.ceil((R / PIXEL) * 1.6) * 2
+      if (canvas.width !== W * 2 || canvas.height !== H) {
+        Object.assign(canvas, { width: W * 2, height: H })
+        Object.assign(canvas.style, { width: `${W * 2 * PIXEL}px`, height: `${H * PIXEL}px` })
+      }
+      g.clearRect(0, 0, canvas.width, H)
+      g.fillStyle = white ? '#ffffff' : mix(look.farColor, look.nearColor, aligned)
+      const s = calm ? 0 : ms / 1000
+      ring(g, W - d / PIXEL, H / 2, r, s, smooth(aligned), 0)
+      ring(g, W + d / PIXEL, H / 2, r, s, smooth(aligned), aligned < 1 ? 5000 : 0)
+      // (Cleared behind the clocks, so they stay readable.)
+      for (const e of times.children as unknown as HTMLElement[]) {
+        const cw = Math.round(e.offsetWidth / PIXEL + 3)
+        g.clearRect(Math.round(W - cw / 2), Math.round(H / 2 + (e.offsetTop - times.offsetHeight / 2) / PIXEL) - 1, cw, Math.round(e.offsetHeight / PIXEL) + 2)
+      }
+
+      const [station, local] = [times.children[0].lastElementChild!, times.children[2].lastElementChild!]
+      station.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      // (Centispins: hundredths of a day, from midnight. 50.0 is noon.)
+      time = now.current.time ?? time
+      local.textContent = (((time + 0.5) % 1) * 100).toFixed(1)
+      // The words above and below keep clear of the rings' jitter.
+      const gap = R * 1.12 + (h < 450 ? 4 : 20)
+      hail.style.bottom = `${h / 2 + gap}px`
+      foot.style.top = `${h / 2 + gap}px`
+      signal.textContent = `Ansible signal: ${since >= 0 ? 100 : Math.floor(aligned * 100)}%`
+      button.textContent = near() ? 'Release to connect' : 'Hold to synchronize signal'
+      button.className = since >= 0 ? 'gone' : near() ? 'ready' : ''
+      button.style.setProperty('--held', `${aligned * 100}%`)
+      pad.hidden = since >= 0
+
+      if (since < 0) return
+      if (!started && since >= look.holdSeconds - HEAD_START) {
+        started = true
+        now.current.onConnect()
+      }
+      root.style.opacity = String(1 - clamp01((since - look.holdSeconds) / Math.max(0.01, look.fadeSeconds)))
+      if (since > look.holdSeconds + look.fadeSeconds) {
+        gone = true
+        now.current.onGone()
+      }
+    }
+    id = requestAnimationFrame(frame)
+
+    /** A short buzz. Browsers allow it once a finger has been lifted; iPhones don't have it (there, the switch under the button may tick instead). */
+    const buzz = () => {
+      if (!buzzed) buzzed = navigator.vibrate?.([18, 40, 30]) ?? false
+    }
+    /** Letting go: connects if the rings are close enough. */
+    const letGo = (cancelled = false) => {
+      const was = holding || drag
+      holding = false
+      drag = null
+      root.classList.remove('dragging')
+      if (!was || cancelled || !near()) return
+      snapFrom = d ?? 0
+      since = 0
+      root.classList.add('connected')
+      buzz()
+      now.current.sound('link')
+    }
+    // Dragging, anywhere: the ring on that side goes with the pointer, and the other mirrors it. The
+    // button can be dragged from too: pressing it holds, and moving sideways turns that into a drag.
+    root.onpointerdown = (e) => {
+      if (e.button || !e.isPrimary || since >= 0) return
+      root.setPointerCapture(e.pointerId)
+      d = Math.abs(d ?? rest())
+      const waits = !!(e.target as HTMLElement).closest('label')
+      drag = { id: e.pointerId, x: e.clientX, side: e.clientX < root.clientWidth / 2 ? -1 : 1, from: d, waits }
+      holding = waits
+      root.classList.toggle('dragging', !waits)
+      now.current.sound('press')
+    }
+    root.onpointermove = (e) => {
+      if (!drag || e.pointerId !== drag.id) return
+      if (drag.waits) {
+        if (Math.abs(e.clientX - drag.x) < 10) return
+        drag = { ...drag, waits: false, x: e.clientX, from: d ?? rest() }
+        holding = false
+        root.classList.add('dragging')
+      }
+      d = Math.max(-radius(), Math.min(radius(), drag.from + drag.side * (e.clientX - drag.x)))
+    }
+    root.onpointerup = () => letGo()
+    root.onpointercancel = () => letGo(true)
+    root.oncontextmenu = (e) => e.preventDefault()
+    // (The click comes after letting go: it flips the switch, which may tick on an iPhone.)
+    pad.onclick = (e) => {
+      if (since < 0) e.preventDefault()
+    }
+    button.onkeydown = (e) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return
+      e.preventDefault()
+      if (e.repeat || since >= 0) return
+      holding = true
+      now.current.sound('press')
+    }
+    button.onkeyup = () => letGo()
+    const cancel = () => letGo(true)
+    window.addEventListener('blur', cancel)
+    button.focus({ preventScroll: true })
+    return () => {
+      cancelAnimationFrame(id)
+      window.removeEventListener('blur', cancel)
+    }
+  }, [])
+
+  return (
+    <div className="welcome" ref={rootRef}>
+      <canvas />
+      <div className="welcome-hail">
+        <div><span>Restoration Program</span></div>
+        <div>Recovery Orbiter now holding</div>
+        <div>geostationary around <em>{PLANET_NAME}</em></div>
+      </div>
+      <div className="welcome-times">
+        <div>Station time<b /></div>
+        {/* (A minute of play is an hour in the story.) */}
+        <div>Spin<b>{`${Math.round((CONFIG.day.length / 60) * 10) / 10}h day cycle`}</b></div>
+        <div>Local time<b /></div>
+      </div>
+      <div className="welcome-foot">
+        <div className="welcome-signal" />
+        <div className="welcome-press">
+          <button type="button" />
+          {/* Takes the button's presses: on an iPhone, only a real tap on a switch's label gives a tick. */}
+          <label aria-hidden="true"><input type="checkbox" tabIndex={-1} {...{ switch: '' }} /></label>
+        </div>
+      </div>
+    </div>
+  )
+}

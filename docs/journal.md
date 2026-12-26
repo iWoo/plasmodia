@@ -52,8 +52,8 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Added:** 2026-12-25. **Status:** waiting
 - **Idea:** I explored lore-related time terminology here: https://share.google/aimode/I3jD8t5YzBDOQPRE5 (the user's own research; Claude hasn't read it). It goes with the idea of local time on each planet: a day is a "spin", one real minute is one hour in the lore, and local time is in centispins (percent of the day: 50.0 is noon; decided 2026-12-26, because hours look too much like station time).
 - **Also:** TV Tropes has some good references for how to describe tech in science fiction: https://tvtropes.org/pmwiki/pmwiki.php/Main/SubspaceAnsible (the welcome screen's "Ansible signal" is one of these).
-- **Bring up when:** the words for local time are chosen, the welcome screen is built into the game, or a second planet is planned (note 6).
-- **Where:** the welcome screen in `previews/boot-console/` shows both kinds of clock; the day's length is `CONFIG.day.length`, the time of day `timeAt` in `src/game/sun.ts`.
+- **Bring up when:** more of the game's words for time are chosen (the statistics still use days and hours), or a second planet is planned (note 6).
+- **Where:** the welcome screen (`src/WelcomeScreen.tsx`) already shows spins and centispins; the day's length is `CONFIG.day.length`, the time of day `timeAt` in `src/game/sun.ts`.
 
 ### 8. More ways to earn Telemetry
 - **Added:** 2026-12-26. **Status:** waiting

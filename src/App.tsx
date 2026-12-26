@@ -14,6 +14,8 @@ import { loadSetting } from './engine/settings'
 import { useFrameCap, useSavedSwitch, useUiScale } from './kit/useSaved'
 import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
+import { WelcomeScreen } from './WelcomeScreen'
+import type { Signal } from './game/sounds'
 import { FIRST_DEPLOY_LINES } from './game/bootText'
 import { SignalConsole } from './SignalConsole'
 import { ZoomList } from './ZoomList'
@@ -102,6 +104,13 @@ export default function App() {
   const wheelOver = (e: React.WheelEvent) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)
   const signalDone = useCallback(() => game.current?.signalDone(), [])
   const closeBoot = useCallback(() => setBootOpen(false), [])
+  // The welcome screen: up until the player connects, and fading for a moment after.
+  const [welcomeFading, setWelcomeFading] = useState(false)
+  const playSignal = useCallback((what: Signal) => game.current?.signal(what), [])
+  const connect = () => {
+    setWelcomeFading(true)
+    game.current?.connect()
+  }
   const bootReport = useCallback(() => game.current?.bootReport() ?? null, [])
   // While the planet loads in and the boot console runs, the other panels are hidden (body.booting
   // in index.css, on from the start in index.html), then fade in. Only the console shows meanwhile
@@ -130,7 +139,7 @@ export default function App() {
   }, [uiHidden])
   const onHud = useCallback((h: Hud) => {
     setHud(h)
-    if (h.boot && !bootSeen.current) {
+    if (h.boot && !h.welcome && !bootSeen.current) {
       bootSeen.current = true
       setBootOpen(true)
     }
@@ -250,6 +259,9 @@ export default function App() {
   return (
     <>
       <canvas ref={canvas} />
+      {hud && (hud.welcome || welcomeFading) && (
+        <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} sound={playSignal} onConnect={connect} onGone={() => setWelcomeFading(false)} />
+      )}
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 
       {/* Everything but the switch: hidden together (body.ui-hidden in kit/kit.css). */}
@@ -318,7 +330,7 @@ export default function App() {
           ship={hud.orbiter.ship}
         />
       )}
-      {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} />}
+      {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} sound={playSignal} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}
       {hud?.commandIcon && !booting && (

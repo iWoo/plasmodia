@@ -621,6 +621,35 @@ body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
   .ui-switch { bottom: var(--build-clear, 5rem); }
 }
 
+/* ---------- The welcome screen (WelcomeScreen.tsx) ---------- */
+.welcome { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #000; cursor: grab; touch-action: none; text-align: center; font-family: ui-monospace, Consolas, monospace; font-size: 0.75rem; line-height: 1.5; text-transform: uppercase; letter-spacing: 0.08em; color: #5ff4ff; text-shadow: 0 0 6px rgba(60, 230, 255, 0.45); }
+.welcome.dragging { cursor: grabbing; }
+.welcome.connected { pointer-events: none; }
+.welcome, .welcome * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.welcome canvas { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: translate(-50%, -50%); image-rendering: pixelated; }
+.welcome-hail, .welcome-foot { position: absolute; left: 0; right: 0; }
+.welcome-hail { font-size: 1.125rem; line-height: 1.5rem; }
+.welcome.welcome-small .welcome-hail { font-size: 0.875rem; line-height: 1.25rem; }
+/* (The small title sits in a line as tall as the others, so all three are evenly spaced.) */
+.welcome-hail span { font-size: 0.75rem; line-height: 1; letter-spacing: 0.2em; }
+.welcome-hail em { font-style: normal; color: #fff; }
+.welcome-times { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; line-height: 1.3; font-size: 0.6875rem; color: #8fb8c0; }
+.welcome-times b { display: block; font-weight: normal; font-size: 0.8125rem; color: #e8f8fa; }
+.welcome.welcome-small .welcome-times { font-size: 0.625rem; letter-spacing: 0.03em; line-height: 1.2; }
+.welcome.welcome-small .welcome-times b { font-size: 0.75rem; }
+.welcome-foot { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+.welcome.welcome-short .welcome-foot { gap: 0.125rem; }
+.welcome-signal { color: #ffb050; text-shadow: 0 0 6px rgba(255, 176, 80, 0.45); }
+.welcome-press { position: relative; }
+.welcome-press label { position: absolute; inset: 0; cursor: pointer; }
+.welcome-press label[hidden] { display: none; }
+.welcome-press input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+/* The button fills from the left as the rings line up. */
+.welcome-press button { min-height: 2.75rem; padding: 0.5rem 1.5rem; font: inherit; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.12em; color: #5ff4ff; border: 1px solid #5ff4ff; border-radius: 0.25rem; background: linear-gradient(90deg, #7a4a10 var(--held, 0%), #06222a var(--held, 0%)); }
+.welcome-press button:focus-visible { outline: none; box-shadow: 0 0 12px rgba(60, 230, 255, 0.45); }
+.welcome-press button.ready { color: #fff; border-color: #fff; background: #1c2a30; }
+.welcome-press button.gone { visibility: hidden; }
+
 /* While booting (App.tsx), the panels are hidden; they fade in once the boot console closes. */
 .top-left, .build, .above-bar, .zoom-list, .drawer, .sky-corner { transition: opacity 0.6s ease-out, visibility 0.6s; }
 body.booting .look-drawer { opacity: 0; visibility: hidden; }

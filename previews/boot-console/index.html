@@ -9,6 +9,7 @@
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="referrer" content="no-referrer" />
     <title>Startup log: preview</title>
+    <link rel="stylesheet" href="../welcome-rings/rings.css" />
     <style>
       body { margin: 0 auto; max-width: 62rem; padding: 1rem 1rem 3rem; box-sizing: border-box; background: #0b0e14; color: #e8eef4; font: 0.9375rem/1.45 ui-monospace, Consolas, monospace; }
       h1 { font-size: 1.25rem; margin: 0; } p { margin: 0.25rem 0; color: #8a96a2; }
@@ -43,7 +44,7 @@
   </head>
   <body>
     <h1>Startup log</h1>
-    <p>The welcome screen, then what plays while the planet loads in, with made-up numbers. Drag the time to stop anywhere.</p>
+    <p>The welcome screen (drag the rings together, or hold the button, and let go while they're white), then what plays while the planet loads in, with made-up numbers. The rings' look is set on the <a href="../welcome-rings/index.html" style="color: #a0f0ff">two rings page</a>. Drag the time to stop anywhere.</p>
     <div class="line">
       <button id="play">Replay</button>
       <label>From <select id="from"><option value="0">the start</option><option value="stats">the statistics</option></select></label>
@@ -52,10 +53,10 @@
     </div>
     <div class="line">
       <button id="phone">Phone</button>
-      <label>Welcome screen <select id="style"><option>Signal</option><option>Orbiter</option><option>Console</option><option>None</option></select></label>
-      <label>Waveform <select id="wave"><option>Trace</option><option>Bars</option><option>Digital</option><option>Ring</option><option>Ridges</option></select></label>
+      <label>Welcome screen <select id="style"><option>Rings</option><option>Signal</option><option>Orbiter</option><option>Console</option><option>None</option></select></label>
+      <label id="waveBox">Waveform <select id="wave"><option>Trace</option><option>Bars</option><option>Digital</option><option>Ring</option><option>Ridges</option></select></label>
       <label>Player <select id="player"><option value="new">first time</option><option value="back">returning</option></select></label>
-      <label>Local time in <select id="units"><option value="centi">centispins</option><option value="hours">hours</option><option value="both">both</option></select></label>
+      <label id="unitsBox">Local time in <select id="units"><option value="centi">centispins</option><option value="hours">hours</option><option value="both">both</option></select></label>
       <label>Expedition ended by <select id="how"><option>CC lost</option><option>Overrun</option><option>Ended</option></select></label>
       <label>Extra pause <input id="hold" type="range" min="0" max="4" step="0.25" value="1" /><span id="holdText"></span></label>
       <label>Decode, per digit <input id="digit" type="range" min="0.02" max="0.25" step="0.01" value="0.09" /><span id="digitText"></span></label>
@@ -68,6 +69,7 @@
       <span class="now" id="blocked">Press Replay to hear it</span>
     </div>
     <div class="moments" id="moments"></div>
+    <p>On a phone, browsers allow no sound until a finger is lifted: the first two rings sounds stay silent on the very first try.</p>
     <p>Now: <span class="now" id="now"></span></p>
     <div class="window"><div class="screen" id="screen"><div class="planet" id="planet"></div><div class="boot" id="boot"></div><div class="welcome" id="welcome"><canvas id="scope"></canvas><div class="hail" id="hail"></div><button id="connect">Establish connection</button></div></div></div>
     <script type="module" src="./page.js"></script>

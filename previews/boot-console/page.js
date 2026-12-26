@@ -4,6 +4,7 @@
 import { LIBRARY, SETS, SOUND_EVENTS, recipeFor } from '../sounds/recipes.js';
 import { render } from '../sounds/synth.js';
 import { real, tuned } from '../sounds/tune.js';
+import { APPEAR, HOLD, between, createRings, keptLook, smooth } from '../welcome-rings/rings.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -73,14 +74,14 @@ const SOUNDS = new Map([...LIBRARY].flatMap(([key, { event, name, tune }]) => {
   return Object.keys(changes).length ? [[key, { event, name: `${name} (tuned)`, tuned: true, recipe: tuned(recipe, changes) }], [`${key}:first`, { event, name: `${name} (first version)`, recipe }]] : [[key, { event, name, recipe }]];
 }));
 /** When sounds play. */
-const MOMENTS = { press: 'Connect is pressed', link: 'Connecting', line: 'A line appears', check: 'A check passes', number: 'A number clears', fold: 'It folds away', welcome: 'The welcome' };
+const MOMENTS = { press: 'Rings: picked up', white: 'Rings: turn white', apart: 'Rings: let go early', link: 'Rings: connected', line: 'A line appears', check: 'A check passes', number: 'A number clears', fold: 'It folds away', welcome: 'The welcome' };
 /** Mixes to start from: moment -> [sound, volume]. */
 const MIXES = {
-  Both: { press: ['click:0', 0.7], link: ['whirr:3', 0.5], line: ['click:0', 0.35], check: ['beep:0', 0.4], number: ['beep:0:first', 0.35], fold: ['click:4', 0.6], welcome: ['beep:2', 0.6] },
-  'Clicks only': { press: ['click:0', 0.7], link: ['click:3', 0.6], line: ['click:0', 0.35], check: ['click:1', 0.4], number: ['click:0', 0.5], fold: ['click:4', 0.7], welcome: ['click:2', 0.4] },
-  'Beeps only': { press: ['beep:0:first', 0.5], link: ['beep:4', 0.5], line: ['beep:0:first', 0.2], check: ['beep:0', 0.4], number: ['beep:0:first', 0.35], fold: ['beep:3', 0.35], welcome: ['beep:4', 0.6] },
-  Sparse: { press: ['click:0', 0.7], link: ['whirr:3', 0.5], line: ['', 0.35], check: ['beep:0', 0.4], number: ['', 0.35], fold: ['click:4', 0.6], welcome: ['beep:2', 0.6] },
-  Silent: { press: ['', 0.7], link: ['', 0.5], line: ['', 0.35], check: ['', 0.4], number: ['', 0.35], fold: ['', 0.6], welcome: ['', 0.6] },
+  Both: { press: ['click:0', 0.7], white: ['beep:0:first', 0.4], apart: ['', 0.4], link: ['whirr:3', 0.5], line: ['click:0', 0.35], check: ['beep:0', 0.4], number: ['beep:0:first', 0.35], fold: ['click:4', 0.6], welcome: ['beep:2', 0.6] },
+  'Clicks only': { press: ['click:0', 0.7], white: ['click:1', 0.4], apart: ['', 0.4], link: ['click:3', 0.6], line: ['click:0', 0.35], check: ['click:1', 0.4], number: ['click:0', 0.5], fold: ['click:4', 0.7], welcome: ['click:2', 0.4] },
+  'Beeps only': { press: ['beep:0:first', 0.5], white: ['beep:0:first', 0.4], apart: ['', 0.4], link: ['beep:4', 0.5], line: ['beep:0:first', 0.2], check: ['beep:0', 0.4], number: ['beep:0:first', 0.35], fold: ['beep:3', 0.35], welcome: ['beep:4', 0.6] },
+  Sparse: { press: ['click:0', 0.7], white: ['', 0.4], apart: ['', 0.4], link: ['whirr:3', 0.5], line: ['', 0.35], check: ['beep:0', 0.4], number: ['', 0.35], fold: ['click:4', 0.6], welcome: ['beep:2', 0.6] },
+  Silent: { press: ['', 0.7], white: ['', 0.4], apart: ['', 0.4], link: ['', 0.5], line: ['', 0.35], check: ['', 0.4], number: ['', 0.35], fold: ['', 0.6], welcome: ['', 0.6] },
 };
 const ctx = new AudioContext();
 const master = ctx.createGain();
@@ -199,6 +200,7 @@ const timesLine = (s) => `<div class="times"><span>Station time: ${new Date().to
 let stage = 'welcome';
 let linked = 0;
 const HAIL = {
+  Rings: [],
   Signal: ['<span class="big">Restoration Program</span>', 'Recovery Orbiter now holding', 'geostationary around <em>Plasmodia</em>', '', ''],
   Orbiter: ['<span class="big"><em>Plasmodia</em></span>', 'Restoration Program orbiter', 'now holding geostationary', 'Awaiting its Commander'],
   Console: ['Restoration Program terminal', 'Orbiter .... holding geostationary', 'Planet ..... <em>Plasmodia</em>', 'Status ..... awaiting Commander', 'Uplink ..... <b>not connected</b>', '&nbsp;', 'Connect to take command.'],
@@ -296,9 +298,20 @@ const WAVES = {
     }
   },
 };
-function drawWelcome(now) {
+/** The rings, with the look kept by their own page. They fade by themselves, over the start of the log. */
+const look = { ...keptLook(), player: $('player').value };
+const rings = createRings($('screen'), look, (what) => {
+  // (A phone's first touch can't make sound until it's lifted: a sound that would come too late is left out.)
+  const at = performance.now();
+  void ctx.resume().then(() => performance.now() - at < 400 && sound(what));
+});
+const isRings = () => $('style').value === 'Rings';
+function drawWelcome(now, dt = 0) {
   const style = $('style').value;
-  const shown = stage !== 'log';
+  const fading = isRings() && playing && t < APPEAR && rings.since >= 0;
+  rings.root.hidden = !isRings() || (stage === 'log' && !fading);
+  if (!rings.root.hidden) rings.step(now, dt);
+  const shown = stage !== 'log' && !isRings();
   $('welcome').hidden = !shown;
   if (!shown) return;
   const s = now / 1000;
@@ -366,10 +379,12 @@ function begin() {
   stage = stats || $('style').value === 'None' ? 'log' : 'welcome';
   playing = stage === 'log';
   // (Shown first: a button that's hidden or switched off can't be selected. Then Enter presses it.)
+  rings.reset();
   drawWelcome(performance.now());
-  if (stage === 'welcome') $('connect').focus({ preventScroll: true });
+  if (stage === 'welcome') (isRings() ? rings.button : $('connect')).focus({ preventScroll: true });
 }
 $('style').onchange = $('player').onchange = $('wave').onchange = () => {
+  look.player = $('player').value;
   $('from').value = '0';
   begin();
   draw();
@@ -398,10 +413,19 @@ function draw() {
   const small = (phone ? 2 : 1) * 1.35 * (phone ? 11 : 12);
   const folding = Math.min(1, Math.max(0, (t - foldAt) / FOLD));
   boot.style.maxHeight = `${tall + (small - tall) * folding}px`;
+  boot.style.visibility = stage === 'log' ? '' : 'hidden';
   boot.style.opacity = Math.min(1, Math.max(0, (end() - t) / 0.4));
   $('planet').style.opacity = Math.min(1, t / LOADED);
+  if (isRings()) {
+    // The planet starts in the ring, at its size in far orbit, and glides in to its usual size if an expedition is under way.
+    const full = phone ? 300 : 352;
+    const far = rings.root.parentElement.clientWidth ? Math.min($('screen').clientWidth, $('screen').clientHeight) * 0.42 : full;
+    const size = look.then === 'glide' ? between(far, full, smooth(Math.min(1, Math.max(0, (t - APPEAR) / look.glide)))) : far;
+    Object.assign($('planet').style, { width: `${size}px`, height: `${size}px`, opacity: stage === 'log' ? 0.35 * Math.min(1, t / APPEAR) + 0.65 * Math.min(1, t / LOADED) : 0 });
+  } else Object.assign($('planet').style, { width: '', height: '' });
+  $('waveBox').hidden = $('unitsBox').hidden = isRings();
   const statsAt = FIRST_STAT * gap;
-  $('now').textContent = stage === 'welcome' ? 'the welcome screen, waiting for the button' : stage === 'linking' ? 'connecting' : t < statsAt ? 'the planet loads in, the log types out' : t < LOADED - END_EARLY ? "the expeditions' numbers decode" : t < LOADED ? 'the last of the load-in' : t < foldAt ? 'the extra pause, to read it' : t < foldAt + FOLD ? 'folding to one line' : t < end() ? 'the welcome' : 'finished';
+  $('now').textContent = stage === 'welcome' ? 'the welcome screen, waiting for you' : stage === 'linking' ? 'connecting' : t < statsAt ? 'the planet loads in, the log types out' : t < LOADED - END_EARLY ? "the expeditions' numbers decode" : t < LOADED ? 'the last of the load-in' : t < foldAt ? 'the extra pause, to read it' : t < foldAt + FOLD ? 'folding to one line' : t < end() ? 'the welcome' : 'finished';
   $('time').max = end();
   $('time').value = t;
   $('clock').textContent = `${t.toFixed(1)} of ${end().toFixed(1)} s`;
@@ -430,7 +454,7 @@ $('phone').onclick = () => {
   draw();
 };
 $('copy').onclick = async () => {
-  const text = `Startup log (previews/boot-console): welcome screen ${$('style').value}, waveform ${$('wave').value}, local time in ${$('units').value}, extra pause ${hold()} s, decode ${$('digit').value} s per digit.\nSounds (${$('mix').value}; from previews/sounds): ${moments.map((m) => `${m.name}: ${m.pick.value ? `${SOUNDS.get(m.pick.value).name} [${m.pick.value}] at ${m.loud.value}` : 'none'}`).join('; ')}.`;
+  const text = `Startup log (previews/boot-console): welcome screen ${$('style').value}${isRings() ? '' : `, waveform ${$('wave').value}, local time in ${$('units').value}`}, extra pause ${hold()} s, decode ${$('digit').value} s per digit.\nSounds (${$('mix').value}; from previews/sounds): ${moments.map((m) => `${m.name}: ${m.pick.value ? `${SOUNDS.get(m.pick.value).name} [${m.pick.value}] at ${m.loud.value}` : 'none'}`).join('; ')}.`;
   try {
     await navigator.clipboard.writeText(text);
     $('copy').textContent = 'Copied!';
@@ -439,10 +463,46 @@ $('copy').onclick = async () => {
   }
   setTimeout(() => ($('copy').textContent = 'Copy my choice for Claude'), 2500);
 };
+// Every choice is kept in this browser, so a reload doesn't lose it.
+const CHOICES = 'plasmodia.preview.startupLog';
+const kept = ['style', 'player', 'wave', 'units', 'how', 'hold', 'digit', 'volume', 'mix'].map($);
+try {
+  const saved = JSON.parse(localStorage.getItem(CHOICES) ?? '{}') ?? {};
+  for (const c of kept) {
+    const was = c.value;
+    if (typeof saved[c.id] === 'string') c.value = saved[c.id];
+    if (c.value === '') c.value = was;
+  }
+  for (const m of moments) {
+    const [key, loud] = saved.sounds?.[m.id] ?? [];
+    if (key === '' || SOUNDS.has(key)) [m.pick.value, m.loud.value] = [key, loud];
+    ready(m.pick.value);
+  }
+} catch {
+  // Storage blocked, or damaged: the page's own choices.
+}
+look.player = $('player').value;
+setVolume();
+document.addEventListener('change', () => {
+  try {
+    localStorage.setItem(CHOICES, JSON.stringify({ ...Object.fromEntries(kept.map((c) => [c.id, c.value])), sounds: Object.fromEntries(moments.map((m) => [m.id, [m.pick.value, m.loud.value]])) }));
+  } catch {
+    // Not kept, then.
+  }
+});
+begin();
 draw();
 if (innerWidth < 640) $('phone').click();
 let before = performance.now();
 function frame(now) {
+  const dt = Math.min(0.1, (now - before) / 1000);
+  // The rings have connected: the white ring stays a moment, then the log starts as the planet appears in it.
+  if (stage === 'welcome' && isRings() && rings.since >= HOLD) {
+    stage = 'log';
+    playing = true;
+    t = 0;
+    draw();
+  }
   if (playing && stage === 'linking') {
     linked += (now - before) / 1000;
     if (linked >= connectTime()) {
@@ -458,7 +518,7 @@ function frame(now) {
     draw();
   }
   before = now;
-  drawWelcome(now);
+  drawWelcome(now, dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -1,0 +1,18 @@
+/* The two-ring welcome screen, shared by its own page and the startup log's. It covers the game's screen it's put in. */
+.rings { position: absolute; inset: 0; overflow: hidden; text-align: center; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; line-height: 1.5; color: #5ff4ff; text-shadow: 0 0 6px rgba(60, 230, 255, 0.45); }
+/* Sideways drags move the rings; up and down still scrolls the page. */
+.rings { cursor: grab; touch-action: pan-y; } .rings.dragging { cursor: grabbing; } .rings.connected { pointer-events: none; }
+.rings, .rings * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.rings canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
+.rings-hail, .rings-foot { position: absolute; left: 0; right: 0; }
+.rings-hail { font-size: 1.125rem; line-height: 1.5rem; } .rings.small .rings-hail { font-size: 0.875rem; line-height: 1.25rem; }
+/* (The small title sits in a line as tall as the others, so all three are evenly spaced.) */
+.rings-hail span { font-size: 0.75rem; line-height: 1; letter-spacing: 0.2em; } .rings-hail em { font-style: normal; color: #fff; }
+.rings-time { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; line-height: 1.3; font-size: 0.6875rem; color: #8fb8c0; } .rings-time b { display: block; font-weight: normal; font-size: 0.8125rem; color: #e8f8fa; }
+.rings.small .rings-time { font-size: 0.625rem; letter-spacing: 0.03em; line-height: 1.2; } .rings.small .rings-time b { font-size: 0.75rem; }
+.rings-foot { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; } .rings.short .rings-foot { gap: 0.125rem; }
+.rings-signal { color: #ffb050; text-shadow: 0 0 6px rgba(255, 176, 80, 0.45); }
+/* The button fills from the left as the rings line up. The label over it is for iPhones: there, only a real tap on a switch's label gives a tick. */
+.rings-press { position: relative; } .rings-press label { position: absolute; inset: 0; cursor: pointer; touch-action: none; } .rings-press label[hidden] { display: none; } .rings-press input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.rings-press button { min-height: 2.75rem; padding: 0.5rem 1.5rem; font: inherit; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.12em; color: #5ff4ff; border: 1px solid #5ff4ff; border-radius: 0.25rem; background: linear-gradient(90deg, #7a4a10 var(--held, 0%), #06222a var(--held, 0%)); }
+.rings-press button:focus-visible { outline: none; box-shadow: 0 0 12px rgba(60, 230, 255, 0.45); } .rings-press button.ready { color: #fff; border-color: #fff; background: #1c2a30; } .rings-press button.gone { visibility: hidden; }

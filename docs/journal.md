@@ -28,6 +28,13 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** new players' first expeditions are next worked on, another rule turns up that players wouldn't guess, or the far orbit messages are next reworked.
 - **Where:** the far orbit message above the orbiter (`landing-hint` in `src/App.tsx`, first-time words in `FIRST_DEPLOY_LINES`) and the boot console's words (`src/game/bootText.ts`) already show lines like this.
 
+### 4. Commander manual
+- **Added:** 2026-12-25. **Status:** waiting
+- **Idea:** a "Commander manual" (name subject to change) in the game, with simple breakdowns of its rules and features, for things the player should see. Written like the breakdown of upkeep given on the day this was added: one bold sentence with the main point, then short groups of plain bullets with the real numbers (upkeep, shutdown, decay, recovery). Leave out what works behind the scenes: the early pressure vents, for example.
+- **Bring up when:** the rules for a feature are next explained or reworked, enemy waves are added, or tips and hints (note 3) are built: a tip could open its page in the manual.
+- **Where:** numbers should be read from `src/game/config.ts`, so the manual never goes out of date when the balance changes. First page: upkeep (`CONFIG.upkeep`; `switchOff`, `switchOnOne` and `updateDecay` in `src/game/world.ts`). It could open from the Options menu or a building's card.
+- **To decide:** the name. "Commander" sounds military, and the game's words are scientific: Field Manual, Field Guide or Expedition Handbook would fit.
+
 ## Done
 
 (None yet.)

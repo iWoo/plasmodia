@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## v263 (2026-12-26)
+
+- No changes to the game: this build only updates the design preview pages.
+
 ## v261 (2026-12-26)
 
 - **Welcome screen:** the rings always start fully apart, and they jitter on every phone.

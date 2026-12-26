@@ -22,7 +22,7 @@ let playing = [];
 let run = 0;
 /** A sound worked out, with its tuning (or as it was made). The latest few dozen are kept. */
 function buffer(key, event, original) {
-  const changes = original ? {} : real(tunings[key]);
+  const changes = original ? {} : tuningOf(key);
   const id = `${key}|${event.level}|${JSON.stringify(changes)}`;
   if (!made.has(id))
     made.set(id, render(tuned(recipeFor(key, event), changes)));
@@ -80,8 +80,18 @@ function save(name, what) {
 }
 /** Event id -> the sound picked (a key in LIBRARY), or 'none' for "none of these". Only what's different from the game. */
 const picks = saved(PICKS);
-/** Sound -> its slider changes (tune.js). */
+/** Sound -> its slider changes (tune.js), where they differ from the ones chosen for it in recipes.js (`tune`). */
 const tunings = saved(TUNINGS);
+const tuningOf = (key) => real(tunings[key] ?? LIBRARY.get(key).tune);
+const same = (a, b) => JSON.stringify(Object.entries(real(a)).sort()) === JSON.stringify(Object.entries(real(b)).sort());
+/** Remembers a sound's changes, or forgets them where they're what recipes.js has. */
+function setTuning(key, changes) {
+  if (same(changes, LIBRARY.get(key).tune))
+    delete tunings[key];
+  else
+    tunings[key] = changes;
+  save(TUNINGS, tunings);
+}
 /** Sound -> true: flagged to throw away. Only a flag: Claude removes them when the list is sent. */
 const discards = saved(DISCARDS);
 const inUse = (key) => SOUND_EVENTS.some((e) => soundOf(e) === key);
@@ -164,7 +174,7 @@ function show() {
     b.hidden = used;
     b.textContent = discards[key] ? '⚑ Discard: undo' : '⚐ Discard';
     cards.get(key).classList.toggle('discarded', !used && !!discards[key]);
-    cards.get(key).classList.toggle('tuned', Object.keys(real(tunings[key])).length > 0);
+    cards.get(key).classList.toggle('tuned', Object.keys(tuningOf(key)).length > 0);
   }
   const n = Object.keys(picks).length;
   const t = tunedKeys().length;
@@ -172,7 +182,7 @@ function show() {
   const open = SOUND_EVENTS.filter((e) => !e.chosen && picks[e.id] === undefined).length;
   count.textContent = `${n} change${n === 1 ? '' : 's'} from the game${open ? `, ${open} not chosen yet` : ''}${t ? `, ${t} tuned` : ''}${thrown ? `, ${thrown} to discard` : ''}`;
 }
-const tunedKeys = () => Object.keys(tunings).filter((key) => LIBRARY.has(key) && Object.keys(real(tunings[key])).length);
+const tunedKeys = () => Object.keys(tunings).filter((key) => LIBRARY.has(key) && !same(tunings[key], LIBRARY.get(key).tune));
 const discarded = () => Object.keys(discards).filter((key) => LIBRARY.has(key) && !inUse(key));
 /** A sound's name and where it's from, for the list to copy. */
 const fullName = (key) => {
@@ -189,7 +199,7 @@ function words() {
     parts.push('Use these sounds from previews/sounds/recipes.js (picked on the sound preview page):', ...lines);
   const t = tunedKeys();
   if (t.length)
-    parts.push('Tune these sounds (changes for tuned() in previews/sounds/tune.js):', ...t.map((key) => `- ${fullName(key)}${inUse(key) ? ', in use' : ''}: ${JSON.stringify(real(tunings[key]))}`));
+    parts.push('Tune these sounds (changes for tuned() in previews/sounds/tune.js):', ...t.map((key) => `- ${fullName(key)}${inUse(key) ? ', in use' : ''}: ${JSON.stringify(tuningOf(key))}`));
   const thrown = discarded();
   if (thrown.length)
     parts.push('Discard these unused sounds from previews/sounds/recipes.js:', ...thrown.map((key) => `- ${fullName(key)}`));
@@ -287,23 +297,21 @@ const tuneName = el('strong');
 const tuneNote = el('span', { className: 'dim' });
 const hear = el('button', { textContent: '▶ Tuned', onclick: () => void play([tuning]) });
 const hearFirst = el('button', { textContent: '▶ Original', onclick: () => void play([{ ...tuning, original: true }]) });
-const reset = el('button', { textContent: 'Reset', onclick: () => { delete tunings[tuning.key]; save(TUNINGS, tunings); showTuning(); show(); void play([tuning]); } });
+const reset = el('button', { textContent: 'Reset', onclick: () => { setTuning(tuning.key, LIBRARY.get(tuning.key).tune); showTuning(); show(); void play([tuning]); } });
 const fold = el('button', { textContent: 'Hide sliders', onclick: () => { panel.classList.toggle('folded'); fold.textContent = panel.classList.contains('folded') ? 'Show sliders' : 'Hide sliders'; } });
 const panel = el('div', { className: 'tuning', hidden: true },
   el('div', { className: 'line' }, tuneName, tuneNote, hear, hearFirst, reset, fold),
   el('div', { className: 'knobs' }, ...sliders.map((s) => s.row), el('label', { title: "What it's heard through" }, el('span', { textContent: 'Speaker' }), speaker)));
 page.append(panel);
 function change(id, value) {
-  tunings[tuning.key] = real({ ...tunings[tuning.key], throbRate: Number(sliders.find((s) => s.c.id === 'throbRate').input.value), [id]: value });
-  if (!Object.keys(tunings[tuning.key]).length)
-    delete tunings[tuning.key];
-  save(TUNINGS, tunings);
+  setTuning(tuning.key, real({ ...tuningOf(tuning.key), throbRate: Number(sliders.find((s) => s.c.id === 'throbRate').input.value), [id]: value }));
   showTuning(id);
   show();
 }
 /** `moving`: the slider being dragged, which already is where it should be. */
 function showTuning(moving) {
-  const now = tunings[tuning.key] ?? {};
+  const now = tuningOf(tuning.key);
+  const yours = !same(now, LIBRARY.get(tuning.key).tune);
   const n = Object.keys(now).length;
   for (const { c, input, text, row } of sliders) {
     // (Throb's speed is kept on its slider while there's no throb yet.)
@@ -314,8 +322,9 @@ function showTuning(moving) {
   }
   speaker.value = now.speaker ?? 'made';
   speaker.parentElement.classList.toggle('changed', now.speaker !== undefined);
-  tuneNote.textContent = n ? `${n} change${n === 1 ? '' : 's'}` : 'as made';
-  hearFirst.disabled = reset.disabled = !n;
+  tuneNote.textContent = n ? `${n} change${n === 1 ? '' : 's'}${yours ? '' : ', saved in the page'}` : 'as made';
+  hearFirst.disabled = !n;
+  reset.disabled = !yours;
 }
 /** Opens the panel for a sound (called when one is played on its own). */
 function tuneThis({ key, event }) {

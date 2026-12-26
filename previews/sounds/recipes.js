@@ -257,11 +257,13 @@ export const MORE = {
 /**
  * Sounds made as a family of their own, not for one of the game's sounds: any of them can be picked for any.
  * Glitch and tech: old electric machines, each built from what makes the noise in the real one (a motor, a coil, a
- * contact), most through a small speaker. Ping and Stutter are from a first, cleaner round; the rest of it is in git.
+ * contact), most through a small speaker. `tune`: the slider settings chosen for it (for `tuned()` in
+ * tune.js); its recipe stays as first made. Ping and Stutter are from a first, cleaner round; the rest of it is in git.
  */
 export const SETS = [
   { id: 'whirr', set: 'Glitch and tech', name: 'Whirrs', when: 'Electric motors, reels and fans.', level: 0.7, sounds: [
     { name: 'Tape reel', about: 'A tape machine clunks into gear and runs up to speed, a little unevenly',
+      tune: { pitch: -21, length: 3, bright: 1.65, noise: 0, throb: 1, throbRate: 10, room: 0, volume: 1.15, speaker: 'tiny' },
       voices: [
         { wave: 'sine', freq: 330, to: 220, glide: 0.03, at: 0, attack: 0.002, decay: 0.1, gain: 0.7 },
         { wave: 'noise', at: 0, attack: 0.001, decay: 0.025, gain: 0.5, band: { from: 1500, to: 900, q: 1.4 } },
@@ -269,6 +271,7 @@ export const SETS = [
         { wave: 'noise', at: 0.08, attack: 0.25, hold: 0.45, decay: 0.35, gain: 0.35, band: { from: 1300, to: 1900, q: 1.5 }, throb: { rate: 9, depth: 0.55 } },
       ], speaker: { drive: 1.4, ring: 700 }, room: { mix: 0.06, seconds: 0.5 } },
     { name: 'Stepper', about: 'A plotter motor: fast steps out, a stop, and slower steps back',
+      tune: { pitch: 24, length: 1.4, bright: 0.3, noise: 0, rough: 6, throb: 1, room: 3, volume: 1.6 },
       voices: [
         { wave: 'sawtooth', freq: 90, to: 210, glide: 0.18, at: 0, attack: 0.006, hold: 0.24, decay: 0.03, gain: 0.8, band: { from: 900, to: 1500, q: 1.3 } },
         { wave: 'square', freq: 180, to: 420, glide: 0.18, at: 0, attack: 0.006, hold: 0.24, decay: 0.03, gain: 0.2, lowpass: { from: 1300, to: 1000 } },
@@ -276,18 +279,21 @@ export const SETS = [
         { wave: 'square', freq: 280, at: 0.36, attack: 0.006, hold: 0.13, decay: 0.03, gain: 0.2, lowpass: { from: 1200, to: 900 } },
       ], speaker: { drive: 1.6, ring: 850 }, room: { mix: 0.07, seconds: 0.4 } },
     { name: 'Rack fan', about: 'A cabinet fan switched on, blades chopping the air over a mains hum',
+      tune: { pitch: 24, length: 0.3, soften: 120, bright: 3, noise: 0, rough: 6, room: 0, speaker: 'none' },
       voices: [
         { wave: 'noise', at: 0, attack: 0.4, hold: 0.35, decay: 0.7, gain: 0.8, band: { from: 420, to: 900, q: 0.9 }, throb: { rate: 14, to: 27, depth: 0.7 } },
         { wave: 'sawtooth', freq: 120, at: 0, attack: 0.05, hold: 0.7, decay: 0.6, gain: 0.3, lowpass: { from: 700, to: 500 }, wobble: [{ rate: 0.9, cents: 6 }] },
         { wave: 'triangle', freq: 290, to: 560, glide: 0.6, at: 0, attack: 0.35, hold: 0.35, decay: 0.6, gain: 0.2, wobble: [{ rate: 7, cents: 14 }] },
       ], speaker: { drive: 1.2, low: 200, ring: 600, ringGain: 3 }, room: { mix: 0.1, seconds: 0.7 } },
     { name: 'Dial sweep', about: 'A radio tuned across a station: a whistle dives, passes and climbs away in the hiss',
+      tune: { pitch: 24, length: 2, noise: 0, throb: 1, throbRate: 76, room: 0 },
       voices: [
         { wave: 'sine', freq: 1900, to: 230, glide: 0.42, at: 0, attack: 0.05, hold: 0.32, decay: 0.08, gain: 0.55, wobble: [{ rate: 6, cents: 18 }] },
         { wave: 'sine', freq: 240, to: 1500, glide: 0.4, at: 0.46, attack: 0.05, hold: 0.2, decay: 0.25, gain: 0.5, wobble: [{ rate: 6, cents: 18 }] },
         { wave: 'noise', at: 0, attack: 0.08, hold: 0.6, decay: 0.3, gain: 0.35, band: { from: 1700, to: 1300, q: 0.8 }, throb: { rate: 11, depth: 0.4 } },
       ], speaker: { drive: 1.5, low: 320, high: 2800 }, room: { mix: 0.05, seconds: 0.4 } },
     { name: 'Projector', about: 'Film ticking through a gate, with the motor behind it, running down',
+      tune: { pitch: -24, length: 1.5, bright: 3, noise: 0.3, room: 0, speaker: 'radio' },
       voices: [
         ...[0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.302, 0.358, 0.42, 0.492, 0.58, 0.695].flatMap((at, i) => [
           { wave: 'noise', at, attack: 0.001, decay: 0.022, gain: 0.8 - (i % 2) * 0.25, band: { from: 1900 - (i % 2) * 500, to: 1100, q: 1.6 } },
@@ -366,7 +372,7 @@ export const SETS = [
 /** What an event's versions are: 0 to 4 are FAMILIES, then MORE. A set has only its own sounds. */
 export const versionsOf = (event) => event.sounds ?? [...FAMILIES, ...(MORE[event.id] ?? [])];
 /** Every sound made so far, by key (event:version). */
-export const LIBRARY = new Map([...SOUND_EVENTS, ...SETS].flatMap((event) => versionsOf(event).map(({ name, about }, version) => [`${event.id}:${version}`, { event, version, name, about }])));
+export const LIBRARY = new Map([...SOUND_EVENTS, ...SETS].flatMap((event) => versionsOf(event).map(({ name, about, tune }, version) => [`${event.id}:${version}`, { event, version, name, about, tune }])));
 /** The recipe of a sound in the library, as loud as the event it's used for should be. */
 export const recipeFor = (key, event) => ({ ...recipeOf(LIBRARY.get(key).event, LIBRARY.get(key).version), loudness: 0.1 * event.level });
 /** The recipe of an event's version. */

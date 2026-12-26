@@ -40,6 +40,14 @@
       .scene-hint { padding: 0.25rem 0.5rem; font-size: 0.75rem; color: #8a96a2; background: #141a24; }
       .toast { position: absolute; top: 0.375rem; right: 0.375rem; padding: 0.25rem 0.5rem; font-size: 0.6875rem; line-height: 1.35; background: #0b0e14e0; border: 1px solid #4ad0e0; border-radius: 0.25rem; pointer-events: none; }
       .toast strong { display: block; font-weight: normal; text-transform: uppercase; letter-spacing: 0.08em; color: #4ad0e0; } .toast.warn { border-color: #ffb050; } .toast.warn strong { color: #ffb050; }
+      /* The cards' text: small, tight and left-aligned, from the top. */
+      .version { font-size: 0.8125rem; line-height: 1.25; }
+      .version button, .set-use { text-align: left; padding: 0.25rem 0.5rem; }
+      .version > button:first-child { display: flex; flex-direction: column; align-items: flex-start; padding: 0.375rem 0.5rem; }
+      .version .about { margin-top: 0.125rem; font-size: 0.6875rem; line-height: 1.25; }
+      .version button + button, .version .set-use, .version .flag, .version.tuned > button:first-child::after { font-size: 0.6875rem; }
+      .version .flag { padding: 0.25rem 0.5rem; }
+      @media (pointer: coarse) { .version button + button, .version .flag { padding-block: 0.5rem; } }
       details { margin-top: 0.5rem; } summary { cursor: pointer; color: #8a96a2; }
       @media (max-width: 40rem) { .versions { grid-template-columns: repeat(2, 1fr); } }
     </style>

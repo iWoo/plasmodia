@@ -1,8 +1,9 @@
 // The startup log, second by second. Everything on screen follows from the time alone, so the slider can
 // stop anywhere. It uses nothing from the game: the words, times and noise are copies of the game's.
-import { SETS } from './sounds.js';
-import { render } from './synth.js';
-import { tuned } from './tune.js';
+// The sounds are the sound page's (previews/sounds/), so whatever is tuned there can be used here.
+import { LIBRARY, SETS, SOUND_EVENTS, recipeFor } from '../sounds/recipes.js';
+import { render } from '../sounds/synth.js';
+import { real, tuned } from '../sounds/tune.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -58,22 +59,28 @@ function words(line, t, row, gap) {
 
 // ---------- Sounds ----------
 
-/** Every sound that can be picked, by key ("click:0"). One tuned on the sound page is there as it was first made too ("beep:0:first"). */
-const SOUNDS = new Map(SETS.flatMap((set) => set.sounds.flatMap((s, i) => {
-  const { voices, echo, room, speaker, reverb } = s;
-  const recipe = { voices, echo, room, speaker, reverb, loudness: 0.1 * set.level };
-  const key = `${set.id}:${i}`;
-  return s.tune ? [[key, { set, name: `${s.name} (tuned)`, recipe: tuned(recipe, s.tune) }], [`${key}:first`, { set, name: `${s.name} (first version)`, recipe }]] : [[key, { set, name: s.name, recipe }]];
-})));
+/** The slider settings kept in this browser by the sound page (they count before the ones in recipes.js). */
+let mine = {};
+try {
+  mine = JSON.parse(localStorage.getItem('plasmodia.soundTunings') ?? localStorage.getItem('my-game.soundTunings') ?? '{}');
+} catch {
+  // Storage blocked, or damaged: only the tunings in recipes.js.
+}
+/** Every sound that can be picked, by key ("click:0"). A tuned one is there as it was first made too ("beep:0:first"). */
+const SOUNDS = new Map([...LIBRARY].flatMap(([key, { event, name, tune }]) => {
+  const changes = real(mine[key] ?? tune);
+  const recipe = recipeFor(key, event);
+  return Object.keys(changes).length ? [[key, { event, name: `${name} (tuned)`, tuned: true, recipe: tuned(recipe, changes) }], [`${key}:first`, { event, name: `${name} (first version)`, recipe }]] : [[key, { event, name, recipe }]];
+}));
 /** When sounds play. */
-const MOMENTS = { line: 'A line appears', check: 'A check passes', number: 'A number clears', fold: 'It folds away', welcome: 'The welcome' };
+const MOMENTS = { press: 'Connect is pressed', link: 'Connecting', line: 'A line appears', check: 'A check passes', number: 'A number clears', fold: 'It folds away', welcome: 'The welcome' };
 /** Mixes to start from: moment -> [sound, volume]. */
 const MIXES = {
-  Both: { line: ['click:0', 0.35], check: ['beep:0', 0.4], number: ['beep:0:first', 0.35], fold: ['click:4', 0.6], welcome: ['beep:2', 0.6] },
-  'Clicks only': { line: ['click:0', 0.35], check: ['click:1', 0.4], number: ['click:0', 0.5], fold: ['click:4', 0.7], welcome: ['click:2', 0.4] },
-  'Beeps only': { line: ['beep:0:first', 0.2], check: ['beep:0', 0.4], number: ['beep:0:first', 0.35], fold: ['beep:3', 0.35], welcome: ['beep:4', 0.6] },
-  Sparse: { line: ['', 0.35], check: ['beep:0', 0.4], number: ['', 0.35], fold: ['click:4', 0.6], welcome: ['beep:2', 0.6] },
-  Silent: { line: ['', 0.35], check: ['', 0.4], number: ['', 0.35], fold: ['', 0.6], welcome: ['', 0.6] },
+  Both: { press: ['click:0', 0.7], link: ['whirr:3', 0.5], line: ['click:0', 0.35], check: ['beep:0', 0.4], number: ['beep:0:first', 0.35], fold: ['click:4', 0.6], welcome: ['beep:2', 0.6] },
+  'Clicks only': { press: ['click:0', 0.7], link: ['click:3', 0.6], line: ['click:0', 0.35], check: ['click:1', 0.4], number: ['click:0', 0.5], fold: ['click:4', 0.7], welcome: ['click:2', 0.4] },
+  'Beeps only': { press: ['beep:0:first', 0.5], link: ['beep:4', 0.5], line: ['beep:0:first', 0.2], check: ['beep:0', 0.4], number: ['beep:0:first', 0.35], fold: ['beep:3', 0.35], welcome: ['beep:4', 0.6] },
+  Sparse: { press: ['click:0', 0.7], link: ['whirr:3', 0.5], line: ['', 0.35], check: ['beep:0', 0.4], number: ['', 0.35], fold: ['click:4', 0.6], welcome: ['beep:2', 0.6] },
+  Silent: { press: ['', 0.7], link: ['', 0.5], line: ['', 0.35], check: ['', 0.4], number: ['', 0.35], fold: ['', 0.6], welcome: ['', 0.6] },
 };
 const ctx = new AudioContext();
 const master = ctx.createGain();
@@ -91,11 +98,14 @@ const moments = Object.entries(MOMENTS).map(([id, name]) => {
   const pick = document.createElement('select');
   pick.ariaLabel = `Sound: ${name}`;
   pick.append(new Option('No sound', ''));
-  for (const set of SETS) {
-    const group = Object.assign(document.createElement('optgroup'), { label: set.name });
-    for (const [key, s] of SOUNDS) if (s.set === set) group.append(new Option(s.name, key));
-    pick.append(group);
-  }
+  const group = (label, test) => {
+    const g = Object.assign(document.createElement('optgroup'), { label });
+    for (const [key, s] of SOUNDS) if (test(s)) g.append(new Option(s.name, key));
+    if (g.children.length) pick.append(g);
+  };
+  group('Your tuned sounds', (s) => s.tuned);
+  for (const set of SETS) group(set.name, (s) => s.event === set && !s.tuned);
+  for (const event of SOUND_EVENTS) group(`Made for: ${event.name}`, (s) => s.event === event && !s.tuned);
   const loud = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.05, ariaLabel: `Volume: ${name}` });
   const m = { id, name, box, pick, loud, lit: 0 };
   // (A change plays the sound, and makes the mix your own.)
@@ -111,7 +121,10 @@ const moments = Object.entries(MOMENTS).map(([id, name]) => {
 $('mix').append(...Object.keys(MIXES).map((m) => new Option(m)), new Option('Yours'));
 function setMix(name) {
   for (const m of moments) {
-    [m.pick.value, m.loud.value] = MIXES[name][m.id];
+    const [key, loud] = MIXES[name][m.id];
+    // (One that isn't tuned any more, or was thrown away, is still found if there's any version of it.)
+    m.pick.value = [key, key.replace(':first', '')].find((k) => SOUNDS.has(k)) ?? '';
+    m.loud.value = loud;
     ready(m.pick.value);
   }
 }
@@ -163,7 +176,108 @@ ctx.onstatechange = () => ($('blocked').hidden = ctx.state === 'running');
 // ---------- Playing ----------
 
 let t = 0;
-let playing = true;
+let playing = false;
+
+// ---------- The welcome screen ----------
+
+/** How long connecting takes, in seconds. */
+const CONNECT = 1.8;
+/** 'welcome': waiting for the button. 'linking': connecting. 'log': the startup log. */
+let stage = 'welcome';
+let linked = 0;
+const HAIL = {
+  Signal: ['<span class="big">Plasmodia Restoration Program</span>', 'Recovery Orbiter now holding', 'geostationary around <b>Plasmodia</b>', 'Carrier signal weak'],
+  Orbiter: ['<span class="big">Plasmodia</span>', 'Restoration Program orbiter', 'now holding geostationary', 'Awaiting its Commander'],
+  Console: ['Restoration Program terminal', 'Orbiter .... holding geostationary', 'Planet ..... <b>Plasmodia</b>', 'Status ..... awaiting Commander', 'Uplink ..... <b>not connected</b>', '&nbsp;', 'Connect to take command.'],
+};
+const orbiter = Object.assign(new Image(), { src: './orbiter.png' });
+const scope = $('scope');
+const g = scope.getContext('2d');
+
+function drawWelcome(now) {
+  const style = $('style').value;
+  const shown = stage !== 'log';
+  $('welcome').hidden = !shown;
+  if (!shown) return;
+  const s = now / 1000;
+  /** How far the connection is (0 to 1), a little unevenly. */
+  const p = stage === 'linking' ? Math.min(1, linked / CONNECT) : 0;
+  $('welcome').classList.toggle('console', style === 'Console');
+  const text = [...HAIL[style]];
+  if (stage === 'linking') {
+    const dots = '.'.repeat(1 + Math.min(4, Math.floor(p * 7))).padEnd(5, '\u00a0');
+    if (style === 'Signal') text[3] = p > 0.75 ? 'Signal locked' : `Locking signal ${Math.floor(p * 133)}%`;
+    if (style === 'Orbiter') text[3] = p > 0.75 ? 'Connection established' : 'Beam acquired';
+    if (style === 'Console') text[4] = `Uplink ${dots} <b>${p > 0.75 ? 'connected' : 'connecting'}</b>`;
+  }
+  const html = text.map((l) => `<div>${l}</div>`).join('');
+  if ($('hail').innerHTML !== html) $('hail').innerHTML = html;
+  $('connect').disabled = stage === 'linking';
+  $('connect').textContent = stage === 'linking' ? (p > 0.75 ? 'Connected' : 'Connecting') : 'Establish connection';
+  if (style === 'Console') return;
+  const W = 240;
+  const H = style === 'Signal' ? 60 : 110;
+  if (scope.width !== W || scope.height !== H) Object.assign(scope, { width: W, height: H });
+  g.clearRect(0, 0, W, H);
+  if (style === 'Signal') {
+    g.fillStyle = '#0c3a46';
+    for (let x = 0; x < W; x += 24) g.fillRect(x, H / 2, 12, 1);
+    // Noise that gives way to one clean wave.
+    const clean = p * p * (3 - 2 * p);
+    const step = Math.floor(s * 24);
+    let last = null;
+    for (let x = 0; x < W; x++) {
+      const edge = Math.sin((Math.PI * x) / W);
+      const hiss = (steady(x * 3 + step * 977) - 0.5) * 34 * (0.35 + 0.65 * steady(Math.floor(x / 9) + step * 13));
+      const y = Math.round(H / 2 + edge * (Math.sin(x / 9 - s * 6) * (3 + 15 * clean) + hiss * (1 - clean)));
+      g.fillStyle = clean > 0.9 ? '#ffffff' : '#5ff4ff';
+      g.fillRect(x, Math.min(y, last ?? y), 1, Math.abs(y - (last ?? y)) + 1);
+      last = y;
+    }
+    return;
+  }
+  for (let i = 0; i < 46; i++) {
+    g.fillStyle = steady(i + Math.floor(s * 2 + i)) > 0.85 ? '#ffffff' : '#4a5a6a';
+    g.fillRect(Math.floor(steady(i * 5) * W), Math.floor(steady(i * 9 + 3) * 76), 1, 1);
+  }
+  const planet = g.createLinearGradient(0, 84, 0, H);
+  planet.addColorStop(0, '#8a6450');
+  planet.addColorStop(0.2, '#4a3430');
+  planet.addColorStop(1, '#0a0608');
+  g.fillStyle = planet;
+  g.beginPath();
+  g.arc(W / 2, 334, 250, 0, Math.PI * 2);
+  g.fill();
+  const y = 8 + Math.round(Math.sin(s * 0.9) * 1.5);
+  // The beam: a blinking call while it waits, reaching all the way down once connecting.
+  g.fillStyle = p > 0.75 ? '#ffffff' : '#5ff4ff';
+  const down = stage === 'linking' ? Math.min(1, p / 0.75) : 0.3;
+  for (let d = 0; d < 30 * down; d += 3) if (stage === 'linking' || Math.floor(s * 6 - d / 3) % 4 === 0) g.fillRect(W / 2 - 1, y + 48 + d, 2, 2);
+  g.drawImage(orbiter, Math.round(W / 2 - orbiter.width / 2), y);
+}
+$('connect').onclick = async () => {
+  await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 300))]);
+  linked = 0;
+  stage = 'linking';
+  playing = true;
+  sound('press');
+  setTimeout(() => sound('link'), 180);
+  draw();
+};
+function begin() {
+  const stats = $('from').value === 'stats';
+  t = stats ? FIRST_STAT * gapOf(lines()) - 0.5 : 0;
+  stage = stats || $('style').value === 'None' ? 'log' : 'welcome';
+  playing = stage === 'log';
+  // (Shown first: a button that's hidden or switched off can't be selected. Then Enter presses it.)
+  drawWelcome(performance.now());
+  if (stage === 'welcome') $('connect').focus({ preventScroll: true });
+}
+$('style').onchange = () => {
+  $('from').value = '0';
+  begin();
+  draw();
+};
 const hold = () => Number($('hold').value);
 const end = () => LOADED + hold() + FOLD + WELCOME;
 const gapOf = (all) => (LOADED - END_EARLY) / all.length;
@@ -191,7 +305,7 @@ function draw() {
   boot.style.opacity = Math.min(1, Math.max(0, (end() - t) / 0.4));
   $('planet').style.opacity = Math.min(1, t / LOADED);
   const statsAt = FIRST_STAT * gap;
-  $('now').textContent = t < statsAt ? 'the planet loads in, the log types out' : t < LOADED - END_EARLY ? "the expeditions' numbers decode" : t < LOADED ? 'the last of the load-in' : t < foldAt ? 'the extra pause, to read it' : t < foldAt + FOLD ? 'folding to one line' : t < end() ? 'the welcome' : 'finished';
+  $('now').textContent = stage === 'welcome' ? 'the welcome screen, waiting for the button' : stage === 'linking' ? 'connecting' : t < statsAt ? 'the planet loads in, the log types out' : t < LOADED - END_EARLY ? "the expeditions' numbers decode" : t < LOADED ? 'the last of the load-in' : t < foldAt ? 'the extra pause, to read it' : t < foldAt + FOLD ? 'folding to one line' : t < end() ? 'the welcome' : 'finished';
   $('time').max = end();
   $('time').value = t;
   $('clock').textContent = `${t.toFixed(1)} of ${end().toFixed(1)} s`;
@@ -204,12 +318,13 @@ $('play').onclick = async () => {
   const start = !playing;
   // (Sound takes a moment to wake up the first time: wait for it, but not for long, so the first line is heard too.)
   await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 300))]);
-  playing = start;
-  if (playing) t = $('from').value === 'stats' ? FIRST_STAT * gapOf(lines()) - 0.5 : 0;
+  if (start) begin();
+  else playing = false;
   draw();
 };
 $('time').oninput = () => {
   playing = false;
+  stage = 'log';
   t = Number($('time').value);
   draw();
 };
@@ -219,7 +334,7 @@ $('phone').onclick = () => {
   draw();
 };
 $('copy').onclick = async () => {
-  const text = `Startup log (previews/boot-console): extra pause ${hold()} s, decode ${$('digit').value} s per digit.\nSounds (${$('mix').value}; from previews/sounds): ${moments.map((m) => `${m.name}: ${m.pick.value ? `${SOUNDS.get(m.pick.value).name} [${m.pick.value}] at ${m.loud.value}` : 'none'}`).join('; ')}.`;
+  const text = `Startup log (previews/boot-console): welcome screen ${$('style').value}, extra pause ${hold()} s, decode ${$('digit').value} s per digit.\nSounds (${$('mix').value}; from previews/sounds): ${moments.map((m) => `${m.name}: ${m.pick.value ? `${SOUNDS.get(m.pick.value).name} [${m.pick.value}] at ${m.loud.value}` : 'none'}`).join('; ')}.`;
   try {
     await navigator.clipboard.writeText(text);
     $('copy').textContent = 'Copied!';
@@ -228,10 +343,18 @@ $('copy').onclick = async () => {
   }
   setTimeout(() => ($('copy').textContent = 'Copy my choice for Claude'), 2500);
 };
+draw();
 if (innerWidth < 640) $('phone').click();
 let before = performance.now();
 function frame(now) {
-  if (playing) {
+  if (playing && stage === 'linking') {
+    linked += (now - before) / 1000;
+    if (linked >= CONNECT) {
+      stage = 'log';
+      t = 0;
+    }
+    draw();
+  } else if (playing) {
     const from = t;
     t = Math.min(end(), t + (now - before) / 1000);
     for (const c of cues()) if ((c.at > from || (from === 0 && c.at === 0)) && c.at <= t) sound(c.id);
@@ -239,6 +362,7 @@ function frame(now) {
     draw();
   }
   before = now;
+  drawWelcome(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

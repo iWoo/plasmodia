@@ -824,6 +824,11 @@ export const CONFIG = {
     decayPerSecond: 1,
     /** A working building with no slime touching it mends this many hit points a second, up to full. */
     repairPerSecond: 0.5,
+    /** A warning shows when a resource will run out within this many seconds. */
+    warnSeconds: 60,
+    /** How long the alert that buildings have switched off stays, in seconds (it goes sooner if they're all back on), and the least time between its sounds. */
+    alertSeconds: 20,
+    soundEvery: 60,
     /** A switched-off building switches back on when the field station makes enough to pay it, or has this many seconds of its upkeep saved up. */
     switchOnReserve: 30,
   },
@@ -1488,6 +1493,13 @@ export const CONFIG = {
     laser: { range: 5, energy: 1000, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
     /** Orbital survey: from its first level, slime is reported from this many tiles further away (slime.alert.range). */
     surveyAlert: 6,
+    /**
+     * Biopower: from this tier up, each of these buildings also burns some of its biomass, with a little
+     * more water, for energy. Per income cycle at tier 1: food and energy (the spoke's value) grow
+     * with outputGrowth like what it makes, water with upkeep.growth. At tier 3 with the first level:
+     * 26 of its 128 biomass and 3 water make 20 energy.
+     */
+    biopower: { building: 'bio' as BuildingType, fromTier: 3, food: 10, water: 2 },
     /** With a choice of landing sites: at least this many tiles between them. */
     siteSpacing: 60,
     /**
@@ -1519,6 +1531,15 @@ export const CONFIG = {
           { cost: 35, value: 4, effect: 'Buildings within 6 tiles of the Command Center mend 4 times as fast' },
         ],
       },
+      // value: how fast switched-off buildings decay, as a share of upkeep.decayPerSecond.
+      standby: {
+        name: 'Standby',
+        icon: 'icon.orbiter.standby',
+        levels: [
+          { cost: 6, value: 0.5, effect: "Buildings switched off because their upkeep can't be paid decay half as fast" },
+          { cost: 18, value: 0, effect: "Buildings switched off because their upkeep can't be paid don't decay" },
+        ],
+      },
       // value: tiles added to how far from the Command Center you can build, and to its light.
       reach: {
         name: 'Reach',
@@ -1527,6 +1548,16 @@ export const CONFIG = {
           cost,
           value: i + 1,
           effect: `Build up to ${i + 4} tiles from the Command Center, and its light reaches ${i + 1} tile${i ? 's' : ''} further`,
+        })),
+      },
+      // value: tiles added to how far from every other building you can build (buildRange.radius).
+      relay: {
+        name: 'Relay',
+        icon: 'icon.orbiter.relay',
+        levels: [5, 12, 28, 60].map((cost, i) => ({
+          cost,
+          value: i + 1,
+          effect: `Build ${i + 1} tile${i ? 's' : ''} further from every building except the Command Center`,
         })),
       },
       // value: seconds between shots.
@@ -1549,6 +1580,27 @@ export const CONFIG = {
           { cost: 6, value: 0.2, effect: 'Command Centers land with 20% of storage more of every resource' },
           { cost: 15, value: 0.3, effect: 'Command Centers land with 30% of storage more of every resource' },
           { cost: 35, value: 0.4, effect: 'Command Centers land with 40% of storage more of every resource' },
+        ],
+      },
+      // value: how much less prices grow (0.1 = 10% less of what's above 1 in buildCostGrowth, costGrowth and
+      // upgradeCostGrowth). Keep upgradeCostGrowth above outputGrowth: at 0.25, 2.2 becomes 1.9.
+      economy: {
+        name: 'Economy',
+        icon: 'icon.orbiter.economy',
+        levels: [4, 10, 24, 50, 95].map((cost, i) => ({
+          cost,
+          value: 0.05 * (i + 1),
+          effect: `Prices rise ${5 * (i + 1)}% less with each further building and each upgrade`,
+        })),
+      },
+      // value: the energy it makes (see orbiter.biopower).
+      biopower: {
+        name: 'Biopower',
+        icon: 'icon.orbiter.biopower',
+        levels: [
+          { cost: 5, value: 8, effect: 'Bioreactors from tier 3 also turn some of their biomass and a little water into energy' },
+          { cost: 14, value: 14, effect: 'Bioreactors from tier 3 make 75% more energy from the same biomass' },
+          { cost: 32, value: 20, effect: 'Bioreactors from tier 3 make 2.5 times the first energy from the same biomass' },
         ],
       },
       // value: its load, as a share of a Salvager drone's.

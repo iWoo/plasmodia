@@ -7,7 +7,7 @@ import { ChipsWindow } from './ChipsWindow'
 import { OrbiterWindow } from './OrbiterWindow'
 import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
-import { Price, Upkeep } from './Price'
+import { Price, ShortageNote, Upkeep } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting } from './engine/settings'
@@ -297,7 +297,7 @@ export default function App() {
       {landing?.stage === 'waiting' && !booting && hud && (
         <div className="landing-hint" style={{ bottom: `calc(50% + ${landing.below}px + var(--landing-gap))` }}>
           {/* (Never earned any: none held, and none spent on upgrades.) */}
-          {hud.orbiter.telemetry === 0 && Object.values(hud.orbiter.levels).every((n) => n === 0) ? (
+          {hud.orbiter.telemetry === 0 && [hud.orbiter.levels, hud.orbiter.paid].every((x) => Object.values(x).every((n) => n === 0)) ? (
             FIRST_DEPLOY_LINES.map((line) => <div key={line}>{line}</div>)
           ) : (
             <>
@@ -387,13 +387,19 @@ export default function App() {
         </div>
       )}
 
-      {/* The field station's sensors: harmful weather, and slime growing near a building. Click one to go there. */}
-      {!booting && (hud?.weatherAlert || hud?.slimeAlert) && (
+      {/* The field station's sensors: harmful weather, slime growing near a building, and upkeep that can't be paid. Click one to go there. */}
+      {!booting && (hud?.weatherAlert || hud?.slimeAlert || hud?.upkeepAlert) && (
         <div className={`alerts ${hud.orbit ? 'far' : ''}`} role="status">
           {hud.weatherAlert && (
             <button className={`panel slime-alert ${hud.weatherAlert.kind}`} title="Click to go there" onClick={() => game.current?.goToAlert('weather')} onWheel={wheelOver}>
               <div className="slime-alert-title">{hud.weatherAlert.kind === 'rain' ? '' : '⚠ '}{hud.weatherAlert.title}</div>
               <div>{hud.weatherAlert.text}</div>
+            </button>
+          )}
+          {hud.upkeepAlert && (
+            <button className="panel slime-alert upkeep-alert" title="Click to go there" onClick={() => game.current?.goToAlert('upkeep')} onWheel={wheelOver}>
+              <div className="slime-alert-title">⚠ {hud.upkeepAlert.title}</div>
+              <div>{hud.upkeepAlert.text}</div>
             </button>
           )}
           {hud.slimeAlert && (
@@ -476,7 +482,7 @@ export default function App() {
           {sel.salvaging && <div className="dim">{sel.salvaging}</div>}
           {sel.upkeep.length > 0 && <div className="dim">Upkeep: <Upkeep lines={sel.upkeep} cycle={sel.cycle} /></div>}
           {sel.unpaid && (
-            <div className="problem">Switched off: the field station can't pay its upkeep. Decaying until it can.</div>
+            <div className="problem">Switched off: the field station can't pay its upkeep. {sel.decays ? 'Decaying until it can.' : 'It comes back on when it can.'}</div>
           )}
           {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Climate Regulator set to cool protects it.</div>}
           {sel.weather === 'rain' && <div className="dim">Rain: making more water</div>}
@@ -493,6 +499,7 @@ export default function App() {
                     {c.icon && <img className="res-icon" src={c.icon} alt="" />}{c.name}: <span className="upgrade-numbers">{c.before} {'->'} {c.after} <span className={c.cost ? 'problem' : 'gain'}>{c.change}</span></span>
                   </div>
                 ))}
+                <ShortageNote shortage={sel.upgrade.shortage} />
               </div>
             </div>
           ) : sel.maxTier > 1 ? (
@@ -603,6 +610,7 @@ export default function App() {
             {b.limitReached ? <div className="dim">Only one allowed</div> : <div className="tip-costs"><Price price={b.price} /></div>}
             {b.upkeep.length > 0 && <div className="upkeep">Uses <Upkeep lines={b.upkeep} cycle={CONFIG.income.cycleSeconds} /> while working</div>}
             {b.hint && <div className="dim">{b.hint}</div>}
+            <ShortageNote shortage={b.shortage} />
             {!b.affordable && !b.limitReached && <div className="problem">Not enough resources yet</div>}
           </div>,
           document.body,

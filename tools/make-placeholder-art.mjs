@@ -1934,6 +1934,83 @@ icon('icons/orbiter-survey.png', [
   '.......rr.......',
 ], { o: '#0e2a10', g: '#5ac85a', r: '#eef2f8' });
 
+// Standby: a power button.
+icon('icons/orbiter-standby.png', [
+  '................',
+  '.......oo.......',
+  '......occo......',
+  '...oo.occo.oo...',
+  '..occ.occo.cco..',
+  '.occo.occo.occo.',
+  '.oco..occo..oco.',
+  'occo..occo..occo',
+  'oco...occo...oco',
+  'oco....oo....oco',
+  'occo........occo',
+  '.oco........oco.',
+  '.occoo....oocco.',
+  '..occcooooccco..',
+  '...ooccccccoo...',
+  '.....oooooo.....',
+], { o: '#0c2a30', c: '#4ad0e0' });
+// Relay: a mast sending both ways.
+icon('icons/orbiter-relay.png', [
+  '..y..........y..',
+  '.y..y......y..y.',
+  'y..y...ww...y..y',
+  'y..y..owwo..y..y',
+  'y..y..owwo..y..y',
+  '.y..y..oo..y..y.',
+  '..y....oo....y..',
+  '......ommo......',
+  '......ommo......',
+  '......oooo......',
+  '.....om..mo.....',
+  '.....oommoo.....',
+  '....om....mo....',
+  '....om.mm.mo....',
+  '...ommmmmmmmo...',
+  '...oooooooooo...',
+], { o: '#20242c', m: '#b8c4d0', w: '#eef2f8', y: '#ffd24a' });
+// Economy: bars coming down, with an arrow.
+icon('icons/orbiter-economy.png', [
+  '................',
+  '.g..............',
+  '.gg.............',
+  '..gg............',
+  '...gg.....g.....',
+  'oooogg...gg.....',
+  'owwo.gg..gg.....',
+  'owwo..ggggg.....',
+  'owwooooggggg....',
+  'owwoowwo..gggg..',
+  'owwoowwooooo....',
+  'owwoowwoowwo....',
+  'owwoowwoowwooooo',
+  'owwoowwoowwoowwo',
+  'owwoowwoowwoowwo',
+  'oooooooooooooooo',
+], { o: '#2a1c08', w: '#ffb050', g: '#7dff8a' });
+// Biopower: a leaf with a bolt.
+icon('icons/orbiter-biopower.png', [
+  '................',
+  '..........ooooo.',
+  '.......ooogggdo.',
+  '.....oogggggddo.',
+  '....oggggyygddo.',
+  '...oggggyygggdo.',
+  '..oggggyyggggdo.',
+  '..ogggyyyyyggdo.',
+  '..oggggggyygdo..',
+  '..ogggggyyggdo..',
+  '..oggggyygggo...',
+  '..ogggyygggo....',
+  '..ooggggdoo.....',
+  '.oo.ooooo.......',
+  'oo..............',
+  '................',
+], { o: '#0e2a10', g: '#5ac85a', d: '#3a9040', y: '#ffe060' });
+
 // ---------- The ship in orbit: a rack for undeployed Command Centers, seen from above ----------
 // (The Command Centers on it are cut out of buildings/command-module.png by shipRender.ts. Where
 // they sit: globe.far.ship.slots in src/game/config.ts. Each well is 20 x 20.)

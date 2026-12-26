@@ -1,6 +1,6 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
-import { fitted, newOrbiter, nextLevel, type Orbiter, type Spoke } from './orbiter';
+import { fitted, leftToPay, newOrbiter, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode,
@@ -253,6 +253,8 @@ export interface World {
   sounds: string[];
   /** Good news to announce on screen. Game.ts takes and clears it. */
   notices: Notice[];
+  /** Buildings that just switched off, and the resource that ran out. Game.ts takes and clears it. */
+  shutdowns: { building: Building; resource: Resource }[];
 }
 
 /** Something finished or earned: a chip made, a technology researched, or a chip slot opened (`slot`: 0 = the first; at: a building of that type). */
@@ -318,6 +320,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     slowTime: 0,
     sounds: [],
     notices: [],
+    shutdowns: [],
   };
   place(w, CONFIG.startBuilding, w.home.tx, w.home.ty);
   addHeatVents(w);
@@ -510,7 +513,9 @@ export function updateWorld(w: World, dt: number) {
 export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
   if (!def.upkeep || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
-  return perSecond(def.upkeep, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - bestChip(w, b.type, 'efficient') - bestChip(w, b.type, 'insulated') - bestChip(w, b.type, 'heatshield')));
+  const bio = biopower(w, b);
+  const uses = bio ? { ...def.upkeep, water: (def.upkeep.water ?? 0) + CONFIG.orbiter.biopower.water } : def.upkeep;
+  return perSecond(uses, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - bestChip(w, b.type, 'efficient') - bestChip(w, b.type, 'insulated') - bestChip(w, b.type, 'heatshield')));
 }
 
 /** Not enough of a resource for the upkeep: switches off the newest buildings using it until income covers the rest. */
@@ -519,36 +524,40 @@ function switchOff(w: World, r: Resource) {
     const b = w.buildings[n];
     if (!(upkeepOf(w, b)[r] ?? 0)) continue;
     b.unpaid = true;
+    w.shutdowns.push({ building: b, resource: r });
     buildingChanged(w, b);
   }
 }
 
 /**
- * The oldest switched-off building switches back on if the field station can pay for it now: its
+ * The oldest switched-off building that the field station can pay for now switches back on: its
  * income still covers the upkeep with it on, or there's switchOnReserve seconds of it saved up.
+ * (One that can't be paid for yet doesn't hold up the newer ones.)
  */
 function switchOnOne(w: World) {
-  const b = w.buildings.find((x) => x.unpaid);
-  if (!b) return;
-  const up = upkeepOf(w, b, true);
   const rates = productionRates(w);
-  const ok = RESOURCES.every((r) => {
-    const need = up[r] ?? 0;
-    return !need || rates[r] - need >= 0 || w.resources[r] >= need * CONFIG.upkeep.switchOnReserve;
+  const b = w.buildings.find((x) => {
+    if (!x.unpaid) return false;
+    const up = upkeepOf(w, x, true);
+    return RESOURCES.every((r) => {
+      const need = up[r] ?? 0;
+      return !need || rates[r] - need >= 0 || w.resources[r] >= need * CONFIG.upkeep.switchOnReserve;
+    });
   });
-  if (!ok) return;
+  if (!b) return;
   b.unpaid = false;
   buildingChanged(w, b);
 }
 
 /**
- * Switched-off buildings decay; one that falls apart is left as a ruin. Working ones with no
+ * Switched-off buildings decay (less with the orbiter's standby upgrades); one that falls apart is left as a ruin. Working ones with no
  * slime touching them slowly mend (not while they're too hot).
  */
 function updateDecay(w: World, dt: number) {
   // (The orbiter's repair upgrade: faster near the Command Center.)
   const command = commandOf(w);
   const faster = fitted(w, 'repair', 1);
+  const decay = CONFIG.upkeep.decayPerSecond * fitted(w, 'standby', 1);
   const near = (b: Building) => !!command && working(command) && distance(b.tx, b.ty, command.tx, command.ty) <= CONFIG.orbiter.repairRange;
   for (const b of [...w.buildings]) {
     if (b.status !== 'ok') continue;
@@ -557,7 +566,7 @@ function updateDecay(w: World, dt: number) {
       if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0 && suffersAt(w, b, temperatureAt(b)) !== 'hot') b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * (near(b) ? faster : 1) * dt);
       continue;
     }
-    b.hp -= CONFIG.upkeep.decayPerSecond * dt;
+    b.hp -= decay * dt;
     if (b.hp > 0) continue;
     destroy(w, b);
     ruinOf(w, b);
@@ -624,7 +633,15 @@ export function outputOf(w: World, b: Building, fullSun = false): Amounts {
   if (def.needsSun && !fullSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
   k *= terrainEffect(w, b.type, b.tx, b.ty).factor * coldPace(w, b);
   if (def.rainBonus && rainingOn(w, b)) k *= 1 + def.rainBonus;
-  return perSecond(def.produces, k);
+  const bio = biopower(w, b);
+  const makes = bio ? { ...def.produces, food: (def.produces?.food ?? 0) - CONFIG.orbiter.biopower.food, energy: (def.produces?.energy ?? 0) + bio } : def.produces;
+  return perSecond(makes, k);
+}
+
+/** The energy a building makes from biomass (the orbiter's biopower upgrades; per income cycle at tier 1), or 0. */
+function biopower(w: World, b: Building): number {
+  const c = CONFIG.orbiter.biopower;
+  return b.type === c.building && b.tier >= c.fromTier ? fitted(w, 'biopower') : 0;
 }
 
 /**
@@ -717,18 +734,21 @@ function fillLookups(w: World) {
   for (const s of w.salvage) forSalvageTiles(s, (i) => w.cache.salvageAt.set(i, s));
 }
 
+/** How fast prices grow: `growth` (above 1), less with the orbiter's economy upgrades. */
+const priceGrowth = (w: World, growth: number) => 1 + (growth - 1) * (1 - fitted(w, 'economy'));
+
 /** The price of the next building of this kind (more for each one already built). */
 export function buildCost(w: World, type: BuildingType): Amounts {
   const owned = countOf(w, type);
   const def = defOf(type);
-  return scale(def.cost, (def.costGrowth ?? CONFIG.buildCostGrowth) ** owned, true);
+  return scale(def.cost, priceGrowth(w, def.costGrowth ?? CONFIG.buildCostGrowth) ** owned, true);
 }
 
 /** The price of this building's next upgrade, or null at the top tier. */
-export function upgradeCost(b: Building): Amounts | null {
+export function upgradeCost(w: World, b: Building): Amounts | null {
   const def = defOf(b.type);
   if (b.tier >= def.maxTier) return null;
-  return scale(def.upgradeCost, CONFIG.upgradeCostGrowth ** (b.tier - 1), true);
+  return scale(def.upgradeCost, priceGrowth(w, CONFIG.upgradeCostGrowth) ** (b.tier - 1), true);
 }
 
 export function countOf(w: World, type: BuildingType) {
@@ -765,10 +785,10 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   return type === CONFIG.startBuilding || inBuildRange(w, type, tx, ty);
 }
 
-/** How many tiles from this building new ones may go (its buildRange, or buildRange.radius; plus research, and the orbiter's reach upgrades for the Command Center). */
+/** How many tiles from this building new ones may go (its buildRange, or buildRange.radius; plus research, and the orbiter's upgrades: reach for the Command Center, relay for the rest). */
 export function buildRadius(w: World, b: Building): number {
   let r = defOf(b.type).buildRange ?? CONFIG.buildRange.radius;
-  if (b.type === CONFIG.startBuilding) r += fitted(w, 'reach');
+  r += fitted(w, b.type === CONFIG.startBuilding ? 'reach' : 'relay');
   for (const t of w.techs) r += techDef(t).buildRangeBonus ?? 0;
   return r;
 }
@@ -815,7 +835,7 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
 
 /** Pays for and does a building's next upgrade. Returns false if it can't. */
 export function tryUpgrade(w: World, b: Building) {
-  const cost = upgradeCost(b);
+  const cost = upgradeCost(w, b);
   if (!cost || !canAfford(w, cost) || !working(b)) return false;
   pay(w, cost);
   b.spent += cost.metal ?? 0;
@@ -1888,17 +1908,26 @@ export function describeSite(w: World, tx: number, ty: number): { salvage: strin
   return { salvage, salvageAt, vent: Math.min(Infinity, ...w.heatVents.map((h) => distance(h.tx, h.ty, tx, ty))) };
 }
 
-/** Buys a spoke's next upgrade with Telemetry. Returns false if it can't (too expensive, or there are no more). */
-export function buyUpgrade(w: World, spoke: Spoke): boolean {
+/**
+ * Invests up to `amount` Telemetry in a spoke's next upgrade (never more than is held, or left to
+ * pay). What's paid stays; once it's all paid, the upgrade is fitted. Whole numbers only.
+ */
+export function investUpgrade(w: World, spoke: Spoke, amount: number): 'nothing' | 'part' | 'fitted' {
   const o = w.orbiter;
-  const next = nextLevel(o, spoke);
-  if (!next || o.telemetry < next.cost) return false;
+  const left = leftToPay(o, spoke);
+  const pays = Math.floor(Math.min(amount, o.telemetry, left));
+  if (pays <= 0) return 'nothing';
+  o.telemetry -= pays;
+  if (pays < left) {
+    o.paid[spoke] += pays;
+    return 'part';
+  }
   // (Hull upgrades also strengthen the Command Center that's waiting to be dropped.)
   changeChips(w, CONFIG.startBuilding, () => {
-    o.telemetry -= next.cost;
+    o.paid[spoke] = 0;
     o.levels[spoke]++;
   });
-  return true;
+  return 'fitted';
 }
 
 /** A random spot for a new Command Center: buildable (so not too cold), and near a wreck or ruin to salvage. */

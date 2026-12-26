@@ -20,6 +20,8 @@ export interface Orbiter {
   telemetry: number;
   /** How many upgrades each spoke has. */
   levels: Record<Spoke, number>;
+  /** Telemetry already invested in each spoke's next upgrade. */
+  paid: Record<Spoke, number>;
   /** The firsts already paid for. */
   firsts: First[];
 }
@@ -32,7 +34,8 @@ export interface SpokeLevel {
 }
 
 export function newOrbiter(): Orbiter {
-  return { telemetry: 0, levels: Object.fromEntries(SPOKES.map((s) => [s, 0])) as Record<Spoke, number>, firsts: [] };
+  const none = () => Object.fromEntries(SPOKES.map((s) => [s, 0])) as Record<Spoke, number>;
+  return { telemetry: 0, levels: none(), paid: none(), firsts: [] };
 }
 
 export const levelsOf = (spoke: Spoke): readonly SpokeLevel[] => CONFIG.orbiter.spokes[spoke].levels;
@@ -47,6 +50,9 @@ export function fitted(w: World, spoke: Spoke, none = 0): number {
 export function nextLevel(o: Orbiter, spoke: Spoke): SpokeLevel | null {
   return levelsOf(spoke)[o.levels[spoke]] ?? null;
 }
+
+/** What's left to pay for a spoke's next upgrade (0: it has them all). */
+export const leftToPay = (o: Orbiter, spoke: Spoke) => Math.max(0, (nextLevel(o, spoke)?.cost ?? 0) - o.paid[spoke]);
 
 /** What an expedition's Telemetry is made of. */
 export interface Award {
@@ -89,13 +95,15 @@ export function payAward(w: World): Award {
  */
 export function readOrbiter(saved: unknown, techs: unknown[]): Orbiter {
   const o = newOrbiter();
-  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; firsts?: unknown };
+  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown };
   const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
   o.telemetry = count(s.telemetry);
   const old: Partial<Record<Spoke, string[]>> = { hull: ['hull1', 'hull2', 'hull3'], fabrication: ['offlinePrint', 'offlinePrint2', 'offlinePrint3'] };
   for (const spoke of SPOKES) {
     const had = (old[spoke] ?? []).filter((t) => techs.includes(t)).length;
     o.levels[spoke] = Math.min(levelsOf(spoke).length, Math.max(had, count(s.levels?.[spoke])));
+    // (Always something left to pay, in case the price has come down since.)
+    o.paid[spoke] = Math.max(0, Math.min((nextLevel(o, spoke)?.cost ?? 0) - 1, count(s.paid?.[spoke])));
   }
   if (Array.isArray(s.firsts)) o.firsts = FIRSTS.filter((f) => (s.firsts as unknown[]).includes(f));
   return o;

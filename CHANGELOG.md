@@ -6,6 +6,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **Early expeditions:** the extra slime vent near your first six Command Centers now starts 8 to 15 tiles away (was 7 to 21). The first expedition is a little gentler, and the later ones are tougher than before.
+- **New orbiter upgrades:** Standby (switched-off buildings decay more slowly, then not at all), Relay (build further from every building), Economy (prices rise more slowly) and Biopower (tier 3 Bioreactors also make energy).
+- **Invest Telemetry bit by bit:** press and hold an upgrade to pay part of its price, or use Invest all. The clock on it shows how much is paid, and it stays paid.
+- **Upkeep warnings:** build buttons and upgrades now tell you when a resource would run out, nights included. Alerts show a minute before that happens, and when buildings switch off.
+- **Switching back on:** a building you can't pay for yet no longer holds up the others.
 
 ## v220 (2026-12-25)
 

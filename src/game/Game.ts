@@ -28,7 +28,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateMode, NEXT_MODE, nextClimateMode, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
-  buyUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, salvageSize, upkeepOf, working,
+  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
@@ -45,6 +45,7 @@ import { nightSignature } from './nightRender';
 import { freeIdle } from '../engine/idle';
 import { averageTemperature, climateSources, climateTemperature, temperatureAround } from './ice';
 import { forecast, type WeatherKind } from './weather';
+import { dayAhead, nextShortage, shortageIfBuilt, shortageIfUpgraded, type Shortage } from './upkeepForecast';
 import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
 
 type Loaded = ReturnType<typeof saves.loadLatest>;
@@ -94,8 +95,9 @@ export interface OrbiterHud {
   canBuy: boolean;
   /** Telemetry this expedition would pay if it ended now (null: none is going on). */
   earning: number | null;
-  /** Upgrades bought on each spoke, and the spokes' pictures. */
+  /** Upgrades bought on each spoke, Telemetry already invested in the next, and the spokes' pictures. */
   levels: Record<Spoke, number>;
+  paid: Record<Spoke, number>;
   icons: Record<Spoke, string>;
   /** Telemetry's picture. */
   icon: string;
@@ -197,6 +199,8 @@ export interface Hud {
     hint: string;
     /** What it uses up while it works (empty: nothing). */
     upkeep: UpkeepLine[];
+    /** A resource that would run out with one more of these (null: none soon). */
+    shortage: ShortageLine | null;
   }[];
   selected: {
     /** Which one (its place on the map). */
@@ -226,12 +230,13 @@ export interface Hud {
     salvaging: string;
     /** What it uses up while it works (empty: nothing). */
     upkeep: UpkeepLine[];
-    /** Switched off: the field station can't pay its upkeep (it's decaying). */
+    /** Switched off: the field station can't pay its upkeep. `decays`: it's losing hit points. */
     unpaid: boolean;
+    decays: boolean;
     /** Too hot (losing hit points) or too cold (working slower) for it, or making more in the rain. */
     weather: 'hot' | 'cold' | 'rain' | '';
     /** Null at the top tier. */
-    upgrade: { price: PriceLine[]; affordable: boolean; changes: UpgradeChange[] } | null;
+    upgrade: { price: PriceLine[]; affordable: boolean; changes: UpgradeChange[]; shortage: ShortageLine | null } | null;
   } | null;
   /** A wreck or ruin chosen: its name and metal left (whole numbers), and how many Salvagers are on it. */
   salvage: { key: string; name: string; metal: number; full: number; salvagers: number; command: boolean } | null;
@@ -254,6 +259,8 @@ export interface Hud {
   announcements: { id: number; title: string; text: string; icon: string; hint: string }[];
   /** A heatwave or cold snap about to harm the field station, or harming it now (null: neither). */
   weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain' } | null;
+  /** Buildings switched off for want of upkeep, or about to be (null: neither). */
+  upkeepAlert: { title: string; text: string } | null;
   lab: LabHud;
   chips: ChipsHud;
   save: {
@@ -558,10 +565,16 @@ export class Game {
     this.orbiterOpen = open;
   }
 
-  /** Buy a spoke's next upgrade for the orbiter (only between expeditions). */
-  buyUpgrade(spoke: Spoke) {
-    if (this.stage !== 'waiting' || !buyUpgrade(this.world, spoke)) return;
+  /** Invest Telemetry in a spoke's next upgrade for the orbiter; it's fitted once it's all paid (only between expeditions). */
+  investUpgrade(spoke: Spoke, amount: number) {
+    const done = this.stage === 'waiting' ? investUpgrade(this.world, spoke, amount) : 'nothing';
+    if (done === 'nothing') return;
     this.hudAt = 0;
+    if (done === 'part') {
+      // (Bit by bit while it's held down: saved once that pauses.)
+      this.saveIn = 1;
+      return;
+    }
     this.sounds.play('sfx.orbiter');
     findSites(this.world);
     this.save();
@@ -767,6 +780,9 @@ export class Game {
     this.slimeHeard = -Infinity;
     this.weatherSpot = null;
     this.alertSpots.clear();
+    this.shutdowns = [];
+    this.upkeepShown = this.upkeepSpot = null;
+    this.upkeepHeard = -Infinity;
     this.announced = [];
   }
 
@@ -937,6 +953,7 @@ export class Game {
       canBuy: this.stage === 'waiting',
       earning: this.stage || !this.orbiterOpen ? null : awardFor(w).total,
       levels: { ...w.orbiter.levels },
+      paid: { ...w.orbiter.paid },
       icons: Object.fromEntries(SPOKES.map((s) => [s, this.fileFor(CONFIG.orbiter.spokes[s].icon)])) as Record<Spoke, string>,
       icon: this.fileFor('icon.telemetry'),
       slots: readyIn(w).map((s) => (s > 60 ? Math.ceil(s / 60) * 60 : Math.ceil(s))),
@@ -1087,6 +1104,12 @@ export class Game {
     this.world.sounds.length = 0;
     for (const notice of this.world.notices) this.announced.unshift({ id: this.nextAnnouncement++, notice, until: performance.now() + CONFIG.ui.announcements.seconds * 1000 });
     this.world.notices.length = 0;
+    if (this.world.shutdowns.length) {
+      this.shutdowns.push(...this.world.shutdowns);
+      this.shutdownsUntil = performance.now() + CONFIG.upkeep.alertSeconds * 1000;
+      this.upkeepAlertAt = 0;
+      this.world.shutdowns.length = 0;
+    }
   }
 
   /** Handles the taps and clicks noted since the last step (building or selecting). */
@@ -1744,8 +1767,8 @@ export class Game {
   }
 
   /** Clicking a warning: goes to its spot. */
-  goToAlert(which: 'slime' | 'weather') {
-    const spot = which === 'slime' ? this.alert : this.weatherSpot;
+  goToAlert(which: 'slime' | 'weather' | 'upkeep') {
+    const spot = which === 'slime' ? this.alert : which === 'weather' ? this.weatherSpot : this.upkeepSpot;
     if (spot) this.goTo(spot.tx, spot.ty);
   }
 
@@ -1957,6 +1980,60 @@ export class Game {
   private weatherHeard = -Infinity;
   /** When the slime warning last sounded (performance.now()). */
   private slimeHeard = -Infinity;
+
+  /** Buildings that switched off lately, and until when to say so (performance.now()). */
+  private shutdowns: World['shutdowns'] = [];
+  private shutdownsUntil = 0;
+  private upkeepShown: Hud['upkeepAlert'] = null;
+  private upkeepAlertAt = 0;
+  /** The building it's about, and when it last sounded. */
+  private upkeepSpot: Building | null = null;
+  private upkeepHeard = -Infinity;
+
+  /** The warning that buildings have switched off, or will once a resource runs out. Looked at once a second. */
+  private upkeepAlert(): Hud['upkeepAlert'] {
+    const now = performance.now();
+    if (now < this.upkeepAlertAt) return this.upkeepShown;
+    this.upkeepAlertAt = now + 1000;
+    const before = this.upkeepShown;
+    this.upkeepShown = this.upkeepSpot = null;
+    if (this.stage) return null;
+    const w = this.world;
+    const c = CONFIG.upkeep;
+    this.shutdowns = now < this.shutdownsUntil ? this.shutdowns.filter((s, i, all) => s.building.unpaid && w.buildings.includes(s.building) && all.findIndex((x) => x.building === s.building) === i) : [];
+    const off = this.shutdowns;
+    if (off.length) {
+      this.upkeepSpot = off[0].building;
+      const name = off.length === 1 ? defOf(off[0].building.type).name : `${off.length} buildings`;
+      const short = [...new Set(off.map((s) => RESOURCE_NAMES[s.resource].toLowerCase()))].join(' or ');
+      this.upkeepShown = { title: `${name} switched off`, text: `Not enough ${short}` };
+    } else {
+      const next = nextShortage(w);
+      if (!next || next.seconds > c.warnSeconds) return null;
+      // (The newest building using it goes first.)
+      const first = [...w.buildings].reverse().find((b) => upkeepOf(w, b)[next.resource]);
+      if (!first) return null;
+      this.upkeepSpot = first;
+      this.upkeepShown = { title: `${RESOURCE_NAMES[next.resource]} runs out in ${Math.max(5, Math.ceil(next.seconds / 5) * 5)}s`, text: `${defOf(first.type).name} switches off first` };
+    }
+    if (!before) {
+      this.pointAt('upkeep', this.upkeepSpot.tx, this.upkeepSpot.ty);
+      if (now >= this.upkeepHeard + c.soundEvery * 1000) {
+        this.upkeepHeard = now;
+        this.sounds.play('sfx.weather');
+      }
+    }
+    return this.upkeepShown;
+  }
+
+  /** The coming day, for the warnings before building or upgrading (worked out at most once a second). */
+  private comingDay() {
+    const now = performance.now();
+    if (!this.day || now >= this.day.until || this.day.version !== this.world.version || this.day.world !== this.world)
+      this.day = { until: now + 1000, version: this.world.version, world: this.world, flow: dayAhead(this.world, true) };
+    return this.day.flow;
+  }
+  private day: { until: number; version: number; world: World; flow: ReturnType<typeof dayAhead> } | null = null;
 
   /** How close to a building slime is reported (tiles). */
   private alertRange() {
@@ -2224,7 +2301,7 @@ export class Game {
     const cycle = cycleSeconds();
     const perCycle = (a: Amounts) => list(Object.fromEntries(RESOURCES.filter((r) => a[r]).map((r) => [r, a[r]! * cycle])));
     const s = this.selected;
-    const up = s && upgradeCost(s);
+    const up = s && upgradeCost(w, s);
     const hud: Hud = {
       // Rounded, so React only redraws when a shown number changes.
       resources: RESOURCES.map((r) => {
@@ -2256,6 +2333,7 @@ export class Game {
           limitReached: atLimit(w, type),
           hint: buildHint(w, type),
           upkeep: this.upkeepLines(defOf(type).upkeep ?? {}),
+          shortage: this.stage || this.globe || atLimit(w, type) ? null : shortageLine(shortageIfBuilt(w, this.comingDay(), type, cost)),
         };
       }),
       selected: s && {
@@ -2275,6 +2353,7 @@ export class Game {
         terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes, ...chipNotes(w, s)],
         upkeep: this.upkeepLines(upkeepOf(w, s, true), cycle),
         unpaid: s.unpaid,
+        decays: fitted(w, 'standby', 1) > 0,
         climate: climateView(s),
         weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : suffersAt(w, s, temperatureAt(s)) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
         salvaging: !droneCount(w, s.type)
@@ -2287,7 +2366,7 @@ export class Game {
               ? `No wreck or ruin within ${Math.floor(droneRange(w, s))} tiles`
               : '',
         upgrade: up
-          ? { price: price(up), affordable: canAfford(w, up), changes: upgradeChanges(w, s, cycle, (r) => this.fileFor(RESOURCE_ICONS[r])) }
+          ? { price: price(up), affordable: canAfford(w, up), changes: upgradeChanges(w, s, cycle, (r) => this.fileFor(RESOURCE_ICONS[r])), shortage: shortageLine(shortageIfUpgraded(w, this.comingDay(), s, up)) }
           : null,
       },
       salvage: this.selectedSalvage && {
@@ -2308,6 +2387,7 @@ export class Game {
       slimeAlert: this.slimeAlert(),
       announcements: this.announcements(),
       weatherAlert: this.weatherAlert(),
+      upkeepAlert: this.upkeepAlert(),
       commandPointer: this.commandPointer(),
       alertArrows: this.alertArrows(),
       commandIcon: this.commandIcon(),
@@ -2463,6 +2543,20 @@ function storageOf(w: World, b: Building): Amounts {
 }
 
 /** One resource a building uses up, per income cycle. */
+/** A resource that would run out, for the warnings (rounded, so it changes less often). */
+export interface ShortageLine {
+  resource: Resource;
+  seconds: number;
+  /** How it would change per income cycle now (above 0: it's the night that uses it up). */
+  perCycle: number;
+}
+
+function shortageLine(s: Shortage | null): ShortageLine | null {
+  if (!s) return null;
+  const to = s.seconds > 60 ? 60 : 10;
+  return { resource: s.resource, seconds: Math.max(to, Math.round(s.seconds / to) * to), perCycle: Math.round(s.rate * cycleSeconds()) };
+}
+
 export interface UpkeepLine {
   resource: Resource;
   icon: string;

@@ -244,6 +244,18 @@
     "icon.orbiter.repair": {
       "file": "icons/orbiter-repair.png"
     },
+    "icon.orbiter.standby": {
+      "file": "icons/orbiter-standby.png"
+    },
+    "icon.orbiter.relay": {
+      "file": "icons/orbiter-relay.png"
+    },
+    "icon.orbiter.economy": {
+      "file": "icons/orbiter-economy.png"
+    },
+    "icon.orbiter.biopower": {
+      "file": "icons/orbiter-biopower.png"
+    },
     "icon.orbiter.reach": {
       "file": "icons/orbiter-reach.png"
     },

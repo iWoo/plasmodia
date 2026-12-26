@@ -7,8 +7,8 @@
     <title>Making Plasmodia</title>
     <style>
       /* Filled in and saved as stats/index.html by dev-stats.mjs. */
-      :root { color-scheme: light dark; --page: #f6f6f5; --card: #fff; --ink: #191919; --dim: #666; --grid: #e4e4e2; --bar: #257de0; }
-      @media (prefers-color-scheme: dark) { :root { --page: #111; --card: #191919; --ink: #efefef; --dim: #9c9c9c; --grid: #2e2e2e; --bar: #338ced; } }
+      :root { color-scheme: light dark; --page: #f6f6f5; --card: #fff; --ink: #191919; --dim: #666; --grid: #e4e4e2; --bar: #257de0; --bar2: #f47230; }
+      @media (prefers-color-scheme: dark) { :root { --page: #111; --card: #191919; --ink: #efefef; --dim: #9c9c9c; --grid: #2e2e2e; --bar: #338ced; --bar2: #e76624; } }
       body { margin: 0 auto; max-width: 64rem; padding: 1.5rem 1rem 3rem; background: var(--page); color: var(--ink); font: 0.9375rem/1.45 system-ui, sans-serif; }
       h1 { font-size: 1.375rem; margin: 0; } h2 { font-size: 1.0625rem; margin: 2rem 0 0.75rem; } h3 { font-size: 0.9375rem; margin: 0; font-weight: 600; }
       p { margin: 0.25rem 0; color: var(--dim); }
@@ -18,7 +18,8 @@
       .tiles b { display: block; font-size: 1.625rem; font-weight: 600; line-height: 1.25; } .tiles span, .charts span { color: var(--dim); font-size: 0.8125rem; }
       svg { display: block; width: 100%; height: 11rem; margin-top: 0.5rem; overflow: visible; }
       svg text { fill: var(--dim); font-size: 11px; } svg text.value { fill: var(--ink); }
-      svg .bar { fill: var(--bar); } svg .hit { fill: transparent; outline: none; } svg .hit:hover + .bar, svg .hit:focus + .bar { opacity: 0.75; }
+      svg .bar { fill: var(--bar); } svg .hit { fill: transparent; outline: none; } svg .bar.second { fill: var(--bar2); } svg .hit:hover ~ .bar, svg .hit:focus ~ .bar { opacity: 0.75; }
+      .key { display: flex; gap: 1rem; } .key span::before { content: ''; display: inline-block; width: 0.625rem; height: 0.625rem; margin-right: 0.375rem; border-radius: 2px; background: var(--bar); } .key span + span::before { background: var(--bar2); }
       #tip { position: fixed; z-index: 1; pointer-events: none; background: var(--ink); color: var(--card); border-radius: 0.25rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; white-space: nowrap; } #tip[hidden] { display: none; }
       .scroll { overflow-x: auto; background: var(--card); border-radius: 0.5rem; padding: 0.5rem 1rem; }
       table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } th { font-weight: 600; } th, td { padding: 0.3125rem 0.75rem 0.3125rem 0; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); } th:first-child, td:first-child { text-align: left; }
@@ -65,7 +66,7 @@
         add(tile, 'span', more);
       }
 
-      // ---------- One chart per number: a column a day ----------
+      // ---------- The charts: a column a day, or two side by side ----------
       const NS = 'http://www.w3.org/2000/svg';
       const draw = (into, tag, attributes, text = '') => {
         const e = into.appendChild(document.createElementNS(NS, tag));
@@ -85,43 +86,57 @@
         ['Tokens you wrote (estimated)', 'typedTokens', 1, short],
         ['Tokens Claude wrote', 'claudeTokens', 1, short],
         ['Lines of game code, in all', 'lines', 1, short],
+        ['Your words and new lines of code', ['words', 'added'], 1, full, ['Words you wrote', 'Lines of code added']],
       ];
-      const plots = CHARTS.map(([title, k, unit, show]) => {
+      const plots = CHARTS.map(([title, keys, unit, show, names]) => {
+        const series = [keys].flat();
         const box = add($('charts'), 'div');
         add(box, 'h3', title);
+        if (names) {
+          const key = add(box, 'div');
+          key.className = 'key';
+          for (const n of names) add(key, 'span', n);
+        }
         const svg = box.appendChild(document.createElementNS(NS, 'svg'));
         return () => {
           svg.replaceChildren();
           const W = svg.clientWidth;
           const H = svg.clientHeight;
           const [left, bottom, high] = [40, H - 20, 16];
-          const values = days.map((d) => d[k] / unit);
-          const { step, top } = scale(Math.max(...values));
+          const values = days.map((d) => series.map((k) => d[k] / unit));
+          const { step, top } = scale(Math.max(...values.flat()));
           const y = (v) => bottom - (v / top) * (bottom - high);
           for (let v = 0; v <= top + step / 2; v += step) {
             draw(svg, 'line', { x1: left, x2: W, y1: y(v), y2: y(v), stroke: 'var(--grid)' });
             draw(svg, 'text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end' }, short(v));
           }
           const slot = (W - left) / days.length;
-          const wide = Math.max(1, Math.min(24, slot - 2));
+          const wide = Math.max(1, Math.min(24, series.length > 1 ? (slot * 0.7) / series.length : slot - 2));
           const every = Math.ceil(52 / slot);
-          const best = values.indexOf(Math.max(...values));
-          values.forEach((v, i) => {
+          // (Its highest column gets its number: side by side, a lower one would run into its neighbour.)
+          const highest = Math.max(...values.flat());
+          const best = series.map((_, n) => values.reduce((b, v, i) => (v[n] > values[b][n] ? i : b), 0));
+          values.forEach((vs, i) => {
             const mid = left + slot * (i + 0.5);
-            const hit = draw(svg, 'rect', { class: 'hit', x: mid - slot / 2, y: 0, width: slot, height: bottom, tabindex: 0, 'aria-label': `${name(days[i].date)}: ${show(v)}` });
+            const says = `${name(days[i].date)}: ${vs.map((v, n) => (names ? `${show(v)} ${n ? 'lines' : 'words'}` : show(v))).join(', ')}`;
+            const g = draw(svg, 'g', {});
+            const hit = draw(g, 'rect', { class: 'hit', x: mid - slot / 2, y: 0, width: slot, height: bottom, tabindex: 0, 'aria-label': says });
             const tell = () => {
               const r = hit.getBoundingClientRect();
               $('tip').hidden = false;
-              $('tip').textContent = `${name(days[i].date)}: ${show(v)}`;
+              $('tip').textContent = says;
               const w = $('tip').offsetWidth;
-              Object.assign($('tip').style, { left: `${Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2))}px`, top: `${Math.max(4, r.top + y(v) - 34)}px` });
+              Object.assign($('tip').style, { left: `${Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2))}px`, top: `${Math.max(4, r.top + y(Math.max(...vs)) - 34)}px` });
             };
             hit.onpointerenter = hit.onfocus = tell;
             hit.onpointerleave = hit.onblur = () => ($('tip').hidden = true);
-            const tall = bottom - y(v);
-            const c = Math.min(4, tall, wide / 2);
-            if (tall > 0) draw(svg, 'path', { class: 'bar', 'pointer-events': 'none', d: `M${mid - wide / 2} ${bottom}v${c - tall}q0 ${-c} ${c} ${-c}h${wide - 2 * c}q${c} 0 ${c} ${c}v${tall - c}z` });
-            if (i === best && v) draw(svg, 'text', { class: 'value', x: mid, y: y(v) - 5, 'text-anchor': 'middle' }, show(v));
+            vs.forEach((v, n) => {
+              const at = mid + (n - (series.length - 1) / 2) * (wide + 2);
+              const tall = bottom - y(v);
+              const c = Math.min(4, tall, wide / 2);
+              if (tall > 0) draw(g, 'path', { class: n ? 'bar second' : 'bar', 'pointer-events': 'none', d: `M${at - wide / 2} ${bottom}v${c - tall}q0 ${-c} ${c} ${-c}h${wide - 2 * c}q${c} 0 ${c} ${c}v${tall - c}z` });
+              if (i === best[n] && v && v === highest) draw(g, 'text', { class: 'value', x: at, y: y(v) - 5, 'text-anchor': 'middle' }, show(v));
+            });
             if ((days.length - 1 - i) % every === 0) draw(svg, 'text', { x: mid, y: H - 4, 'text-anchor': 'middle' }, name(days[i].date));
           });
         };

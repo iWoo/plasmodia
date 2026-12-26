@@ -1478,15 +1478,15 @@ export const CONFIG = {
     /** What the upgrades are bought with. */
     currency: 'Telemetry',
     /**
-     * The Telemetry an expedition pays when it ends: (amount / per) to the power of `power`, for each of
-     * these, added together and rounded down.
+     * The Telemetry an expedition pays when it ends, added together and rounded down.
+     * - perSpin: for each spin (a day on the planet: day.length) it lasted, the same however long it goes on.
+     * The others are (amount / per) to the power of `power`, so they grow more slowly the more there is:
      * - gathered: resources gathered. 6,000 (about 5 minutes) pays 1, 100,000 6, 1 million 28.
-     * - seconds: how long the expedition lasted. 5 minutes pay 1, 20 minutes 2, 80 minutes 4.
      * - cleared: slime tiles shot by the laser (enemies from waves are meant to count here too).
      */
     award: {
+      perSpin: 1,
       gathered: { per: 6000, power: 0.65 },
-      seconds: { per: 300, power: 0.5 },
       cleared: { per: 25, power: 0.65 },
     },
     /** Paid on top, once ever, by the expedition that first does it. */

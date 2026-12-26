@@ -67,9 +67,9 @@ export const expeditionSeconds = (w: World) => Math.max(0, w.time - w.stats.star
 /** The Telemetry this expedition would pay if it ended now. */
 export function awardFor(w: World): Award {
   const a = CONFIG.orbiter.award;
-  // (Each grows more slowly the more there is: late expeditions pay far more, but not hundreds of times more.)
+  // (These grow more slowly the more there is: late expeditions pay far more, but not hundreds of times more. Time pays the same for every spin.)
   const curve = (amount: number, c: { per: number; power: number }) => (Math.max(0, amount) / c.per) ** c.power;
-  const earned = curve(w.stats.gathered, a.gathered) + curve(expeditionSeconds(w), a.seconds) + curve(w.stats.cleared, a.cleared);
+  const earned = curve(w.stats.gathered, a.gathered) + (expeditionSeconds(w) / CONFIG.day.length) * a.perSpin + curve(w.stats.cleared, a.cleared);
   const done: Record<First, boolean> = {
     chip: Object.values(w.researched).some((n) => n > 0),
     tech: w.techs.length > 0,

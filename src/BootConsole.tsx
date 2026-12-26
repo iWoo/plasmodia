@@ -1,34 +1,47 @@
 // The boot console: while the planet loads in on the globe, cyan text types itself out like a
 // computer console (connecting to the satellite, telemetry, the field station's buildings, real stats).
-// When the load-in is done it folds to one line, greets the commander, and closes.
+// The expeditions' numbers decode out of noise, like in the tally. When the load-in is done it folds to one line, greets the commander, and closes.
 // Timings: CONFIG.bootConsole. Words: src/game/bootText.ts. It never takes clicks.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { BootReport } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
 import { BUILDING_NOTES, FIRST_WELCOME_MESSAGES, NO_STATION_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
-import { fmt } from './format'
+import { fmt, longTime } from './format'
+import { noiseAt } from './tally'
 
 /** One line: its text, and for some a number that spins up to `to` (shown after the text). */
 interface Line {
   text: string
+  /** Statistics, instead of the text. */
+  stats?: Piece[][]
   spin?: { to: number; decimals: number; unit: string }
   /** Something's wrong: shown in orange. */
   warn?: boolean
 }
 
-/** Long times as 2H 05M, short ones as 4M 05S. */
-function duration(seconds: number) {
-  const s = Math.floor(seconds)
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  return h > 0 ? `${h}H ${String(m).padStart(2, '0')}M` : `${m}M ${String(s % 60).padStart(2, '0')}S`
-}
-
 const HOW: Record<string, string> = { overrun: 'OVERRUN', ended: 'ENDED', update: 'UPDATED', lost: 'CC LOST' }
 
-/** Statistics on one line. Where it's too long for the console it wraps between them, never inside one. */
-const stats = (...parts: string[]) => parts.map((p) => p.replace(/ /g, '\u00a0')).join(' / ')
+/** Part of a statistic: words, or data that decodes out of noise. */
+type Piece = string | { data: string }
+const data = (text: string): Piece => ({ data: text })
+/** A long time: its numbers are data, its d, h and m aren't. */
+const timeData = (seconds: number): Piece[] => longTime(seconds).split(/(\d+)/).filter(Boolean).map((p) => (/\d/.test(p) ? data(p) : p))
+
+/** A line of statistics, `t` seconds after it appeared. Where it's too long for the console it wraps between them, never inside one. */
+function Stats({ stats, t, row }: { stats: Piece[][]; t: number; row: number }) {
+  const { wait, digit } = CONFIG.bootConsole.decode
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let n = 0
+  const show = (p: Piece) =>
+    typeof p === 'string' ? p : [...p.data].map((letter) => {
+      const i = n++
+      return calm || letter === ' ' || t >= wait + i * digit ? letter : noiseAt(t, row, i)
+    }).join('')
+  return stats.map((pieces, i) => (
+    <span key={i}>{i > 0 && ' '}<span className="boot-part">{pieces.map(show).join('')}{i < stats.length - 1 && ' /'}</span></span>
+  ))
+}
 
 function pick<T>(list: T[]): T {
   return list[Math.floor(Math.random() * list.length)]
@@ -59,15 +72,11 @@ function script(r: BootReport): Line[] {
     { text: 'Water coverage:', spin: { to: r.water * 100, decimals: 1, unit: '%' } },
     { text: 'Downloading xenocontamination report', spin: { to: 100, decimals: 0, unit: '%' } },
     { text: 'Xenocontamination of surface:', spin: { to: r.slime * 100, decimals: 1, unit: '%' } },
-    {
-      text: last
-        ? stats(`Last expedition: ${duration(last.time)}`, `${fmt(last.built)} built`, `${fmt(last.gathered)} gathered`, HOW[last.how] ?? 'ENDED')
-        : 'Last expedition: no record',
-    },
-    { text: stats(`Restoration Program: ${PLANET_NAME}`, `${r.total.expeditions} expedition${r.total.expeditions === 1 ? '' : 's'}`) },
-    {
-      text: stats(`Program total: ${duration(r.total.time)} played`, `${fmt(r.total.built)} built`, `${fmt(r.total.gathered)} gathered`),
-    },
+    last
+      ? { text: '', stats: [['Last expedition: ', ...timeData(last.time)], [data(fmt(last.built)), ' built'], [data(fmt(last.gathered)), ' gathered'], [data(HOW[last.how] ?? 'ENDED')]] }
+      : { text: 'Last expedition: no record' },
+    { text: '', stats: [[`Restoration Program: ${PLANET_NAME}`], [data(String(r.total.expeditions)), ` expedition${r.total.expeditions === 1 ? '' : 's'}`]] },
+    { text: '', stats: [['Program total: ', ...timeData(r.total.time)], [data(fmt(r.total.built)), ' built'], [data(fmt(r.total.gathered)), ' gathered']] },
     !r.underway
       ? { text: isFirst(r) ? STATUS_LINES.first : STATUS_LINES.noStation }
       : r.offline > 0
@@ -102,6 +111,7 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
     const start = performance.now()
     let made = false
     let welcomes = WELCOME_MESSAGES
+    let loadedAt: number | null = null
     let foldAt: number | null = null
     const id = setInterval(() => {
       const now = (performance.now() - start) / 1000
@@ -114,7 +124,8 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
           if (isFirst(r)) welcomes = FIRST_WELCOME_MESSAGES
         }
       }
-      if (foldAt === null && doneNow.current) {
+      if (doneNow.current) loadedAt ??= now
+      if (foldAt === null && loadedAt !== null && now - loadedAt >= cfg.hold) {
         foldAt = now
         setFold({ at: now, text: pick(welcomes) })
       }
@@ -130,6 +141,7 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
   const gap = span / lines.length
   const shown = lines.map((l, i) => ({ l, at: i * gap })).filter((x) => x.at <= t)
   const text = (l: Line, at: number, i: number) => {
+    if (l.stats) return <Stats stats={l.stats} t={t - at} row={Math.round(at / gap)} />
     if (!l.spin) return l.text
     const p = Math.min(1, (t - at) / Math.min(1.2, gap * 0.9))
     const v = spinning(l.spin.to, p, Math.floor(t * 20) + i)
@@ -147,7 +159,7 @@ export function BootConsole({ report, done, onClose }: { report: () => BootRepor
 }
 
 /** The console itself: its last lines (or, `folded`, one line on its own), with a blinking cursor at the end. */
-export function ConsoleView({ folded, fading, lines }: { folded: string | null; fading: boolean; lines: { key: number; text: string; warn?: boolean }[] }) {
+export function ConsoleView({ folded, fading, lines }: { folded: string | null; fading: boolean; lines: { key: number; text: ReactNode; warn?: boolean }[] }) {
   const cfg = CONFIG.bootConsole
   return (
     <div

@@ -3,7 +3,7 @@
 // Below them: try out a long track from this computer, streamed the way the game would.
 import { StreamLoop } from './stream.js';
 import { render } from './synth.js';
-import { FAMILIES, LIBRARY, SOUND_EVENTS, recipeFor, versionsOf } from './recipes.js';
+import { FAMILIES, LIBRARY, SETS, SOUND_EVENTS, recipeFor, versionsOf } from './recipes.js';
 const page = document.getElementById('sounds');
 const el = (tag, props = {}, ...inside) => {
   const e = document.createElement(tag);
@@ -65,10 +65,11 @@ const picks = (() => {
 const soundOf = ({ id, chosen }) => (picks[id] === 'none' ? undefined : (picks[id] ?? chosen));
 const nameOf = (key, event) => {
   const s = LIBRARY.get(key);
-  return s.event === event ? s.name : `${s.name} (made for "${s.event.name}")`;
+  return s.event === event ? s.name : `${s.name} (${s.event.set ? `${s.event.set}, ${s.event.name.toLowerCase()}` : `made for "${s.event.name}"`})`;
 };
 const cards = new Map();
 const rows = [];
+const setCards = [];
 function pick(event, key) {
   if (key === event.chosen || picks[event.id] === key)
     delete picks[event.id];
@@ -85,9 +86,9 @@ function pick(event, key) {
 /** The list of sounds that no event uses, by what they were made for. */
 function unusedList(event) {
   const used = new Set(SOUND_EVENTS.map(soundOf));
-  const groups = [event, ...SOUND_EVENTS.filter((e) => e !== event)].map((from) => {
+  const groups = [event, ...SETS, ...SOUND_EVENTS.filter((e) => e !== event)].map((from) => {
     const free = [...LIBRARY].filter(([key, s]) => s.event === from && !used.has(key));
-    return el('optgroup', { label: from === event ? `Made for this` : `Made for: ${from.name}` }, ...free.map(([key, s]) => el('option', { value: key, textContent: `${s.name}: ${s.about}` })));
+    return el('optgroup', { label: from === event ? `Made for this` : from.set ? `${from.set}: ${from.name.toLowerCase()}` : `Made for: ${from.name}` }, ...free.map(([key, s]) => el('option', { value: key, textContent: `${s.name}: ${s.about}` })));
   });
   return [el('option', { value: '', textContent: 'Try an unused sound…' }), ...groups.filter((g) => g.children.length)];
 }
@@ -115,6 +116,11 @@ function show() {
       card.lastElementChild.textContent = !user ? 'Pick' : user !== event ? `Used: ${user.name}` : picks[event.id] ? 'Picked' : 'In the game';
       card.lastElementChild.disabled = !!user;
     });
+  }
+  for (const { event, key, used } of setCards) {
+    const users = SOUND_EVENTS.filter((e) => soundOf(e) === key);
+    cards.get(key).classList.toggle('picked', users.length > 0);
+    used.textContent = users.length ? `Used: ${users.map((e) => e.name).join(', ')}` : `${event.name.slice(0, -1)}, unused`;
   }
   const n = Object.keys(picks).length;
   const open = SOUND_EVENTS.filter((e) => !e.chosen && picks[e.id] === undefined).length;
@@ -154,6 +160,20 @@ page.append(
   el('div', { className: 'bar' }, el('label', {}, 'Volume', volume), el('button', { textContent: 'Play the whole set', title: "The game's sounds, with your picks", onclick: playSet }), copy, count),
   manual,
 );
+for (const [i, event] of SETS.entries()) {
+  if (event.set !== SETS[i - 1]?.set)
+    page.append(el('h2', { textContent: `New family: ${event.set}` }), el('p', { className: 'dim', textContent: "Not made for one of the game's sounds. Listen here; to use one, choose it from the list beside any sound below." }));
+  const grid = el('div', { className: 'versions' });
+  event.sounds.forEach((v, n) => {
+    const key = `${event.id}:${n}`;
+    const used = el('span', { className: 'set-use' });
+    const card = el('div', { className: 'version' }, el('button', { onclick: () => void play([{ key, event }]) }, `▶ ${v.name}`, el('span', { className: 'about', textContent: v.about })), used);
+    cards.set(key, card);
+    setCards.push({ event, key, used });
+    grid.append(card);
+  });
+  page.append(el('div', { className: 'line' }, el('strong', { textContent: event.name }), el('span', { className: 'dim', textContent: event.when }), el('button', { textContent: `Play all ${event.name.toLowerCase()}`, onclick: () => void play(event.sounds.map((_, n) => ({ key: `${event.id}:${n}`, event }))) })), grid);
+}
 for (const event of SOUND_EVENTS) {
   const grid = el('div', { className: 'versions' });
   versionsOf(event).forEach((v, n) => {

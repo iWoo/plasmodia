@@ -1441,9 +1441,11 @@ export const CONFIG = {
    * Its words are in bootText.ts. Times in seconds.
    * lines: the boot lines are spread over the reveal, minus this much at the end.
    * shown: most lines on screen at once (older ones scroll away).
+   * decode: a line of statistics shows noise for `wait`, then its numbers come clear, a digit every `digit`.
+   * hold: how long it all stays after the planet has loaded in.
    * fold: how long it takes to fold to one line; welcome: how long the welcome stays.
    */
-  bootConsole: { endEarly: 1.5, shown: 12, fold: 0.5, welcome: 3 },
+  bootConsole: { endEarly: 1.5, shown: 12, decode: { wait: 0.35, digit: 0.09 }, hold: 1, fold: 0.5, welcome: 3 },
 
   /**
    * The console when an expedition ends (the boot console's looks): seconds between lines, how long the

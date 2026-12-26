@@ -254,14 +254,115 @@ export const MORE = {
       ]), echo: { time: 0.19, feedback: 0.3, mix: 0.2 }, room: { mix: 0.18, seconds: 1.2 } },
   ],
 };
-/** What an event's version is called: 0 to 4 are FAMILIES, then MORE. */
-export const versionsOf = (event) => [...FAMILIES, ...(MORE[event.id] ?? [])];
+/**
+ * Sounds made as a family of their own, not for one of the game's sounds: any of them can be picked for any.
+ * Glitch and tech: small machines, switches and data. Soft edges and filtered tones, so they stay modern, not chiptune.
+ */
+export const SETS = [
+  { id: 'whirr', set: 'Glitch and tech', name: 'Whirrs', when: 'Small motors and drives turning.', level: 0.75, sounds: [
+    { name: 'Servo', about: 'A small motor turns, slows and settles into place',
+      voices: [
+        { wave: 'sawtooth', freq: 230, to: 520, glide: 0.2, at: 0, attack: 0.05, hold: 0.16, decay: 0.12, gain: 0.7, lowpass: { from: 1900, to: 700 }, pan: -0.1 },
+        { wave: 'sawtooth', freq: 465, to: 1046, glide: 0.2, at: 0, attack: 0.05, hold: 0.16, decay: 0.12, gain: 0.25, band: { from: 1200, to: 2400, q: 3 }, pan: 0.2 },
+        { wave: 'triangle', freq: 440, to: 330, glide: 0.09, at: 0.27, attack: 0.02, decay: 0.14, gain: 0.6, lowpass: { from: 1500, to: 600 } },
+        { wave: 'noise', at: 0.4, attack: 0.001, decay: 0.03, gain: 0.45, band: { from: 1900, to: 1200, q: 2 } },
+      ], room: { mix: 0.1, seconds: 0.6 } },
+    { name: 'Spin-up', about: 'A turbine gathers speed, then coasts away',
+      voices: [
+        { wave: 'noise', at: 0, attack: 0.6, decay: 0.7, gain: 0.9, band: { from: 500, to: 2600, q: 2.2 }, pan: -0.3 },
+        { wave: 'sawtooth', freq: 210, to: 700, glide: 0.7, at: 0, attack: 0.45, hold: 0.2, decay: 0.6, gain: 0.45, lowpass: { from: 600, to: 1500 }, pan: 0.2 },
+        { wave: 'sine', freq: 630, to: 2100, glide: 0.7, at: 0.05, attack: 0.5, hold: 0.1, decay: 0.6, gain: 0.14, pan: 0.35 },
+      ], room: { mix: 0.2, seconds: 1.2 } },
+    { name: 'Gimbal', about: 'Three short, exact turns, each a little different',
+      voices: [[0, 330, 494, 0.09], [0.17, 494, 392, 0.07], [0.3, 392, 587, 0.13]].flatMap(([at, freq, to, glide], i) => [
+        { wave: 'sawtooth', freq, to, glide, at, attack: 0.015, hold: glide * 0.7, decay: 0.05, gain: 0.7, lowpass: { from: 1700, to: 800 }, pan: (i - 1) * 0.35 },
+        { wave: 'noise', at: at + glide, attack: 0.001, decay: 0.02, gain: 0.35, band: { from: 2400, to: 1800, q: 2.5 }, pan: (i - 1) * 0.35 },
+      ]), room: { mix: 0.12, seconds: 0.7 } },
+    { name: 'Data drive', about: 'A disc hums while its reader flutters over it',
+      voices: [
+        { wave: 'triangle', freq: 262, to: 277, glide: 0.6, at: 0, attack: 0.12, hold: 0.35, decay: 0.3, gain: 0.5, lowpass: { from: 900, to: 600 } },
+        ...[0.06, 0.1, 0.14, 0.23, 0.27, 0.36, 0.39, 0.42, 0.45, 0.56].map((at, i) => (
+          { wave: 'noise', at, attack: 0.004, decay: 0.035, gain: 0.8 - (i % 3) * 0.2, band: { from: 1500 + ((i * 5) % 4) * 380, to: 1200, q: 6 }, pan: i % 2 ? 0.3 : -0.3 }
+        )),
+      ], room: { mix: 0.12, seconds: 0.7 } },
+    { name: 'Rewind', about: 'Data spooling backwards, skipping once on the way',
+      voices: [[0, 1320, 740, 0.2], [0.24, 988, 620, 0.09], [0.36, 988, 277, 0.34]].flatMap(([at, freq, to, glide], i) => [
+        { wave: 'sine', freq, to, glide, at, attack: 0.02, hold: glide * 0.6, decay: 0.09, gain: 0.55, fm: { ratio: 0.06, depth: 0.14, decay: 2 }, pan: 0.4 - i * 0.4 },
+        { wave: 'noise', at, attack: 0.02, hold: glide * 0.5, decay: 0.1, gain: 0.7, band: { from: freq * 1.9, to: to * 1.9, q: 5 }, pan: -0.4 + i * 0.4 },
+      ]), room: { mix: 0.16, seconds: 0.9 } },
+  ] },
+  { id: 'click', set: 'Glitch and tech', name: 'Clicks', when: 'Switches, latches and static.', level: 0.45, sounds: [
+    { name: 'Relay', about: 'One clean contact closing, with a tiny bounce',
+      voices: [[0, 1], [0.032, 0.35]].flatMap(([at, gain]) => [
+        { wave: 'noise', at, attack: 0.001, decay: 0.022, gain, band: { from: 2700, to: 1700, q: 1.8 } },
+        { wave: 'sine', freq: 740, to: 440, glide: 0.02, at, attack: 0.001, decay: 0.05, gain: gain * 0.7 },
+      ]), room: { mix: 0.08, seconds: 0.4 } },
+    { name: 'Key', about: 'A soft key on a glass panel: down, then up',
+      voices: [
+        { wave: 'sine', freq: 520, to: 392, glide: 0.03, at: 0, attack: 0.002, decay: 0.07, gain: 0.9, pan: -0.1 },
+        { wave: 'noise', at: 0, attack: 0.001, decay: 0.014, gain: 0.5, band: { from: 1700, to: 1200, q: 1.2 }, pan: -0.1 },
+        { wave: 'sine', freq: 1175, at: 0.085, attack: 0.002, decay: 0.05, gain: 0.3, fm: { ratio: 2.4, depth: 0.5, decay: 0.03 }, pan: 0.15 },
+      ], room: { mix: 0.12, seconds: 0.5 } },
+    { name: 'Ratchet', about: 'Six quick teeth, slowing to a stop',
+      voices: [0, 0.035, 0.075, 0.125, 0.19, 0.28].flatMap((at, i) => [
+        { wave: 'noise', at, attack: 0.001, decay: 0.016, gain: 0.55 + i * 0.09, band: { from: 2900 - i * 220, to: 1700, q: 2.6 }, pan: -0.3 + i * 0.12 },
+        { wave: 'sine', freq: 620 - i * 45, at, attack: 0.001, decay: 0.03, gain: 0.35 + i * 0.06, pan: -0.3 + i * 0.12 },
+      ]), room: { mix: 0.1, seconds: 0.5 } },
+    { name: 'Static', quiet: 0.55, about: 'A scatter of electric ticks, like a loose signal',
+      voices: [[0, 1, 3400], [0.018, 0.4, 2200], [0.061, 0.7, 4100], [0.07, 0.35, 2600], [0.118, 0.9, 1900], [0.171, 0.3, 3700], [0.183, 0.5, 2900]].map(([at, gain, from], i) => (
+        { wave: 'noise', at, attack: 0.0005, decay: 0.009 + (i % 3) * 0.004, gain, band: { from, to: from * 0.7, q: 1.4 }, pan: Math.sin(i * 2.4) * 0.6 }
+      )), echo: { time: 0.09, feedback: 0.2, mix: 0.12 }, room: { mix: 0.08, seconds: 0.4 } },
+    { name: 'Latch', about: 'A bolt slides across and locks',
+      voices: [
+        { wave: 'noise', at: 0, attack: 0.001, decay: 0.02, gain: 0.5, band: { from: 2300, to: 1600, q: 2 }, pan: -0.25 },
+        { wave: 'noise', at: 0.02, attack: 0.05, decay: 0.05, gain: 0.3, band: { from: 1100, to: 2100, q: 3 } },
+        { wave: 'noise', at: 0.13, attack: 0.001, decay: 0.03, gain: 1, band: { from: 1700, to: 900, q: 1.4 }, pan: 0.2 },
+        { wave: 'sine', freq: 392, to: 247, glide: 0.03, at: 0.13, attack: 0.002, decay: 0.13, gain: 0.9, pan: 0.1 },
+      ], room: { mix: 0.12, seconds: 0.6 } },
+  ] },
+  { id: 'beep', set: 'Glitch and tech', name: 'Beeps', when: 'Instruments and data talking.', level: 0.7, sounds: [
+    { name: 'Ping', about: 'One small, rounded tone with a trace behind it',
+      voices: [
+        { wave: 'sine', freq: 880, at: 0, attack: 0.006, hold: 0.045, decay: 0.12, gain: 0.9 },
+        { wave: 'sine', freq: 1764, at: 0, attack: 0.006, decay: 0.06, gain: 0.12, pan: 0.2 },
+      ], echo: { time: 0.12, feedback: 0.3, mix: 0.18 }, room: { mix: 0.1, seconds: 0.7 } },
+    { name: 'Handshake', about: 'Two machines: a question, then a quicker answer',
+      voices: [[0, 587.3, 0.05, -0.45], [0.09, 740, 0.05, -0.45], [0.25, 880, 0.025, 0.45], [0.3, 740, 0.025, 0.45], [0.35, 988, 0.05, 0.45]].map(([at, freq, hold, pan]) => (
+        { wave: 'triangle', freq, at, attack: 0.006, hold, decay: 0.05, gain: 0.8, lowpass: { from: 2200, to: 1400 }, pan }
+      )), room: { mix: 0.12, seconds: 0.8 } },
+    { name: 'Stutter', about: 'A tone that catches, repeats, and comes through',
+      voices: [
+        ...[0, 0.045, 0.09, 0.15].map((at, i) => ({ wave: 'sine', freq: 740, at, attack: 0.003, hold: 0.016, decay: 0.018, gain: 0.5 + i * 0.08, fm: { ratio: 1.41, depth: 0.7 - i * 0.18, decay: 0.05 }, pan: i % 2 ? 0.3 : -0.3 })),
+        { wave: 'sine', freq: 740, at: 0.23, attack: 0.006, hold: 0.07, decay: 0.24, gain: 0.85 },
+        { wave: 'noise', at: 0.13, attack: 0.001, decay: 0.02, gain: 0.35, band: { from: 3000, to: 2000, q: 2 } },
+      ], room: { mix: 0.14, seconds: 0.9 } },
+    { name: 'Readout', about: 'A quick run of figures scrolling past',
+      voices: [988, 1175, 880, 1319, 988, 740, 1175, 880, 1480].map((freq, i) => (
+        { wave: 'sine', freq, at: i * 0.042, attack: 0.004, hold: 0.012, decay: 0.028, gain: 0.7 - (i % 3) * 0.12, pan: -0.4 + i * 0.1 }
+      )), echo: { time: 0.13, feedback: 0.25, mix: 0.14 }, room: { mix: 0.1, seconds: 0.7 } },
+    { name: 'Resolve', about: 'A garbled chirp that clears into a steady pair',
+      voices: [
+        { wave: 'sine', freq: 1480, to: 523, glide: 0.11, at: 0, attack: 0.004, hold: 0.07, decay: 0.03, gain: 0.5, fm: { ratio: 0.37, depth: 0.8, decay: 0.3 } },
+        { wave: 'noise', at: 0.02, attack: 0.01, hold: 0.05, decay: 0.03, gain: 0.35, band: { from: 3300, to: 1500, q: 4 }, pan: 0.3 },
+        { wave: 'sine', freq: 659.3, at: 0.16, attack: 0.006, hold: 0.05, decay: 0.09, gain: 0.8, pan: -0.15 },
+        { wave: 'sine', freq: 988, at: 0.27, attack: 0.006, hold: 0.07, decay: 0.26, gain: 0.75, pan: 0.15 },
+      ], room: { mix: 0.16, seconds: 1 } },
+  ] },
+];
+/** What an event's versions are: 0 to 4 are FAMILIES, then MORE. A set has only its own sounds. */
+export const versionsOf = (event) => event.sounds ?? [...FAMILIES, ...(MORE[event.id] ?? [])];
 /** Every sound made so far, by key (event:version). */
-export const LIBRARY = new Map(SOUND_EVENTS.flatMap((event) => versionsOf(event).map(({ name, about }, version) => [`${event.id}:${version}`, { event, version, name, about }])));
+export const LIBRARY = new Map([...SOUND_EVENTS, ...SETS].flatMap((event) => versionsOf(event).map(({ name, about }, version) => [`${event.id}:${version}`, { event, version, name, about }])));
+/** Sharp ones in a set are turned down a little. */
+const quietOf = ({ event, version }) => event.sounds?.[version].quiet ?? 1;
 /** The recipe of a sound in the library, as loud as the event it's used for should be. */
-export const recipeFor = (key, event) => ({ ...recipeOf(LIBRARY.get(key).event, LIBRARY.get(key).version), loudness: 0.1 * event.level });
+export const recipeFor = (key, event) => ({ ...recipeOf(LIBRARY.get(key).event, LIBRARY.get(key).version), loudness: 0.1 * event.level * quietOf(LIBRARY.get(key)) });
 /** The recipe of an event's version. */
 export function recipeOf(event, version) {
+  if (event.sounds) {
+    const { voices, echo, room } = event.sounds[version];
+    return { voices, echo, room, loudness: 0.1 * event.level };
+  }
   if (version >= FAMILIES.length) {
     const { voices, echo, room } = MORE[event.id][version - FAMILIES.length];
     return { voices, echo, room, loudness: 0.1 * event.level };

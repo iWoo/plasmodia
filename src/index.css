@@ -273,7 +273,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .res { display: grid; width: 4.4em; padding: 0; background: none; border: none; font-size: inherit; line-height: 1.1; text-align: center; white-space: nowrap; }
 .res:hover:not(:disabled) { background: none; }
 /* (The icon hangs off the number's left side, so the number itself is centred over the limit.) */
-.res-held { position: relative; justify-self: center; }
+.res-held { position: relative; justify-self: center; font-size: 0.75em; font-weight: bold; }
 .res-held .res-icon { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); width: 1.1em; height: 1.1em; margin: 0 0.15em 0 0; }
 .res-bar { position: relative; height: var(--res-bar-height, 0.1875rem); margin: 0.2em 0; background: var(--res-bar-bg, #3a3d42); overflow: hidden; }
 .res-bar i { position: absolute; top: 0; bottom: 0; transition: left 0.4s ease-out, width 0.4s ease-out; }
@@ -292,6 +292,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 @media (min-width: 600px) {
   .resources { justify-content: center; gap: 2.5em; }
   .res { width: 4.7em; }
+  .res-held { font-size: 0.85em; }
   .res-held .res-icon { width: 1.25em; height: 1.25em; margin-right: 0.25em; }
   .res-under { font-size: 0.85em; word-spacing: normal; }
 }
@@ -387,7 +388,8 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 }
 .boot-console.folded { max-height: 1.35em; }
 .boot-console.fading { opacity: 0; }
-/* (A line too long for the console goes on below, indented.) */
+/* (A line too long for the console goes on below, indented; statistics only break between them.) */
+.boot-part { white-space: nowrap; }
 .boot-line { flex: none; padding-left: 2ch; text-indent: -2ch; overflow-wrap: anywhere; }
 .boot-line.warn { color: #ffb050; }
 .boot-console.folded .boot-line { padding-left: 0; text-indent: 0; }

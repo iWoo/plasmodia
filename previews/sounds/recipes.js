@@ -341,6 +341,7 @@ export const SETS = [
   ] },
   { id: 'beep', set: 'Glitch and tech', name: 'Beeps', when: 'Tone generators and buzzers.', level: 0.7, sounds: [
     { name: 'Ping', about: 'One small, rounded tone with a trace behind it',
+      tune: { pitch: 24, length: 1.35, bright: 0.3, rough: 2.5, reverb: 0.3, volume: 2 },
       voices: [
         { wave: 'sine', freq: 880, at: 0, attack: 0.006, hold: 0.045, decay: 0.12, gain: 0.9 },
         { wave: 'sine', freq: 1764, at: 0, attack: 0.006, decay: 0.06, gain: 0.12, pan: 0.2 },

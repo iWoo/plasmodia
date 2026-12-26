@@ -8,6 +8,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **The clock** now only shows at the closer zooms (32px and up). Further out, you can see day and night on the planet itself.
 - **Startup log:** long lines, like the last expedition's results, are no longer cut off. The numbers now decode like the ones in the expedition tally, and the log stays a second longer.
 - **Resource line:** what you hold and what you can store are now centred on each other and the same size.
+- **Overgrown buildings** now show the slime creeping over them from its own edge, tubes and all, and thickening as they're consumed.
 
 ## v231 (2026-12-25)
 

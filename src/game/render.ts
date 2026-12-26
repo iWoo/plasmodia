@@ -15,6 +15,7 @@ import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRende
 import { thermalPicture } from './thermal';
 import { canPlace, climateNow, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
+import { overgrowthSprite } from './overgrowth';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
 import { drawLaser } from './laserRender';
@@ -55,9 +56,6 @@ const COLORS = {
 const BUILDING_ALPHA = 0.25;
 /** The construction timer's look, for the same clock elsewhere (the orbiter's window). */
 export const BUILD_CLOCK = { color: COLORS.building, alpha: BUILDING_ALPHA };
-
-/** How thickly slime is drawn over a building that is overgrown, or being consumed. */
-const OVERGROWTH_ALPHA = { overgrown: 0.6, consumed: 0.85 };
 
 /** What drawWorld did. */
 export interface WorldDrawn {
@@ -207,11 +205,11 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     shadowsOnBuildings(r, assets, w, casts);
     sunOnBuildings(r, assets, w, onScreen);
   }
-  // Overgrown buildings: slime over them (and over any shadow on them).
+  // Overgrown buildings: slime creeping over them (and over any shadow on them): overgrowth.ts.
   for (const { b, off } of onScreen) {
     if (b.status === 'ok') continue;
     const def = defOf(b.type);
-    r.drawSprite(assets.get('slime'), b.tx * ts + off + (def.tilesWide * ts) / 2, b.ty * ts + (def.tilesHigh * ts) / 2, 0, w.time, OVERGROWTH_ALPHA[b.status]);
+    r.drawSprite(overgrowthSprite(w, b), b.tx * ts + off + (def.tilesWide * ts) / 2, b.ty * ts + (def.tilesHigh * ts) / 2, 0, w.time);
   }
 
   // Salvage drones and their sparks, over the buildings (too small to see when zoomed far out).
@@ -456,7 +454,7 @@ function drawWater(r: PixelRenderer, assets: Assets, w: World, copies: number[])
         const cy = ty * ts + ts / 2;
         if (looks) {
           drew = true;
-          r.drawSprite(webPiece(ripples, (h % looks) * 4 + ((step + (h >>> 8)) % 4)), cx, cy);
+          r.drawSprite(onePiece(ripples, (h % looks) * 4 + ((step + (h >>> 8)) % 4)), cx, cy);
         }
         // Sunlight glinting off the water, near noon only.
         if (Math.abs(deltaX(noon, wx)) < cfg.sparkleTiles && (h >>> 16) / 65536 < cfg.sparkleShare) {
@@ -468,12 +466,12 @@ function drawWater(r: PixelRenderer, assets: Assets, w: World, copies: number[])
   waterFps = sparkled ? sparkle.fps : drew ? cfg.rippleFps : 0;
 }
 
-/** One piece of the slime web sheet as a sprite of its own (made once, then kept). */
-const webPieces = new Map<Sprite, Sprite[]>();
-function webPiece(web: Sprite, frame: number): Sprite {
-  let list = webPieces.get(web);
-  if (!list) webPieces.set(web, (list = []));
-  return (list[frame] ??= { ...web, frames: [web.frames[frame]] });
+/** One frame of a sheet as a sprite of its own (made once, then kept). */
+const pieces = new Map<Sprite, Sprite[]>();
+function onePiece(sheet: Sprite, frame: number): Sprite {
+  let list = pieces.get(sheet);
+  if (!list) pieces.set(sheet, (list = []));
+  return (list[frame] ??= { ...sheet, frames: [sheet.frames[frame]] });
 }
 /** A steady "random" number for a tile, so its look doesn't change each time it's drawn. */
 function tileHash(tx: number, ty: number): number {

@@ -1172,6 +1172,16 @@ export const CONFIG = {
     overgrownTime: 300,
     /** Seconds of being consumed before the building is destroyed for good. */
     consumeTime: 300,
+    /**
+     * How the slime over an overgrown building looks (overgrowth.ts; looks only, nothing here changes
+     * the rules). Its tubes and bright edge have the colours in `look`.
+     * - start: how much of the building is covered right away (0 to 1); all of it once overgrownTime is up.
+     * - steps: how many times it's drawn a little further in that time, and again while being consumed.
+     * - edge: how deep the bright edge is (pixels). tube: how thick its tubes are (tiles).
+     * - film: the colour over the building; filmAlpha: how solid. Both: when overgrown, and when nearly consumed.
+     * - thicken: how much thicker the tubes get by then (1 = twice as thick).
+     */
+    overgrowth: { start: 0.12, steps: 24, edge: 1.5, tube: 0.07, film: ['#6f8a26', '#3a4612'], filmAlpha: [0.3, 0.85] as [number, number], thicken: 0.8 },
   },
 
   /** Computer chips. Each kind counts once for a building type: a second of the same kind adds nothing. */

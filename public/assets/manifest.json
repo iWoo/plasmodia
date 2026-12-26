@@ -48,9 +48,6 @@
     "building.bio": {
       "file": "buildings/bio-generator.png"
     },
-    "slime": {
-      "file": "slime/slime.png"
-    },
     "terrain.craters": {
       "file": "terrain/craters.png"
     },
@@ -70,11 +67,6 @@
       "frameWidth": 7,
       "frames": 8,
       "fps": 8
-    },
-    "slime.web": {
-      "file": "slime/web.png",
-      "frameWidth": 32,
-      "frames": 48
     },
     "slime.vent": {
       "file": "slime/vent.png",

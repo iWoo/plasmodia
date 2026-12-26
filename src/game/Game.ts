@@ -19,6 +19,7 @@ import { noonX, timeAt } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetCells } from './farCells';
 import { iceLookChanged } from './iceRender';
+import { overgrowthStep } from './overgrowth';
 import { farSlimeShown, forgetSlime, slimeLookChanged, slimeSpillSignature, slimeSurgeSignature } from './slimeRender';
 import { rainSignature } from './rainRender';
 import { steamSignature } from './steamRender';
@@ -2293,6 +2294,8 @@ export class Game {
       if (isAnimated(sprite)) fps = Math.max(fps, sprite.fps);
       // Construction pies and health bars: change in small steps.
       if (b.buildLeft > 0) moving += Math.floor((b.buildLeft / def.buildTime) * 120);
+      // Slime creeping over it: a step at a time.
+      moving += overgrowthStep(b) * 1009;
       const fullHp = maxHp(w, b);
       if (b.status === 'ok' && b.hp < fullHp) moving += Math.floor((b.hp / fullHp) * 100) * 7;
     }

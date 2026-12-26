@@ -274,7 +274,7 @@ function tintedSun(frame: Frame, w: number, h: number): HTMLCanvasElement {
 }
 
 /** A colour turned `deg` degrees round the colour wheel (its hue), as light or dark and as strong as before. */
-function shiftRgb(r: number, g: number, b: number, deg: number): [number, number, number] {
+export function shiftRgb(r: number, g: number, b: number, deg: number): [number, number, number] {
   if (deg % 360 === 0) return [r, g, b];
   // To hue, saturation and lightness, turn the hue, and back.
   const R = r / 255;

@@ -1,13 +1,12 @@
-// The planet's average temperature under the resources (click: Thermal View on or off), its
+// The planet's average temperature, at the top right (click: Thermal View on or off), its
 // tooltip with the colour scale, and the temperature beside the cursor in Thermal View.
 
 import { useEffect, useRef, useState } from 'react'
 import type { Game, Hud } from './game/Game'
 import { CONFIG } from './game/config'
 import { thermalColour } from './game/thermal'
+import { useTip } from './useTip'
 
-/** On touch screens, the tooltip opened by a tap closes by itself after this long. */
-const TOUCH_TIP_MS = 8000
 /** How often the temperature beside a still cursor is read again (the planet turns under it). */
 const LOCAL_EVERY_MS = 250
 
@@ -18,27 +17,13 @@ function degrees(d: number) {
 }
 
 export function Temperature({ reading, toggle }: { reading: Hud['temperature']; toggle: () => void }) {
-  // Shown while pointed at with a mouse, or for a while after a tap.
-  const [tip, setTip] = useState<'mouse' | 'touch' | null>(null)
-  useEffect(() => {
-    if (tip !== 'touch') return
-    const close = () => setTip(null)
-    const timer = setTimeout(close, TOUCH_TIP_MS)
-    window.addEventListener('pointerdown', close, { capture: true })
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('pointerdown', close, { capture: true })
-    }
-  }, [tip])
-
+  const [tip, tipEvents] = useTip()
   return (
     <>
       <div
-        className={`panel temperature${reading.thermal ? ' on' : ''}`}
+        className={`temperature${reading.thermal ? ' on' : ''}`}
         onClick={toggle}
-        onPointerEnter={(e) => e.pointerType === 'mouse' && setTip('mouse')}
-        onPointerLeave={(e) => e.pointerType === 'mouse' && setTip(null)}
-        onPointerDown={(e) => e.pointerType !== 'mouse' && setTip('touch')}
+        {...tipEvents}
       >
         <img className="res-icon" src={reading.icon} alt="Planet average temperature" />
         <span>{degrees(reading.planet)}</span>

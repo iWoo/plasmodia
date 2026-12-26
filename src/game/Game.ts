@@ -1,5 +1,6 @@
 // Connects input, rules, drawing and sound.
 
+import { figure } from '../format';
 import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { FrameRate } from '../engine/frameRate';
@@ -14,7 +15,7 @@ import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
-import { noonX } from './sun';
+import { noonX, timeAt } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetCells } from './farCells';
 import { iceLookChanged } from './iceRender';
@@ -27,7 +28,7 @@ import { awardFor, payAward, SPOKES, fitted, type Award, type Orbiter, type Spok
 import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateMode, NEXT_MODE, nextClimateMode, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
-  productionRates, researchCost, researchTime, capsOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
+  productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
@@ -154,6 +155,8 @@ export interface Hud {
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
+  /** The time of day at the Command Center (0 noon, 0.25 sunset, 0.5 midnight, 0.75 sunrise) and the clock's picture. Null without one. */
+  clock: { time: number; icon: string } | null;
   /** Far orbit: where the planet is on screen (CSS pixels), and the expeditions' statistics to write round it (current: null between expeditions; last: null before any expedition has ended; previous: the one before that, if any; drone: a salvage drone's picture, for the tally; telemetry: null when no record has it). Null at any other zoom. */
   orbit: { x: number; y: number; r: number; current: ExpeditionStats | null; last: ExpeditionRecord | null; previous: ExpeditionRecord | null; all: ExpeditionStats & { expeditions: number; telemetry: number | null }; drone: { file: string; w: number; h: number; frames: number; fps: number } } | null;
   /**
@@ -177,11 +180,11 @@ export interface Hud {
     perCycle: number;
     /** Seconds per cycle. */
     cycle: number;
-    /** How far through the current cycle, 0-100 (whole numbers, so the screen updates about 20 times per 5 s cycle). */
-    progress: number;
     /** The most the field station can hold. */
     cap: number;
   }[];
+  /** The marks that count down to the next income: how many are lit, of how many (one a second). */
+  incomePips: { lit: number; of: number };
   /** Which set of buildings the build bar shows: producers, or storage (while Shift is held, the other one). */
   buildTab: 'make' | 'store';
   build: {
@@ -1856,6 +1859,23 @@ export class Game {
     s.of = of;
   }
 
+  private incomePips(): Hud['incomePips'] {
+    const cycle = cycleSeconds();
+    const of = Math.max(1, Math.round(cycle));
+    // (Every resource has the same cycle for now.)
+    return { of, lit: Math.min(of, Math.floor((this.world.income[RESOURCES[0]].elapsed / cycle) * of) + 1) };
+  }
+
+  /** The time at the Command Center, in steps small enough to look smooth (so the screen isn't told of every tiny change). */
+  private clockReading(): Hud['clock'] {
+    const w = this.world;
+    const command = commandOf(w);
+    if (!command) return null;
+    const time = timeAt(w.dayPhase, command.tx + defOf(command.type).tilesWide / 2);
+    const { steps } = CONFIG.ui.clock;
+    return { time: (Math.round(time * steps) % steps) / steps, icon: this.fileFor('icon.clock-station') };
+  }
+
   /** Whether the amounts on screen are enough. */
   private affords(cost: Amounts) {
     return RESOURCES.every((r) => this.shown.amount[r] >= (cost[r] ?? 0));
@@ -2349,10 +2369,10 @@ export class Game {
           amount: Math.floor(this.shown.amount[r]),
           perCycle: Math.round(rates[r] * cycle),
           cycle,
-          progress: Math.floor((w.income[r].elapsed / cycle) * 100),
           cap: caps[r],
         };
       }),
+      incomePips: this.incomePips(),
       buildTab: this.shownTab(),
       // (Buildings that need research show once it's done.)
       build: this.shownBuildList().flatMap((type, n) => {
@@ -2438,6 +2458,7 @@ export class Game {
         : null,
       boot: this.globe && revealPlaying(),
       temperature: this.temperatureReading(),
+      clock: this.clockReading(),
       lab: this.labHud(price),
       chips: this.chipsHud(),
       save: {
@@ -2658,7 +2679,7 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
     const from = round(before);
     const to = round(after);
     if (from === to) return;
-    const text = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 }) + unit;
+    const text = (n: number) => (name === 'HP' ? String(n) : figure(n)) + unit;
     out.push({ icon, name, before: text(from), after: text(to), change: (to > from ? '+' : '') + text(tenths(to - from)), cost });
   };
   const each = (name: (r: Resource) => string, before: Amounts, after: Amounts, k: number, round: (n: number) => number, cost = false) => {

@@ -20,6 +20,11 @@ export function noonX(dayPhase: number): number {
   return wrapX((1 - dayPhase) * MAP_W);
 }
 
+/** The time of day at tile column x: 0 noon, 0.25 sunset, 0.5 midnight, 0.75 sunrise. (Noon moves west, so east of it is the afternoon.) */
+export function timeAt(dayPhase: number, x: number): number {
+  return wrapX(x - noonX(dayPhase)) / MAP_W;
+}
+
 /**
  * Daylight on a tile column, from the sun's height: 1 = full day, 0 = full night, in
  * between across the dusk band.

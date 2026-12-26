@@ -1672,21 +1672,50 @@ export const CONFIG = {
   },
   ui: {
     /**
-     * The planet's average temperature (under the resources), updated every `seconds`. In
+     * The planet's average temperature (at the top right), updated every `seconds`. In
      * Thermal View, the temperature beside the cursor is the average of the tiles within
      * `around` tiles of it (1 = 3x3 = 9 tiles). Freezing is 0.
      */
     temperature: { seconds: 1, around: 1 },
+    /**
+     * The clock at the top right: the sky over the Command Center (DayClock.tsx). Sizes are its own
+     * pixels (it's 40 across), at 100% interface size.
+     * - night: the night sky. sun: the sun, before sun.hue shifts it. sunInSky: how much of the
+     *   sun's colour is in the white day sky (0.2 = 20%).
+     * - sunSize: the sun's radius; sunPath: the radius of its circle round the clock's middle.
+     * - pivot: how far down from the clock's top the point is that the sky turns round (further down:
+     *   longer full days and nights). dusk: how far the blend reaches to each side of the
+     *   line between day and night; duskSteps: in how many steps.
+     * - lampDay, lampNight: the Command Center's lights. steps: how many times a day it's redrawn.
+     */
+    clock: {
+      night: '#4a2a8c',
+      sun: '#ffb84c',
+      sunInSky: 0.2,
+      sunSize: 3.4,
+      sunPath: 13.4,
+      pivot: 40.6,
+      dusk: 7,
+      duskSteps: 6,
+      lampDay: '#9e5c2c',
+      lampNight: '#ffa028',
+      steps: 360,
+    },
     /** How much of the screen the drawer at the top covers when it's open (0.75 = 75%; at most, on bigger screens). */
     drawer: { height: 0.75 },
-    /** Compact resources: the bar behind each amount, filling from left to right as storage fills up. */
+    /**
+     * The line of resources along the top: the bar between what's held and what fits. fill: what's held;
+     * gain and loss: what the next income will add or take away. pip and pipOff: the marks under
+     * them that count down to the next income, lit and not yet lit.
+     */
     resourceBar: {
-      width: 130,
-      height: 6,
-      /** Space between the amount and the bar's right end, so the end stays visible. */
-      endGap: 20,
+      height: 3,
       background: '#3a3d42',
-      fill: '#ffffff',
+      fill: '#aab4be',
+      gain: '#5ae06a',
+      loss: '#ff5050',
+      pip: '#4ad0e0',
+      pipOff: '#2c3642',
       /** A full resource's amount glows in this colour, once every pulseSeconds. */
       glow: '#ffb050',
       pulseSeconds: 1,

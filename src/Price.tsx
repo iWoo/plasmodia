@@ -1,6 +1,6 @@
 import type { PriceLine, ShortLine, ShortageLine, UpkeepLine } from './game/Game'
 import { CONFIG, RESOURCE_NAMES } from './game/config'
-import { roughTime, wait, whole } from './format'
+import { figure, fmt, price as cost, roughTime, wait } from './format'
 
 /** A price as resource icons and whole numbers, with the resources the field station is short of in red. */
 export function Price({ price }: { price: PriceLine[] }) {
@@ -13,7 +13,7 @@ export function Price({ price }: { price: PriceLine[] }) {
           title={p.overCap ? `${RESOURCE_NAMES[p.resource]}: more than you can hold. Build storage first.` : RESOURCE_NAMES[p.resource]}
         >
           <img className="res-icon" src={p.icon} alt={RESOURCE_NAMES[p.resource]} />
-          {whole(p.amount)}
+          {cost(p.amount)}
         </span>
       ))}
     </span>
@@ -27,7 +27,7 @@ export function Upkeep({ lines, cycle }: { lines: UpkeepLine[]; cycle: number })
       {lines.map((l) => (
         <span key={l.resource} title={RESOURCE_NAMES[l.resource]}>
           <img className="res-icon" src={l.icon} alt={RESOURCE_NAMES[l.resource]} />
-          {l.amount}
+          {figure(l.amount)}
         </span>
       ))}
       /{cycle}s
@@ -38,7 +38,7 @@ export function Upkeep({ lines, cycle }: { lines: UpkeepLine[]; cycle: number })
 /** Before building or upgrading: a resource whose income wouldn't cover the upkeep any more. */
 export function ShortageNote({ shortage: s }: { shortage: ShortageLine | null }) {
   if (!s) return null
-  const change = s.perCycle < 0 ? ` (${s.perCycle.toLocaleString('en-US')} /${CONFIG.income.cycleSeconds}s)` : ', as nights use more than is made'
+  const change = s.perCycle < 0 ? ` (${fmt(s.perCycle)} /${CONFIG.income.cycleSeconds}s)` : ', as nights use more than is made'
   return <div className="shortage">⚠ {RESOURCE_NAMES[s.resource]} would run out in about {roughTime(s.seconds)}{change}</div>
 }
 
@@ -48,7 +48,7 @@ export function ShortLines({ lines }: { lines: ShortLine[] }) {
     <div className="place-short-line" key={l.resource}>
       <div className="place-short-amount">
         <img src={l.icon} alt={RESOURCE_NAMES[l.resource]} />
-        {whole(l.have)} / {whole(l.need)}
+        {fmt(l.have)} / {cost(l.need)}
       </div>
       <div className="place-short-bar">
         <div style={{ width: `${Math.min(100, (l.have / Math.max(1, l.need)) * 100)}%` }} />

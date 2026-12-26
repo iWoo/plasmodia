@@ -5,6 +5,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **New resource line:** each resource now shows what you hold over what you can store. Its bar shows in green what the next income will add, or in red what you'll lose, and small marks count down to it. Click or tap a resource to see how full each one is and its income instead.
+- **A clock** at the top right shows the time of day at your Command Center, with the sun and stars passing over it. The temperature is beside it.
+- **Shorter numbers** everywhere: 1.2K, 48.2K, 1.2M. Point at a resource for the exact amounts.
 - **Early expeditions:** the extra slime vent near your first six Command Centers now starts 8 to 15 tiles away (was 7 to 21). The first expedition is a little gentler, and the later ones are tougher than before.
 - **New orbiter upgrades:** Standby (switched-off buildings decay more slowly, then not at all), Relay (build further from every building), Economy (prices rise more slowly) and Biopower (tier 3 Bioreactors also make energy).
 - **Invest Telemetry bit by bit:** press and hold an upgrade to pay part of its price, or use Invest all. A cyan line on its circle shows how much is paid, and it stays paid. Soft tones rise as you hold.

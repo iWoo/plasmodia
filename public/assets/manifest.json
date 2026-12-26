@@ -220,6 +220,9 @@
     "icon.camera.orbit": {
       "file": "icons/camera-orbit.png"
     },
+    "icon.clock-station": {
+      "file": "icons/clock-station.png"
+    },
     "icon.energy": {
       "file": "icons/energy.png"
     },

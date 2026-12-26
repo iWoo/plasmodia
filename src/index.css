@@ -12,41 +12,6 @@
   gap: 0.5rem;
 }
 .top-left > .panel { position: static; }
-/* The resources and the temperature. */
-.readouts { position: relative; display: flex; }
-.resources {
-  /* One row per resource; the columns line the numbers up (room for 9,999,999). */
-  display: grid;
-  grid-template-columns: auto minmax(9ch, auto) minmax(9ch, auto);
-  column-gap: 0.75rem;
-  row-gap: 0.125rem;
-  align-items: baseline;
-  white-space: nowrap;
-}
-/* Each row spans the table's columns, with a faint fill of its colour showing the income cycle (--p). */
-.res {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: baseline;
-  margin: 0 -0.375rem;
-  padding: 0 0.375rem;
-  border-radius: 0.1875rem;
-  background: linear-gradient(90deg, var(--fill) var(--p, 0%), transparent var(--p, 0%));
-}
-.res-energy { --fill: #ffd24a1a; }
-.res-metal { --fill: #b8c4d01a; }
-.res-water { --fill: #4ad0e01a; }
-.res-food { --fill: #5ac85a1a; }
-.res-amount, .rate { text-align: right; font-variant-numeric: tabular-nums; }
-.res-name { font-weight: bold; }
-.res-energy .res-name { color: #ffd24a; }
-.res-metal .res-name { color: #b8c4d0; }
-.res-water .res-name { color: #4ad0e0; }
-.res-food .res-name { color: #5ac85a; }
-.rate { color: #8a96a2; font-size: 0.8125rem; }
-/* Upkeep is more than what's made: the resource is going down. */
-.rate.falling { color: #ff8a7a; }
 /* What a building on the build bar uses up while it works. */
 .build-button .upkeep { color: #8a96a2; font-size: 0.75rem; }
 .problems {
@@ -115,8 +80,8 @@
 .slime-alert-title { text-transform: uppercase; letter-spacing: 0.08em; color: #ffd24a; animation: alert-blink 1s steps(2, jump-none) infinite; }
 @keyframes alert-blink { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .slime-alert-title { animation: none; } }
-/* Announcements: on the right, just under the line along the top. */
-.announcements { position: fixed; top: calc(var(--top-bar) + 0.375rem); right: calc(0.375rem + env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 0.375rem; max-width: 16rem; }
+/* Announcements: on the right, under the clock. */
+.announcements { position: fixed; top: calc(var(--top-bar) + 3rem); right: calc(0.375rem + env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 0.375rem; max-width: 16rem; }
 /* (Clear of the Look settings drawer while it's open.) */
 body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem) + 2.25rem); }
 .announcement {
@@ -138,7 +103,9 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .announcement-title { text-transform: uppercase; letter-spacing: 0.08em; color: var(--announce, #4ad0e0); }
 /* Narrow screens: below the room kept for both warnings, so they never cover or push each other. */
 @media (max-width: 700px) {
-  .announcements { top: calc(var(--top-bar) + 6.75rem); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 6rem); }
+  /* (Both start under the clock.) */
+  .alerts:not(.far) { top: calc(var(--top-bar) + 3rem); }
+  .announcements { top: calc(var(--top-bar) + 9.375rem); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 6rem); }
 }
 /* Testing only: shows while time is fast-forwarded (F). */
 .fast-forward {
@@ -226,8 +193,6 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
   .build-tabs button { border-radius: 0.375rem 0.375rem 0 0; border-color: transparent; border-bottom: none; padding: 0.375rem 0.875rem; background: transparent; color: #8a96a2; }
   .build-tabs button.active { background: #ffffff0d; color: #ffd24a; border-color: #ffd24a; border-bottom: none; }
 }
-.res-amount .cap { color: #8a96a2; font-size: 0.75rem; }
-.res-amount.full { color: #ffb050; }
 /* Globe camera buttons: the name above the picture, both as wide as the wider one (equal grid columns). */
 .build.cameras { display: grid; grid-template-columns: 1fr 1fr; }
 .camera-button { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
@@ -301,25 +266,47 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 /* ---------- Small screens (phones) ---------- */
 /* Windows start under the line along the top, and leave the build bar in view. */
 .lab, .expedition-log, .look { top: calc(var(--top-bar) + 0.375rem); max-height: calc(100dvh - var(--top-bar) - 6.5rem - env(safe-area-inset-bottom)); }
-/* The line: the resources side by side, each icon with its amount on a bar of how full it is, then the temperature. */
-.drawer-line .readouts { flex: 1; min-width: 0; flex-direction: row; align-items: center; justify-content: space-between; align-self: auto; gap: 0.3em; }
-.drawer-line .panel { position: static; background: none; border-color: transparent; }
-.drawer-line .resources { flex: 1; display: flex; justify-content: space-between; gap: 0.25em; padding: 0; border: none; cursor: default; }
-.drawer-line .res { display: flex; align-items: center; margin: 0; padding: 0; }
-.drawer-line .res-icon { width: 1.2em; height: 1.2em; margin-right: 0.2em; }
-.drawer-line .compact .res-amount { min-width: 3.6em; padding-right: 0.3em; }
-.drawer-line .temperature { gap: 0; align-items: center; padding: 0.6em 0.3em; }
-.drawer-line .temperature.on { border-color: #c38a52; }
-.drawer-space { flex: 1; }
-/* Wide screens (App.tsx, roomy): each with its limit and income. */
-.drawer-line .roomy .resources { justify-content: center; gap: 2.5em; }
-.drawer-line .roomy .cap { display: inline; margin-left: 0.2em; }
-.drawer-line .roomy .rate { display: inline; margin-left: 0.6em; }
-.drawer-line .roomy .res-amount { padding: 0 0.3em; }
-/* (How full it is: a thin line underneath, so the limit can be read.) */
-.drawer-line .roomy .res-bar { top: auto; bottom: -0.3em; height: 2px; transform: none; }
-/* Open: every resource on a line of its own, with its limit and income. */
-.drawer-inside .resources { position: static; padding: 0.375rem 0.625rem; cursor: default; grid-template-columns: auto 1fr auto; }
+/* The line along the top: each resource's icon and amount, over a bar with the next income, over what fits
+   (or, after a click: how full it is, over its income). Sizes and colours of the bar: CONFIG.ui.resourceBar. */
+.drawer-line { position: relative; min-height: 3.25rem; box-sizing: border-box; padding-bottom: 0.25rem; }
+.resources { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 0.15em; font-variant-numeric: tabular-nums; user-select: none; }
+.res { display: grid; width: 4.4em; padding: 0; background: none; border: none; font-size: inherit; line-height: 1.1; text-align: center; white-space: nowrap; }
+.res:hover:not(:disabled) { background: none; }
+.res-held { display: flex; align-items: center; justify-content: center; gap: 0.15em; }
+.res-held .res-icon { flex: none; width: 1.1em; height: 1.1em; margin: -0.1em 0; }
+.res-bar { position: relative; height: var(--res-bar-height, 0.1875rem); margin: 0.2em 0; background: var(--res-bar-bg, #3a3d42); overflow: hidden; }
+.res-bar i { position: absolute; top: 0; bottom: 0; transition: left 0.4s ease-out, width 0.4s ease-out; }
+.res-have { left: 0; background: var(--res-bar-fill, #aab4be); }
+.res-gain { background: var(--res-bar-gain, #5ae06a); }
+.res-loss { background: var(--res-bar-loss, #ff5050); }
+.res-under { color: #8a96a2; font-size: 0.75em; word-spacing: -0.3em; }
+.res-under.falling { color: #ff8080; }
+.res.full .res-number { color: var(--res-glow, #ffb050); }
+.res.full .res-have { background: var(--res-glow, #ffb050); }
+/* One mark a second until the next income, on the line's lower edge. */
+.income-pips { position: absolute; left: 50%; bottom: 0.1875rem; transform: translateX(-50%); display: flex; gap: 0.25rem; pointer-events: none; }
+.income-pips i { width: 0.25rem; height: 0.1875rem; background: var(--income-pip-off, #2c3642); }
+.income-pips i.lit { background: var(--income-pip, #4ad0e0); }
+/* With room: together in the middle. */
+@media (min-width: 600px) {
+  .resources { justify-content: center; gap: 2.5em; }
+  .res { width: 4.7em; }
+  .res-held { gap: 0.25em; }
+  .res-held .res-icon { width: 1.25em; height: 1.25em; }
+  .res-under { font-size: 0.85em; word-spacing: normal; }
+}
+
+/* Under the line, at the right: the temperature, then the clock. */
+.sky-corner { position: fixed; top: calc(var(--top-bar) + 0.375rem); right: calc(0.5rem + env(safe-area-inset-right)); display: flex; align-items: center; gap: 0.5rem; height: 2.25rem; font-size: 0.8125rem; text-shadow: 0 1px 2px #000; }
+/* (Its tooltips open over the warnings and announcements.) */
+.sky-corner:has(.temp-tip) { z-index: 3; }
+body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) + 2.25rem); }
+/* The clock (DayClock.tsx): the round sky, cut off flat at the bottom; the strip of light behind the windows; the Command Center. */
+.day-clock { position: relative; flex: none; width: 2.5rem; height: 2.25rem; cursor: help; user-select: none; }
+.day-clock-sky { position: absolute; inset: 0; overflow: hidden; }
+.day-clock canvas { display: block; width: 2.5rem; height: 2.5rem; image-rendering: pixelated; }
+.day-clock-lamp { position: absolute; left: 0.5rem; bottom: 0.4375rem; width: 1.5rem; height: 0.1875rem; }
+.day-clock img { position: absolute; left: 0.0625rem; bottom: 0; width: 2.375rem; height: 1.125rem; image-rendering: pixelated; }
 /* Phone held sideways, or any short screen: windows use the full height. */
 @media (max-height: 500px) {
   .lab, .expedition-log, .look { max-height: calc(100dvh - var(--top-bar) - 0.75rem - env(safe-area-inset-bottom)); }
@@ -564,10 +551,9 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .deploy .title { color: #ffb050; font-size: 1rem; }
 .deploy-note { font-size: 0.75rem; color: #c8d0d8; font-variant-numeric: tabular-nums; }
 
-/* The planet's temperature, under the resources: a thermometer lined up with their icons, degrees on the right. */
-.temperature { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; font-variant-numeric: tabular-nums; }
-/* Clicking it switches Thermal View on and off; framed in its colours while on. */
-.temperature { cursor: pointer; user-select: none; }
+/* The planet's temperature. Clicking it switches Thermal View on and off; framed in its colours while on. */
+.temperature { display: flex; align-items: center; padding: 0.375rem; border: 1px solid transparent; border-radius: 0.25rem; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; }
+.temperature .res-icon { margin-right: 0; }
 .temperature.on { border-color: #c38a52; }
 /* Its tooltip, just below: never wider than the screen. */
 .temp-tip {
@@ -587,6 +573,8 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
   pointer-events: none;
   z-index: 1;
 }
+/* (The clock's, beside the temperature.) */
+.clock-tip { width: max-content; text-shadow: none; }
 .temp-scale { height: 0.375rem; border-radius: 0.1875rem; }
 .temp-labels { position: relative; height: 1em; margin-top: 0.1875rem; font-size: 0.6875rem; line-height: 1; color: #c8d0d8; }
 .temp-labels span { position: absolute; transform: translateX(-50%); }
@@ -607,33 +595,9 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
   z-index: 4;
 }
 
-/* Clicking the resources switches them to compact: just each icon, and its amount on a bar of
-   how full it is, with no frame or background. (Bar sizes and colours: CONFIG.ui.resourceBar.) */
-.resources { cursor: pointer; user-select: none; }
-.res-bar { display: none; }
-.compact .resources {
-  grid-template-columns: auto minmax(var(--res-bar-width, 8.125rem), auto);
-  background: none; border-color: transparent;
-}
-.compact .res { background: none; }
-.compact .res-label, .compact .cap, .compact .rate { display: none; }
-.compact .res-amount { position: relative; padding-right: var(--res-bar-end, 1.25rem); }
-.compact .res-bar {
-  display: block;
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: var(--res-bar-height, 0.375rem);
-  transform: translateY(-50%);
-  background: var(--res-bar-bg, #3a3d42);
-}
-.res-bar > span { display: block; height: 100%; background: var(--res-bar-fill, #fff); }
-/* The amount, on top of the bar: outlined in black, to read on white as well as on the map. */
 .res-number { position: relative; isolation: isolate; }
-.compact .res-number { text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 3px #000; }
 /* Full: a soft glow pulses round it. (Only the copy's opacity changes, which costs phones next to nothing.) */
-.res-amount.full .res-number::after {
+.res.full .res-number::after {
   content: attr(data-text);
   position: absolute;
   inset: 0;
@@ -644,7 +608,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
   animation: res-glow var(--res-pulse, 1s) ease-in-out infinite;
 }
 @keyframes res-glow { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) { .res-amount.full .res-number::after { animation: none; opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .res.full .res-number::after { animation: none; opacity: 0.4; } }
 
 /* Hidden with the interface on the globe (kit.css), though they aren't inside .ui. */
 body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
@@ -654,6 +618,6 @@ body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
 }
 
 /* While booting (App.tsx), the panels are hidden; they fade in once the boot console closes. */
-.top-left, .build, .above-bar, .zoom-list, .drawer { transition: opacity 0.6s ease-out, visibility 0.6s; }
+.top-left, .build, .above-bar, .zoom-list, .drawer, .sky-corner { transition: opacity 0.6s ease-out, visibility 0.6s; }
 body.booting .look-drawer { opacity: 0; visibility: hidden; }
-body.booting .top-left, body.booting .build, body.booting .above-bar, body.booting .zoom-list, body.booting .drawer { opacity: 0; visibility: hidden; transition: none; }
+body.booting .top-left, body.booting .build, body.booting .above-bar, body.booting .zoom-list, body.booting .drawer, body.booting .sky-corner { opacity: 0; visibility: hidden; transition: none; }

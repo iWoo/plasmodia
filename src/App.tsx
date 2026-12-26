@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, RESOURCE_NAMES, type BuildingType } from './game/config'
-import { clock, fmt, roughTime, whole } from './format'
+import { clock, fmt, roughTime } from './format'
 import { LabWindow } from './LabWindow'
 import { ChipsWindow } from './ChipsWindow'
 import { OrbiterWindow } from './OrbiterWindow'
@@ -20,6 +20,7 @@ import { ZoomList } from './ZoomList'
 import { Drawer } from './kit/Drawer'
 import { useMedia } from './kit/useMedia'
 import { Resources } from './Resources'
+import { DayClock } from './DayClock'
 import { OrbitStats } from './OrbitStats'
 import { Temperature, LocalTemperature } from './Temperature'
 import { Switch } from './kit/options'
@@ -145,8 +146,6 @@ export default function App() {
   }
   // Interface size (Options): 1 = normal. Remembered in this browser.
   const [uiScale, setUiScale] = useUiScale(CONFIG.uiScales)
-  // The line along the top has room for every resource's limit and income too (otherwise they're in its drawer).
-  const roomy = useMedia(`(min-width: ${1100 * uiScale}px)`)
 
   // Frame rate limit and the FPS meter (Options). Remembered in this browser.
   // (Older versions saved the default too, as 'frameCap': a 60 there probably wasn't chosen, so it's left out.)
@@ -213,7 +212,6 @@ export default function App() {
     if (cardFor && cardRef.current) game.current?.keepClearOf(cardRef.current.getBoundingClientRect())
   }, [cardFor])
 
-  const temperature = hud && <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />
   const options = hud && (
     <OptionsPanel
       save={hud.save}
@@ -358,22 +356,23 @@ export default function App() {
         </svg>
       ))}
 
-      {/* Along the top: the resources and the planet's temperature in one line, with the options in a drawer behind it. */}
+      {/* Along the top: the resources in one line, with the options in a drawer behind it. */}
       <Drawer
         open={menuOpen && !booting}
         setOpen={setMenuOpen}
         onBar={setTopBar}
-        line={hud && (
-          <div className={`readouts compact${roomy ? ' roomy' : ''}`}>
-            {menuOpen && !roomy ? <span className="drawer-space" /> : <Resources resources={hud.resources} short={!roomy} />}
-            {temperature}
-          </div>
-        )}
+        line={hud && <Resources resources={hud.resources} pips={hud.incomePips} />}
         note={hud && (hud.save.notice || (hud.save.failed && "Could not save: the browser's storage is full or blocked."))}
       >
-        {hud && !roomy && <Resources resources={hud.resources} />}
         {options}
       </Drawer>
+      {/* Under it, at the right: the planet's temperature, and the time of day at the Command Center (when there is one). */}
+      {hud && (
+        <div className="sky-corner">
+          <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />
+          {hud.clock && <DayClock clock={hud.clock} />}
+        </div>
+      )}
       {announcements}
 
       {/* In Thermal View: the temperature around the mouse, beside it. */}
@@ -450,7 +449,7 @@ export default function App() {
             <button onClick={() => game.current?.toggleLab(true)}>Open lab<span className="key"> (L)</span></button>
           )}
           {sel.stores.length > 0 && (
-            <div>Holds: {sel.stores.map((o) => `+${whole(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')}</div>
+            <div>Holds: {sel.stores.map((o) => `+${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')}</div>
           )}
           {sel.climate && (
             <>

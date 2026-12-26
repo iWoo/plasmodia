@@ -12,7 +12,7 @@ import type { Game, OrbiterHud } from './game/Game'
 import { CONFIG } from './game/config'
 import { BUILD_CLOCK } from './game/render'
 import { SPOKES, levelsOf, type Spoke } from './game/orbiter'
-import { roughTime } from './format'
+import { roughTime, fmt, price } from './format'
 
 /** How many times its size in orbit the ship is shown. */
 const SHIP_SCALE = 2
@@ -285,7 +285,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
           <div className="title">Orbiter</div>
           <div className="orbiter-held" title={CONFIG.orbiter.currency}>
             <img className="res-icon" src={orbiter.icon} alt="" />
-            {orbiter.telemetry.toLocaleString('en-US')} {CONFIG.orbiter.currency}
+            {fmt(orbiter.telemetry)} {CONFIG.orbiter.currency}
           </div>
         </div>
         <button onClick={() => game?.toggleOrbiter(false)}>
@@ -299,7 +299,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
             <div>
               <div className="title">{pick.def.name} {pick.n + 1}</div>
               <div>{pick.level.effect}</div>
-              {pick.spoke === 'laser' && <div className="dim">Each shot uses {CONFIG.orbiter.laser.energy.toLocaleString('en-US')} energy.</div>}
+              {pick.spoke === 'laser' && <div className="dim">Each shot uses {price(CONFIG.orbiter.laser.energy)} energy.</div>}
             </div>
             {pick.owned ? (
               <div className="orbiter-have">Fitted</div>

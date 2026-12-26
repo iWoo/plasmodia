@@ -27,23 +27,29 @@ export function longTime(seconds: number) {
   return `${two(Math.floor(m / 1440))}d ${two(Math.floor(m / 60) % 24)}h ${two(m % 60)}m`
 }
 
-/** Short number: whole numbers below 1000 (12, 456), then 7.8K, 1.2M ... */
-export function fmt(n: number): string {
+/** Under 1000 as it is, then thousands, millions ... with one decimal place up to 100: 950, 1K, 1.2K, 48.2K, 999K, 1M. */
+function short(n: number, round: (n: number) => number) {
   const units = ['', 'K', 'M', 'B', 'T']
+  let a = Math.abs(n)
   let i = 0
-  while (Math.abs(n) >= 1000 && i < units.length - 1) {
-    n /= 1000
+  let shown = round(a)
+  while (shown >= 1000 && i < units.length - 1) {
+    a /= 1000
     i++
+    shown = a >= 100 ? round(a) : round(a * 10) / 10
   }
-  const text = i === 0 || Math.abs(n) >= 100 ? Math.round(n).toString() : n.toFixed(1).replace(/\.0$/, '')
-  return text + units[i]
+  return `${n < 0 && shown ? '-' : ''}${shown}${units[i]}`
 }
 
-/**
- * A resource amount: whole numbers only (rounded down, so you never see more than you have),
- * with thousands separators, e.g. 1,234,567. From 10 million up: 12.3M, 4.56B ...
- */
-export function whole(n: number): string {
-  if (Math.abs(n) < 1e7) return Math.floor(n).toLocaleString('en-US')
-  return fmt(n)
-}
+// (Not thrown off by 1.2 being stored as 1.19999...)
+const down = (n: number) => Math.floor(n + 1e-6)
+const up = (n: number) => Math.ceil(n - 1e-6)
+
+/** An amount, short. Rounded down, so it never shows more than there is. */
+export const fmt = (n: number) => short(n, down)
+
+/** What something costs, short. Rounded up, so having what it says is always enough. */
+export const price = (n: number) => short(n, up)
+
+/** Like fmt, but small ones keep one decimal place: 2.5, 950, 1.2K. */
+export const figure = (n: number) => (Math.abs(n) < 1000 ? String(Math.round(n * 10) / 10) : fmt(n))

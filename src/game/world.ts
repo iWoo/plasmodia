@@ -1,5 +1,6 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
+import { fmt, price } from '../format';
 import { fitted, leftToPay, newOrbiter, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
@@ -1693,7 +1694,7 @@ export function slotLock(w: World, type: BuildingType, n: number): string {
   const name = defOf(type).name;
   if (n === 1) return `Opens the first time a ${name} is upgraded to tier ${cfg.tierFor2nd}`;
   if (n === 2 && slotProgress(w, type, n) >= 1) return 'Earned: opens as soon as the 2nd slot does';
-  if (n === 2) return `Opens once ${name}s have made ${cfg.resourcesFor3rd.toLocaleString('en-US')} resources (${Math.floor(w.madeBy[type] ?? 0).toLocaleString('en-US')} so far)`;
+  if (n === 2) return `Opens once ${name}s have made ${price(cfg.resourcesFor3rd)} resources (${fmt(w.madeBy[type] ?? 0)} so far)`;
   return 'Not open yet: a way to open it is still to come';
 }
 

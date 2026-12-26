@@ -58,7 +58,7 @@ export const LOOK = lookSettings({
     },
     {
       title: 'Interface',
-      note: 'The compact resources\' bars, the statistics round the planet in far orbit, the globe\'s idle fade, the build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
+      note: 'The resources\' bars along the top, the clock, the statistics round the planet in far orbit, the globe\'s idle fade, the build bar along the bottom (zoom in from the globe to see it) and the tooltips. Sizes are pixels at 100% interface size.',
       parts: ['ui'],
     },
   ],

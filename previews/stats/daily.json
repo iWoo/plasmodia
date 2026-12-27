@@ -482,10 +482,26 @@
     "typedTokens": 4137
   },
   "2026-12-27": {
-    "commits": 16,
-    "added": 208,
-    "removed": 126,
+    "commits": 20,
+    "added": 1391,
+    "removed": 499,
     "versions": [
+      {
+        "name": "v328",
+        "date": "2026-12-27",
+        "titles": [
+          "The Cortex replaces the Chips window"
+        ]
+      },
+      {
+        "name": "v324",
+        "date": "2026-12-27",
+        "titles": [
+          "New chip pictures",
+          "Chips of the same kind now add up.",
+          "Heat Shield and Insulated chips are now Thermophile and Cryophile chips."
+        ]
+      },
       {
         "name": "v317",
         "date": "2026-12-27",
@@ -495,13 +511,13 @@
         ]
       }
     ],
-    "changes": 11,
-    "messages": 18,
-    "words": 1213,
-    "letters": 7138,
-    "claudeTokens": 217666,
-    "activeMinutes": 88,
-    "lines": 30264,
-    "typedTokens": 1785
+    "changes": 18,
+    "messages": 23,
+    "words": 1289,
+    "letters": 7540,
+    "claudeTokens": 297601,
+    "activeMinutes": 124,
+    "lines": 31074,
+    "typedTokens": 1885
   }
 }

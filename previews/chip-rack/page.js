@@ -34,7 +34,8 @@ const CHIPS = {
   twin: { family: 'twin', strength: 40, does: { upkeep: -0.4, storage: 0.5 } },
 };
 const KINDS = Object.keys(CHIPS);
-const EDGES = { square: '#3a4656', hex: '#a03a48', round: '#36809c', diamond: '#8a4a9c', long: '#9a8036' };
+/** Every slot has the same grey border, whatever its shape: only the chips are coloured. */
+const EDGE = { open: '#3a4656', locked: '#2c3844' };
 const shapeOf = (kind) => FAMILIES[CHIPS[kind].family].shape;
 const pictureOf = (kind, design = look.design) => {
   const { shape, colour } = FAMILIES[CHIPS[kind].family];
@@ -70,6 +71,28 @@ const addChips = (n) => {
 addChips(24);
 
 const look = { design: 'icons', sides: 6, rows: 4, language: 'en', openAll: false, stack: 'once', seconds: 0.5, overshoot: 14, volume: 0.6 };
+/** The page's first settings, to say which ones were changed. */
+const FIRST = { ...look };
+/** The choices to copy for Claude, and to keep when the page reloads. (Not the ones only for looking: language, opened slots.) */
+const CHOICES = {
+  design: { title: 'Chip design', options: Object.fromEntries(Object.entries(DESIGNS).map(([id, d]) => [id, d.name])) },
+  sides: { title: 'Sides (buildings)', options: { 6: '6', 8: '8', 12: '12' } },
+  seconds: { title: 'Time to turn', range: [0.3, 1.5, 0.1], unit: ' s' },
+  overshoot: { title: 'Overshoot', range: [0, 30, 1], unit: '% of a side' },
+  volume: { title: 'Click volume', range: [0, 1, 0.1], unit: '' },
+  rows: { title: 'Rows of slots', options: { 2: '2', 4: '4 (about 20 slots)', 6: '6 (about 30)' } },
+  stack: { title: 'Same chip twice', options: { once: 'Counts once (today)', half: 'Each one half as much', all: 'Adds up' } },
+};
+const KEPT = 'plasmodia.preview.chipColumn';
+try {
+  const saved = JSON.parse(localStorage.getItem(KEPT) ?? '{}') ?? {};
+  for (const [key, c] of Object.entries(CHOICES)) {
+    const v = saved[key];
+    if (typeof v === typeof look[key] && (c.options ? Object.hasOwn(c.options, v) : v >= c.range[0] && v <= c.range[1])) look[key] = v;
+  }
+} catch {
+  // (Nothing kept, or it can't be read: the first settings.)
+}
 const w = (key) => WORDS[look.language][key];
 
 // ---------- Sizes ----------
@@ -203,7 +226,7 @@ function refresh() {
       const open = isOpen(s);
       const fits = picked && open && shapeOf(picked) === s.shape;
       s.button.className = `slot${kind ? ' fitted' : ''}${open ? '' : ' locked'}${picked ? (fits ? ' fits' : ' nofit') : ''}`;
-      s.button.style.backgroundImage = `url(${slotPicture(s.shape, open ? '#16202a' : '#0a1012', open || s.shape !== 'square' ? EDGES[s.shape] : '#222c36')})`;
+      s.button.style.backgroundImage = `url(${slotPicture(s.shape, open ? '#16202a' : '#0a1012', open ? EDGE.open : EDGE.locked)})`;
       s.button.setAttribute('aria-label', kind ? w(kind)[0] : open ? w('empty') : s.shape === 'square' ? w('locked') : `${w('special')}: ${w('na')}`);
       s.button.replaceChildren(...(kind ? [el('img', { src: pictureOf(kind), alt: '', draggable: false })] : open ? [] : s.shape === 'square' ? [el('span', { className: 'lock' })] : [w('na')]));
     }
@@ -639,6 +662,7 @@ const designs = document.getElementById('designs');
 const quick = document.getElementById('quick');
 function setDesign(id) {
   look.design = id;
+  chosen();
   refresh();
   showDesigns();
 }
@@ -656,12 +680,38 @@ document.getElementById('grey-line').append(grey, el('label', { htmlFor: 'grey',
 
 // ---------- What to try ----------
 
+const nameOf = (key, v) => (CHOICES[key].options ? CHOICES[key].options[v] : `${v}${CHOICES[key].unit}`);
+/** Every choice as text, saying what the changed ones were. */
+const summary = () =>
+  ['Chip column (previews/chip-rack), my choices:', ...Object.entries(CHOICES).map(([key, c]) => `- ${c.title}: ${nameOf(key, look[key])}${look[key] === FIRST[key] ? '' : ` (changed, was ${nameOf(key, FIRST[key])})`}`)].join('\n');
+const COPY = 'Copy my choices for Claude';
+const copied = el('pre');
+const copy = el('button', { type: 'button', id: 'copy', textContent: COPY, onclick: async () => {
+  try {
+    await navigator.clipboard.writeText(summary());
+    copy.textContent = 'Copied!';
+    setTimeout(() => (copy.textContent = COPY), 1500);
+  } catch {
+    prompt('Copy this:', summary());
+  }
+} });
+/** After any choice: shows the text to copy, and keeps the choices for next time. */
+function chosen() {
+  copied.textContent = summary();
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(Object.keys(CHOICES).map((key) => [key, look[key]]))));
+  } catch {
+    // (Private windows may refuse: the choices just aren't kept.)
+  }
+}
+
 const choose = (title, key, options, after) => {
   const buttons = Object.entries(options).map(([value, text]) => {
     const v = /^\d+$/.test(value) ? Number(value) : value;
     const b = el('button', { type: 'button', textContent: text, onclick: () => {
       look[key] = v;
       buttons.forEach((x) => x.classList.toggle('on', x === b));
+      chosen();
       after();
     } });
     b.classList.toggle('on', look[key] === v);
@@ -669,11 +719,14 @@ const choose = (title, key, options, after) => {
   });
   return el('div', { className: 'line' }, el('span', { textContent: title }), ...buttons);
 };
-const slide = (title, key, min, max, step, unit) => {
+const pick = (key, after) => choose(CHOICES[key].title, key, CHOICES[key].options, after);
+const slide = (key) => {
+  const { title, range: [min, max, step], unit } = CHOICES[key];
   const shown = el('em', { textContent: `${look[key]}${unit}` });
   const input = el('input', { type: 'range', min, max, step, value: look[key], oninput: () => {
     look[key] = Number(input.value);
     shown.textContent = `${input.value}${unit}`;
+    chosen();
   }, onchange: () => turnBy(1) });
   input.setAttribute('aria-label', title);
   return el('div', { className: 'line' }, el('span', { textContent: title }), input, shown);
@@ -682,16 +735,20 @@ const openAll = el('input', { type: 'checkbox', id: 'open-all', onchange: () => 
 const more = (n) => el('button', { type: 'button', textContent: `Add ${n}`, onclick: () => { addChips(n); refresh(); } });
 document.getElementById('more').append(
   el('h2', { textContent: 'Try' }),
-  choose('Sides (buildings)', 'sides', { 6: '6', 8: '8', 12: '12' }, () => { build(); turnBy(1); }),
-  slide('Time to turn', 'seconds', 0.3, 1.5, 0.1, ' s'),
-  slide('Overshoot', 'overshoot', 0, 30, 1, '% of a side'),
-  slide('Click volume', 'volume', 0, 1, 0.1, ''),
+  pick('sides', () => { build(); turnBy(1); }),
+  slide('seconds'),
+  slide('overshoot'),
+  slide('volume'),
   el('div', { className: 'line' }, el('span', { textContent: 'Chips in store' }), more(10), more(100)),
   el('div', { className: 'line' }, el('span', { textContent: 'Locked slots' }), openAll, el('label', { htmlFor: 'open-all', textContent: 'Open them all, to try the special chips' })),
-  choose('Rows of slots', 'rows', { 2: '2', 4: '4 (about 20 slots)', 6: '6 (about 30)' }, () => { build(); }),
-  choose('Same chip twice', 'stack', { once: 'Counts once (today)', half: 'Each one half as much', all: 'Adds up' }, () => refresh()),
+  pick('rows', () => { build(); }),
+  pick('stack', () => refresh()),
   choose('Language', 'language', { en: 'English', fr: 'Français' }, () => { refresh(); place(); say(); showDesigns(); }),
+  el('h2', { textContent: 'Your choices' }),
+  copied,
+  copy,
 );
+chosen();
 document.getElementById('notes').append(
   el('h2', { textContent: 'Notes' }),
   el('ul', {},

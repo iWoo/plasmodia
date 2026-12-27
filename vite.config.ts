@@ -1,7 +1,8 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { execSync } from 'node:child_process'
+import { execFileSync, execSync } from 'node:child_process'
 import { cpSync, readFileSync, readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 /** The game's build number: how many commits the project has (so it goes up with every commit). */
 function buildNumber() {
@@ -28,8 +29,33 @@ function previewPages(): Plugin {
   }
 }
 
+/**
+ * The language files (src/lang/): takes the notes for translators out of the English, so players don't download
+ * them, and makes the test language from it (docs/plans/localization.md).
+ */
+function languages(): Plugin {
+  const english = 'src/lang/en.json'
+  const test = 'virtual:test-language'
+  return {
+    name: 'languages',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.split('?')[0].endsWith(english)) return
+      const texts = Object.entries(JSON.parse(code) as Record<string, { defaultMessage: string }>)
+      return { code: JSON.stringify(Object.fromEntries(texts.map(([name, text]) => [name, text.defaultMessage]))), map: null }
+    },
+    resolveId: (id) => (id === test ? `\0${test}` : undefined),
+    load(id) {
+      if (id !== `\0${test}`) return
+      this.addWatchFile(resolve(english))
+      const made = execFileSync(process.execPath, ['node_modules/@formatjs/cli/bin/formatjs', 'compile', english, '--ast', '--pseudo-locale', 'en-XA'])
+      return `export default ${made.toString()}`
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), previewPages()],
+  plugins: [react(), previewPages(), languages()],
   // The game, and the tuning page.
   build: { rollupOptions: { input: ['index.html', 'tuning.html'] } },
   // Relative paths, so the built game works at any web address.

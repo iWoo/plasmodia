@@ -10,6 +10,7 @@ import { CONFIG, PLANET_NAME } from './game/config'
 import { drawFixedStars, skyPixel } from './game/sky'
 import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
+import { t } from './lang/text'
 
 /** Screen points per pixel of the drawing. */
 const PIXEL = 2
@@ -91,6 +92,7 @@ export function WelcomeScreen(props: Props) {
     const title = titleRef.current!
     const g = canvas.getContext('2d')!
     const look = CONFIG.ui.welcome
+    const holdText = t('welcome.hold')
     // (Kept as it was when it opened: connecting mustn't change it.)
     const first = now.current.first
 
@@ -291,7 +293,7 @@ export function WelcomeScreen(props: Props) {
       hail.style.bottom = `${h / 2 + gap}px`
       foot.style.top = `${h / 2 + gap}px`
       signal.textContent = signalLine(aligned)
-      button.textContent = waiting ? 'Tap to start' : near() ? 'Release to connect' : 'Hold to synchronize signal'
+      button.textContent = waiting ? 'Tap to start' : near() ? 'Release to connect' : holdText
       button.className = waiting ? 'ready' : since >= 0 ? 'gone' : near() ? 'ready' : ''
       button.style.setProperty('--held', `${aligned * 100}%`)
       pad.hidden = since >= 0 && !waiting

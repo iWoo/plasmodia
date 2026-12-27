@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** planned, nothing built or installed yet. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** step 1 is built (one text moved, as a try-out). Next: step 2. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -57,7 +57,7 @@ Anything inserted has a name: `{count}`, `{building}`.
 Checked on 2026-12-26 by reading `save.ts` and `expeditionLog.ts`: buildings, chips, research and how an expedition ended are stored
 as ids (`mine`, `lost`), never sentences. Nothing needs converting.
 - Keep it so: only ids and numbers are stored.
-- Step 1 adds a check that makes a late-game save and looks for English sentences in it.
+- `npm run check-saves` makes a late-game save and an expedition log, and looks for words in them.
 - The chosen language is a setting, like interface size: it's not part of a save, so a save opens in any language.
 
 ## The test language
@@ -66,12 +66,12 @@ A made-up language, made from the English by the tool (`en-XA`): "Surface scan" 
 - anything still in plain English hasn't been moved yet;
 - a sentence with several pairs of brackets is still glued together from pieces.
 
-Chosen in Options on the dev server only, never in the published game.
+Chosen in Options -> Language on the dev server only, never in the published game (nor is French, until step 6).
 
 ## Steps
 Each step works by itself and can be published. English players should notice nothing until step 6.
 
-1. **The system.** Install the two packages; `src/lang/` (files, `t`, the language setting); the test language; the checks below; the save check.
+1. **The system (done).** Install the two packages; `src/lang/` (files, `t`, the language setting); the test language; the checks below; the save check.
    Add to CLAUDE.md: new text always goes in `en.json` with a note.
    *Done when:* one text on the welcome screen comes from the file, and shows in the test language.
 2. **Trial: welcome screen and startup log** (`WelcomeScreen.tsx`, `welcomeSearch.ts`, `BootConsole.tsx`, `SignalConsole.tsx`, `bootText.ts`): about 110 texts.
@@ -103,12 +103,15 @@ Like the tuning page: on the dev server and online with `noindex` (so nothing pr
 ## Not translated
 The planet's name, the tuning page, preview pages, FPS meter, Jump to stage, the changelog and Discord posts.
 
+## French decided (2026-12-26)
+- Buttons: "Maintenir pour...".
+- Field station: *Station*. Expedition: *Expédition*. Telemetry: *Télémétrie*.
+
 ## To decide, before step 6
-- **Buttons:** "Maintenir pour..." or "Appuyer et maintenir pour..."? The first is much shorter. Ask a native speaker.
-- **Tu, vous or neither?** Suggestion: infinitives on buttons, *vous* in the console's messages.
-- **"Commander"** is *Commandant* or *Commandante*: avoid it in French, or pick one?
+- **Tu, vous or neither?** Being discussed. Suggestion: neither. Infinitives on buttons, the machine reporting facts elsewhere.
+- **"Commander"** is *Commandant* or *Commandante*: the user wants an ungendered title. Being discussed.
 - **First visit:** follow the browser's language, or start in English? Suggestion: follow the browser, once French is complete.
-- **Game words** (field station, expedition, Restoration Program, Telemetry, Deploy): agree on the French for these first, so they're the same everywhere.
+- **Game words** still open: Restoration Program, Deploy, Command Center.
 
 ## Risks
 - **Room on phones.** French often runs 15 to 30% longer. Tightest: build buttons, resource bar, the landing hint (three short lines), statistics.

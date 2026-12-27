@@ -1,0 +1,6 @@
+{
+  "welcome.hold": {
+    "defaultMessage": "Hold to synchronize signal",
+    "description": "Button on the welcome screen, held down while two rings come together. Keep it short: it must fit on a phone."
+  }
+}

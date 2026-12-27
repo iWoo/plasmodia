@@ -7,9 +7,13 @@ import './devtools/look.css'
 import './index.css'
 import App from './App.tsx'
 import { CrashScreen } from './CrashScreen.tsx'
+import { loadLanguage } from './lang/text.ts'
 
-createRoot(document.getElementById('root')!).render(
-  <CrashScreen>
-    <App />
-  </CrashScreen>,
+// (The words first, so nothing shows in the wrong language.)
+void loadLanguage().then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <CrashScreen>
+      <App />
+    </CrashScreen>,
+  ),
 )

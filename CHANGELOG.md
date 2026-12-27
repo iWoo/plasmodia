@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## v334 (2026-12-27)
+
+- No changes to the game itself. A new page in the online lab tries out ways to move between the orbiter's rooms.
+
 ## v330 (2026-12-27)
 
 - No changes to the game itself. The online Sounds page now has every sound the game plays, including the Cortex's, ready to listen to and tune.

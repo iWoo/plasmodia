@@ -268,7 +268,7 @@ export default function App() {
       {hud && (hud.welcome || welcomeFading) && (
         <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} sound={playSignal} soundAwake={soundAwake} density={density} modem={tuneModem} boot={!hud.globeCamera ? 'left' : hud.boot ? 'loading' : 'loaded'} onConnect={connect} onGone={() => setWelcomeFading(false)} />
       )}
-      {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
+      {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} words={{ name: t('interface.name'), hide: t('interface.hide'), show: t('interface.show') }} />}
 
       {import.meta.env.DEV && <TestBadge />}
       {/* Everything but the switch: hidden together (body.ui-hidden in kit/kit.css). */}
@@ -284,18 +284,18 @@ export default function App() {
           <div className="landing-sites">
             {landing.sites.map((s, i) => (
               <button key={i} className={s.chosen ? 'active' : ''} onClick={() => game.current?.chooseSite(i)}>
-                <div className="title">Site {i + 1}</div>
+                <div className="title">{t('landing.site', { number: i + 1 })}</div>
                 {s.notes.map((n) => <div key={n}>{n}</div>)}
               </button>
             ))}
           </div>
         )}
         <button className="deploy" disabled={landing.ready === 0} onClick={() => game.current?.deploy()}>
-          <div className="title">Deploy</div>
+          <div className="title">{t('landing.deploy')}</div>
           <div className="deploy-note">
             {landing.ready > 0
-              ? `${landing.ready} Command Center${landing.ready === 1 ? '' : 's'} ready`
-              : `Next one printed in ${roughTime(landing.nextIn ?? 0)}`}
+              ? t('landing.ready', { count: landing.ready })
+              : t('landing.nextIn', { time: roughTime(landing.nextIn ?? 0) })}
           </div>
         </button>
         </div>
@@ -307,8 +307,8 @@ export default function App() {
           onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.orbiter.ship.x, top: hud.orbiter.ship.y, width: hud.orbiter.ship.w, height: hud.orbiter.ship.h }}
           onClick={() => game.current?.toggleOrbiter(true)}
-          title="Orbiter (click for its upgrades and Command Centers)"
-          aria-label="Orbiter"
+          title={t('orbiter.open')}
+          aria-label={t('orbiter.name')}
         />
       )}
       {landing?.stage === 'waiting' && !booting && hud && (
@@ -319,8 +319,8 @@ export default function App() {
           ) : (
             <>
               <img className="res-icon" src={hud.orbiter.icon} alt="" />
-              <span className="landing-count">{hud.orbiter.telemetry}</span> {CONFIG.orbiter.currency}:
-              <div>click the orbiter for upgrades</div>
+              {rich('landing.telemetry', { count: <span className="landing-count">{hud.orbiter.telemetry}</span>, telemetry: t('common.telemetry') })}
+              <div>{t('landing.upgrades')}</div>
             </>
           )}
         </div>
@@ -346,9 +346,9 @@ export default function App() {
           onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.commandIcon.x, top: hud.commandIcon.y }}
           onClick={() => game.current?.centerOnCommand()}
-          title="Command Center (click to zoom in)"
+          title={t('command.zoomTo')}
         >
-          <img src={hud.commandIcon.icon} alt="Command Center" />
+          <img src={hud.commandIcon.icon} alt={t('command.name')} />
         </button>
       )}
 
@@ -359,7 +359,7 @@ export default function App() {
           onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.commandPointer.x, top: hud.commandPointer.y }}
           onClick={() => game.current?.centerOnCommand()}
-          title="Command Center (click to go there)"
+          title={t('command.goTo')}
         >
           <svg className="cc-arrow" viewBox="0 0 16 16" style={{ transform: `rotate(${hud.commandPointer.angle}deg)` }}>
             <path d="M15 8 L5 2 L7 8 L5 14 Z" />
@@ -380,8 +380,9 @@ export default function App() {
         open={menuOpen && !booting}
         setOpen={setMenuOpen}
         onBar={setTopBar}
+        words={{ open: t('menu.open'), close: t('menu.close') }}
         line={hud && <Resources resources={hud.resources} pips={hud.incomePips} />}
-        note={hud && (hud.save.notice || (hud.save.failed && "Could not save: the browser's storage is full or blocked."))}
+        note={hud && (hud.save.notice || (hud.save.failed && t('save.failed')))}
       >
         {options}
       </Drawer>
@@ -554,27 +555,27 @@ export default function App() {
         <div className="panel build cameras" ref={buildBarRef}>
           <button
             className={`camera-button${hud.globeCamera.mode === 'station' ? ' active' : ''}`}
-            title="Hover over the field station: the sun and stars wheel round"
+            title={t('camera.station.tip')}
             onClick={() => chooseGlobeCamera('station')}
           >
-            <div className="title">Geostationary</div>
+            <div className="title">{t('camera.station.name')}</div>
             <img className="build-icon" src={hud.globeCamera.icons.station} alt="" />
           </button>
           <button
             className={`camera-button${hud.globeCamera.mode === 'space' ? ' active' : ''}`}
-            title="The planet spins under the sun"
+            title={t('camera.space.tip')}
             onClick={() => chooseGlobeCamera('space')}
           >
-            <div className="title">Orbit</div>
+            <div className="title">{t('camera.space.name')}</div>
             <img className="build-icon" src={hud.globeCamera.icons.space} alt="" />
           </button>
         </div>
       ) : (
         <div className="panel build" ref={buildBarRef}>
           <div className="build-tabs">
-            <button className={hud?.buildTab === 'make' ? 'active' : ''} onClick={() => game.current?.setBuildTab('make')}>Generators</button>
-            <button className={hud?.buildTab === 'store' ? 'active' : ''} onClick={() => game.current?.setBuildTab('store')}>Storage</button>
-            <span className="dim build-switch-hint">hold <span className="key">Shift</span> to switch</span>
+            <button className={hud?.buildTab === 'make' ? 'active' : ''} onClick={() => game.current?.setBuildTab('make')}>{t('build.make')}</button>
+            <button className={hud?.buildTab === 'store' ? 'active' : ''} onClick={() => game.current?.setBuildTab('store')}>{t('build.store')}</button>
+            <span className="dim build-switch-hint">{rich('build.switchHint', { key: <span className="key">Shift</span> })}</span>
           </div>
           {/* Compact buttons: the picture, its number key below (not on touch screens); the rest in a tooltip. */}
           <div className="build-row">

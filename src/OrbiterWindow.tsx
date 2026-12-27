@@ -7,6 +7,7 @@
 // invest Telemetry in it bit by bit. A clock shows it being paid; what's paid stays, marked on
 // the upgrade's circle.
 
+import { t } from './lang/text'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Game, OrbiterHud } from './game/Game'
 import { CONFIG } from './game/config'
@@ -283,9 +284,9 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
       <div className="panel orbiter-head">
         <div>
           <div className="title">Orbiter</div>
-          <div className="orbiter-held" title={CONFIG.orbiter.currency}>
+          <div className="orbiter-held" title={t('common.telemetry')}>
             <img className="res-icon" src={orbiter.icon} alt="" />
-            {fmt(orbiter.telemetry)} {CONFIG.orbiter.currency}
+            {fmt(orbiter.telemetry)} {t('common.telemetry')}
           </div>
         </div>
         <button onClick={() => game?.toggleOrbiter(false)}>
@@ -304,10 +305,10 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
             {pick.owned ? (
               <div className="orbiter-have">Fitted</div>
             ) : !pick.next ? (
-              <div className="dim">{pick.level.cost} {CONFIG.orbiter.currency}. Needs {pick.def.name} {pick.n} first.</div>
+              <div className="dim">{pick.level.cost} {t('common.telemetry')}. Needs {pick.def.name} {pick.n} first.</div>
             ) : (
               <>
-                {pick.paid > 0 && <div style={{ color: look.paidColor }}>{pick.paid} of {pick.level.cost} {CONFIG.orbiter.currency} invested</div>}
+                {pick.paid > 0 && <div style={{ color: look.paidColor }}>{pick.paid} of {pick.level.cost} {t('common.telemetry')} invested</div>}
                 <div className="orbiter-pay">
                   <button disabled={!orbiter.canBuy || orbiter.telemetry < pick.left} onClick={() => game?.investUpgrade(pick.spoke, pick.left)}>
                     Fit for <img className="res-icon" src={orbiter.icon} alt="" />{pick.left}
@@ -326,7 +327,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
           </>
         ) : (
           <div>
-            Upgrades are kept for good, on every planet. Each expedition pays {CONFIG.orbiter.currency} when it ends.
+            Upgrades are kept for good, on every planet. Each expedition pays {t('common.telemetry')} when it ends.
             {orbiter.earning !== null && <div className="dim">This expedition so far: +{orbiter.earning}. Upgrades are fitted between expeditions.</div>}
           </div>
         )}

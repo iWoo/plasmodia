@@ -1302,5 +1302,237 @@
   "salvage.none": {
     "defaultMessage": "Build a Salvager nearby to strip its metal.",
     "description": "Card of a chosen wreck or ruin."
+  },
+  "common.telemetry": {
+    "defaultMessage": "Telemetry",
+    "description": "What expeditions earn, to pay for the orbiter's upgrades. French: Télémétrie."
+  },
+  "resources.tip": {
+    "defaultMessage": "{resource}: {amount} of {most}, {income} every {seconds} seconds after upkeep.",
+    "description": "Tooltip on a resource at the top. income: with a plus or minus sign."
+  },
+  "resources.over": {
+    "defaultMessage": "Over the limit: some storage was lost or has stopped. You can still spend it all, but no more comes in until you are below the limit.",
+    "description": "Tooltip on a resource at the top."
+  },
+  "resources.full": {
+    "defaultMessage": "Full: build storage to hold more.",
+    "description": "Tooltip on a resource at the top."
+  },
+  "resources.click": {
+    "defaultMessage": "Click to switch between amounts and income.",
+    "description": "Tooltip on a resource at the top."
+  },
+  "build.make": {
+    "defaultMessage": "Generators",
+    "description": "Tab of the build bar. Keep it short."
+  },
+  "build.store": {
+    "defaultMessage": "Storage",
+    "description": "Tab of the build bar. Keep it short."
+  },
+  "build.switchHint": {
+    "defaultMessage": "hold {key} to switch",
+    "description": "Under the build bar's tabs, on computers. key: the Shift key. Keep it very short."
+  },
+  "zoom.list": {
+    "defaultMessage": "Zoom level",
+    "description": "For screen readers: the list of zoom levels."
+  },
+  "zoom.far": {
+    "defaultMessage": "Far orbit",
+    "description": "In the list of zoom levels: furthest out, with the ship. Keep it short."
+  },
+  "zoom.orbit": {
+    "defaultMessage": "Orbit",
+    "description": "In the list of zoom levels: the whole planet. Keep it short."
+  },
+  "zoom.pixels": {
+    "defaultMessage": "{size}px",
+    "description": "In the list of zoom levels: how many pixels a map tile takes."
+  },
+  "camera.station.name": {
+    "defaultMessage": "Geostationary",
+    "description": "Button: the camera stays over the station."
+  },
+  "camera.station.tip": {
+    "defaultMessage": "Hover over the field station: the sun and stars wheel round",
+    "description": "Tooltip on that button."
+  },
+  "camera.space.name": {
+    "defaultMessage": "Orbit",
+    "description": "Button: the camera stays still while the planet turns."
+  },
+  "camera.space.tip": {
+    "defaultMessage": "The planet spins under the sun",
+    "description": "Tooltip on that button."
+  },
+  "command.name": {
+    "defaultMessage": "Command Center",
+    "description": "For screen readers: the icon of the Command Center."
+  },
+  "command.zoomTo": {
+    "defaultMessage": "Command Center (click to zoom in)",
+    "description": "Tooltip on its icon, zoomed far out."
+  },
+  "command.goTo": {
+    "defaultMessage": "Command Center (click to go there)",
+    "description": "Tooltip on the arrow toward it."
+  },
+  "orbiter.name": {
+    "defaultMessage": "Orbiter",
+    "description": "The ship in orbit, for screen readers."
+  },
+  "orbiter.open": {
+    "defaultMessage": "Orbiter (click for its upgrades and Command Centers)",
+    "description": "Tooltip on the ship."
+  },
+  "landing.telemetry": {
+    "defaultMessage": "{count} {telemetry}:",
+    "description": "Between expeditions: how much there is to spend; landing.upgrades follows it."
+  },
+  "landing.upgrades": {
+    "defaultMessage": "click the orbiter for upgrades",
+    "description": "Between expeditions, under landing.telemetry."
+  },
+  "landing.site": {
+    "defaultMessage": "Site {number}",
+    "description": "Button to choose a landing site."
+  },
+  "landing.deploy": {
+    "defaultMessage": "Deploy",
+    "description": "Button that sends down a new Command Center, starting an expedition."
+  },
+  "landing.ready": {
+    "defaultMessage": "{count, plural, one {# Command Center} other {# Command Centers}} ready",
+    "description": "On the Deploy button: how many the ship has."
+  },
+  "landing.nextIn": {
+    "defaultMessage": "Next one printed in {time}",
+    "description": "On the Deploy button when there are none: the ship prints a new Command Center."
+  },
+  "temperature.title": {
+    "defaultMessage": "Planet average temperature",
+    "description": "Title of the thermometer's tooltip."
+  },
+  "temperature.show": {
+    "defaultMessage": "Click to show Thermal View: the planet coloured by temperature.",
+    "description": "Thermometer's tooltip."
+  },
+  "temperature.hide": {
+    "defaultMessage": "Click to hide Thermal View: the planet coloured by temperature.",
+    "description": "Thermometer's tooltip."
+  },
+  "temperature.local": {
+    "defaultMessage": "While it's on, hover over the planet to see the local temperature (the average of the {tiles} tiles around the cursor).",
+    "description": "Thermometer's tooltip, on computers. \"It\" is Thermal View."
+  },
+  "temperature.ice": {
+    "defaultMessage": "Ice grows below 0° and melts above it.",
+    "description": "Thermometer's tooltip."
+  },
+  "clock.name": {
+    "defaultMessage": "Time of day at the Command Center",
+    "description": "For screen readers: the clock."
+  },
+  "clock.tip": {
+    "defaultMessage": "Time of day at the Command Center.",
+    "description": "Clock's tooltip."
+  },
+  "clock.dayLength": {
+    "defaultMessage": "A full day here lasts {minutes} minutes.",
+    "description": "Clock's tooltip. minutes can have a decimal."
+  },
+  "interface.name": {
+    "defaultMessage": "Interface",
+    "description": "For screen readers: the switch that hides the interface."
+  },
+  "interface.hide": {
+    "defaultMessage": "Hide the interface",
+    "description": "Tooltip on that switch."
+  },
+  "interface.show": {
+    "defaultMessage": "Show the interface",
+    "description": "Tooltip on that switch."
+  },
+  "menu.open": {
+    "defaultMessage": "Open the menu",
+    "description": "For screen readers: the menu button."
+  },
+  "menu.close": {
+    "defaultMessage": "Close the menu",
+    "description": "For screen readers: the menu button."
+  },
+  "save.failed": {
+    "defaultMessage": "Could not save: the browser's storage is full or blocked.",
+    "description": "Under the bar at the top."
+  },
+  "save.damaged": {
+    "defaultMessage": "The save was damaged, so the newest working backup was loaded (from {when}).",
+    "description": "Under the bar at the top. when: a date and time."
+  },
+  "save.notErased": {
+    "defaultMessage": "Could not erase: the browser's storage is blocked.",
+    "description": "Under the bar at the top."
+  },
+  "orbit.current": {
+    "defaultMessage": "CURRENT EXPEDITION",
+    "description": "Heading in capitals. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.last": {
+    "defaultMessage": "LAST EXPEDITION",
+    "description": "Heading in capitals. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.program": {
+    "defaultMessage": "RESTORATION PROGRAM",
+    "description": "Heading in capitals: all of the planet's expeditions together. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.noStation": {
+    "defaultMessage": "No active field station",
+    "description": "Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.awaitingFirst": {
+    "defaultMessage": "Awaiting the first Command Center",
+    "description": "Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.awaitingNext": {
+    "defaultMessage": "Awaiting the next Command Center",
+    "description": "Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.none": {
+    "defaultMessage": "None yet",
+    "description": "No expedition has ended. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.time": {
+    "defaultMessage": "Time",
+    "description": "Label; how long the expedition lasted follows it. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.built": {
+    "defaultMessage": "Built",
+    "description": "Label; the number of buildings built follows it. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.lost": {
+    "defaultMessage": "Lost",
+    "description": "Label; the number of buildings lost follows it. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.gathered": {
+    "defaultMessage": "Gathered",
+    "description": "Label; the resources gathered follow it. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.chips": {
+    "defaultMessage": "Chips",
+    "description": "Label; the number of chips follows it. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.expeditions": {
+    "defaultMessage": "Expeditions",
+    "description": "Label; the number of expeditions follows it. Far orbit, beside the planet. Keep it short."
+  },
+  "orbit.double": {
+    "defaultMessage": "double",
+    "description": "What a gold mark means: twice the expedition before. One short word."
+  },
+  "orbit.better": {
+    "defaultMessage": "better",
+    "description": "What a bronze mark means: better than the expedition before. One short word."
   }
 }

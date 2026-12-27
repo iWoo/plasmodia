@@ -1434,8 +1434,6 @@ export const CONFIG = {
    * Telemetry and kept for good, on every planet.
    */
   orbiter: {
-    /** What the upgrades are bought with. */
-    currency: 'Telemetry',
     /**
      * The Telemetry an expedition pays when it ends, added together and rounded down.
      * - perSpin: for each spin (a day on the planet: day.length) it lasted, the same however long it goes on.

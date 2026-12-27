@@ -7,6 +7,7 @@ import { loadSetting, saveSetting } from './engine/settings'
 import type { Hud } from './game/Game'
 import { CONFIG } from './game/config'
 import { fmt, longTime } from './format'
+import { t as words, type TextName } from './lang/text'
 import { BEATS, decoded, droneAt, noiseAt, part, settle, sparksAt, type Route, type Spot } from './tally'
 
 type Orbit = NonNullable<Hud['orbit']>
@@ -38,19 +39,19 @@ interface Numbers {
 }
 interface Field {
   key: keyof Numbers
-  label: string
+  label: TextName
   text: (v: number) => string
 }
 const count = (v: number) => String(Math.round(v))
 /** The lines of every section, in the same order, so they can be compared line by line. */
 const ROWS: Field[][] = [
-  [{ key: 'time', label: 'Time', text: longTime }],
+  [{ key: 'time', label: 'orbit.time', text: longTime }],
   [
-    { key: 'built', label: 'Built', text: count },
-    { key: 'lost', label: 'Lost', text: count },
+    { key: 'built', label: 'orbit.built', text: count },
+    { key: 'lost', label: 'orbit.lost', text: count },
   ],
-  [{ key: 'gathered', label: 'Gathered', text: fmt }],
-  [{ key: 'telemetry', label: CONFIG.orbiter.currency, text: fmt }],
+  [{ key: 'gathered', label: 'orbit.gathered', text: fmt }],
+  [{ key: 'telemetry', label: 'common.telemetry', text: fmt }],
 ]
 /** The program's last line, below ROWS. */
 const EXPEDITIONS_ROW = ROWS.length
@@ -72,26 +73,26 @@ function pieces(f: Field, text: string, look: Piece['look'] = 'value', letterAt?
   return out
 }
 const plain = (label: string, value: string): Stat => ({ label, value: value ? [{ text: value, look: 'value' }] : [] })
-const rowsOf = (rows: Field[][], r: Numbers): Line[] => rows.map((row) => row.map((f) => ({ label: f.label, value: pieces(f, textOf(f, r[f.key])) })))
+const rowsOf = (rows: Field[][], r: Numbers): Line[] => rows.map((row) => row.map((f) => ({ label: words(f.label), value: pieces(f, textOf(f, r[f.key])) })))
 
 /** Between expeditions (r: null) there's nothing to count: it says so instead. */
 function currentLines(r: Orbit['current'], expeditions: number): Line[] {
-  if (!r) return ['CURRENT EXPEDITION', [plain('No active field station', '')], [plain(`Awaiting the ${expeditions ? 'next' : 'first'} Command Center`, '')]]
-  return ['CURRENT EXPEDITION', ...rowsOf(ROWS.slice(0, 3), r), [plain('Chips', String(r.chips))]]
+  if (!r) return [words('orbit.current'), [plain(words('orbit.noStation'), '')], [plain(words(expeditions ? 'orbit.awaitingNext' : 'orbit.awaitingFirst'), '')]]
+  return [words('orbit.current'), ...rowsOf(ROWS.slice(0, 3), r), [plain(words('orbit.chips'), String(r.chips))]]
 }
 
 /** `t`: how far the tally is, in beats (null: it's over). Lines still to come are null. */
 function lastLines(r: Orbit['last'], t: number | null): (Line | null)[] {
-  if (!r) return ['LAST EXPEDITION', [plain('None yet', '')]]
-  if (t === null) return ['LAST EXPEDITION', ...rowsOf(ROWS, r)]
+  if (!r) return [words('orbit.last'), [plain(words('orbit.none'), '')]]
+  if (t === null) return [words('orbit.last'), ...rowsOf(ROWS, r)]
   const look = t >= BEATS.confirm && t < BEATS.strikeProgram ? 'hot' : 'value'
   return [
-    'LAST EXPEDITION',
+    words('orbit.last'),
     ...ROWS.map((row, n) =>
       t < BEATS.decode(n)
         ? null
         : row.map((f) => ({
-            label: f.label,
+            label: words(f.label),
             value: pieces(f, textOf(f, r[f.key]), look, (i) => (decoded(t, n, i) ? null : { text: noiseAt(t, n, i), look: 'label' })),
           })),
     ),
@@ -104,14 +105,14 @@ function programLines(all: Orbit['all'], last: Orbit['last'], t: number | null):
     row.map((f): Stat => {
       const total = all[f.key]
       const end = textOf(f, total)
-      if (t === null || !last || total == null) return { label: f.label, value: pieces(f, end) }
+      if (t === null || !last || total == null) return { label: words(f.label), value: pieces(f, end) }
       const p = settle(part(t, BEATS.add(n), 0.5))
       const v = p >= 1 ? total : total - (last[f.key] ?? 0) * (1 - p)
       const hot = p > 0 && t < BEATS.add(n) + 0.8
-      return { label: f.label, value: pieces(f, textOf(f, v).padStart(end.length, SPACE), hot ? 'hot' : 'value') }
+      return { label: words(f.label), value: pieces(f, textOf(f, v).padStart(end.length, SPACE), hot ? 'hot' : 'value') }
     }),
   )
-  return ['RESTORATION PROGRAM', ...rows, [plain('Expeditions', String(all.expeditions))]]
+  return [words('orbit.program'), ...rows, [plain(words('orbit.expeditions'), String(all.expeditions))]]
 }
 
 /** How wide a line is, in letters (headings: with the space between their letters). */
@@ -216,16 +217,16 @@ function Chevron({ x, y, size, color, alpha }: { x: number; y: number; size: num
 /** What the chevrons' colours mean, ending at x. */
 function Legend({ x, y, size, letter, alpha }: { x: number; y: number; size: number; letter: number; alpha: number }) {
   const c = CONFIG.ui.tally.chevrons
-  const share = (n: number) => (n === 1 ? 'double' : `+${Math.round(n * 100)}%`)
+  const share = (n: number) => (n === 1 ? words('orbit.double') : `+${Math.round(n * 100)}%`)
   let at = x
-  return ([[c.gold, share(c.goldAt)], [c.silver, share(c.silverAt)], [c.bronze, 'better']] as const).map(([color, words]) => {
-    const wordsAt = (at -= words.length * letter * 0.8)
+  return ([[c.gold, share(c.goldAt)], [c.silver, share(c.silverAt)], [c.bronze, words('orbit.better')]] as const).map(([color, meaning]) => {
+    const wordsAt = (at -= meaning.length * letter * 0.8)
     const iconAt = (at -= 10 * size)
     at -= 8 * size
     return (
-      <g key={words} opacity={alpha * 0.7}>
+      <g key={meaning} opacity={alpha * 0.7}>
         <Chevron x={iconAt} y={y - 8 * size} size={size} color={color} alpha={1} />
-        <text x={wordsAt} y={y} style={{ fontSize: '0.8em' }}>{words}</text>
+        <text x={wordsAt} y={y} style={{ fontSize: '0.8em' }}>{meaning}</text>
       </g>
     )
   })
@@ -343,14 +344,14 @@ export function OrbitStats({ orbit, uiScale, clear, stage, ship }: { orbit: Orbi
   const n = allFinal.length
   const expeditionsAt = place(false, n - 1, n)
   const expeditionsStart = startOf(expeditionsAt, allFinal[n - 1])
-  const label = 'Expeditions'
+  const label = words('orbit.expeditions')
 
   // Chevrons: each line's first number, against the expedition before.
   const { last: now, previous } = orbit
   const shown = t === null ? 1 : settle(part(t, BEATS.chevrons, 0.5))
   const chevrons = now && previous && shown > 0 ? ROWS.map((row) => chevronColor(now[row[0].key], previous[row[0].key])) : []
   const legendAt = place(true, lastFinal.length, lastFinal.length)
-  const legendWide = (`+${Math.round(CONFIG.ui.tally.chevrons.silverAt * 100)}%doublebetter`.length * 0.8 * letter + 46 * size) / 2
+  const legendWide = (`+${Math.round(CONFIG.ui.tally.chevrons.silverAt * 100)}%${words('orbit.double')}${words('orbit.better')}`.length * 0.8 * letter + 46 * size) / 2
 
   // The drone hovers just inside each title (upright phones: just above it).
   const title = (left: boolean): Spot => {

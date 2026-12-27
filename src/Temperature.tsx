@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Game, Hud } from './game/Game'
 import { CONFIG } from './game/config'
 import { thermalColour } from './game/thermal'
+import { t } from './lang/text'
 import { useTip } from './useTip'
 
 /** How often the temperature beside a still cursor is read again (the planet turns under it). */
@@ -25,7 +26,7 @@ export function Temperature({ reading, toggle }: { reading: Hud['temperature']; 
         onClick={toggle}
         {...tipEvents}
       >
-        <img className="res-icon" src={reading.icon} alt="Planet average temperature" />
+        <img className="res-icon" src={reading.icon} alt={t('temperature.title')} />
         <span>{degrees(reading.planet)}</span>
       </div>
       {tip && <TemperatureTip thermal={reading.thermal} />}
@@ -38,10 +39,10 @@ function TemperatureTip({ thermal }: { thermal: boolean }) {
   const { gradient, labels } = scale()
   return (
     <div className="temp-tip">
-      <div className="title">Planet average temperature</div>
+      <div className="title">{t('temperature.title')}</div>
       <div>
-        Click to {thermal ? 'hide' : 'show'} Thermal View: the planet coloured by temperature.
-        <span className="help-mouse-block"> While it's on, hover over the planet to see the local temperature (the average of the {tiles} tiles around the cursor).</span>
+        {t(thermal ? 'temperature.hide' : 'temperature.show')}
+        <span className="help-mouse-block"> {t('temperature.local', { tiles })}</span>
       </div>
       <div>
         <div className="temp-scale" style={{ background: gradient }} />
@@ -49,7 +50,7 @@ function TemperatureTip({ thermal }: { thermal: boolean }) {
           {labels.map((l) => <span key={l.degrees} style={{ left: `${l.at * 100}%` }}>{degrees(l.degrees)}</span>)}
         </div>
       </div>
-      <div className="dim">Ice grows below 0° and melts above it.</div>
+      <div className="dim">{t('temperature.ice')}</div>
     </div>
   )
 }
@@ -80,8 +81,8 @@ export function LocalTemperature({ game }: { game: Game | null }) {
     let moved = false
     const read = () => {
       if (!moved) return
-      const t = game?.localTemperature() ?? null
-      setText(t === null ? '' : degrees(t))
+      const now = game?.localTemperature() ?? null
+      setText(now === null ? '' : degrees(now))
     }
     // ('mousemove', not 'pointermove': by then the game knows the mouse's new place.)
     const move = (e: MouseEvent) => {

@@ -753,7 +753,7 @@ export class Game {
     this.lastBackupAt = loaded.lastBackupAt;
     // (The latest save is tried first, so anything damaged means a backup was loaded instead.)
     if (loaded.damaged.length)
-      this.saveNotice = `The save was damaged, so the newest working backup was loaded (from ${new Date(loaded.savedAt).toLocaleString()}).`;
+      this.saveNotice = t('save.damaged', { when: new Date(loaded.savedAt).toLocaleString() });
     return loaded.world;
   }
 
@@ -801,7 +801,7 @@ export class Game {
    */
   eraseData() {
     if (!saves.erase()) {
-      this.saveNotice = "Could not erase: the browser's storage is blocked.";
+      this.saveNotice = t('save.notErased');
       return;
     }
     eraseExpeditions();
@@ -1484,9 +1484,9 @@ export class Game {
   /** The zoom list: far orbit, the globe, then pixels per tile; and which of them the view is at. */
   private zoomHud(): Hud['zoom'] {
     const shown = this.zoomsShown();
-    const labels = shown.map((i) => (i === 0 ? 'Orbit' : `${Math.round(CONFIG.camera.zoomSteps[i] * CONFIG.map.tileSize)}px`));
+    const labels = shown.map((i) => (i === 0 ? t('zoom.orbit') : t('zoom.pixels', { size: Math.round(CONFIG.camera.zoomSteps[i] * CONFIG.map.tileSize) })));
     // (A step that isn't offered, after moving to another screen, counts as the next one: it looks the same.)
-    return { labels: ['Far orbit', ...labels], current: this.far ? 0 : shown.findIndex((i) => i >= this.zoomIndex) + 1 };
+    return { labels: [t('zoom.far'), ...labels], current: this.far ? 0 : shown.findIndex((i) => i >= this.zoomIndex) + 1 };
   }
 
   // ---------- Zoom animations ----------

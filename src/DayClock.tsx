@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef } from 'react'
 import type { Hud } from './game/Game'
 import { CONFIG } from './game/config'
 import { shiftRgb } from './game/skySun'
+import { t } from './lang/text'
 import { useTip } from './useTip'
 
 /** The clock's size in its own pixels: a circle this wide, with the Command Center standing on its lower part. */
@@ -80,12 +81,12 @@ export function DayClock({ clock }: { clock: NonNullable<Hud['clock']> }) {
       <div className="day-clock" {...tipEvents}>
         <span className="day-clock-sky"><canvas ref={canvas} width={SIZE} height={SIZE} /></span>
         <i className="day-clock-lamp" style={{ background: `rgb(${lamp})` }} />
-        <img src={icon} alt="Time of day at the Command Center" draggable={false} />
+        <img src={icon} alt={t('clock.name')} draggable={false} />
       </div>
       {tip && (
         <div className="temp-tip clock-tip">
-          <div>Time of day at the Command Center.</div>
-          <div>A full day here lasts {Math.round((CONFIG.day.length / 60) * 10) / 10} minutes.</div>
+          <div>{t('clock.tip')}</div>
+          <div>{t('clock.dayLength', { minutes: Math.round((CONFIG.day.length / 60) * 10) / 10 })}</div>
         </div>
       )}
     </>

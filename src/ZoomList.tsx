@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import type { Game } from './game/Game'
+import { t } from './lang/text'
 
 /**
  * The zoom levels down the left side (Far orbit, Orbit = the globe, then pixels per tile), the one the
@@ -27,7 +28,7 @@ export function ZoomList({ game, labels, current }: { game: Game | null; labels:
     <ol
       ref={list}
       className="zoom-list"
-      aria-label="Zoom level"
+      aria-label={t('zoom.list')}
       onPointerDown={(e) => {
         // (Keeps getting the pointer's moves while dragging, even off the list.)
         e.currentTarget.setPointerCapture(e.pointerId)

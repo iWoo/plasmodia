@@ -260,14 +260,15 @@ async function newTest(screen, shots, name) {
     async zoom(label) {
       const { i, labels } = await page.evaluate((l) => {
         const { labels } = globalThis.__g.zoomHud();
-        const i = labels.indexOf(l);
+        // (In any language: the first two are always far orbit and orbit, the others are found by their number.)
+        const i = l === 'Far orbit' ? 0 : l === 'Orbit' ? 1 : labels.findIndex((x) => /\d+/.exec(x)?.[0] === /^(\d+)px$/.exec(l)?.[1]);
         if (i >= 0) globalThis.__g.zoomTo(i);
         return { i, labels };
       }, label);
       t.need(`zoom ${label} exists on this screen`, i >= 0, labels.join(', '));
       await t.settled();
       const now = await t.zoomName();
-      t.need(`zoomed to ${label}`, now === label, `it's at ${now}`);
+      t.need(`zoomed to ${label}`, now === labels[i], `it's at ${now}`);
     },
     zoomName: () => page.evaluate(() => { const z = globalThis.__g.zoomHud(); return z.labels[z.current]; }),
     /** Turns the mouse wheel over empty map (never over a panel, which would scroll instead), and waits for the zoom. */

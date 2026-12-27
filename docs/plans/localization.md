@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** steps 1 to 3 are built, and the first area of step 4 and the second area too (326 texts moved so far). Next: the rest of step 4, one area at a time. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 to 3 are built, and most of step 4 (384 texts moved so far). Next: the rest of step 4, one area at a time. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -49,7 +49,7 @@ Anything inserted has a name: `{count}`, `{building}`.
   turns that into words. So the simulation never depends on the language.
 - **`config.ts` keeps all numbers; its names and descriptions move out.** They're found by the id that's already
   there: `mine` -> `building.mine.name`. The tuning page looks its headings up too (`src/tuning/tuning.ts`).
-- **`src/kit/` and `src/engine/` never import the game's texts.** `kit/options.tsx` has about 30 of its own: the game hands them over,
+- **`src/kit/` and `src/engine/` never import the game's texts.** `Drawer` and `UiSwitch` now take theirs as `words` (not yet copied to the starter template: do it together with `options.tsx`). `kit/options.tsx` has about 30 of its own: the game hands them over,
   as it already does for some. (The starter template shares these folders: copy the change over.)
 - **Look a text up when it changes, not on every frame**, for anything that's redrawn constantly (welcome screen, startup log).
 
@@ -84,9 +84,10 @@ Each step works by itself and can be published. English players should notice no
 4. **The rest, one area at a time.** Done: names and effects of buildings, research, chips and wrecks, with the lab and chips windows and their
    notices (`src/names.ts` turns an id into words). Tried in the test language on a computer and an iPhone 13: no plain English left in either window, and
    the text wraps, except building names in the chips window on a phone (5.5rem wide: a word over about 10 letters is too wide). Also done: resource names, warnings, prices and shortages,
-   the building and wreck cards, build tooltips, placing tips and landing site notes; not yet looked at in the test language. Icons or coloured numbers inside
-   a text: `rich()` (`src/lang/rich.ts`). Left: the other names in `config.ts`; save notices (`Game.ts`); the rest of the main screen (`App.tsx`,
-   `Resources.tsx`, `Temperature.tsx`, `DayClock.tsx`); windows (lab, chips, orbiter, expedition log, statistics); Options, saves and the crash screen.
+   the building and wreck cards, build tooltips, placing tips and landing site notes; tried in the test language on a computer and an iPhone 13 (long warnings now wrap). Also done: the main screen, with far
+   orbit's statistics, save messages and Telemetry (`common.telemetry`); those not yet looked at in the test language. Icons or coloured numbers inside
+   a text: `rich()` (`src/lang/rich.ts`). Left: the other names in `config.ts` (firsts, orbiter upgrades);
+   windows (orbiter, expedition log); Options, saves and the crash screen.
    *Done when:* the test language shows no plain English anywhere.
 5. **Numbers, times and dates** (`format.ts`): decimal commas, and short amounts (English K, M, B; French k, M, Md).
    Must follow the game's language, not the device's: dates now follow the device.

@@ -4,6 +4,7 @@
 
 import type { Hud } from './game/Game'
 import { fmt } from './format'
+import { t } from './lang/text'
 import { Odometer } from './kit/Odometer'
 import { useSavedSwitch } from './kit/useSaved'
 
@@ -19,13 +20,14 @@ export function Resources({ resources, pips }: { resources: Hud['resources']; pi
           const loss = Math.min(r.amount, Math.max(0, -r.perCycle))
           const text = percent ? `${Math.floor((r.amount / Math.max(1, r.cap)) * 100)}%` : fmt(r.amount)
           const full = r.amount > r.cap
-            ? '\nOver the limit: some storage was lost or has stopped. You can still spend it all, but no more comes in until you are below the limit.'
-            : r.amount === r.cap ? '\nFull: build storage to hold more.' : ''
+            ? t('resources.over')
+            : r.amount === r.cap ? t('resources.full') : ''
+          const income = `${r.perCycle < 0 ? '−' : '+'}${Math.abs(r.perCycle)}`
           return (
             <button
               key={r.id}
               className={`res${r.amount >= r.cap ? ' full' : ''}`}
-              title={`${r.name}: ${r.amount} of ${r.cap}, ${r.perCycle < 0 ? '−' : '+'}${Math.abs(r.perCycle)} every ${r.cycle} seconds after upkeep.${full}\nClick to switch between amounts and income.`}
+              title={[t('resources.tip', { resource: r.name, amount: r.amount, most: r.cap, income, seconds: r.cycle }), full, t('resources.click')].filter(Boolean).join('\n')}
               onClick={() => setPercent(!percent)}
             >
               <span className="res-held">

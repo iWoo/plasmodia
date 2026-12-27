@@ -10,7 +10,7 @@ import { useCallback, useRef, type ReactNode } from 'react'
 const SWIPE_DOWN = 24
 const SWIPE_UP = 12
 
-export function Drawer({ open, setOpen, line, note, onBar, children }: {
+export function Drawer({ open, setOpen, line, note, onBar, words = { open: 'Open the menu', close: 'Close the menu' }, children }: {
   open: boolean
   setOpen: (open: boolean) => void
   /** What's in the line, after the menu button. */
@@ -19,6 +19,8 @@ export function Drawer({ open, setOpen, line, note, onBar, children }: {
   note?: ReactNode
   /** Told where the line ends, in CSS pixels from the top of the screen (0: the drawer is gone). */
   onBar?: (bottom: number) => void
+  /** What the button does, for screen readers, in the game's language. */
+  words?: { open: string; close: string }
   children: ReactNode
 }) {
   const watch = useCallback((el: HTMLDivElement | null) => {
@@ -67,7 +69,7 @@ export function Drawer({ open, setOpen, line, note, onBar, children }: {
           onPointerDown={press}
           onClickCapture={(e) => swiped.current && e.stopPropagation()}
         >
-          <button className="drawer-button" aria-label={open ? 'Close the menu' : 'Open the menu'} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button className="drawer-button" aria-label={open ? words.close : words.open} aria-expanded={open} onClick={() => setOpen(!open)}>
             <span /><span /><span />
           </button>
           {line}

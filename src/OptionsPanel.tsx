@@ -7,22 +7,25 @@ import { LanguageChoice } from './LanguageChoice'
 import { StageJump } from './StageJump'
 import { FILE_GAME, readSaveFile } from './game/saveFile'
 import { Backups, Controls, DangerButton, FrameRateLimit, InterfaceSize, MoveSave, OptionsMenu, OptionsSection, Sharpness, Switch, Volume } from './kit/options'
+import { OptionWords } from './kit/optionWords'
+import { t } from './lang/text'
+import { optionWords } from './optionWords'
 
-/** The controls, listed in Options. */
-const KEYS: [string, string][] = [
-  ['Drag / WASD / arrows', 'Move the map'],
-  ['Mouse wheel', 'Zoom'],
-  ['1–5', 'Choose a building to place'],
-  ['U', 'Upgrade the selected building'],
-  ['L', 'Open the lab'],
-  ['Esc / right-click', 'Cancel'],
-  ['M', 'Mute or unmute all sound'],
-  ['F', 'Speed up time on/off (testing only)'],
+/** The controls, listed in Options: what to press, and what it does. */
+const keys = (): [string, string][] => [
+  [t('controls.move.key'), t('controls.move.does')],
+  [t('controls.zoom.key'), t('controls.zoom.does')],
+  ['1–5', t('controls.build.does')],
+  ['U', t('controls.upgrade.does')],
+  ['L', t('controls.lab.does')],
+  [t('controls.cancel.key'), t('controls.cancel.does')],
+  ['M', t('controls.mute.does')],
+  ['F', t('controls.fast.does')],
 ]
-const TOUCH: [string, string][] = [
-  ['Drag', 'Move the map'],
-  ['Pinch', 'Zoom'],
-  ['Tap', 'Build or select'],
+const touch = (): [string, string][] => [
+  [t('controls.touchMove.key'), t('controls.move.does')],
+  [t('controls.touchZoom.key'), t('controls.zoom.does')],
+  [t('controls.touchBuild.key'), t('controls.touchBuild.does')],
 ]
 
 export function OptionsPanel({
@@ -64,79 +67,79 @@ export function OptionsPanel({
   canEnd: boolean
 }) {
   return (
+    <OptionWords value={optionWords()}>
     <OptionsMenu save={save} onSave={() => game?.save()} inDrawer={leave}>
       {(close) => (
         <>
-          <OptionsSection title="Expeditions">
+          <OptionsSection title={t('options.expeditions')}>
             <button
               onClick={() => {
                 game?.openExpeditionLog()
                 leave()
               }}
             >
-              Expedition log
+              {t('log.title')}
             </button>
             <DangerButton
               disabled={!canEnd}
-              question={`End this expedition? It will be recorded in the expedition log, and the next one will deploy to a new region of ${PLANET_NAME} with a new map. (This game is kept as the newest backup.)`}
+              question={t('options.endQuestion', { planet: PLANET_NAME })}
               onSure={() => {
                 game?.endExpedition()
                 close()
               }}
             >
-              End expedition
+              {t('options.endExpedition')}
             </DangerButton>
           </OptionsSection>
           <InterfaceSize scales={CONFIG.uiScales} scale={uiScale} setScale={setUiScale} />
-          <OptionsSection title="Sound" note="To play your own music on a phone, mute the game's music. On an iPhone, the silent switch mutes the game.">
-            <Volume name="Sound effects" level={sound.effects} set={(change) => game?.setSound('effects', change)} done={() => game?.trySound()} />
-            <Volume name="Music" level={sound.music} set={(change) => game?.setSound('music', change)} />
+          <OptionsSection title={t('options.sound')} note={t('options.soundNote')}>
+            <Volume name={t('options.effects')} level={sound.effects} set={(change) => game?.setSound('effects', change)} done={() => game?.trySound()} />
+            <Volume name={t('options.music')} level={sound.music} set={(change) => game?.setSound('music', change)} />
           </OptionsSection>
           <FrameRateLimit caps={CONFIG.frameCaps} cap={frameCap} setCap={setFrameCap} boost={CONFIG.frameBoost.fps} showFps={showFps} setShowFps={setShowFps}>
             {game?.crtSupported !== false && (
-              <Switch on={crt} set={setCrt} title="An old tube screen look: glow, scanlines, colour stripes, curved glass">CRT screen</Switch>
+              <Switch on={crt} set={setCrt} title={t('options.crtTip')}>{t('options.crt')}</Switch>
             )}
           </FrameRateLimit>
           {openLook && (
-            <OptionsSection title="Look settings" note="Try out how things look, live, and copy the changes to send to Claude.">
+            <OptionsSection title={t('options.look')} note={t('options.lookNote')}>
               <button
                 onClick={() => {
                   openLook()
                   leave()
                 }}
               >
-                Nebula, CRT, sun & lens…
+                {t('options.lookOpen')}
               </button>
             </OptionsSection>
           )}
           <Sharpness lighter={CONFIG.lighterSharpness} full={sharp} setFull={setSharp} />
-          <Controls keys={KEYS} touch={TOUCH} />
+          <Controls keys={keys()} touch={touch()} />
           <Backups backups={save.backups} minutes={CONFIG.save.backupEveryMinutes} restore={(n) => game?.restoreBackup(n)} />
           <MoveSave name={FILE_GAME} make={() => game?.exportGame() ?? null} read={(text) => readGame(text, game)} />
           {import.meta.env.DEV && <LanguageChoice save={() => game?.save()} />}
           {import.meta.env.DEV && <StageJump save={() => game?.save()} />}
-          <OptionsSection title="Start over">
+          <OptionsSection title={t('options.startOver')}>
             <DangerButton
-              question="Erase all data and start from the very beginning? This deletes your planet, chips, orbiter upgrades, Telemetry, expedition log and every backup. It can't be undone. (Display and sound settings are kept.)"
+              question={t('options.eraseQuestion')}
               onSure={() => game?.eraseData()}
             >
-              Erase Data
+              {t('options.erase')}
             </DangerButton>
           </OptionsSection>
         </>
       )}
     </OptionsMenu>
+    </OptionWords>
   )
 }
 
 /** Reads an imported file, for MoveSave. */
 function readGame(text: string, game: Game | null) {
   const read = readSaveFile(text)
-  if (typeof read === 'string') return read
-  const n = read.expeditions.length
-  const about = `saved ${new Date(read.loaded.savedAt).toLocaleString()}, ${read.version}, ${n} finished expedition${n === 1 ? '' : 's'}`
+  if (typeof read === 'string') return t(`file.${read}`)
   return {
-    question: `Play on from this file (${about})? It replaces the game on this device, which is kept as the newest backup. The expedition logs are joined.`,
+    question: t('file.question', { when: new Date(read.loaded.savedAt).toLocaleString(), version: read.version, count: read.expeditions.length }),
     play: () => !!game?.importGame(read),
   }
 }

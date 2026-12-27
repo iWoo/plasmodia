@@ -510,7 +510,9 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 .landing-sites button { background: #10141ce0; font-size: 0.75rem; }
 .landing-sites button.active { background: #1e3226e0; }
 /* Above the ship while it waits. */
-.landing-hint { position: fixed; left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; font-size: 0.75rem; line-height: 1; color: var(--orbit-label, #4ad0e0); text-shadow: 0 1px 2px #000; pointer-events: none; animation: zoom-list-in 0.4s ease-out; }
+.landing-hint { position: fixed; left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; font-size: 0.75rem; line-height: 1; color: var(--orbit-label, #4ad0e0); text-shadow: 0 1px 2px #000; pointer-events: none; animation: zoom-list-in 0.4s ease-out;
+  /* (A dark strip, as behind the startup log: it can lie over the ice. The margin keeps the words where they'd be without it.) */
+  background: rgb(0 0 0 / 0.5); padding: 0.25rem 0.5rem; margin-bottom: -0.25rem; }
 /* (Lines no taller than their letters, so the gap to the ship is as wide as it says.) */
 .landing-hint div { margin-top: 0.25rem; }
 .landing-count { color: var(--orbit-value, #fff); }

@@ -1697,7 +1697,7 @@
   },
   "orbiter.ready": {
     "defaultMessage": "Ready",
-    "description": "Orbiter window. By a slot of the ship: a Command Center is waiting in it. Keep it short."
+    "description": "Orbiter window. By a slot of the ship: a Command Center is waiting in it. 7 letters at most, or it runs into the next one."
   },
   "orbiter.fitted": {
     "defaultMessage": "Fitted",
@@ -1834,5 +1834,281 @@
   "log.ended.lost": {
     "defaultMessage": "Command Center lost",
     "description": "Expedition log. How it ended."
+  },
+  "options.title": {
+    "defaultMessage": "Options",
+    "description": "Options menu. Button: keep it short."
+  },
+  "options.save": {
+    "defaultMessage": "Save",
+    "description": "Options menu. Button: keep it short."
+  },
+  "options.saveLast": {
+    "defaultMessage": "Save (Last: {ago})",
+    "description": "Options menu. Button. ago: how long ago, such as 4m."
+  },
+  "options.saveTip": {
+    "defaultMessage": "Save now (it also saves by itself)",
+    "description": "Options menu. Tooltip."
+  },
+  "options.expeditions": {
+    "defaultMessage": "Expeditions",
+    "description": "Options menu. Heading."
+  },
+  "options.endExpedition": {
+    "defaultMessage": "End expedition",
+    "description": "Options menu. Button: keep it short. log.none mentions it by name."
+  },
+  "options.endQuestion": {
+    "defaultMessage": "End this expedition? It will be recorded in the expedition log, and the next one will deploy to a new region of {planet} with a new map. (This game is kept as the newest backup.)",
+    "description": "Options menu. Question with OK and Cancel."
+  },
+  "options.size": {
+    "defaultMessage": "Interface size",
+    "description": "Options menu. Heading."
+  },
+  "options.sound": {
+    "defaultMessage": "Sound",
+    "description": "Options menu. Heading."
+  },
+  "options.soundNote": {
+    "defaultMessage": "To play your own music on a phone, mute the game's music. On an iPhone, the silent switch mutes the game.",
+    "description": "Options menu. Note under a section."
+  },
+  "options.effects": {
+    "defaultMessage": "Sound effects",
+    "description": "Options menu. Beside a volume slider: keep it short."
+  },
+  "options.music": {
+    "defaultMessage": "Music",
+    "description": "Options menu. Beside a volume slider: keep it short."
+  },
+  "options.mute": {
+    "defaultMessage": "Mute",
+    "description": "Options menu. Tooltip."
+  },
+  "options.unmute": {
+    "defaultMessage": "Unmute",
+    "description": "Options menu. Tooltip."
+  },
+  "options.muted": {
+    "defaultMessage": "Muted",
+    "description": "Options menu. Instead of the volume in percent: keep it very short."
+  },
+  "options.muteOf": {
+    "defaultMessage": "Mute {name}",
+    "description": "For screen readers. name: \"sound effects\" or \"music\", in small letters."
+  },
+  "options.frameRate": {
+    "defaultMessage": "Frame rate limit",
+    "description": "Options menu. Heading."
+  },
+  "options.frameRateNote": {
+    "defaultMessage": "Lower uses less battery. {lowest} saves the most: it goes up to {boost} while you touch or move the view, so it still feels smooth.",
+    "description": "Options menu. Note under a section. lowest, boost: frames per second."
+  },
+  "options.showFps": {
+    "defaultMessage": "Show FPS",
+    "description": "Options menu. Switch. FPS: frames per second."
+  },
+  "options.crt": {
+    "defaultMessage": "CRT screen",
+    "description": "Options menu. Switch: the look of an old television."
+  },
+  "options.crtTip": {
+    "defaultMessage": "An old tube screen look: glow, scanlines, colour stripes, curved glass",
+    "description": "Options menu. Tooltip."
+  },
+  "options.look": {
+    "defaultMessage": "Look settings",
+    "description": "Options menu. Heading."
+  },
+  "options.lookNote": {
+    "defaultMessage": "Try out how things look, live, and copy the changes to send to Claude.",
+    "description": "Options menu. Note under a section."
+  },
+  "options.lookOpen": {
+    "defaultMessage": "Nebula, CRT, sun & lens…",
+    "description": "Options menu. Button."
+  },
+  "options.sharpness": {
+    "defaultMessage": "Sharpness",
+    "description": "Options menu. Heading."
+  },
+  "options.sharpnessNote": {
+    "defaultMessage": "Lighter is a little softer but uses much less memory and battery: try it on older phones.",
+    "description": "Options menu. Note under a section."
+  },
+  "options.sharpnessFull": {
+    "defaultMessage": "Full ({times}x)",
+    "description": "Options menu. Button: keep it short."
+  },
+  "options.sharpnessLighter": {
+    "defaultMessage": "Lighter ({times}x)",
+    "description": "Options menu. Button: keep it short."
+  },
+  "options.backups": {
+    "defaultMessage": "Backups",
+    "description": "Options menu. Heading."
+  },
+  "options.noBackups": {
+    "defaultMessage": "No backups yet. One is made every {minutes} minutes.",
+    "description": "Options menu."
+  },
+  "options.backupFrom": {
+    "defaultMessage": "Backup from {when}",
+    "description": "Options menu. when: a date and time."
+  },
+  "options.load": {
+    "defaultMessage": "Load",
+    "description": "Options menu. Button: keep it short."
+  },
+  "options.loadQuestion": {
+    "defaultMessage": "Go back to this backup? Your current game will be kept as the newest backup.",
+    "description": "Options menu. Question with OK and Cancel."
+  },
+  "options.startOver": {
+    "defaultMessage": "Start over",
+    "description": "Options menu. Heading."
+  },
+  "options.erase": {
+    "defaultMessage": "Erase Data",
+    "description": "Options menu. Button: keep it short."
+  },
+  "options.eraseQuestion": {
+    "defaultMessage": "Erase all data and start from the very beginning? This deletes your planet, chips, orbiter upgrades, Telemetry, expedition log and every backup. It can't be undone. (Display and sound settings are kept.)",
+    "description": "Options menu. Question with OK and Cancel."
+  },
+  "controls.title": {
+    "defaultMessage": "Controls",
+    "description": "Options menu. Heading."
+  },
+  "controls.move.key": {
+    "defaultMessage": "Drag / WASD / arrows",
+    "description": "Options menu. In the list of controls. What to press."
+  },
+  "controls.move.does": {
+    "defaultMessage": "Move the map",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "controls.zoom.key": {
+    "defaultMessage": "Mouse wheel",
+    "description": "Options menu. In the list of controls. What to press."
+  },
+  "controls.zoom.does": {
+    "defaultMessage": "Zoom",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "controls.build.does": {
+    "defaultMessage": "Choose a building to place",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "controls.upgrade.does": {
+    "defaultMessage": "Upgrade the selected building",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "controls.lab.does": {
+    "defaultMessage": "Open the lab",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "controls.cancel.key": {
+    "defaultMessage": "Esc / right-click",
+    "description": "Options menu. In the list of controls. What to press."
+  },
+  "controls.cancel.does": {
+    "defaultMessage": "Cancel",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "controls.mute.does": {
+    "defaultMessage": "Mute or unmute all sound",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "controls.fast.does": {
+    "defaultMessage": "Speed up time on/off (testing only)",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "controls.touchMove.key": {
+    "defaultMessage": "Drag",
+    "description": "Options menu. In the list of controls. On a touch screen."
+  },
+  "controls.touchZoom.key": {
+    "defaultMessage": "Pinch",
+    "description": "Options menu. In the list of controls. On a touch screen, with two fingers."
+  },
+  "controls.touchBuild.key": {
+    "defaultMessage": "Tap",
+    "description": "Options menu. In the list of controls. On a touch screen."
+  },
+  "controls.touchBuild.does": {
+    "defaultMessage": "Build or select",
+    "description": "Options menu. In the list of controls. What it does."
+  },
+  "file.title": {
+    "defaultMessage": "Move to another device",
+    "description": "Options menu. Heading."
+  },
+  "file.export": {
+    "defaultMessage": "Export save",
+    "description": "Options menu. Button: keep it short."
+  },
+  "file.import": {
+    "defaultMessage": "Import save…",
+    "description": "Options menu. Button: keep it short."
+  },
+  "file.note": {
+    "defaultMessage": "The file is a copy: playing on here doesn't change it.",
+    "description": "Options menu. Note under a section."
+  },
+  "file.exported": {
+    "defaultMessage": "Exported as {file}",
+    "description": "Options menu. file: the file's name."
+  },
+  "file.imported": {
+    "defaultMessage": "Imported.",
+    "description": "Options menu."
+  },
+  "file.notImported": {
+    "defaultMessage": "Not imported: there's no room in the browser's storage to back up your current game.",
+    "description": "Options menu."
+  },
+  "file.cantOpen": {
+    "defaultMessage": "The file could not be opened.",
+    "description": "Options menu."
+  },
+  "file.question": {
+    "defaultMessage": "Play on from this file (saved {when}, {version}, {count, plural, one {# finished expedition} other {# finished expeditions}})? It replaces the game on this device, which is kept as the newest backup. The expedition logs are joined.",
+    "description": "Options menu. Question with OK and Cancel. when: a date and time. version: such as v274."
+  },
+  "file.other": {
+    "defaultMessage": "This isn't a Plasmodia save file.",
+    "description": "Options menu. Why a file can't be used."
+  },
+  "file.damaged": {
+    "defaultMessage": "This file is damaged or incomplete. Try exporting it again.",
+    "description": "Options menu. Why a file can't be used."
+  },
+  "file.newer": {
+    "defaultMessage": "This file is from a newer version of the game. Reload the page to update, then try again.",
+    "description": "Options menu. Why a file can't be used."
+  },
+  "file.older": {
+    "defaultMessage": "This file is from an older version of the game, with a kind of planet that no longer exists.",
+    "description": "Options menu. Why a file can't be used."
+  },
+  "crash.title": {
+    "defaultMessage": "Something went wrong",
+    "description": "Shown when the game fails."
+  },
+  "crash.about": {
+    "defaultMessage": "The game hit an error. Please copy the details below and send them so it can be fixed.",
+    "description": "Shown when the game fails."
+  },
+  "crash.copy": {
+    "defaultMessage": "Copy details",
+    "description": "Button, when the game fails."
+  },
+  "crash.reload": {
+    "defaultMessage": "Reload the game",
+    "description": "Button, when the game fails."
   }
 }

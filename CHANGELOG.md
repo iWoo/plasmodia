@@ -12,6 +12,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - The game now stays in far orbit when it opens, instead of gliding in by itself during an expedition. Zoom in whenever you're ready.
 - An upgrade that lowers upkeep now shows the saving in green, not red.
 - In the Research Laboratory on a computer, the third column of technologies is no longer cut off.
+- Between expeditions, the Telemetry line above the orbiter is easier to read over the planet's ice.
 
 ## v274 (2026-12-26)
 

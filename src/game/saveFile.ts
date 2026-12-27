@@ -11,12 +11,8 @@ import type { World } from './world';
 /** The game's name in the file, and at the start of its file name. */
 export const FILE_GAME = 'plasmodia';
 
-const PROBLEMS = {
-  other: "This isn't a Plasmodia save file.",
-  damaged: 'This file is damaged or incomplete. Try exporting it again.',
-  newer: 'This file is from a newer version of the game. Reload the page to update, then try again.',
-  older: 'This file is from an older version of the game, with a kind of planet that no longer exists.',
-};
+/** Why a file can't be used: another kind of file, damaged, or from a newer or older version. (In words: file.* in the language file.) */
+export type FileProblem = 'other' | 'damaged' | 'newer' | 'older';
 
 /** The game as the text of a file. */
 export function makeSaveFile(w: World, view: View, lastBackupAt: number): string {
@@ -29,13 +25,13 @@ export interface ImportedGame {
   version: string;
 }
 
-/** Reads a file's text, changing nothing yet. Returns what's wrong with it, in words, if it can't be used. */
-export function readSaveFile(text: string): ImportedGame | string {
+/** Reads a file's text, changing nothing yet. Returns what's wrong with it if it can't be used. */
+export function readSaveFile(text: string): ImportedGame | FileProblem {
   const file = unpackFile(text, FILE_GAME, ['save', 'expeditions']);
-  if (typeof file === 'string') return PROBLEMS[file];
+  if (typeof file === 'string') return file;
   const loaded = fromSaveText(file.parts.save);
   // (The file is whole, so a save that can't be read is one this version doesn't know.)
-  if (!loaded || loaded.planetVersion > PLANET_VERSION) return PROBLEMS.newer;
-  if (loaded.planetVersion < PLANET_VERSION) return PROBLEMS.older;
+  if (!loaded || loaded.planetVersion > PLANET_VERSION) return 'newer';
+  if (loaded.planetVersion < PLANET_VERSION) return 'older';
   return { loaded, expeditions: readExpeditions(file.parts.expeditions), version: file.version };
 }

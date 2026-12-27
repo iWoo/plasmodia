@@ -788,8 +788,8 @@
     "description": "Lab window. Heading."
   },
   "lab.making": {
-    "defaultMessage": "Making a {chip}: {time} left",
-    "description": "Lab window. chip: a chip's name, without an article. time: such as 0:45."
+    "defaultMessage": "Making: {chip} ({time} left)",
+    "description": "Lab window. chip: a chip's name. time: such as 0:45."
   },
   "lab.researching": {
     "defaultMessage": "Researching {tech}: {time} left",

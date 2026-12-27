@@ -82,7 +82,8 @@ Each step works by itself and can be published. English players should notice no
    **Stop here and look at it together before going on.**
 3. **The table page (done)** (below).
 4. **The rest, one area at a time.** Done: names and effects of buildings, research, chips and wrecks, with the lab and chips windows and their
-   notices (`src/names.ts` turns an id into words); not yet looked at in the test language. Left: resource names and the other names in `config.ts`; warnings and hints (`Game.ts`, `world.ts`); main screen (`App.tsx`,
+   notices (`src/names.ts` turns an id into words). Tried in the test language on a computer and an iPhone 13: no plain English left in either window, and
+   the text wraps, except building names in the chips window on a phone (5.5rem wide: a word over about 10 letters is too wide). Left: resource names and the other names in `config.ts`; warnings and hints (`Game.ts`, `world.ts`); main screen (`App.tsx`,
    `Resources.tsx`, `Temperature.tsx`, `DayClock.tsx`); windows (lab, chips, orbiter, expedition log, statistics); Options, saves and the crash screen.
    *Done when:* the test language shows no plain English anywhere.
 5. **Numbers, times and dates** (`format.ts`): decimal commas, and short amounts (English K, M, B; French k, M, Md).

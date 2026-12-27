@@ -123,6 +123,8 @@ export function WelcomeScreen(props: Props) {
     const rest = () => radius() * look.apart
     /** The rings can be moved. */
     const ready = () => !searching && opening < 0 && since < 0
+    /** They can be taken hold of: also while they're still opening, and then it counts once they're open. */
+    const canHold = () => ready() || opening >= 0
     const near = () => ready() && d !== null && Math.abs(d) <= look.snap
 
     /** The line about the signal, under the rings. */
@@ -332,9 +334,9 @@ export function WelcomeScreen(props: Props) {
     // Dragging, anywhere: the ring on that side goes with the pointer, and the other mirrors it. The
     // button can be dragged from too: pressing it holds, and moving sideways turns that into a drag.
     root.onpointerdown = (e) => {
-      if (e.button || !e.isPrimary || !ready()) return
+      if (e.button || !e.isPrimary || !canHold()) return
       root.setPointerCapture(e.pointerId)
-      d = Math.abs(d ?? rest())
+      d = opening >= 0 ? rest() : Math.abs(d ?? rest())
       const waits = !!(e.target as HTMLElement).closest('label')
       drag = { id: e.pointerId, x: e.clientX, side: e.clientX < root.clientWidth / 2 ? -1 : 1, from: d, waits }
       holding = waits
@@ -343,6 +345,10 @@ export function WelcomeScreen(props: Props) {
     }
     root.onpointermove = (e) => {
       if (!drag || e.pointerId !== drag.id) return
+      if (opening >= 0) {
+        drag.x = e.clientX
+        return
+      }
       if (drag.waits) {
         if (Math.abs(e.clientX - drag.x) < 10) return
         drag = { ...drag, waits: false, x: e.clientX, from: d ?? rest() }
@@ -366,7 +372,7 @@ export function WelcomeScreen(props: Props) {
       if (e.key !== ' ' && e.key !== 'Enter') return
       e.preventDefault()
       if (waiting) tapped = true
-      if (e.repeat || !ready()) return
+      if (e.repeat || !canHold()) return
       holding = true
       now.current.sound('press')
     }

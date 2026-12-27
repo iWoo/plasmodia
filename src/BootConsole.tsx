@@ -182,11 +182,13 @@ export function ConsoleView({ below, folded, fading, lines }: { below: number; f
   const cfg = CONFIG.bootConsole
   // Over the planet's lower edge by a few lines (its size in far orbit), unless that's too near the orbiter.
   const planet = CONFIG.globe.radius * CONFIG.globe.far.scale * 100
+  // (Upright phones: the orbiter nearly reaches the planet's edge, so all of it goes below the planet.)
+  const narrow = `max(calc(${planet}vmin + ${cfg.narrow.gap}px), ${below + cfg.orbiterGap}px)`
   const down = `max(calc(${planet}vmin - ${cfg.overlap * 1.35}em), ${below + cfg.orbiterGap}px)`
   return (
     <div
       className={`boot-console${folded !== null ? ' folded' : ''}${fading ? ' fading' : ''}`}
-      style={{ ['--boot-lines' as string]: cfg.shown, ['--boot-fold' as string]: `${cfg.fold}s`, ['--boot-down' as string]: down, ['--boot-width' as string]: `${cfg.width}rem` }}
+      style={{ ['--boot-lines' as string]: cfg.shown, ['--boot-fold' as string]: `${cfg.fold}s`, ['--boot-down' as string]: down, ['--boot-down-narrow' as string]: narrow, ['--boot-lines-narrow' as string]: cfg.narrow.shown, ['--boot-width' as string]: `${cfg.width}rem` }}
       aria-live="polite"
     >
       {folded !== null ? (

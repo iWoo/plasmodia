@@ -1459,8 +1459,9 @@ export const CONFIG = {
    * fold: how long it takes to fold to one line; welcome: how long the welcome stays.
    * overlap: how many of its lines lie over the planet's lower edge, where that leaves orbiterGap (screen points)
    *   below the orbiter; if not, it starts lower. width: its frame's (rem; narrower on phones).
+   * narrow: on upright phones it starts `gap` (screen points) below the planet instead, and shows at most `shown` lines.
    */
-  bootConsole: { endEarly: 1.5, shown: 12, decode: { wait: 0.35, digit: 0.09 }, hold: 1, fold: 0.5, welcome: 3, overlap: 3, orbiterGap: 12, width: 26 },
+  bootConsole: { endEarly: 1.5, shown: 12, decode: { wait: 0.35, digit: 0.09 }, hold: 1, fold: 0.5, welcome: 3, overlap: 3, orbiterGap: 12, width: 26, narrow: { gap: 32, shown: 10 } },
 
   /**
    * The console when an expedition ends (the boot console's looks): seconds between lines, how long the

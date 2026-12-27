@@ -360,8 +360,8 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
   animation: zoom-list-in 0.4s ease-out;
 }
 .cc-icon img { width: 1.5rem; height: 1.5rem; image-rendering: pixelated; }
-/* The boot console while the planet loads in on the globe: cyan console text, no background,
-   in a frame centred under the planet, its first lines a little over it but clear of the orbiter
+/* The boot console while the planet loads in on the globe: cyan console text, each line on
+   its own dark see-through strip, in a frame centred under the planet, its first lines a little over it but clear of the orbiter
    (--boot-down: from the screen's middle to its top, BootConsole.tsx). It never takes clicks. */
 .boot-console {
   position: fixed;
@@ -381,8 +381,7 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #5ff4ff;
-  /* (A dark edge all round, so it reads over the planet's white ice too.) */
-  text-shadow: 1px 0 1px #000, -1px 0 1px #000, 0 1px 1px #000, 0 -1px 1px #000, 0 0 3px #000, 0 0 5px #000, 0 0 8px rgba(60, 230, 255, 0.45);
+  text-shadow: 0 0 2px #000, 0 0 6px rgba(60, 230, 255, 0.55);
   pointer-events: none;
   transition: max-height var(--boot-fold) ease-in-out, opacity 0.4s;
   z-index: 5;
@@ -391,9 +390,10 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 .boot-console.fading { opacity: 0; }
 /* (A line too long for the console goes on below, indented; statistics only break between them.) */
 .boot-part { white-space: nowrap; }
-.boot-line { flex: none; padding-left: 2ch; text-indent: -2ch; overflow-wrap: anywhere; }
+/* (The strip is as wide as its words; the room at its end is for the cursor.) */
+.boot-line { flex: none; align-self: flex-start; box-sizing: border-box; max-width: 100%; background: rgb(0 0 0 / 0.5); padding: 0 0.9em 0 2.5ch; text-indent: -2ch; overflow-wrap: anywhere; }
 .boot-line.warn { color: #ffb050; }
-.boot-console.folded .boot-line { padding-left: 0; text-indent: 0; }
+.boot-console.folded .boot-line { padding-left: 0.5ch; text-indent: 0; }
 .boot-cursor {
   display: inline-block;
   width: 0.6em;
@@ -405,7 +405,8 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
   animation: alert-blink 0.8s steps(2, jump-none) infinite;
 }
 @media (max-width: 700px) {
-  .boot-console { font-size: 0.6875rem; }
+  /* (All of it under the planet: --boot-down-narrow, with fewer lines.) */
+  .boot-console { font-size: 0.6875rem; top: calc(50% + var(--boot-down-narrow)); max-height: min(calc(var(--boot-lines-narrow) * 1.35em), calc(50svh - var(--boot-down-narrow) - 1rem - env(safe-area-inset-bottom))); }
   .boot-console.folded { max-height: 2.7em; }
 }
 /* Low screens (phones held sideways): too little room under the planet, so on the left of it. */

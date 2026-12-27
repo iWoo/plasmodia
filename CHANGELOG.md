@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## v330 (2026-12-27)
+
+- No changes to the game itself. The online Sounds page now has every sound the game plays, including the Cortex's, ready to listen to and tune.
+
 ## v328 (2026-12-27)
 
 - **The Cortex replaces the Chips window:** a column inside the orbiter, with a side for each kind of building. Slide or tap the small buildings to turn it, and see what all of a building's chips add up to. It has its own sounds, and the music is muffled while you're in there. On a phone held sideways, your spare chips stand in a column right beside the slots. It opens from the same places as before.

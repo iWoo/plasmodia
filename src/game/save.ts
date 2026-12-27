@@ -379,6 +379,8 @@ export function fromSaveText(text: string): Loaded | null {
     for (const c of [...(s.chips ?? []), ...Object.values(s.sockets ?? {}).flat()] as (Chip | null)[]) {
       const kind = c && OLD_CHIPS[c.kind];
       if (kind) Object.assign(c, { kind, strength: CONFIG.chips[kind].strength });
+      // (The weather chips used to protect, and save a tenth of the upkeep: their strength means something else now.)
+      if ((c?.kind === 'heatshield' || c?.kind === 'insulated') && c.strength === 0.1) c.strength = CONFIG.chips[c.kind].strength;
     }
     if (s.research) s.research.kind = kindNow(s.research.kind) as ChipKind | TechKind;
     const isChip = (c: unknown): c is Chip =>

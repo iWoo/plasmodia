@@ -144,12 +144,17 @@ export interface ChipDef {
   /**
    * How strong a researched chip is. cluster: more output for each neighbour (0.08 = 8%);
    * learning: the most it can learn (0.4 = 40% more output); armoured: more hit points (1 =
-   * twice as many); efficient, insulated, heatshield: upkeep saved (0.1 = 10%; the last two
-   * protect in full, however strong). (Chips found later can be stronger.)
+   * twice as many); efficient: upkeep saved (0.3 = 30%); heatshield, insulated: more output
+   * while it's hot or cold (0.3 = 30%). (Chips found later can be stronger.)
+   * The last two keep the ids they had when they protected against the weather, because saves and
+   * picture files use them: players see Thermophile and Cryophile. Only a Climate Regulator protects.
    */
   strength: number;
   /** Its price in output (0.2 = 20% less). */
   lessOutput?: number;
+  /** heatshield, insulated: they work where it's hotter than `above`, or colder than `below` (degrees). */
+  above?: number;
+  below?: number;
   /** cluster: at most this many neighbours count. */
   most?: number;
   /** learning: more output for each minute it's been fitted, while one of its buildings works (0.01 = 1%). */
@@ -868,7 +873,7 @@ export const CONFIG = {
    * - tilesPerStep: an event's shape is worked out this many tiles at a time (4 times a second),
    *   while it's on its way, so it never holds up a frame.
    * - harm: buildings hotter than hotFrom lose heatDamage hit points a second (and don't mend);
-   *   ones colder than coldBelow work at coldPace of their speed (0.5 = half). Chips protect them.
+   *   ones colder than coldBelow work at coldPace of their speed (0.5 = half). Only Climate Regulators protect them.
    */
   weather: {
     enabled: true,
@@ -1205,13 +1210,17 @@ export const CONFIG = {
       researchCost: { metal: 800, water: 600 },
       researchTime: 60,
     },
+    // (Cryophile. Twice the heat one's: the cold itself halves a building's speed, so each is worth 30% too.)
     insulated: {
-      strength: 0.1,
+      strength: 0.6,
+      below: 0,
       researchCost: { metal: 700, food: 500 },
       researchTime: 60,
     },
+    // (Thermophile. Over weather.harm.hotFrom the building also loses hit points.)
     heatshield: {
-      strength: 0.1,
+      strength: 0.3,
+      above: 50,
       researchCost: { metal: 700, water: 500 },
       researchTime: 60,
     },

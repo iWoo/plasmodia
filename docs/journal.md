@@ -67,11 +67,11 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** a second planet is planned, planets get their own temperatures, or climate research or the orbiter's upgrades are next extended.
 - **Where:** `BuildingDef.climate` in `src/game/config.ts`, `climateEnergy` and `climateOf` in `src/game/world.ts`, `climate` and `underWeather` in `src/game/ice.ts` (they hold the circle at its target), `CONFIG.techs`, `CONFIG.orbiter`.
 
-### 10. Heat and cold chips that don't replace Climate Regulators
-- **Added:** 2026-12-26. **Status:** waiting
-- **Idea:** every player may slot a heat and a cold chip into everything by default, to sidestep building any Climate Regulators. Claude's suggestion, not decided yet: the Heat Shield and Insulated chips soften the weather instead of blocking it completely, and lose their upkeep discount, so a Climate Regulator stays the way to be fully safe.
-- **Bring up when:** chips or the Climate Regulator are next changed or rebalanced, or playing shows that nobody builds regulators.
-- **Where:** `CONFIG.chips` (`insulated`, `heatshield`), `suffersAt` and `upkeepOf` in `src/game/world.ts`.
+### 10. Revisit what the heat and cold chips do
+- **Added:** 2026-12-26, changed 2026-12-27. **Status:** waiting
+- **Idea:** revisit the heat and cold chips' function later. They used to protect buildings from the weather, which made Climate Regulators unnecessary. Since 2026-12-27 they profit from it instead (Thermophile: +30% output over 50°; Cryophile: +60% below 0°) and only the regulator protects. Other options considered: soften the harm, widen the range buildings can bear, help the regulator (less energy or a wider circle), or remove both.
+- **Bring up when:** the user has played with them through some heatwaves and cold snaps, or chips, the weather or the Climate Regulator are next changed (such as when the regulator gets its own side of the Cortex: `docs/plans/cortex.md`, step 4).
+- **Where:** `CONFIG.chips` (`insulated`, `heatshield`), `weatherBonus` in `src/game/world.ts`.
 
 ### 11. Late-game energy outgrows its storage
 - **Added:** 2026-12-26. **Status:** waiting

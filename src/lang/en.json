@@ -680,12 +680,12 @@
     "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
   },
   "chip.insulated.name": {
-    "defaultMessage": "Insulated Chip",
-    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
+    "defaultMessage": "Cryophile Chip",
+    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article. Cryophile: living things that thrive in the cold."
   },
   "chip.heatshield.name": {
-    "defaultMessage": "Heat Shield Chip",
-    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
+    "defaultMessage": "Thermophile Chip",
+    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article. Thermophile: living things that thrive in heat."
   },
   "chip.cluster.effect": {
     "defaultMessage": "+{share, number, percent} output for each building of the same type touching it (up to {most})",
@@ -708,11 +708,11 @@
     "description": "What this chip does. Upkeep: what a building uses up to keep running. most: the most all its chips together can save."
   },
   "chip.insulated.effect": {
-    "defaultMessage": "Full speed in the cold (below {degrees}°), -{share, number, percent} upkeep",
+    "defaultMessage": "+{share, number, percent} output in the cold (below {degrees}°). Doesn't protect against it",
     "description": "What this chip does."
   },
   "chip.heatshield.effect": {
-    "defaultMessage": "No damage from heat (over {degrees}°), -{share, number, percent} upkeep",
+    "defaultMessage": "+{share, number, percent} output in the heat (over {degrees}°). Doesn't protect against it",
     "description": "What this chip does."
   },
   "wreck.ship.name": {
@@ -873,6 +873,14 @@
   },
   "chips.learningNote": {
     "defaultMessage": "+{share, number, percent}: Learning chip",
+    "description": "On the card of a selected building. More output, and why."
+  },
+  "chips.heatshieldNote": {
+    "defaultMessage": "+{share, number, percent}: Thermophile chip, in the heat",
+    "description": "On the card of a selected building. More output, and why."
+  },
+  "chips.insulatedNote": {
+    "defaultMessage": "+{share, number, percent}: Cryophile chip, in the cold",
     "description": "On the card of a selected building. More output, and why."
   },
   "chips.buildingSlots": {
@@ -1204,11 +1212,11 @@
     "description": "Card of the chosen building."
   },
   "card.hot": {
-    "defaultMessage": "Overheating: losing hit points. A Heat Shield chip or a Climate Regulator nearby protects it.",
+    "defaultMessage": "Overheating: losing hit points. A Climate Regulator nearby protects it.",
     "description": "Card of the chosen building."
   },
   "card.cold": {
-    "defaultMessage": "Freezing: working at {pace, number, percent} speed. An Insulated chip or a Climate Regulator nearby protects it.",
+    "defaultMessage": "Freezing: working at {pace, number, percent} speed. A Climate Regulator nearby protects it.",
     "description": "Card of the chosen building."
   },
   "card.rain": {

@@ -34,7 +34,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
-  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, chipsOf, chipSum, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
+  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
@@ -2071,7 +2071,7 @@ export class Game {
     const c = CONFIG.weather;
     const list = w.buildings.filter((b) => b.status === 'ok');
     // Harm now comes first.
-    const harm = list.map((b) => (b.buildLeft > 0 ? '' : suffersAt(w, b, temperatureAt(b))));
+    const harm = list.map((b) => (b.buildLeft > 0 ? '' : suffersAt(b, temperatureAt(b))));
     const hot = harm.filter((s) => s === 'hot').length;
     const cold = harm.filter((s) => s === 'cold').length;
     // Its spot: the first building it harms.
@@ -2092,7 +2092,7 @@ export class Game {
       const tiles = list.map((b) => tileIndex(b.tx, b.ty));
       const degrees = forecast(e, tiles);
       if (!degrees) continue;
-      const harmed = list.filter((b, k) => suffersAt(w, b, temperatureWith(tiles[k], degrees[k])) === (e.kind === 'heat' ? 'hot' : 'cold'));
+      const harmed = list.filter((b, k) => suffersAt(b, temperatureWith(tiles[k], degrees[k])) === (e.kind === 'heat' ? 'hot' : 'cold'));
       const n = harmed.length;
       if (!n) continue;
       spot(`coming ${e.startedAt}`, harmed[0]);
@@ -2497,7 +2497,7 @@ export class Game {
         unpaid: s.unpaid,
         decays: fitted(w, 'standby', 1) > 0,
         climate: climateView(s),
-        weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : harmTo(w, s) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
+        weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : harmTo(s) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
         salvaging: !droneCount(w, s.type)
           ? ''
           : w.cache.salvaging.get(s)
@@ -2652,6 +2652,10 @@ function chipNotes(w: World, b: World['buildings'][number]): string[] {
   }
   const learning = chipsOf(w, b.type, 'learning');
   if (learning.length) notes.push(t('chips.learningNote', { share: learning.reduce((sum, c) => sum + wholePct(c.learned ?? 0), 0) }));
+  for (const kind of WEATHER_CHIPS) {
+    const share = weatherBonus(w, b, kind);
+    if (share) notes.push(t(`chips.${kind}Note`, { share }));
+  }
   return notes;
 }
 
@@ -2734,8 +2738,8 @@ export interface UpgradeChange {
 }
 
 /** What the temperature does to a building, for its card. (A Climate Regulator makes nothing the cold could slow down.) */
-function harmTo(w: World, b: Building) {
-  const harm = suffersAt(w, b, temperatureAt(b));
+function harmTo(b: Building) {
+  const harm = suffersAt(b, temperatureAt(b));
   return harm === 'cold' && defOf(b.type).climate ? '' : harm;
 }
 

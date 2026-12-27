@@ -509,7 +509,7 @@ export function updateWorld(w: World, dt: number) {
   w.stats.peakRate = Math.max(w.stats.peakRate, total);
 }
 
-/** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. (Weather chips take a little off.) */
+/** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. */
 export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
   if ((!def.upkeep && !def.climate) || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
@@ -564,7 +564,7 @@ function updateDecay(w: World, dt: number) {
     if (b.status !== 'ok') continue;
     if (!b.unpaid) {
       const full = maxHp(w, b);
-      if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0 && suffersAt(w, b, temperatureAt(b)) !== 'hot') b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * (near(b) ? faster : 1) * dt);
+      if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0 && suffersAt(b, temperatureAt(b)) !== 'hot') b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * (near(b) ? faster : 1) * dt);
       continue;
     }
     b.hp -= decay * dt;
@@ -632,7 +632,7 @@ export function outputOf(w: World, b: Building, fullSun = false): Amounts {
   let k = CONFIG.outputGrowth ** (b.tier - 1) * chipOutput(w, b);
   // Solar power: full in daylight, fading through dusk, nothing at night.
   if (def.needsSun && !fullSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
-  k *= terrainEffect(w, b.type, b.tx, b.ty).factor * coldPace(w, b);
+  k *= terrainEffect(w, b.type, b.tx, b.ty).factor * coldPace(b);
   if (def.rainBonus && rainingOn(w, b)) k *= 1 + def.rainBonus;
   const bio = biopower(w, b);
   const makes = bio ? { ...def.produces, food: (def.produces?.food ?? 0) - CONFIG.orbiter.biopower.food, energy: (def.produces?.energy ?? 0) + bio } : def.produces;
@@ -963,18 +963,18 @@ export function temperatureAt(b: Building): number {
   return i < 0 ? 0 : tileTemperature(i);
 }
 
-/** Whether a building would suffer at a temperature: 'hot' (loses hit points), 'cold' (works slower), or ''. Its type's chips protect it; the Command Center is built for both. */
-export function suffersAt(w: World, b: Building, degrees: number): 'hot' | 'cold' | '' {
+/** Whether a building would suffer at a temperature: 'hot' (loses hit points), 'cold' (works slower), or ''. Only a Climate Regulator protects it; the Command Center is built for both. */
+export function suffersAt(b: Building, degrees: number): 'hot' | 'cold' | '' {
   if (b.type === CONFIG.startBuilding) return '';
   const c = CONFIG.weather.harm;
-  if (degrees > c.hotFrom) return chipSum(w, b.type, 'heatshield') ? '' : 'hot';
-  if (degrees < c.coldBelow) return chipSum(w, b.type, 'insulated') ? '' : 'cold';
+  if (degrees > c.hotFrom) return 'hot';
+  if (degrees < c.coldBelow) return 'cold';
   return '';
 }
 
 /** How fast a building works in the cold (1 = full speed). */
-export function coldPace(w: World, b: Building): number {
-  return suffersAt(w, b, temperatureAt(b)) === 'cold' ? CONFIG.weather.harm.coldPace : 1;
+export function coldPace(b: Building): number {
+  return suffersAt(b, temperatureAt(b)) === 'cold' ? CONFIG.weather.harm.coldPace : 1;
 }
 
 /** Whether rain falls on a building: under a cloud, and not freezing. */
@@ -1012,7 +1012,7 @@ function washSlime(w: World, dt: number) {
 /** Buildings too hot lose hit points; one that runs out is left as a ruin. */
 function updateHeat(w: World, dt: number) {
   for (const b of [...w.buildings]) {
-    if (b.status !== 'ok' || b.buildLeft > 0 || suffersAt(w, b, temperatureAt(b)) !== 'hot') continue;
+    if (b.status !== 'ok' || b.buildLeft > 0 || suffersAt(b, temperatureAt(b)) !== 'hot') continue;
     b.hp -= CONFIG.weather.harm.heatDamage * dt;
     if (b.hp > 0) continue;
     destroy(w, b);
@@ -1688,7 +1688,7 @@ export function salvageRate(w: World, b: Building, s: Salvage) {
   const dist = Math.hypot(deltaX((b.tx + 0.5) * ts, (s.tx + size.w / 2) * ts, MAP_PX_W), (s.ty + size.h / 2 - b.ty - 0.5) * ts);
   const cfg = CONFIG.drones;
   const trip = 2 * flightSeconds(w, dist) + cfg.workSeconds + cfg.restSeconds;
-  return (droneCount(w, b.type) * Math.round(droneCarry(w, b) * coldPace(w, b))) / trip;
+  return (droneCount(w, b.type) * Math.round(droneCarry(w, b) * coldPace(b))) / trip;
 }
 
 /** Drops a drone's load into metal storage, as much as there's room for. */
@@ -1797,7 +1797,7 @@ function updateDrones(w: World) {
           // Takes what it can carry (the last of it, if that's less); an empty one is gone.
           const s = d.target && salvageAt(w, d.target.tx, d.target.ty);
           if (s && s.tx === d.target!.tx && s.ty === d.target!.ty && s.metal > 0) {
-            d.load = Math.min(Math.round(droneCarry(w, b) * coldPace(w, b)), s.metal);
+            d.load = Math.min(Math.round(droneCarry(w, b) * coldPace(b)), s.metal);
             s.metal -= d.load;
             if (s.metal <= 0) {
               s.metal = 0;
@@ -2009,7 +2009,7 @@ export const chipsOf = (w: World, type: BuildingType, kind: ChipKind) => (w.sock
 export const chipSum = (w: World, type: BuildingType, kind: ChipKind) => chipsOf(w, type, kind).reduce((sum, c) => sum + c.strength, 0);
 
 /** The share of its upkeep a building type's chips save, up to a limit (so running a building is never free). */
-const upkeepSaved = (w: World, type: BuildingType) => Math.min(CONFIG.upkeep.mostSaved, chipSum(w, type, 'efficient') + chipSum(w, type, 'insulated') + chipSum(w, type, 'heatshield'));
+const upkeepSaved = (w: World, type: BuildingType) => Math.min(CONFIG.upkeep.mostSaved, chipSum(w, type, 'efficient'));
 
 /** Working buildings of the same type touching this one (sides and corners), as many as a Cluster chip counts. */
 export function clusterOf(w: World, b: Building): number {
@@ -2023,12 +2023,25 @@ export function clusterOf(w: World, b: Building): number {
   return Math.min(near.size, chipDef('cluster').most ?? Infinity);
 }
 
+/** The chips that profit from the weather. */
+export const WEATHER_CHIPS = ['heatshield', 'insulated'] as const;
+
+/** What a building's chips of one of those kinds add to its output just now: nothing unless it's hot (or cold) enough where it stands. */
+export function weatherBonus(w: World, b: Building, kind: (typeof WEATHER_CHIPS)[number]): number {
+  const sum = chipSum(w, b.type, kind);
+  if (!sum) return 0;
+  const { above = -Infinity, below = Infinity } = chipDef(kind);
+  const degrees = temperatureAt(b);
+  return degrees > above && degrees < below ? sum : 0;
+}
+
 /** What a building's chips multiply its output by: what they add is added up, what they cost is multiplied (so it never reaches nothing). */
 export function chipOutput(w: World, b: Building): number {
   if (!w.sockets[b.type]?.some((c) => c)) return 1;
   const cluster = chipSum(w, b.type, 'cluster');
   let k = 1 + (cluster ? cluster * clusterOf(w, b) : 0);
   for (const c of chipsOf(w, b.type, 'learning')) k += c.learned ?? 0;
+  for (const kind of WEATHER_CHIPS) k += weatherBonus(w, b, kind);
   for (const kind of ['armoured', 'efficient'] as const) k *= (1 - (chipDef(kind).lessOutput ?? 0)) ** chipsOf(w, b.type, kind).length;
   return k;
 }
@@ -2094,7 +2107,7 @@ export function labProgress(w: World) {
 function updateResearch(w: World, dt: number) {
   const r = w.research;
   if (!r || !labWorks(w)) return;
-  r.left -= dt * coldPace(w, labOf(w)!);
+  r.left -= dt * coldPace(labOf(w)!);
   if (r.left > 0) return;
   if (isTech(r.kind)) {
     if (!w.techs.includes(r.kind)) w.techs.push(r.kind);

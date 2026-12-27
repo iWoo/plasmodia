@@ -15,7 +15,7 @@ Built in step 2 (`chipSum`, `upkeepSaved`, `chipOutput` in `world.ts`), with bot
 - **Output:** today's best is ×1.72 (one Cluster with 4 neighbours, one fully learned Learning). Adding up, with the 3 slots that can open today: ×2.2 (three Learning). With 20 slots: up to ×9 (20 Learning), worth more than 4 building tiers (×1.6 each).
 - **The brake that's already there:** each further chip of a kind costs 1.5 times the last (`researchCostGrowth`), counted over all buildings. From 800, the 5th costs about 4,000, the 10th 31,000, the 20th 1.8 million.
 - **Learning:** every Learning chip would learn at the same time, each on its own.
-- **Insulated and Heat Shield:** a second protects no more; only its −10% upkeep adds up. Journal note 10 is due with this step: these two chips make Climate Regulators unnecessary.
+- **Insulated and Heat Shield** became **Cryophile** and **Thermophile**: more output in the cold or the heat, and no protection, so Climate Regulators are needed. They add up too. To be revisited: journal note 10.
 
 ## Steps
 1. **Chip pictures. Done (2026-12-27).** Image files in `public/assets/chips/`: Molecules, or Icons or Curves (Options → Chip pictures). No rules changed.

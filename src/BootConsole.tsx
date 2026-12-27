@@ -17,6 +17,8 @@ interface Line {
   text?: string
   stats?: Piece[][]
   spin?: { name: TextName; to: number }
+  /** Something is found in order: a small sound. */
+  check?: boolean
   /** Something's wrong: shown in orange. */
   warn?: boolean
 }
@@ -63,22 +65,23 @@ const HOW: Record<string, TextName> = { overrun: 'boot.how.overrun', ended: 'boo
 function script(r: BootReport): Line[] {
   const say = (name: TextName, values?: Record<string, string | number>): Line => ({ text: words(name, values) })
   const warn = (name: TextName, values?: Record<string, string | number>): Line => ({ ...say(name, values), warn: true })
+  const check = (name: TextName): Line => ({ ...say(name), check: true })
   const spin = (name: TextName, to = 1): Line => ({ spin: { name, to } })
   const stat = (name: TextName, values: Record<string, string | number>) => pieces(words(name, values))
   const amounts = (s: { built: number; gathered: number }) => [stat('boot.built', { amount: data(fmt(s.built)) }), stat('boot.gathered', { amount: data(fmt(s.gathered)) })]
   const notes = (r.underway ? [...r.kinds] : [])
     .sort(() => Math.random() - 0.5)
     .slice(0, 3)
-    .map((k) => say(pick(BUILDING_NOTES[k])))
+    .map((k) => check(pick(BUILDING_NOTES[k])))
   const { lastExpedition: last, total } = r
   return [
     say('boot.version', { version: r.version }),
     spin('boot.memory'),
-    say('boot.drivers'),
-    say('boot.carrier'),
-    say('boot.handshake'),
+    check('boot.drivers'),
+    check('boot.carrier'),
+    check('boot.handshake'),
     spin('boot.sensors'),
-    say('boot.orbit'),
+    check('boot.orbit'),
     r.underway ? say('boot.scan', { count: r.structures }) : say('boot.noStation'),
     ...notes,
     spin('boot.ice', r.ice),
@@ -112,7 +115,24 @@ function gapFor(lines: number) {
   return Math.max(1, rv.blackSeconds + rv.paintSeconds + rv.clearSeconds - CONFIG.bootConsole.endEarly) / Math.max(1, lines)
 }
 
-/** `sound`: plays as each line appears, and with the welcome. */
+/** Seconds a percentage counts up. */
+const spinSeconds = (gap: number) => Math.min(1.2, gap * 0.9)
+
+/** When each sound comes, in seconds: a line appearing, a check passing (or a percentage done), a number coming clear. */
+function cuesOf(lines: Line[]): { at: number; what: Signal }[] {
+  const gap = gapFor(lines.length)
+  const { wait, digit } = CONFIG.bootConsole.decode
+  return lines.flatMap((l, i): { at: number; what: Signal }[] => {
+    const at = i * gap
+    // (A number is clear with its last digit.)
+    let n = 0
+    const numbers = (l.stats ?? []).flat().filter((p) => typeof p !== 'string').map((p) => ({ at: at + wait + ((n += p.data.length) - 1) * digit, what: 'number' as const }))
+    const passes = l.spin ? spinSeconds(gap) : l.check ? 0.12 : null
+    return [{ at, what: 'line' }, ...(passes === null ? [] : [{ at: at + passes, what: 'check' as const }]), ...numbers]
+  }).sort((a, b) => a.at - b.at)
+}
+
+/** `sound`: plays with the lines (cuesOf), and with the welcome. */
 export function BootConsole({ below, report, done, onClose, sound }: { below: number; report: () => BootReport | null; done: boolean; onClose: () => void; sound: (what: Signal) => void }) {
   const cfg = CONFIG.bootConsole
   const [t, setT] = useState(0)
@@ -129,7 +149,7 @@ export function BootConsole({ below, report, done, onClose, sound }: { below: nu
   useEffect(() => {
     const start = performance.now()
     let made = 0
-    let heard = 0
+    let cues: { at: number; what: Signal }[] = []
     let welcomed = false
     let welcomes = WELCOMES
     let loadedAt: number | null = null
@@ -142,16 +162,15 @@ export function BootConsole({ below, report, done, onClose, sound }: { below: nu
         if (r) {
           const all = script(r)
           made = all.length
+          cues = cuesOf(all)
           setLines(all)
           if (isFirst(r)) welcomes = FIRST_WELCOMES
         }
       }
-      // (Several at once, after a hitch, make one sound.)
-      const showing = Math.min(made, Math.floor(now / gapFor(made)) + 1)
-      if (made && foldAt === null && showing > heard) {
-        heard = showing
-        sound('line')
-      }
+      // (Several of a kind at once, after a hitch, make one sound.)
+      const due = new Set<Signal>()
+      while (cues.length && cues[0].at <= now) due.add(cues.shift()!.what)
+      if (foldAt === null) due.forEach((what) => sound(what))
       if (doneNow.current) loadedAt ??= now
       if (foldAt === null && loadedAt !== null && now - loadedAt >= cfg.hold) {
         foldAt = now
@@ -172,7 +191,7 @@ export function BootConsole({ below, report, done, onClose, sound }: { below: nu
   const text = (l: Line, at: number, i: number) => {
     if (l.stats) return <Stats stats={l.stats} t={t - at} row={Math.round(at / gap)} />
     if (!l.spin) return l.text ?? ''
-    const p = Math.min(1, (t - at) / Math.min(1.2, gap * 0.9))
+    const p = Math.min(1, (t - at) / spinSeconds(gap))
     const v = spinning(l.spin.to, p, Math.floor(t * 20) + i)
     return words(l.spin.name, { share: v })
   }

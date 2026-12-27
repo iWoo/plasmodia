@@ -164,25 +164,42 @@ const SWEEP: Recipe = {
   loudness: 0.07,
 };
 
+/** A heavy metal switch: the spring loads, then snaps over (Toggle on the preview page). */
+const TOGGLE: Recipe = {
+  voices: [
+    { wave: 'noise', at: 0, attack: 0.001, decay: 0.012, gain: 0.25, band: { from: 2400, to: 1800, q: 2 } },
+    { wave: 'noise', at: 0.055, attack: 0.0008, decay: 0.02, gain: 1, band: { from: 2100, to: 1300, q: 1.1 } },
+    ...[[1310, 0.05, 0.3], [2170, 0.035, 0.2], [430, 0.06, 0.6]].map(([freq, decay, gain]): Voice => ({ wave: 'sine', freq, at: 0.055, attack: 0.001, decay, gain })),
+  ],
+  speaker: { drive: 1.3, high: 4200, ring: 1500, ringGain: 3 },
+  room: { mix: 0.08, seconds: 0.35 },
+  loudness: 0.045,
+};
+
 /** The welcome screen's and the startup log's moments: which sound, and how loud (picked on previews/welcome-rings/ and previews/boot-console/). */
-export type Signal = 'false' | 'empty' | 'found' | 'press' | 'white' | 'link' | 'line' | 'welcome';
+export type Signal = 'false' | 'empty' | 'found' | 'press' | 'white' | 'link' | 'line' | 'check' | 'number' | 'welcome';
 export const SIGNALS: Record<Signal, { sound: string; volume: number }> = {
   // (The search: a wrong signal, nothing there, and the right one.)
   false: { sound: 'sfx.buzzer', volume: 0.6 },
   empty: { sound: 'sfx.buzzer', volume: 0.24 },
   found: { sound: 'sfx.sweep', volume: 0.6 },
-  press: { sound: 'sfx.chip', volume: 0.7 },
-  white: { sound: 'sfx.ping', volume: 0.4 },
-  link: { sound: 'sfx.dial', volume: 0.5 },
+  press: { sound: 'sfx.toggle', volume: 0.7 },
+  white: { sound: 'sfx.ping.plain', volume: 0.4 },
+  link: { sound: 'sfx.sweep', volume: 0.5 },
+  line: { sound: 'sfx.toggle', volume: 0.05 },
+  // (A check that passes, or a percentage that's done counting; and a number of the statistics coming clear.)
+  check: { sound: 'sfx.ping', volume: 0.05 },
+  number: { sound: 'sfx.ping.plain', volume: 0.05 },
   // (Stutter is quieter here than after an orbiter upgrade, as on the preview page.)
-  line: { sound: 'sfx.orbiter', volume: 0.35 * 0.7 },
-  welcome: { sound: 'sfx.dial', volume: 0.6 },
+  welcome: { sound: 'sfx.orbiter', volume: 0.1 * 0.7 },
 };
 
 // (Made one after another, in this order: the welcome screen's first.)
 export const SOUNDS: Record<string, Recipe> = {
   'sfx.buzzer': tuned(BUZZER, { pitch: 24, length: 1.1, soften: 20, bright: 0.3, noise: 0, reverb: 0.6, volume: 0.75 }),
   'sfx.sweep': tuned(SWEEP, { pitch: 24, length: 2, noise: 0, throb: 1, throbRate: 76, room: 0 }),
+  'sfx.toggle': tuned(TOGGLE, { pitch: -5, length: 0.6, bright: 0.3, noise: 0 }),
+  'sfx.ping.plain': PING,
   'sfx.chip': tuned(tune(SIGNAL, 0.9, [[14, 0, 0.8, 0.7], [14, 0.08, 0.8, 0.7], [21, 0.16, 0.8, 1.3]]), { length: 1.9, volume: 0.55 }),
   'sfx.dial': tuned(DIAL, { pitch: 24, length: 3, soften: 10, noise: 0, reverb: 0.3, reverbLength: 3 }),
   'sfx.ping': tuned(PING, { pitch: 24, length: 1.35, bright: 0.3, rough: 2.5, reverb: 0.3, volume: 2 }),

@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- New sounds on the welcome screen and in the startup log: a switch as you take hold of the rings, a radio sweep as you connect, and small, quiet pings as checks pass and numbers come clear.
+
 ## v324 (2026-12-27)
 
 - **New chip pictures:** each chip is now a molecule on a black card, coloured by what it's for. Prefer Icons or Curves? Choose in Options → Chip pictures.

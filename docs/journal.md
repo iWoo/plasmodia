@@ -85,14 +85,12 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** the user next plays on their phone, or the welcome screen or the sound's start-up is changed.
 - **Where:** `src/WelcomeScreen.tsx`, `src/welcomeSearch.ts`, `src/engine/sound.ts`.
 
+## Done
+
 ### 13. Chip pictures without initials
-- **Added:** 2026-12-27. **Status:** waiting
+- **Added:** 2026-12-27. **Status:** done (2026-12-27)
 - **Idea:** localizing the game would make the chip initials incorrect, or maybe unhelpful, in other languages. Perhaps a unique colour per chip category and an abstract design may be enough.
-- **So far:** the user chose Molecules on the Cortex preview page (2026-12-27). Done once those pictures are in the game (step 1 of `docs/plans/cortex.md`).
+- **Done:** the game's chips have no initials: Molecules by default, Icons or Curves in Options, each chip with its own drawing.
 - **Worth weighing then:** colour alone is hard for colour-blind players, and chips in the same category share a colour (Cluster and Learning are both green), so the abstract design has to tell each chip apart by itself.
 - **Bring up when:** the chip pictures are next changed, the Cortex or its cards go into the game, or a third language is added.
 - **Where:** the preview's cards: `chipPicture` in `previews/chip-rack/art.js`, the abstract designs in `designs.js`, families and colours in `page.js`, initials for each language in `words.js`. The game's own chip pictures have no initials.
-
-## Done
-
-(None yet.)

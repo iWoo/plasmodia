@@ -137,9 +137,10 @@ export interface TechDef {
 
 export type ChipKind = 'cluster' | 'learning' | 'armoured' | 'efficient' | 'insulated' | 'heatshield';
 
+/** The sets of pictures the chips can have. */
+export type ChipPictures = 'molecules' | 'icons' | 'curves';
+
 export interface ChipDef {
-  /** Art, by manifest name. */
-  sprite: string;
   /**
    * How strong a researched chip is. cluster: more output for each neighbour (0.08 = 8%);
    * learning: the most it can learn (0.4 = 40% more output); armoured: more hit points (1 =
@@ -1179,41 +1180,35 @@ export const CONFIG = {
   /** Computer chips (their names and words are in src/lang/en.json, by id; so are those of techs, buildings and wrecks). Each kind counts once for a building type: a second of the same kind adds nothing. */
   chips: {
     cluster: {
-      sprite: 'chip.cluster',
       strength: 0.08,
       most: 4,
       researchCost: { energy: 800, metal: 600 },
       researchTime: 60,
     },
     learning: {
-      sprite: 'chip.learning',
       strength: 0.4,
       perMinute: 0.01,
       researchCost: { energy: 800, water: 600 },
       researchTime: 60,
     },
     armoured: {
-      sprite: 'chip.armoured',
       strength: 1,
       lessOutput: 0.2,
       researchCost: { metal: 800, food: 600 },
       researchTime: 60,
     },
     efficient: {
-      sprite: 'chip.efficient',
       strength: 0.3,
       lessOutput: 0.1,
       researchCost: { metal: 800, water: 600 },
       researchTime: 60,
     },
     insulated: {
-      sprite: 'chip.insulated',
       strength: 0.1,
       researchCost: { metal: 700, food: 500 },
       researchTime: 60,
     },
     heatshield: {
-      sprite: 'chip.heatshield',
       strength: 0.1,
       researchCost: { metal: 700, water: 500 },
       researchTime: 60,
@@ -1342,6 +1337,9 @@ export const CONFIG = {
     /** How many backups to keep (the oldest is dropped). */
     backupsKept: 3,
   },
+
+  /** The sets of chip pictures offered in Options, the usual one first. Each picture's manifest name is chip.<set>.<kind>. */
+  chipPictures: ['molecules', 'icons', 'curves'] as ChipPictures[],
 
   /** The interface sizes offered in Options (1 = 100%, the default). */
   uiScales: [0.5, 0.75, 1, 1.25],

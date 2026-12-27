@@ -1268,33 +1268,7 @@ function geoVent(file, awake) {
 geoVent('geothermal/vent.png', true);
 geoVent('geothermal/vent-dormant.png', false);
 
-// ---------- Computer chips: 32x32 icons (a board with gold pins and a coloured core) ----------
-function chip(file, core) {
-  const img = new Img(T, T);
-  for (let i = 0; i < 5; i++)
-    for (const k of [0, 1]) {
-      const p = 7 + i * 4;
-      rect(img, p, k ? 26 : 3, 2, 3, C('#c8a040'));
-      rect(img, k ? 26 : 3, p, 3, 2, C('#c8a040'));
-    }
-  rect(img, 6, 6, 20, 20, C('#1e3a26'));
-  rect(img, 6, 6, 20, 1, C('#3a6a46'));
-  rect(img, 6, 6, 1, 20, C('#3a6a46'));
-  for (const [x, y, w, h] of [[8, 9, 4, 1], [20, 22, 4, 1], [9, 20, 1, 4], [22, 8, 1, 4]]) rect(img, x, y, w, h, C('#c8a040', 180));
-  rect(img, 11, 11, 10, 10, C(core));
-  rect(img, 11, 11, 10, 1, mix(C(core), C('#ffffff'), 0.5));
-  rect(img, 11, 11, 1, 10, mix(C(core), C('#ffffff'), 0.5));
-  rect(img, 11, 20, 10, 1, mix(C(core), C('#000000'), 0.4));
-  rect(img, 20, 11, 1, 10, mix(C(core), C('#000000'), 0.4));
-  outline(img);
-  save(file, img);
-}
-chip('chips/cluster.png', '#c07aff');
-chip('chips/learning.png', '#ffd24a');
-chip('chips/efficient.png', '#7dff8a');
-chip('chips/armoured.png', '#4aa8ff');
-chip('chips/insulated.png', '#e4f6ff');
-chip('chips/heatshield.png', '#ff6a3a');
+// (The chips' pictures aren't made here: they come from the designs in previews/chip-rack/designs.js.)
 
 // ---------- CRT screen effect: the tube's colour stripes (ui.crt-mask) ----------
 // One row, tiled across the screen: each pixel is one stripe (red, green, blue). Paint your

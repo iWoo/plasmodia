@@ -1,9 +1,9 @@
 # The Cortex: plan
 
-The orbiter's column for fitting chips, to replace the Chips window. Design: `previews/chip-rack/`. **Nothing here is in the game yet.** Each step waits for the user's go-ahead.
+The orbiter's column for fitting chips, to replace the Chips window. Design: `previews/chip-rack/`. Each step waits for the user's go-ahead.
 
 ## Chosen by the user (2026-12-27)
-- Chip design: **Molecules**. All slots grey; only the chips are coloured.
+- Chip design: **Molecules**, with Icons and Curves to choose from in Options. All slots grey; only the chips are coloured.
 - Eight sides, 4 rows (about 20 slots a building). Turning takes 0.3 s, overshoot 14% of a side.
 - The same chip twice: **adds up**.
 - Sounds: side going past, Glass bead 0.75; snapping into place, Clunk and latch 0.1; fitting, Synapse 0.8; removing, Synapse, fading 0.8. Background: Thinking 0.3. Music: heard Through the hull (the page's pads were a stand-in: the game plays its own track, muffled). Recipes: `previews/chip-rack/sounds.js`.
@@ -18,7 +18,7 @@ Today each kind counts once (`bestChip`, `learner` in `world.ts`).
 - **Insulated and Heat Shield:** a second protects no more; only its −10% upkeep adds up. Journal note 10 is due with this step: these two chips make Climate Regulators unnecessary.
 
 ## Steps
-1. **Chip pictures.** Molecules as image files in `public/assets/chips/` (same names, so only the pictures change). No rules change.
+1. **Chip pictures. Done (2026-12-27).** Image files in `public/assets/chips/`: Molecules, or Icons or Curves (Options → Chip pictures). No rules changed.
 2. **Adding up.** `world.ts`, `config.ts` (new: the upkeep floor), the words that say a second adds nothing (`en.json`, `fr.json`), `docs/design.md`.
 3. **The Cortex replaces the Chips window,** with the six buildings that take chips today and the slots there are today (5 each). `ChipsWindow.tsx` becomes the Cortex; sounds in `src/game/sounds.ts`; the music filter in the engine's sound; look and sound numbers in `CONFIG.ui`. Opens from the same places as now (C, the lab, the Command Center, announcements). Measured on an iPhone 13 size before it's kept.
 4. **Eight sides and about 20 slots.** Needs the decisions below.

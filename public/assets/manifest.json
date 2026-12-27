@@ -188,23 +188,59 @@
     "geo.vent.dormant": {
       "file": "geothermal/vent-dormant.png"
     },
-    "chip.cluster": {
-      "file": "chips/cluster.png"
+    "chip.molecules.cluster": {
+      "file": "chips/molecules/cluster.png"
     },
-    "chip.learning": {
-      "file": "chips/learning.png"
+    "chip.molecules.learning": {
+      "file": "chips/molecules/learning.png"
     },
-    "chip.efficient": {
-      "file": "chips/efficient.png"
+    "chip.molecules.efficient": {
+      "file": "chips/molecules/efficient.png"
     },
-    "chip.armoured": {
-      "file": "chips/armoured.png"
+    "chip.molecules.armoured": {
+      "file": "chips/molecules/armoured.png"
     },
-    "chip.insulated": {
-      "file": "chips/insulated.png"
+    "chip.molecules.insulated": {
+      "file": "chips/molecules/insulated.png"
     },
-    "chip.heatshield": {
-      "file": "chips/heatshield.png"
+    "chip.molecules.heatshield": {
+      "file": "chips/molecules/heatshield.png"
+    },
+    "chip.icons.cluster": {
+      "file": "chips/icons/cluster.png"
+    },
+    "chip.icons.learning": {
+      "file": "chips/icons/learning.png"
+    },
+    "chip.icons.efficient": {
+      "file": "chips/icons/efficient.png"
+    },
+    "chip.icons.armoured": {
+      "file": "chips/icons/armoured.png"
+    },
+    "chip.icons.insulated": {
+      "file": "chips/icons/insulated.png"
+    },
+    "chip.icons.heatshield": {
+      "file": "chips/icons/heatshield.png"
+    },
+    "chip.curves.cluster": {
+      "file": "chips/curves/cluster.png"
+    },
+    "chip.curves.learning": {
+      "file": "chips/curves/learning.png"
+    },
+    "chip.curves.efficient": {
+      "file": "chips/curves/efficient.png"
+    },
+    "chip.curves.armoured": {
+      "file": "chips/curves/armoured.png"
+    },
+    "chip.curves.insulated": {
+      "file": "chips/curves/insulated.png"
+    },
+    "chip.curves.heatshield": {
+      "file": "chips/curves/heatshield.png"
     },
     "icon.camera.geostationary": {
       "file": "icons/camera-geostationary.png"

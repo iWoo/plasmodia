@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **New chip pictures:** each chip is now a molecule on a black card, coloured by what it's for. Prefer Icons or Curves? Choose in Options → Chip pictures.
+
 ## v317 (2026-12-27)
 
 - The welcome screen now has gently twinkling stars behind it, and once you connect, the planet's name grows into a title above the planet, fading as the startup log runs. The log itself is now centred under the planet, on dark strips that make it easier to read.

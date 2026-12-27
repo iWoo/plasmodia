@@ -3,6 +3,7 @@
 
 import type { Game, Hud } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
+import { ChipPictureChoice } from './ChipPictureChoice'
 import { LanguageChoice } from './LanguageChoice'
 import { StageJump } from './StageJump'
 import { FILE_GAME, readSaveFile } from './game/saveFile'
@@ -93,6 +94,7 @@ export function OptionsPanel({
             </DangerButton>
           </OptionsSection>
           <InterfaceSize scales={CONFIG.uiScales} scale={uiScale} setScale={setUiScale} />
+          <ChipPictureChoice game={game} />
           <OptionsSection title={t('options.sound')} note={t('options.soundNote')}>
             <Volume name={t('options.effects')} level={sound.effects} set={(change) => game?.setSound('effects', change)} done={() => game?.trySound()} />
             <Volume name={t('options.music')} level={sound.music} set={(change) => game?.setSound('music', change)} />

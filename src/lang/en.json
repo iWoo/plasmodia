@@ -1875,6 +1875,26 @@
     "defaultMessage": "Interface size",
     "description": "Options menu. Heading."
   },
+  "options.chipPictures": {
+    "defaultMessage": "Chip pictures",
+    "description": "Options menu. Heading, over the sets of pictures the chips can have."
+  },
+  "options.chipPicturesNote": {
+    "defaultMessage": "Only how they look: the chips do the same.",
+    "description": "Options menu. A note under the sets of chip pictures."
+  },
+  "options.chipPictures.molecules": {
+    "defaultMessage": "Molecules",
+    "description": "A set of chip pictures: atoms and bonds. Short, on a button."
+  },
+  "options.chipPictures.icons": {
+    "defaultMessage": "Icons",
+    "description": "A set of chip pictures: simple icons of what each chip does. Short, on a button."
+  },
+  "options.chipPictures.curves": {
+    "defaultMessage": "Curves",
+    "description": "A set of chip pictures: curves from mathematics. Short, on a button."
+  },
   "options.sound": {
     "defaultMessage": "Sound",
     "description": "Options menu. Heading."

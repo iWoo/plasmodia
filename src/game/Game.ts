@@ -12,10 +12,11 @@ import { clamp } from '../engine/math';
 import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds, type SoundKind, type SoundLevel } from '../engine/sound';
+import { loadSetting, saveSetting } from '../engine/settings';
 import { type Modem, type ModemNotes, createModem, makeModemNotes } from './modem';
 import { SIGNALS, SOUNDS, investPitch, type Signal } from './sounds';
 import {
-  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
+  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ChipPictures, type ClimateMode, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX, timeAt } from './sun';
@@ -411,6 +412,8 @@ export class Game {
   private shiftHeld = false;
   private labOpen = false;
   private chipsOpen = false;
+  /** Which set of pictures the chips have (Options; remembered in this browser, not in the save). */
+  chipPictures: ChipPictures = CONFIG.chipPictures.find((s) => s === loadSetting('chipPictures')) ?? CONFIG.chipPictures[0];
   private orbiterOpen = false;
   /** The Telemetry the expedition that just ended paid. */
   private award: Award | null = null;
@@ -1883,7 +1886,7 @@ export class Game {
         return { id, title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(n.type), number: n.slot + 1 }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
       if (n.kind === 'tech')
         return { id, title: t('notice.tech.title'), text: techName(n.tech), icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
-      return { id, title: t('notice.chip.title'), text: chipName(n.chip), icon: this.fileFor(chipDef(n.chip).sprite), hint: t('notice.chip.hint') };
+      return { id, title: t('notice.chip.title'), text: chipName(n.chip), icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
     });
   }
 
@@ -2568,6 +2571,17 @@ export class Game {
     return file ? ASSET_ROOT + file : '';
   }
 
+  /** A chip's picture, from the chosen set (or another, to show it in Options). */
+  chipPicture(kind: ChipKind, set = this.chipPictures): string {
+    return this.fileFor(`chip.${set}.${kind}`);
+  }
+
+  setChipPictures(set: ChipPictures) {
+    this.chipPictures = set;
+    saveSetting('chipPictures', set);
+    this.hudAt = 0;
+  }
+
   /** Upkeep per income cycle, as icons and amounts (`k`: seconds, when `up` is per second). */
   private upkeepLines(up: Amounts, k = 1): UpkeepLine[] {
     return RESOURCES.filter((r) => up[r]).map((r) => ({ resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), amount: tenths(up[r]! * k) }));
@@ -2575,7 +2589,7 @@ export class Game {
 
   private labHud(price: (cost: Amounts) => PriceLine[]): LabHud {
     const w = this.world;
-    const icon = (kind: ChipKind) => this.fileFor(chipDef(kind).sprite);
+    const icon = (kind: ChipKind) => this.chipPicture(kind);
     const r = w.research;
     const techIcon = (kind: TechKind) => this.fileFor(techDef(kind).sprite);
     return {
@@ -2602,7 +2616,7 @@ export class Game {
 
   private chipsHud(): ChipsHud {
     const w = this.world;
-    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, kind: c.kind, icon: this.fileFor(chipDef(c.kind).sprite), strength: c.strength, ...(fitted && { learned: wholePct(c.learned ?? 0) }), spare: false, charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
+    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, kind: c.kind, icon: this.chipPicture(c.kind), strength: c.strength, ...(fitted && { learned: wholePct(c.learned ?? 0) }), spare: false, charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
     return {
       open: this.chipsOpen,
       store: w.chips.map((c) => view(c)),

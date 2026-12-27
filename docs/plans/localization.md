@@ -106,10 +106,13 @@ The planet's name, the tuning page, preview pages, FPS meter, Jump to stage, the
 ## French decided (2026-12-26)
 - Buttons: "Maintenir pour...".
 - Field station: *Station*. Expedition: *Expédition*. Telemetry: *Télémétrie*.
+- **People: epicene nouns**, the same word with *le* or *la* (Écologue, Géologue, Biologiste, Spécialiste, Archiviste), or the name of a
+  function (Direction de mission, Coordination). Never a noun with two spellings, and never pairs like *Commandant(e)*. Those starting with a
+  vowel sound are the easiest: *l'Écologue* hides the article too. Avoid adjectives and participles that would still agree with the person (*prêt(e)*).
 
 ## To decide, before step 6
 - **Tu, vous or neither?** Being discussed. Suggestion: neither. Infinitives on buttons, the machine reporting facts elsewhere.
-- **"Commander"** is *Commandant* or *Commandante*: the user wants an ungendered title. Being discussed.
+- **The title for "Commander"**: an epicene noun (above), not chosen yet. Suggestion: *Écologue*.
 - **First visit:** follow the browser's language, or start in English? Suggestion: follow the browser, once French is complete.
 - **Game words** still open: Restoration Program, Deploy, Command Center.
 

@@ -8,7 +8,7 @@ import { CONFIG } from './game/config'
 import type { Award } from './game/orbiter'
 import { SIGNAL_ANSWER, SIGNAL_LINES } from './game/bootText'
 
-export function SignalConsole({ how, ready, award, onDone }: { how: 'lost' | 'ended'; ready: boolean; award: Award | null; onDone: () => void }) {
+export function SignalConsole({ below, how, ready, award, onDone }: { below: number; how: 'lost' | 'ended'; ready: boolean; award: Award | null; onDone: () => void }) {
   const cfg = CONFIG.signalConsole
   const [t, setT] = useState(0)
   const done = useRef(onDone)
@@ -48,6 +48,7 @@ export function SignalConsole({ how, ready, award, onDone }: { how: 'lost' | 'en
 
   return (
     <ConsoleView
+      below={below}
       folded={null}
       fading={t > end - 0.4}
       lines={lines

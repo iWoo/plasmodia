@@ -640,6 +640,11 @@ export class Game {
     this.sounds.playSoon(SIGNALS[what].sound, { volume: SIGNALS[what].volume });
   }
 
+  /** While the camera is over the field station in far orbit: from the screen's middle down to the lowest edge of the ship's hull (screen points). */
+  get shipBelow() {
+    const { offset, scale, margin } = CONFIG.globe.far.ship;
+    return offset + ((this.assets.get('ship.rack').frames[0]?.h ?? 0) / 2 - margin) * scale;
+  }
   /** Canvas pixels per screen point in the game's picture (fewer with Options → Sharpness "Lighter"). */
   get density() {
     return this.renderer.resolution * (window.devicePixelRatio || 1);

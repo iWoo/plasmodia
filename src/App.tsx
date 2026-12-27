@@ -274,7 +274,7 @@ export default function App() {
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
       {hud && !hud.boot && !bootOpen && !landing && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
       {/* An expedition has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
-      {landing?.stage === 'signal' && <SignalConsole how={landing.how} ready={landing.ready > 0} award={landing.award} onDone={signalDone} />}
+      {landing?.stage === 'signal' && <SignalConsole below={game.current?.shipBelow ?? 0} how={landing.how} ready={landing.ready > 0} award={landing.award} onDone={signalDone} />}
       {landing?.stage === 'waiting' && !booting && (
         <div className="landing-panel" style={{ top: `calc(50% + ${landing.below}px + var(--landing-gap))` }}>
         {/* (With the orbiter's survey upgrade: a choice of where to land.) */}
@@ -335,7 +335,7 @@ export default function App() {
           ship={hud.orbiter.ship}
         />
       )}
-      {bootOpen && hud?.globeCamera && <BootConsole report={bootReport} done={!hud.boot} onClose={closeBoot} sound={playSignal} />}
+      {bootOpen && hud?.globeCamera && <BootConsole below={game.current?.shipBelow ?? 0} report={bootReport} done={!hud.boot} onClose={closeBoot} sound={playSignal} />}
 
       {/* Zoomed far out: the Command Center as a clickable icon where it is. Click to zoom back in on it. */}
       {hud?.commandIcon && !booting && (

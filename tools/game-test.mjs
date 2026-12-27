@@ -77,12 +77,13 @@ export async function openGame({ screen = 'computer', shots = 'screenshots', nam
   await t.aim(page.locator('.welcome-search [aria-label^="Stronger"]')).then((at) => t.tapAt(at));
   if (!hooked) throw new SetupError('Game.ts no longer starts with "this.stopLoop = startLoop(": update tools/game-test.mjs');
   // (The clocks are fully visible once the rings have opened: only then does holding count.)
-  await t.until('the rings have opened', () => /\d%/.test(document.querySelector('.welcome-signal')?.textContent) && document.querySelector('.welcome-times').style.opacity === '1');
+  await t.until('the rings have opened', () => /out of phase/.test(document.querySelector('.welcome-signal')?.textContent) && document.querySelector('.welcome-times').style.opacity === '1');
   await t.holdUntil(page.locator('.welcome-press label'), 'the rings have joined', () => /^Release/.test(document.querySelector('.welcome-press button')?.textContent));
   // (A phone whose sound is still asleep asks for one more tap.)
   await t.until('connected', () => !document.querySelector('.welcome') || document.querySelector('.welcome.connected') || /^Tap/.test(document.querySelector('.welcome-press button').textContent));
   if (await page.evaluate(() => /^Tap/.test(document.querySelector('.welcome-press button')?.textContent ?? ''))) await t.tapAt({ x: 20, y: 20 });
-  await t.until('the welcome screen has gone', () => !document.querySelector('.welcome'));
+  // (It stays, hidden, until the planet's name has faded.)
+  await t.until('the welcome screen has gone', () => { const w = document.querySelector('.welcome'); return !w || w.style.visibility === 'hidden'; });
   // The planet's load-in and the startup log.
   await t.until('the planet has loaded', () => globalThis.__g && !document.querySelector('.welcome') && document.querySelector('button.deploy')?.getClientRects().length, 40_000);
   if (deploy) {

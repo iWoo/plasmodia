@@ -101,7 +101,7 @@ function gapFor(lines: number) {
 }
 
 /** `sound`: plays as each line appears, and with the welcome. */
-export function BootConsole({ report, done, onClose, sound }: { report: () => BootReport | null; done: boolean; onClose: () => void; sound: (what: Signal) => void }) {
+export function BootConsole({ below, report, done, onClose, sound }: { below: number; report: () => BootReport | null; done: boolean; onClose: () => void; sound: (what: Signal) => void }) {
   const cfg = CONFIG.bootConsole
   const [t, setT] = useState(0)
   const [lines, setLines] = useState<Line[] | null>(null)
@@ -168,6 +168,7 @@ export function BootConsole({ report, done, onClose, sound }: { report: () => Bo
 
   return (
     <ConsoleView
+      below={below}
       folded={fold?.text ?? null}
       fading={fading}
       lines={shown.slice(-cfg.shown).map(({ l, at }, i) => ({ key: at, text: text(l, at, i), warn: l.warn }))}
@@ -175,13 +176,17 @@ export function BootConsole({ report, done, onClose, sound }: { report: () => Bo
   )
 }
 
-/** The console itself: its last lines (or, `folded`, one line on its own), with a blinking cursor at the end. */
-export function ConsoleView({ folded, fading, lines }: { folded: string | null; fading: boolean; lines: { key: number; text: ReactNode; warn?: boolean }[] }) {
+/** The console itself: its last lines (or, `folded`, one line on its own), with a blinking cursor at the end.
+ * `below`: from the screen's middle down to the orbiter's lowest edge (screen points). */
+export function ConsoleView({ below, folded, fading, lines }: { below: number; folded: string | null; fading: boolean; lines: { key: number; text: ReactNode; warn?: boolean }[] }) {
   const cfg = CONFIG.bootConsole
+  // Over the planet's lower edge by a few lines (its size in far orbit), unless that's too near the orbiter.
+  const planet = CONFIG.globe.radius * CONFIG.globe.far.scale * 100
+  const down = `max(calc(${planet}vmin - ${cfg.overlap * 1.35}em), ${below + cfg.orbiterGap}px)`
   return (
     <div
       className={`boot-console${folded !== null ? ' folded' : ''}${fading ? ' fading' : ''}`}
-      style={{ ['--boot-lines' as string]: cfg.shown, ['--boot-fold' as string]: `${cfg.fold}s` }}
+      style={{ ['--boot-lines' as string]: cfg.shown, ['--boot-fold' as string]: `${cfg.fold}s`, ['--boot-down' as string]: down, ['--boot-width' as string]: `${cfg.width}rem` }}
       aria-live="polite"
     >
       {folded !== null ? (

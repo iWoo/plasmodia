@@ -361,14 +361,16 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 }
 .cc-icon img { width: 1.5rem; height: 1.5rem; image-rendering: pixelated; }
 /* The boot console while the planet loads in on the globe: cyan console text, no background,
-   on the left (clear of the middle, where the Command Center button is). It never takes clicks. */
+   in a frame centred under the planet, its first lines a little over it but clear of the orbiter
+   (--boot-down: from the screen's middle to its top, BootConsole.tsx). It never takes clicks. */
 .boot-console {
   position: fixed;
-  left: calc(1.5rem + env(safe-area-inset-left));
-  top: 50%;
-  transform: translateY(-50%);
-  width: min(30rem, 36vw);
-  max-height: calc(var(--boot-lines) * 1.35em);
+  left: 50%;
+  top: calc(50% + var(--boot-down));
+  transform: translateX(-50%);
+  width: min(var(--boot-width), 92vw);
+  /* (Never past the bottom of the screen: older lines scroll away sooner instead.) */
+  max-height: min(calc(var(--boot-lines) * 1.35em), calc(50svh - var(--boot-down) - 1rem - env(safe-area-inset-bottom)));
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -379,7 +381,8 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #5ff4ff;
-  text-shadow: 0 0 2px #000, 0 0 6px rgba(60, 230, 255, 0.55);
+  /* (A dark edge all round, so it reads over the planet's white ice too.) */
+  text-shadow: 1px 0 1px #000, -1px 0 1px #000, 0 1px 1px #000, 0 -1px 1px #000, 0 0 3px #000, 0 0 5px #000, 0 0 8px rgba(60, 230, 255, 0.45);
   pointer-events: none;
   transition: max-height var(--boot-fold) ease-in-out, opacity 0.4s;
   z-index: 5;
@@ -401,17 +404,13 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
   background: currentColor;
   animation: alert-blink 0.8s steps(2, jump-none) infinite;
 }
-/* Narrow screens: across the top instead, still clear of the middle. */
 @media (max-width: 700px) {
-  .boot-console {
-    left: 50%;
-    top: calc(5.5rem + env(safe-area-inset-top));
-    transform: translateX(-50%);
-    width: 92vw;
-    /* (Above the planet's name while that shows: --title-top, WelcomeScreen.tsx. At least three lines.) */
-    max-height: min(calc(var(--boot-lines) * 1.35em), 28vh, max(4.05em, calc(var(--title-top, 100vh) - 6rem - env(safe-area-inset-top))));
-    font-size: 0.6875rem;
-  }
+  .boot-console { font-size: 0.6875rem; }
+  .boot-console.folded { max-height: 2.7em; }
+}
+/* Low screens (phones held sideways): too little room under the planet, so on the left of it. */
+@media (max-height: 450px) {
+  .boot-console { left: calc(1.5rem + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: 36vw; max-height: calc(var(--boot-lines) * 1.35em); }
   .boot-console.folded { max-height: 2.7em; }
 }
 /* While placing something the field station can't afford: what's missing, just right of the pointed tile. */

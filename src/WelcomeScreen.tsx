@@ -152,8 +152,6 @@ export function WelcomeScreen(props: Props) {
         titleSize = (100 * look.nameWidth * Math.min(w, h)) / title.offsetWidth
         title.style.fontSize = `${titleSize}px`
         titleY = h / 2 - radius() * (1 + look.nameGap) - titleSize / 2
-        // (On narrow screens, the startup log keeps above it: .boot-console in index.css.)
-        document.documentElement.style.setProperty('--title-top', `${titleY - titleSize / 2}px`)
       }
       const t = titleFor - look.nameDelay
       const way = smooth(clamp01(t / look.nameSeconds))
@@ -379,7 +377,6 @@ export function WelcomeScreen(props: Props) {
       cancelAnimationFrame(id)
       search.stop()
       now.current.modem(null)
-      document.documentElement.style.removeProperty('--title-top')
       window.removeEventListener('blur', cancel)
     }
   }, [])

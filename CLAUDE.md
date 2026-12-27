@@ -28,6 +28,8 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
   Exception: effects drawn in code (slime, steam, sun, sky) are fine when they look or run better, if the pixel-art style stays consistent and their numbers are in `config.ts`.
 - `npm run dev` -> http://localhost:5173. Keep polling in `vite.config.ts` (Windows folder shared into Docker).
 - **Plan First:** Before editing code, output a 3-to-5 bullet plan naming the exact files you will touch and any balance values affected.
+- **Imperative** ("add stars"): post the plan, then do it. If it changes gameplay, balance, controls or saves, wait for a yes first.
+- **Question** ("can the stars show here too?"), or anything that could be one: answer and offer the change; no edits or commits until told to go, even for cosmetic changes.
 - **Respect Untouchables:** When adding new buildings, hazards, or UI polish, **do not alter** core tick rates, wave escalation curves, camera/input controls, or existing layout unless explicitly asked.
 - Ignore the device's Reduce Motion setting (no `prefers-reduced-motion`): animations the user asked for play everywhere, phones too. Raise any concern in words instead.
 - Never run the game to test it (screenshot tool, rule simulations) unless the user says yes. When a test would help, suggest it and ask.

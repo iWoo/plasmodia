@@ -45,6 +45,8 @@ try {
     writeFileSync(join(plain, file), JSON.stringify(texts));
     formatjs('compile', join(plain, file), '--out-file', join(plain, 'read', file));
     formatjs('verify', '--source-locale', 'en', '--structural-equality', '--extra-keys', join(plain, 'en.json'), join(plain, file));
+    // (Text around a number may have non-breaking spaces; the instructions for writing it can't: 36.3% would show as 0.363.)
+    for (const [name, text] of Object.entries(texts)) if (/\{\w+,[^{}]*\u00a0/.test(text)) problems.push(`${file}: ${name} has a non-breaking space inside { }, where only ordinary ones work`);
     const madeFrom = read(join('made-from', file));
     for (const name of new Set([...Object.keys(texts), ...Object.keys(madeFrom)])) if (!texts[name] || !madeFrom[name]) problems.push(`${file} and made-from/${file} must have the same names: see ${name}`);
     const recheck = Object.keys(texts).filter((name) => madeFrom[name] !== english[name]).length;

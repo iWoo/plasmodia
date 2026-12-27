@@ -1,5 +1,7 @@
 // The slots and the chips, drawn as pixels: a shape is a set of filled pixels, used for both, so they always match.
 
+import { drawDesign } from './designs.js';
+
 const inside = {
   square: (x, y, w, h) => !((x < 1 || x >= w - 1) && (y < 1 || y >= h - 1)),
   // Keyed: a notch in the middle of its top edge.
@@ -61,35 +63,61 @@ function write(g, font, text, x, y, size) {
 }
 const wide = (font, text, size) => [...text].reduce((n, l) => n + (font[l].indexOf(' ') + 1) * size, -size);
 
-/**
- * A chip, like a card from the periodic table: black, with a line of its family's colour two pixels in from the edge, a
- * glow inside it, the initials of what it does, and (where there's room) its strength in the corner.
- */
+/** A blank chip: black, with a line of its family's colour two pixels in from the edge, and a glow inside it. */
+function blank(shape, colour) {
+  const [w, h] = [shape === 'long' ? 102 : 40, 40];
+  const c = canvas(w, h);
+  const g = c.getContext('2d');
+  const deep = depths(shape, w, h);
+  deep.forEach((d, i) => {
+    if (d < 0) return;
+    const [x, y] = [i % w, Math.floor(i / w)];
+    g.globalAlpha = 1;
+    g.fillStyle = d ? '#030406' : '#1c222b';
+    g.fillRect(x, y, 1, 1);
+    if (d < 2) return;
+    g.globalAlpha = d === 2 ? 1 : 0.42 * Math.max(0, 1 - (d - 3) / 8) ** 1.4;
+    g.fillStyle = colour;
+    g.fillRect(x, y, 1, 1);
+  });
+  g.globalAlpha = 1;
+  return { c, g, w, h, deep };
+}
+
+/** A chip with the initials of what it does, like a card from the periodic table, and (where there's room) its strength in the corner. */
 export const chipPicture = (shape, colour, initials, strength) =>
   once(`chip ${shape} ${colour} ${initials} ${strength}`, () => {
-    const [w, h] = [shape === 'long' ? 82 : 32, 32];
-    const c = canvas(w, h);
-    const g = c.getContext('2d');
-    depths(shape, w, h).forEach((d, i) => {
-      if (d < 0) return;
-      const [x, y] = [i % w, Math.floor(i / w)];
-      g.globalAlpha = 1;
-      g.fillStyle = d ? '#030406' : '#1c222b';
-      g.fillRect(x, y, 1, 1);
-      if (d < 2) return;
-      g.globalAlpha = d === 2 ? 1 : 0.42 * Math.max(0, 1 - (d - 3) / 7) ** 1.4;
-      g.fillStyle = colour;
-      g.fillRect(x, y, 1, 1);
-    });
-    g.globalAlpha = 1;
+    const { c, g, w, h } = blank(shape, colour);
     g.fillStyle = colour;
     const corner = shape === 'square' || shape === 'long';
-    // (Two initials in the narrow shapes: the small letters, doubled.)
-    const [font, tall] = corner ? [BIG, 14] : [SMALL, 10];
-    write(g, font, initials, Math.round((w - wide(font, initials, 2)) / 2), Math.round((h - tall) / 2) + (corner ? 2 : 0), 2);
+    // (Two initials in the narrow shapes: the small letters.)
+    const font = corner ? BIG : SMALL;
+    const size = shape === 'diamond' ? 2 : 3;
+    write(g, font, initials, Math.round((w - wide(font, initials, size)) / 2), Math.round((h - (corner ? 7 : 5) * size) / 2) + (corner ? 2 : 0), size);
     if (corner) {
       g.globalAlpha = 0.75;
-      write(g, SMALL, String(strength), 5, 5, 1);
+      write(g, SMALL, String(strength), 6, 6, 1);
     }
+    return c.toDataURL();
+  });
+
+/** Dark (0), the colour itself (1), almost white (2), and everything between. */
+function toned(colour, tone) {
+  const rgb = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+  const mix = tone <= 1 ? rgb.map((v, i) => [3, 4, 6][i] + (v - [3, 4, 6][i]) * tone) : rgb.map((v) => v + (255 - v) * Math.min(1, tone - 1) * 0.8);
+  return `rgb(${mix.map(Math.round).join(' ')})`;
+}
+
+/** A chip with an abstract design (see designs.js): no letters or numbers, so nothing to translate. */
+export const designPicture = (shape, colour, design, kind) =>
+  once(`design ${design} ${kind} ${colour}`, () => {
+    const { c, g, w, h, deep } = blank(shape, colour);
+    drawDesign(design, kind, (x, y, tone) => {
+      const [px, py] = [Math.round(x) + w / 2, Math.round(y) + h / 2];
+      // (Never over the coloured line, whatever the chip's shape.)
+      if (px < 0 || py < 0 || px >= w || py >= h || deep[py * w + px] < 4) return;
+      g.fillStyle = toned(colour, tone);
+      g.fillRect(px, py, 1, 1);
+    });
     return c.toDataURL();
   });

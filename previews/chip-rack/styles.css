@@ -75,7 +75,7 @@ a { color: #a0f0ff; }
 #store button { flex: none; height: 3rem; min-width: 3rem; padding: 0 3px; display: grid; place-items: center; background: #141b24; touch-action: pan-x; }
 #store img { height: 40px; image-rendering: pixelated; pointer-events: none; }
 #ghost { position: fixed; z-index: 9; transform: translate(-50%, -70%); pointer-events: none; }
-#ghost img { height: 48px; image-rendering: pixelated; display: block; }
+#ghost img { height: 40px; image-rendering: pixelated; display: block; }
 
 /* Outside: the orbiter over the planet. Entering flies in through its archive, on the left of the ship. */
 #outside { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #000; transition: opacity 0.35s 0.45s, visibility 0s 0.8s; }
@@ -86,3 +86,14 @@ a { color: #a0f0ff; }
 #enter { position: absolute; left: 50%; top: calc(38% + 110px); transform: translateX(-50%); border-color: #ffb050; color: #ffb050; background: #10141ce0; white-space: nowrap; }
 #outside.entered { opacity: 0; visibility: hidden; }
 #outside.entered #ship { transform: scale(14); }
+
+/* The chip designs, a row each. (Drawn at their real size, as in the slots.) */
+#quick { margin-top: 0.75rem; }
+#quick span { flex-basis: 100%; }
+#designs section { margin-top: 0.5rem; padding: 0.5rem 0.625rem; border: 1px solid #26303c; border-radius: 0.25rem; background: #10161e; }
+#designs section.on { border-color: #ffb050; }
+#designs .about { font-size: 0.8125rem; color: #8a96a2; }
+#designs .about b { color: #a0f0ff; }
+#designs .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.375rem; }
+#designs img { height: 40px; image-rendering: pixelated; display: block; }
+.grey #designs .chips, .grey #store, .grey .slots { filter: grayscale(1); }

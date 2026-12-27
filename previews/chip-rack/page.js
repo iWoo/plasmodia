@@ -1,7 +1,8 @@
 // Chip column: every building type has a board of chip slots on one side of a column aboard the orbiter; a jog wheel turns it.
 // (The first ideas, with a clothes rack and other motions, are kept in first/.)
 
-import { chipPicture, slotPicture } from './art.js';
+import { chipPicture, designPicture, slotPicture } from './art.js';
+import { DESIGNS } from './designs.js';
 import { drawBay, drawOutside, drawWindow } from './ship.js';
 import { clunk, tick } from './sounds.js';
 import { WORDS } from './words.js';
@@ -35,7 +36,10 @@ const CHIPS = {
 const KINDS = Object.keys(CHIPS);
 const EDGES = { square: '#3a4656', hex: '#a03a48', round: '#36809c', diamond: '#8a4a9c', long: '#9a8036' };
 const shapeOf = (kind) => FAMILIES[CHIPS[kind].family].shape;
-const pictureOf = (kind) => chipPicture(shapeOf(kind), FAMILIES[CHIPS[kind].family].colour, WORDS[look.language].initials[kind], CHIPS[kind].strength ?? '');
+const pictureOf = (kind, design = look.design) => {
+  const { shape, colour } = FAMILIES[CHIPS[kind].family];
+  return DESIGNS[design].draw ? designPicture(shape, colour, design, kind) : chipPicture(shape, colour, WORDS[look.language].initials[kind], CHIPS[kind].strength ?? '');
+};
 
 // Slots, five across: s square, h hexagon, o round, d diamond, L- long (two wide). `open`: how many square ones are open.
 const LETTERS = { s: 'square', h: 'hex', o: 'round', d: 'diamond', L: 'long' };
@@ -65,7 +69,7 @@ const addChips = (n) => {
 };
 addChips(24);
 
-const look = { sides: 6, rows: 4, language: 'en', openAll: false, stack: 'once', seconds: 0.5, overshoot: 14, volume: 0.6 };
+const look = { design: 'icons', sides: 6, rows: 4, language: 'en', openAll: false, stack: 'once', seconds: 0.5, overshoot: 14, volume: 0.6 };
 const w = (key) => WORDS[look.language][key];
 
 // ---------- Sizes ----------
@@ -629,6 +633,27 @@ function startDrag(e, kind, from) {
   for (const [name, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) window.addEventListener(name, f);
 }
 
+// ---------- The chip designs, side by side ----------
+
+const designs = document.getElementById('designs');
+const quick = document.getElementById('quick');
+function setDesign(id) {
+  look.design = id;
+  refresh();
+  showDesigns();
+}
+function showDesigns() {
+  quick.replaceChildren(el('span', { textContent: 'Chip design' }), ...Object.entries(DESIGNS).map(([id, d]) => el('button', { type: 'button', className: id === look.design ? 'on' : '', textContent: d.name, onclick: () => setDesign(id) })));
+  designs.replaceChildren(...Object.entries(DESIGNS).map(([id, d]) =>
+    el('section', { className: id === look.design ? 'on' : '' },
+      el('div', { className: 'about' }, el('b', { textContent: d.name }), ` ${d.about}`),
+      el('div', { className: 'chips' }, ...KINDS.map((kind) => el('img', { src: pictureOf(kind, id), alt: w(kind)[0], title: w(kind)[0] }))),
+    ),
+  ));
+}
+const grey = el('input', { type: 'checkbox', id: 'grey', onchange: () => document.body.classList.toggle('grey', grey.checked) });
+document.getElementById('grey-line').append(grey, el('label', { htmlFor: 'grey', textContent: 'Without colour: can you still tell them apart?' }));
+
 // ---------- What to try ----------
 
 const choose = (title, key, options, after) => {
@@ -665,13 +690,13 @@ document.getElementById('more').append(
   el('div', { className: 'line' }, el('span', { textContent: 'Locked slots' }), openAll, el('label', { htmlFor: 'open-all', textContent: 'Open them all, to try the special chips' })),
   choose('Rows of slots', 'rows', { 2: '2', 4: '4 (about 20 slots)', 6: '6 (about 30)' }, () => { build(); }),
   choose('Same chip twice', 'stack', { once: 'Counts once (today)', half: 'Each one half as much', all: 'Adds up' }, () => refresh()),
-  choose('Language', 'language', { en: 'English', fr: 'Français' }, () => { refresh(); place(); say(); }),
+  choose('Language', 'language', { en: 'English', fr: 'Français' }, () => { refresh(); place(); say(); showDesigns(); }),
 );
 document.getElementById('notes').append(
   el('h2', { textContent: 'Notes' }),
   el('ul', {},
     el('li', { textContent: 'The column is aboard the orbiter, so chips and opened slots are safe when a station is lost.' }),
-    el('li', { textContent: 'Chips of one shape and one type share a colour: green for output, blue for armour, lime for upkeep, orange for climate. The number in the corner is the strength.' }),
+    el('li', { textContent: 'Chips of one shape and one type share a colour: green for output, blue for armour, lime for upkeep, orange for climate. On the lettered cards, the number in the corner is the strength.' }),
     el('li', { textContent: 'Special slots will open with achievements, such as restoring a planet to 100%. Until then they show N/A.' }),
     el('li', { textContent: 'The special chips, their names and all the numbers are examples.' }),
   ),
@@ -680,6 +705,7 @@ document.getElementById('notes').append(
 
 build();
 say();
+showDesigns();
 let drawn = 0;
 const pulse = (now) => {
   // (30 times a second is plenty for the dots.)

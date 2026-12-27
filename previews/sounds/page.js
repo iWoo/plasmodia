@@ -6,7 +6,7 @@ import { scene } from './scenes.js';
 import { StreamLoop } from './stream.js';
 import { render } from './synth.js';
 import { CONTROLS, NEEDS, REVERBS, SPEAKERS, real, tuned } from './tune.js';
-import { FAMILIES, LIBRARY, SETS, SOUND_EVENTS, recipeFor, versionsOf } from './recipes.js';
+import { ALSO_USED, FAMILIES, LIBRARY, SETS, SOUND_EVENTS, recipeFor, versionsOf } from './recipes.js';
 const page = document.getElementById('sounds');
 const el = (tag, props = {}, ...inside) => {
   const e = document.createElement(tag);
@@ -111,7 +111,8 @@ function setTuning(key, changes) {
 }
 /** Sound -> true: flagged to throw away. Only a flag: Claude removes them when the list is sent. */
 const discards = saved(DISCARDS);
-const inUse = (key) => SOUND_EVENTS.some((e) => soundOf(e) === key);
+const usersOf = (key) => [...SOUND_EVENTS.filter((e) => soundOf(e) === key).map((e) => e.name), ...(ALSO_USED[key] ? [ALSO_USED[key]] : [])];
+const inUse = (key) => usersOf(key).length > 0;
 /** The sound an event has now: your pick, or the one in the game. */
 const soundOf = ({ id, chosen }) => (picks[id] === 'none' ? undefined : (picks[id] ?? chosen));
 const nameOf = (key, event) => {
@@ -183,9 +184,9 @@ function show() {
     });
   }
   for (const { event, key, used } of setCards) {
-    const users = SOUND_EVENTS.filter((e) => soundOf(e) === key);
+    const users = usersOf(key);
     cards.get(key).classList.toggle('picked', users.length > 0);
-    used.textContent = users.length ? `Used: ${users.map((e) => e.name).join(', ')}` : `${event.name.replace(/s$/, '')}, unused`;
+    used.textContent = users.length ? `Used: ${users.join(', ')}` : `${event.name.replace(/s$/, '')}, unused`;
   }
   for (const { key, b } of flags) {
     const used = inUse(key);
@@ -243,11 +244,18 @@ const volume = el('input', { type: 'range', min: '0', max: '1', step: '0.05', va
 const setVolume = () => (master.gain.value = Number(volume.value));
 volume.oninput = setVolume;
 setVolume();
-const playSet = () => void play(SOUND_EVENTS.map((event) => ({ key: soundOf(event), event })).filter((s) => s.key));
+const stop = () => {
+  run++;
+  for (const p of playing) p.stop();
+  playing = [];
+  for (const card of cards.values()) card.classList.remove('sounding');
+};
+// (Not the Cortex's background: a loop of 16 seconds.)
+const playSet = () => void play(SOUND_EVENTS.filter((e) => e.id !== 'cortexRoom').map((event) => ({ key: soundOf(event), event })).filter((s) => s.key));
 page.append(
   el('h1', { textContent: 'Sound preview' }),
   el('p', { className: 'dim', textContent: "The game's sounds, all made by code. Click a name to hear it, or use the small window beside each of the game's sounds to hear it where it happens: it always plays your pick, with its tuning. To change one, pick another version of it, or choose any unused sound from the list beside it: it plays as soon as you choose it, and Use it makes it your pick. Every sound here can be tuned: play one, and the panel at the bottom opens for it. Flag unused sounds you never want to hear again with Discard. Then copy your picks for Claude." }),
-  el('div', { className: 'bar' }, el('label', {}, 'Volume', volume), el('button', { textContent: 'Play the whole set', title: "The game's sounds, with your picks", onclick: playSet }), copy, count),
+  el('div', { className: 'bar' }, el('label', {}, 'Volume', volume), el('button', { textContent: 'Play the whole set', title: "The game's sounds, with your picks", onclick: playSet }), el('button', { textContent: 'Stop', onclick: stop }), copy, count),
   manual,
 );
 for (const [i, event] of SETS.entries()) {
@@ -297,7 +305,7 @@ for (const event of SOUND_EVENTS) {
 page.append(
   el('h2', { textContent: 'Hear a whole family' }),
   el('p', { className: 'dim', textContent: 'All eight sounds in one style. Staying mostly in one family makes a game feel consistent, but mixing is fine.' }),
-  ...FAMILIES.map((f, version) => el('div', { className: 'line' }, el('button', { textContent: `Play ${f.name}`, onclick: () => void play(SOUND_EVENTS.map((event) => ({ key: `${event.id}:${version}`, event }))) }), el('span', { className: 'dim', textContent: f.about }))),
+  ...FAMILIES.map((f, version) => el('div', { className: 'line' }, el('button', { textContent: `Play ${f.name}`, onclick: () => void play(SOUND_EVENTS.filter((e) => e.tunes).map((event) => ({ key: `${event.id}:${version}`, event }))) }), el('span', { className: 'dim', textContent: f.about }))),
 );
 // ---------- Tuning ----------
 /** What the panel tunes: a sound, and what it's played for. */

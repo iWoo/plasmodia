@@ -1,7 +1,8 @@
 // The game's sounds as recipes (synth.js), to choose from on the sound preview page: five versions of each
 // (FAMILIES), and for the sounds where none of those fitted, newer ones (MORE). `chosen`: the version in the
 // game, as event:version. Nothing is thrown away: unused ones can be picked for any sound on the page,
-// and a new sound only needs a new entry in SOUND_EVENTS (its own versions can go in MORE).
+// and a new sound only needs a new entry in SOUND_EVENTS (its own versions can go in MORE). Every sound the game
+// plays belongs here, so it can be tuned.
 //
 // Each version has its own instrument, so one version of everything sounds like one family. All notes
 // come from one scale, counted in semitones from the D above low C on a piano's middle octave. Nothing
@@ -454,6 +455,65 @@ export const SETS = [
       speaker: { ...AFAR, high: 1500, ring: 160 }, reverb: { kind: 'room', mix: 0.45, seconds: 0.9 } },
   ] },
 ];
+// ---------- Sounds with versions of their own (the Cortex's are also on previews/chip-rack/) ----------
+/** A dry click: a very short burst of noise. */
+const click = (at, gain, from, to = from * 0.6, decay = 0.02) => ({ wave: 'noise', at, attack: 0.0008, decay, gain, band: { from, to, q: 1.6 } });
+const tone = (at, gain, freq, to, glide, decay, more) => ({ wave: 'sine', at, attack: 0.002, decay, gain, freq, to, glide, ...more });
+
+// Loops: what rings on after the end is laid over the start in the game.
+const LOOP = 16;
+/** Air or a tone through the whole loop. (Two noises half a loop apart, so one covers the other's join.) */
+const air = (gain, from, q, pan, more) => [0, LOOP / 2].map((at) => ({ wave: 'noise', at, attack: 3, hold: LOOP / 2 - 3, decay: 6, gain, band: { from, to: from, q }, pan: at ? -pan : pan, ...more }));
+const hum = (gain, freq, more) => ({ wave: 'sine', freq, at: 0, attack: 2, hold: LOOP - 2, decay: 4, gain, ...more });
+
+SOUND_EVENTS.push(
+  { id: 'invest', chosen: 'invest:0', name: 'Telemetry invested', when: 'While you hold to invest Telemetry in the orbiter: a tone at each tenth of the price, climbing. Here: the one at 50%.', level: 0.35, sounds: [
+    { name: 'Catch', about: 'Stutter, barely coming through', tune: { pitch: 4, soften: 5, bright: 1.35 }, voices: [
+      { wave: 'sine', freq: 740, at: 0, attack: 0.003, hold: 0.016, decay: 0.018, gain: 0.5, fm: { ratio: 1.41, depth: 0.7, decay: 0.05 }, pan: -0.3 },
+      { wave: 'sine', freq: 740, at: 0.045, attack: 0.003, hold: 0.016, decay: 0.018, gain: 0.6, fm: { ratio: 1.41, depth: 0.5, decay: 0.05 }, pan: 0.3 },
+      { wave: 'sine', freq: 740, at: 0.1, attack: 0.006, hold: 0.02, decay: 0.12, gain: 0.7 },
+    ], room: { mix: 0.14, seconds: 0.9 } },
+  ] },
+  { id: 'cortexTurn', chosen: 'cortexTurn:2', name: 'Cortex: a side going past', when: 'While the column turns, once for each side. Played at full volume here: how loud it is in the game is set on the Cortex page.', level: 0.56, sounds: [
+    { name: 'Ratchet', about: 'One dry tick', voices: [click(0, 1, 2600, 2000, 0.02)] },
+    { name: 'Gear tooth', about: 'A tooth dropping into place', voices: [click(0, 0.8, 1300, 800, 0.03), tone(0, 0.5, 420, 300, 0.02, 0.05)] },
+    { name: 'Glass bead', about: 'A tiny glass tap', voices: [tone(0, 0.8, 1568, undefined, undefined, 0.09), tone(0, 0.2, 3140, undefined, undefined, 0.04)], room: { mix: 0.12, seconds: 0.5 } },
+    { name: 'Soft tap', about: 'A muted knock', voices: [tone(0, 1, 330, 240, 0.02, 0.07)] },
+  ] },
+  { id: 'cortexSnap', chosen: 'cortexSnap:0', name: 'Cortex: snapping into place', when: 'When the column stops at a building. Played at full volume here: how loud it is in the game is set on the Cortex page.', level: 1.6, sounds: [
+    { name: 'Clunk and latch', about: 'A low clunk, then a latch', voices: [tone(0, 1, 260, 110, 0.12, 0.2), click(0, 0.9, 1100, 800, 0.05), click(0.055, 0.6, 3200, 2600, 0.03)], room: { mix: 0.08, seconds: 0.5 } },
+    { name: 'Magnetic lock', about: 'A quick pull, then a muted clunk', voices: [{ wave: 'sawtooth', freq: 220, to: 415, glide: 0.07, at: 0, attack: 0.05, decay: 0.05, gain: 0.35, lowpass: { from: 500, to: 1300 } }, tone(0.07, 1, 440, 262, 0.03, 0.2), click(0.07, 0.6, 2100, 1300, 0.035)], room: { mix: 0.12, seconds: 0.7 } },
+    { name: 'Steel bolt', about: 'Metal sliding home, with a ring', voices: [tone(0, 1, 420, 215, 0.035, 0.18), click(0, 0.8, 1300, 700, 0.03), tone(0.002, 0.16, 987, undefined, undefined, 0.35), tone(0.002, 0.1, 1523, undefined, undefined, 0.2)], room: { mix: 0.14, seconds: 0.8 } },
+    { name: 'Vault door', about: 'Heavy, in a large hall', voices: [tone(0, 1, 230, 95, 0.15, 0.4), { wave: 'triangle', freq: 290, to: 210, glide: 0.1, at: 0, attack: 0.002, decay: 0.3, gain: 0.5 }, click(0, 0.6, 700, 400, 0.08), click(0.12, 0.4, 1800, 1200, 0.03)], reverb: { kind: 'hall', mix: 0.35, seconds: 1.8 } },
+    { name: 'Air seal', about: 'A click and a breath of pressure', voices: [click(0, 0.6, 1500, 900, 0.03), tone(0, 0.8, 294, 220, 0.05, 0.16), { wave: 'noise', at: 0.04, attack: 0.02, decay: 0.32, gain: 0.8, band: { from: 2600, to: 900, q: 1.1 } }], room: { mix: 0.16, seconds: 0.8 } },
+  ] },
+  { id: 'cortexFit', chosen: 'cortexFit:1', name: 'Cortex: fitting a chip', when: 'A chip goes into a slot. Played at full volume here: how loud it is in the game is set on the Cortex page.', level: 1.28, sounds: [
+    { name: 'Click in', about: 'Two clicks of a connector', voices: [click(0, 0.6, 2400, 1800, 0.015), click(0.05, 1, 2000, 1300, 0.025), tone(0.05, 0.6, 430, undefined, undefined, 0.07)], room: { mix: 0.06, seconds: 0.4 } },
+    { name: 'Synapse', about: 'A spark, and a tone that climbs', voices: [click(0, 0.5, 2200, 1500, 0.02), tone(0.02, 0.7, 587, 880, 0.07, 0.22), tone(0.08, 0.5, 1175, undefined, undefined, 0.35, { pan: 0.3 }), tone(0.12, 0.25, 1760, undefined, undefined, 0.4, { pan: -0.3 })], echo: { time: 0.13, feedback: 0.35, mix: 0.22 }, room: { mix: 0.16, seconds: 1 } },
+    { name: 'Power on', about: 'A low hum waking up', voices: [click(0, 0.5, 1600, 1100, 0.025), { wave: 'sawtooth', freq: 196, to: 294, glide: 0.18, at: 0.02, attack: 0.1, decay: 0.35, gain: 0.5, lowpass: { from: 350, to: 1300 } }, tone(0.05, 0.45, 392, 588, 0.18, 0.4, { attack: 0.1 })], room: { mix: 0.12, seconds: 0.8 } },
+    { name: 'Ceramic', about: 'Two dry taps, like fitted tiles', voices: [[0, 640, 0.7], [0.085, 480, 1]].flatMap(([at, freq, gain]) => [tone(at, gain, freq, undefined, undefined, 0.1, { fm: { ratio: 1.47, depth: 0.7, decay: 0.05 } }), click(at, gain * 0.4, 3000, 1800)]), room: { mix: 0.14, seconds: 0.6 } },
+    { name: 'Glass chime', about: 'Two clear bells', voices: [[0, 880], [0.07, 1319]].map(([at, freq]) => tone(at, 0.8, freq, undefined, undefined, 0.6, { fm: { ratio: 2.01, depth: 0.6, decay: 0.3 } })), room: { mix: 0.25, seconds: 1.5 } },
+  ] },
+  { id: 'cortexRemove', chosen: 'cortexRemove:1', name: 'Cortex: removing a chip', when: 'A chip comes out of a slot. Played at full volume here: how loud it is in the game is set on the Cortex page.', level: 1.12, sounds: [
+    { name: 'Click out', about: 'The connector, backwards', voices: [click(0, 1, 1700, 2300, 0.02), tone(0, 0.5, 330, 430, 0.03, 0.06), click(0.06, 0.4, 2600, 2000, 0.012)], room: { mix: 0.06, seconds: 0.4 } },
+    { name: 'Synapse, fading', about: 'The same spark, sinking', voices: [click(0, 0.4, 2000, 1500, 0.02), tone(0.01, 0.7, 880, 440, 0.14, 0.26), tone(0.1, 0.35, 587, 392, 0.12, 0.3, { pan: -0.3 })], echo: { time: 0.13, feedback: 0.3, mix: 0.2 }, room: { mix: 0.16, seconds: 0.9 } },
+    { name: 'Power down', about: 'A hum running down', voices: [click(0, 0.6, 1700, 1100, 0.025), { wave: 'sawtooth', freq: 294, to: 147, glide: 0.3, at: 0, attack: 0.01, decay: 0.4, gain: 0.5, lowpass: { from: 1300, to: 300 } }, tone(0, 0.45, 588, 294, 0.3, 0.35)], room: { mix: 0.12, seconds: 0.7 } },
+    { name: 'Soft pop', about: 'A small, round pop', voices: [tone(0, 1, 300, 520, 0.05, 0.08), click(0, 0.25, 1500, 1200, 0.015)], room: { mix: 0.08, seconds: 0.4 } },
+    { name: 'Air release', about: 'A click and a puff of air', voices: [click(0, 0.7, 1900, 1300, 0.02), { wave: 'noise', at: 0.01, attack: 0.01, decay: 0.24, gain: 0.8, band: { from: 1800, to: 3400, q: 1 } }], room: { mix: 0.12, seconds: 0.6 } },
+  ] },
+  { id: 'cortexRoom', chosen: 'cortexRoom:4', name: 'Cortex: background', when: 'A loop of 16 seconds, for as long as the Cortex is open. Here it plays once: press Stop when you have heard enough. Played at full volume here: how loud it is in the game is set on the Cortex page.', level: 0.7, sounds: [
+    { name: 'Deep hull', about: 'Low and wide, far below you', loop: LOOP, voices: [hum(0.6, 55, { wave: 'triangle' }), hum(0.5, 110), hum(0.25, 220, { throb: { rate: 0.125, depth: 0.8 } }), ...air(0.7, 260, 0.8, 0.4)] },
+    { name: 'Server hall', about: 'Fans and a mains hum', loop: LOOP, voices: [hum(0.2, 120, { wave: 'sawtooth', lowpass: { from: 700, to: 700 } }), hum(0.14, 240), ...air(0.8, 700, 0.7, 0.5, { throb: { rate: 11, depth: 0.25 } }), ...air(0.3, 2200, 1.2, 0.3)] },
+    { name: 'Air vents', about: 'Air coming and going', loop: LOOP, voices: [...air(1, 480, 0.8, 0.6, { throb: { rate: 0.125, depth: 0.6 } }), ...air(0.35, 1500, 0.8, 0.5, { throb: { rate: 0.1875, depth: 0.8 } }), hum(0.15, 98)] },
+    { name: 'Power core', about: 'Slow beats of a machine', loop: LOOP, voices: [hum(0.5, 110, { wave: 'triangle', throb: { rate: 0.5, depth: 0.7 } }), hum(0.35, 165, { throb: { rate: 0.5, depth: 0.7 } }), hum(0.2, 330, { throb: { rate: 0.25, depth: 0.9 } }), ...air(0.3, 340, 1, 0.3)] },
+    { name: 'Thinking', about: 'A low hum and air, with small, far tones', loop: LOOP, voices: [hum(0.4, 110), hum(0.2, 220, { throb: { rate: 0.125, depth: 0.8 } }), ...air(0.35, 300, 0.8, 0.4),
+      ...[[0.9, 1175, -0.6], [1.1, 1568, -0.4], [3.7, 880, 0.5], [6.2, 1319, 0.1], [6.35, 1760, 0.3], [6.5, 1175, 0.5], [9.4, 784, -0.5], [12.1, 1568, 0.6], [12.3, 1047, 0.4], [14.2, 1319, -0.2]].map(([at, freq, pan]) => tone(at, 0.13, freq, undefined, undefined, 0.5, { attack: 0.01, pan }))],
+      echo: { time: 0.31, feedback: 0.45, mix: 0.4 }, room: { mix: 0.2, seconds: 2 } },
+  ] },
+);
+
+/** Sounds that also play on the welcome screen and in the startup log (src/game/sounds.ts, SIGNALS), by key: so not to be thrown away. */
+export const ALSO_USED = { 'click:0': 'Welcome screen, startup log', 'beep:0': 'Welcome screen, startup log', 'whirr:3': 'Welcome screen', 'beep:3': 'Welcome screen' };
 /** What an event's versions are: 0 to 4 are FAMILIES, then MORE. A set has only its own sounds. */
 export const versionsOf = (event) => event.sounds ?? [...FAMILIES, ...(MORE[event.id] ?? [])];
 /** Every sound made so far, by key (event:version). (A discarded one leaves an empty number.) */
@@ -466,8 +526,8 @@ export const recipeFor = (key, event) => ({ ...recipeOf(LIBRARY.get(key).event, 
 /** The recipe of an event's version. */
 export function recipeOf(event, version) {
   if (event.sounds) {
-    const { voices, echo, room, speaker, reverb } = event.sounds[version];
-    return { voices, echo, room, speaker, reverb, loudness: 0.1 * event.level };
+    const { voices, echo, room, speaker, reverb, loop } = event.sounds[version];
+    return { voices, echo, room, speaker, reverb, loop, loudness: 0.1 * event.level };
   }
   if (version >= FAMILIES.length) {
     const { voices, echo, room } = MORE[event.id][version - FAMILIES.length];

@@ -62,6 +62,7 @@ export function tuned(recipe, changes) {
   if (c.rough) speaker = { low: 40, high: 13000, ring: 1000, ringGain: 0, ...speaker, drive: (speaker?.drive ?? 0.6) + c.rough };
   return {
     voices,
+    loop: recipe.loop && recipe.loop * c.length,
     echo: recipe.echo && { ...recipe.echo, time: Math.min(1, recipe.echo.time * c.length), mix: Math.min(1, recipe.echo.mix * c.room) },
     room: recipe.room ? { ...recipe.room, seconds: recipe.room.seconds * c.length, mix: Math.min(1, recipe.room.mix * c.room) } : c.room > 1 ? { mix: (c.room - 1) * 0.15, seconds: 0.8 } : undefined,
     speaker,

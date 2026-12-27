@@ -20,5 +20,8 @@ Everything planned is separated.
 
 **Keeping it up to date:** `src/engine/`, `src/devtools/` and `src/kit/` are the same files in both, except `GAME_ID` in `src/engine/settings.ts` (here `plasmodia`; it was `my-game` until v245, moved by `src/game/oldName.ts`). After improving one here, copy it over (not `settings.ts`), build there, and push it when asked.
 
+**The lab (2026-12-27):** the template starts with a lab page (`lab/`), an example preview page to copy (`previews/windmill/`, whose `choices.js` has the controls and the copy button), `tools/lab-thumbs.mjs`, the build's checks, and the rules for them (its `CLAUDE.md` and `docs/lab.md`). `src/devtools/` was copied over the same day. `src/engine/` and `src/kit/` here have since gained things the template doesn't have (`synth.ts`, `soundTune.ts`, `stream.ts`, `storage.ts`, `Drawer.tsx`, translated words).
+
 ## Still to do
+- Copy over what `src/engine/` and `src/kit/` gained, above all sounds made with code and their tuning page.
 - Try it on a real phone. (Checked in a test browser at desktop and phone sizes, 2026-12-24: all passed.)

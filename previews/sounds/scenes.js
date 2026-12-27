@@ -270,6 +270,8 @@ const SCENES = {
 
 /** The window for one of the game's sounds. `sound()` is called at the moment the game would play it. */
 export function scene(id, sound) {
+  // (Some sounds have no small window: the button plays them.)
+  if (!SCENES[id]) return '';
   const { hint, make } = SCENES[id];
   const state = make();
   const box = document.createElement('div');

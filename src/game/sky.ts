@@ -149,36 +149,53 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   drawNebula(ctx, fw, fh, f, P, far.yaw, far.pitch);
   drawGalaxies(ctx, cx, cy, f, P, far.yaw, far.pitch, alpha);
 
-  makeStars();
   const now = performance.now() / 1000;
-  for (let i = 0; i < n; i++) {
-    const s = stars!.layers[i];
-    const tw = sky.layers[i].twinkle;
-    const { yaw, pitch } = ballTurn(turn, dragSpeed(i));
-    const cyw = Math.cos(yaw);
-    const syw = Math.sin(yaw);
-    const cp = Math.cos(pitch);
-    const sp = Math.sin(pitch);
-    for (let j = 0; j < s.length; j += STAR_FIELDS) {
-      // Turned round (yaw), then tipped (pitch), then through the lens.
-      const x0 = s[j];
-      const y0 = s[j + 1];
-      const z0 = s[j + 2];
-      const x = x0 * cyw - z0 * syw;
-      const z1 = x0 * syw + z0 * cyw;
-      const y = y0 * cp - z1 * sp;
-      const z = y0 * sp + z1 * cp;
-      if (z <= 0.05) continue;
-      const sx = cx + (f * x) / z;
-      const sy = cy - (f * y) / z;
-      if (sx < -3 * P || sy < -3 * P || sx > fw + 3 * P || sy > fh + 3 * P) continue;
-      const twinkle = 1 - tw + tw * (0.5 + 0.5 * Math.sin(now * s[j + 5] + s[j + 6]));
-      ctx.globalAlpha = alpha * s[j + 3] * twinkle;
-      ctx.fillStyle = TINTS[s[j + 7]];
-      drawStar(ctx, sx - P / 2, sy - P / 2, s[j + 4], P);
-    }
-  }
+  for (let i = 0; i < n; i++) drawStars(ctx, fw, fh, f, P, i, ballTurn(turn, dragSpeed(i)), alpha, now);
   ctx.restore();
+}
+
+/**
+ * Only the stars of the nearest `balls` balls, see-through and still (no twinkling), for a picture
+ * drawn once: the welcome screen. One pixel of `ctx` is one sky pixel.
+ */
+export function drawStillStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, balls: number) {
+  const n = CONFIG.sky.layers.length;
+  ctx.save();
+  for (let i = Math.max(0, n - balls); i < n; i++) drawStars(ctx, fw, fh, focalLength(fw, fh), 1, i, { yaw: 0, pitch: 0 }, 1, null);
+  ctx.restore();
+}
+
+/** The stars of ball i. `now`: seconds, for the twinkling; null = still, each held to the picture's pixels. */
+function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, i: number, { yaw, pitch }: { yaw: number; pitch: number }, alpha: number, now: number | null) {
+  makeStars();
+  const s = stars!.layers[i];
+  const tw = CONFIG.sky.layers[i].twinkle;
+  const cx = fw / 2;
+  const cy = fh / 2;
+  const cyw = Math.cos(yaw);
+  const syw = Math.sin(yaw);
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  for (let j = 0; j < s.length; j += STAR_FIELDS) {
+    // Turned round (yaw), then tipped (pitch), then through the lens.
+    const x0 = s[j];
+    const y0 = s[j + 1];
+    const z0 = s[j + 2];
+    const x = x0 * cyw - z0 * syw;
+    const z1 = x0 * syw + z0 * cyw;
+    const y = y0 * cp - z1 * sp;
+    const z = y0 * sp + z1 * cp;
+    if (z <= 0.05) continue;
+    const sx = cx + (f * x) / z;
+    const sy = cy - (f * y) / z;
+    if (sx < -3 * P || sy < -3 * P || sx > fw + 3 * P || sy > fh + 3 * P) continue;
+    const twinkle = 1 - tw + tw * (now === null ? 0.5 : 0.5 + 0.5 * Math.sin(now * s[j + 5] + s[j + 6]));
+    ctx.globalAlpha = alpha * s[j + 3] * twinkle;
+    ctx.fillStyle = TINTS[s[j + 7]];
+    const left = sx - P / 2;
+    const top = sy - P / 2;
+    drawStar(ctx, now === null ? Math.round(left) : left, now === null ? Math.round(top) : top, s[j + 4], P);
+  }
 }
 
 /** Screen pixels per sky pixel. */

@@ -1793,6 +1793,7 @@ export const CONFIG = {
     /**
      * The welcome screen (WelcomeScreen.tsx; tried out in previews/welcome-rings/): a search among several weak
      * signals, then two rings, the size of the planet in far orbit. A change shows the next time the game is opened.
+     * - starBalls: how many of the sky's star balls show behind it (sky.layers, nearest first), still.
      * - signals: how many there are (1: only the real one). standsOut: how much stronger the real one is (0 to 1).
      * - modemVolume: how loud the modem is while the rings are moved (modem.ts).
      * - apart: how far apart the rings wait (1: each a whole planet's radius from the middle).
@@ -1802,7 +1803,7 @@ export const CONFIG = {
      * - farColor, nearColor: far apart, and close.
      * - holdSeconds: the white ring by itself; fadeSeconds: fading as the planet appears (in far orbit, where the view stays).
      */
-    welcome: { signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 1.8, returningSeconds: 0.8, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2 },
+    welcome: { starBalls: 2, signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 1.8, returningSeconds: 0.8, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

@@ -6,6 +6,7 @@
 
 import { useEffect, useRef } from 'react'
 import { CONFIG, PLANET_NAME } from './game/config'
+import { drawStillStars } from './game/sky'
 import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
 
@@ -72,7 +73,8 @@ export function WelcomeScreen(props: Props) {
   useEffect(() => {
     const root = rootRef.current!
     const find = <E extends HTMLElement>(what: string) => root.querySelector<E>(what)!
-    const canvas = find<HTMLCanvasElement>('canvas')
+    const canvas = find<HTMLCanvasElement>('.welcome-rings')
+    const stars = find<HTMLCanvasElement>('.welcome-stars')
     const hail = find('.welcome-hail')
     const foot = find('.welcome-foot')
     const signal = find('.welcome-signal')
@@ -124,6 +126,13 @@ export function WelcomeScreen(props: Props) {
       if (!w || !h || gone) return
       root.classList.toggle('welcome-small', Math.min(w, h) < 500)
       root.classList.toggle('welcome-short', h < 450)
+      // (The stars don't move: drawn once, and again only when the screen changes size.)
+      const [sw, sh] = [Math.ceil(w / PIXEL), Math.ceil(h / PIXEL)]
+      if (stars.width !== sw || stars.height !== sh) {
+        Object.assign(stars, { width: sw, height: sh })
+        Object.assign(stars.style, { width: `${sw * PIXEL}px`, height: `${sh * PIXEL}px` })
+        drawStillStars(stars.getContext('2d')!, sw, sh, look.starBalls)
+      }
       const R = radius()
       if (opening >= 0) {
         opening += dt
@@ -288,7 +297,8 @@ export function WelcomeScreen(props: Props) {
 
   return (
     <div className="welcome" ref={rootRef}>
-      <canvas />
+      <canvas className="welcome-stars" />
+      <canvas className="welcome-rings" />
       <div className="welcome-hail">
         <div><span>Restoration Program</span></div>
         <div>Recovery Orbiter now holding</div>

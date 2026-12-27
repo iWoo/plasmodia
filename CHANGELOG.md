@@ -5,6 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- The welcome screen now has stars behind it.
 - **Climate Regulator:** much simpler. Everything inside its circle is kept at a mild 15°, safe from heatwaves and cold snaps. It uses energy for each degree it has to heat or cool, so it costs little on mild ground and more during extreme weather. Upgrades widen the circle and use a little less energy. The ones you've built are switched over.
 - The game now stays in far orbit when it opens, instead of gliding in by itself during an expedition. Zoom in whenever you're ready.
 - An upgrade that lowers upkeep now shows the saving in green, not red.

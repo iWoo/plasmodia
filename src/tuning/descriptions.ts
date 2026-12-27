@@ -202,6 +202,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'ui.chipClock.color': 'The colour of the clock.',
   'ui.chipClock.opacity': 'How solid the clock is (0 = see-through, 1 = solid).',
   'ui.landing.gap': 'Between expeditions: the space from the orbiter to the Telemetry line above it and to the Deploy button below it, in pixels.',
+  'ui.welcome.starBalls': 'How many of the sky\'s star balls show behind it, nearest and brightest first (0 = plain black).',
   'ui.welcome.signals': 'How many signals to search among (1 = only the real one).',
   'ui.welcome.standsOut': 'How much stronger the real signal is than the others.',
   'ui.welcome.modemVolume': 'How loud the modem is while the rings are moved.',

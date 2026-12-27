@@ -421,9 +421,9 @@
     "typedTokens": 5331
   },
   "2026-12-26": {
-    "commits": 28,
-    "added": 1279,
-    "removed": 127,
+    "commits": 57,
+    "added": 3758,
+    "removed": 1171,
     "versions": [
       {
         "name": "v274",
@@ -473,12 +473,35 @@
       }
     ],
     "changes": 11,
-    "messages": 34,
-    "words": 1225,
-    "letters": 6732,
-    "claudeTokens": 278994,
-    "activeMinutes": 168,
-    "lines": 28747,
-    "typedTokens": 1683
+    "messages": 80,
+    "words": 2913,
+    "letters": 16546,
+    "claudeTokens": 705455,
+    "activeMinutes": 465,
+    "lines": 30182,
+    "typedTokens": 4137
+  },
+  "2026-12-27": {
+    "commits": 9,
+    "added": 47,
+    "removed": 48,
+    "versions": [
+      {
+        "name": "v317",
+        "date": "2026-12-27",
+        "titles": [
+          "Climate Regulator",
+          "The game is now in French too"
+        ]
+      }
+    ],
+    "changes": 11,
+    "messages": 13,
+    "words": 978,
+    "letters": 5776,
+    "claudeTokens": 161950,
+    "activeMinutes": 62,
+    "lines": 30181,
+    "typedTokens": 1444
   }
 }

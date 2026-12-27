@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v317 (2026-12-27)
+
 - The welcome screen now has gently twinkling stars behind it, and once you connect, the planet's name grows into a title above the planet, fading as the startup log runs. The log itself is now centred under the planet, on dark strips that make it easier to read.
 - New players hold the button a little longer to connect, so the whole modem sound can be heard. Let go early and the rings drift back more slowly.
 - The line under the rings now says what the signal is doing: out of phase, synchronizing, slipping, locked or connected.
@@ -13,6 +15,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - An upgrade that lowers upkeep now shows the saving in green, not red.
 - In the Research Laboratory on a computer, the third column of technologies is no longer cut off.
 - Between expeditions, the Telemetry line above the orbiter is easier to read over the planet's ice.
+- Long warnings now wrap onto a second line on phones instead of running off the screen.
 - In the Chips window, each building's name now sits above its own slots, with more space between buildings.
 - **The game is now in French too** (a first version, still being checked). It follows your browser's language the first time you play; change it any time in Options → Language.
 

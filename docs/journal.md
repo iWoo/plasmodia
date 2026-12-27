@@ -88,9 +88,9 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 ### 13. Chip pictures without initials
 - **Added:** 2026-12-27. **Status:** waiting
 - **Idea:** localizing the game would make the chip initials incorrect, or maybe unhelpful, in other languages. Perhaps a unique colour per chip category and an abstract design may be enough.
-- **So far:** six abstract designs to compare are on the chip column's preview page (2026-12-27); none is chosen yet.
+- **So far:** six abstract designs to compare are on the Cortex preview page (2026-12-27); none is chosen yet.
 - **Worth weighing then:** colour alone is hard for colour-blind players, and chips in the same category share a colour (Cluster and Learning are both green), so the abstract design has to tell each chip apart by itself.
-- **Bring up when:** the chip pictures are next changed, the chip column or its cards go into the game, or a third language is added.
+- **Bring up when:** the chip pictures are next changed, the Cortex or its cards go into the game, or a third language is added.
 - **Where:** the preview's cards: `chipPicture` in `previews/chip-rack/art.js`, the abstract designs in `designs.js`, families and colours in `page.js`, initials for each language in `words.js`. The game's own chip pictures have no initials.
 
 ## Done

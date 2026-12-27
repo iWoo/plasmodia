@@ -1,10 +1,10 @@
-// Chip column: every building type has a board of chip slots on one side of a column aboard the orbiter; a jog wheel turns it.
+// The Cortex: every building type has a board of chip slots on one side of a column aboard the orbiter; a jog wheel turns it.
 // (The first ideas, with a clothes rack and other motions, are kept in first/.)
 
 import { chipPicture, designPicture, slotPicture } from './art.js';
 import { DESIGNS } from './designs.js';
 import { drawBay, drawOutside, drawWindow } from './ship.js';
-import { clunk, tick } from './sounds.js';
+import { listen, MOMENTS, MUSIC, play, prepare, ROOMS, scene, useTrack, WALLS } from './sounds.js';
 import { WORDS } from './words.js';
 
 // ---------- What there is ----------
@@ -70,18 +70,23 @@ const addChips = (n) => {
 };
 addChips(24);
 
-const look = { design: 'icons', sides: 6, rows: 4, language: 'en', openAll: false, stack: 'once', seconds: 0.5, overshoot: 14, volume: 0.6 };
+const look = { design: 'icons', sides: 6, rows: 4, language: 'en', openAll: false, stack: 'once', seconds: 0.5, overshoot: 14, turn: 'ratchet', turnLoud: 0.6, snap: 'clunk', snapLoud: 0.8, fit: 'synapse', fitLoud: 0.8, remove: 'fade', removeLoud: 0.8, room: 'hull', roomLoud: 0.6, music: 'pads', musicLoud: 0.6, walls: 'deep' };
 /** The page's first settings, to say which ones were changed. */
 const FIRST = { ...look };
+const names = (list) => Object.fromEntries(Object.entries(list).map(([id, s]) => [id, s.name]));
+/** A sound's two choices: which one (`loud`: the name of its volume), and how loud. */
+const sound = (id, title, list) => [[id, { title, options: names(list), loud: `${id}Loud` }], [`${id}Loud`, { title: `${title}, volume`, range: [0, 1, 0.05], unit: '', part: true }]];
 /** The choices to copy for Claude, and to keep when the page reloads. (Not the ones only for looking: language, opened slots.) */
 const CHOICES = {
   design: { title: 'Chip design', options: Object.fromEntries(Object.entries(DESIGNS).map(([id, d]) => [id, d.name])) },
   sides: { title: 'Sides (buildings)', options: { 6: '6', 8: '8', 12: '12' } },
   seconds: { title: 'Time to turn', range: [0.3, 1.5, 0.1], unit: ' s' },
   overshoot: { title: 'Overshoot', range: [0, 30, 1], unit: '% of a side' },
-  volume: { title: 'Click volume', range: [0, 1, 0.1], unit: '' },
   rows: { title: 'Rows of slots', options: { 2: '2', 4: '4 (about 20 slots)', 6: '6 (about 30)' } },
   stack: { title: 'Same chip twice', options: { once: 'Counts once (today)', half: 'Each one half as much', all: 'Adds up' } },
+  ...Object.fromEntries(Object.entries(MOMENTS).flatMap(([id, m]) => sound(id, `Sound: ${m.title.toLowerCase()}`, m.sounds))),
+  ...Object.fromEntries([...sound('room', 'Background in the Cortex', ROOMS), ...sound('music', 'Music', MUSIC)]),
+  walls: { title: 'Music heard from the Cortex', options: names(WALLS) },
 };
 const KEPT = 'plasmodia.preview.chipColumn';
 try {
@@ -103,7 +108,8 @@ const PITCH = CELL + GAP;
 /** The circuit lines are drawn at half size, so each of their pixels is two of the screen's. */
 const HEADER = 46;
 const ROW = PITCH / 2;
-const boardHeight = () => 122 + look.rows * PITCH + 98;
+/** The board's top: what the chips add up to, over the building's name and picture. (As in styles.css.) */
+const boardHeight = () => 222 + look.rows * PITCH;
 /** The column goes on past the boards, above and below, out of sight. */
 const TOP = 22;
 
@@ -125,7 +131,10 @@ const column = el('div', { id: 'column' });
 const stage = el('div', { id: 'stage' }, bay, column, el('div', { id: 'dark' }));
 const jog = el('canvas', { id: 'jog', width: 148, height: 18, tabIndex: 0 });
 jog.setAttribute('role', 'slider');
-const jumps = el('div', { id: 'jumps' });
+/** The buildings either side, sliding along as the column turns: five in view, and one waiting at each end. */
+const AROUND = [-3, -2, -1, 0, 1, 2, 3];
+const jumpRow = el('div', {}, ...AROUND.map((by) => el('button', { type: 'button', tabIndex: Math.abs(by) > 2 ? -1 : 0, onclick: () => by && turnBy(by) }, el('img', { alt: '' }))));
+const jumps = el('div', { id: 'jumps' }, jumpRow, el('i'));
 const says = el('div', { id: 'says' });
 says.setAttribute('role', 'status');
 const storeName = el('div', { id: 'store-name' });
@@ -135,9 +144,26 @@ const arrow = (text, by, label) => {
   b.setAttribute('aria-label', label);
   return b;
 };
+/** The store's arrows: each only there while there's more that way. */
+const scroller = (text, way, label) => {
+  const b = el('button', { type: 'button', className: way < 0 ? 'left' : 'right', textContent: text, onclick: () => strip.scrollBy({ left: way * strip.clientWidth * 0.7, behavior: 'smooth' }) });
+  b.setAttribute('aria-label', label);
+  return b;
+};
+const [backward, forward] = [scroller('‹', -1, 'Earlier chips'), scroller('›', 1, 'More chips')];
+const storeRow = el('div', { id: 'store-row' }, strip, backward, forward);
+function showArrows() {
+  const left = strip.scrollLeft > 2;
+  const right = strip.scrollLeft < strip.scrollWidth - strip.clientWidth - 2;
+  backward.hidden = !left;
+  forward.hidden = !right;
+  strip.classList.toggle('more-left', left);
+  strip.classList.toggle('more-right', right);
+}
+strip.addEventListener('scroll', showArrows, { passive: true });
 const inner = el('div', { id: 'inside' },
   el('div', { id: 'top' }, space, el('div', { id: 'top-words' }, el('div', {}, shipName, roomName), leave)),
-  stage, el('div', { id: 'wheel' }, arrow('◀', -1, 'Previous building'), jog, arrow('▶', 1, 'Next building')), jumps, says, storeName, strip);
+  stage, storeName, storeRow, el('div', { id: 'wheel' }, arrow('◀', -1, 'Previous building'), jog, arrow('▶', 1, 'Next building')), says, jumps);
 const sky = el('canvas', { id: 'sky' });
 const enter = el('button', { type: 'button', id: 'enter', onclick: () => goInside() });
 const ship = el('div', { id: 'ship' }, el('img', { src: './art/orbiter.png', alt: '', draggable: false }), el('i'));
@@ -165,7 +191,7 @@ function build() {
     const title = el('h3');
     const tally = el('div', { className: 'tally' });
     const shade = el('div', { className: 'shade' });
-    const root = el('div', { className: 'board' }, el('div', { className: 'back' }), title, lines, pulses, slotsBox, tally, shade);
+    const root = el('div', { className: 'board' }, el('div', { className: 'back' }), tally, title, lines, pulses, slotsBox, shade);
     Object.assign(root.style, { top: `${TOP}px`, height: `${height}px` });
     let squares = 0;
     const slots = [];
@@ -190,7 +216,6 @@ function build() {
     return board;
   });
   column.replaceChildren(...boards.map((b) => b.root));
-  jumps.replaceChildren(...BUILDINGS.map((b, i) => el('button', { type: 'button', onclick: () => turnBy(around(i - Math.round(moving?.target ?? pos))) }, el('img', { src: `./art/${b.art}.png`, alt: '' }))));
   refresh();
   place();
   sizeUp();
@@ -206,7 +231,7 @@ function sizeUp() {
   sky.height = Math.ceil(outside.clientHeight / 2);
   drawOutside(sky);
 }
-window.addEventListener('resize', sizeUp);
+window.addEventListener('resize', () => { sizeUp(); showArrows(); });
 
 const isOpen = (slot) => slot.open || look.openAll;
 
@@ -217,10 +242,8 @@ function refresh() {
   roomName.textContent = w('column');
   leave.textContent = w('leave');
   enter.textContent = w('enter');
-  boards.forEach((b, i) => {
+  boards.forEach((b) => {
     b.title.textContent = w(b.id);
-    jumps.children[i].title = w(b.id);
-    jumps.children[i].setAttribute('aria-label', w(b.id));
     for (const s of b.slots) {
       const kind = fitted.get(s.key);
       const open = isOpen(s);
@@ -250,6 +273,8 @@ function refresh() {
     }),
   );
   strip.scrollLeft = at;
+  showArrows();
+  showJumps(true);
 }
 
 /** The line under the wheel: a chip (its name and what it does), and something about it. */
@@ -363,6 +388,25 @@ let pos = 0;
 let moving = null;
 const around = (d) => ((((d + COUNT / 2) % COUNT) + COUNT) % COUNT) - COUNT / 2;
 
+let jumpsAt = null;
+/** The small pictures: which buildings they are, and how far they've slid. */
+function showJumps(anew) {
+  if (anew || jumpsAt !== front) {
+    jumpsAt = front;
+    AROUND.forEach((by, k) => {
+      const b = BUILDINGS[(((front + by) % COUNT) + COUNT) % COUNT];
+      const button = jumpRow.children[k];
+      const src = `./art/${b.art}.png`;
+      if (button.firstChild.getAttribute('src') !== src) button.firstChild.src = src;
+      button.title = w(b.id);
+      button.setAttribute('aria-label', w(b.id));
+    });
+  }
+  const part = pos - Math.round(pos);
+  jumpRow.style.transform = `translateX(${-part * 44}px)`;
+  AROUND.forEach((by, k) => (jumpRow.children[k].style.opacity = String(clamp01(1 - 0.32 * Math.abs(by - part)))));
+}
+
 let heard = 0;
 function place() {
   const step = 360 / COUNT;
@@ -371,7 +415,7 @@ function place() {
   // (A light tick for every side that goes past.)
   if (Math.round(pos) !== heard) {
     heard = Math.round(pos);
-    if (moving) tick(look.volume);
+    if (moving) hear('turn');
   }
   boards.forEach((b, i) => {
     const d = around(i - pos);
@@ -381,11 +425,13 @@ function place() {
     b.root.inert = i !== front || !!moving;
     if (hidden) return;
     b.root.style.transform = `translateZ(${-depth}px) rotateY(${turned}deg) translateZ(${depth}px)`;
+    // What its chips add up to shows only in front. (Going a little too far doesn't hide it.)
+    b.tally.style.opacity = String(clamp01((0.5 - Math.abs(d)) * 5));
     // Lit from the front: sides darken as they turn away.
     b.shade.style.opacity = String(Math.min(0.8, Math.abs(turned) / 75));
   });
   drawJog();
-  [...jumps.children].forEach((e, i) => e.classList.toggle('on', i === front));
+  showJumps();
   jog.setAttribute('aria-valuenow', front + 1);
   jog.setAttribute('aria-valuemin', 1);
   jog.setAttribute('aria-valuemax', COUNT);
@@ -449,7 +495,7 @@ function goTo(target, speed = 0) {
     if (!landed && (Math.sign(offset) !== Math.sign(away) || Math.abs(offset) < 0.01)) {
       landed = true;
       heard = target;
-      clunk(look.volume);
+      hear('snap');
     }
     if (landed && left * Math.hypot(away, b) < 0.002) return stop(target);
     place();
@@ -526,16 +572,24 @@ strip.addEventListener('wheel', (e) => {
   strip.scrollLeft += e.deltaY;
 }, { passive: false });
 
+// ---------- Sound ----------
+
+const hear = (event) => void play(event, look[event], look[`${event}Loud`]);
+/** The background and the music, for where we are: outside the ship the music is clear, and in here it comes through the walls. */
+const setScene = () => scene({ ...look, inside: outside.classList.contains('entered') });
+
 // ---------- Into the orbiter and out again ----------
 
 function goInside() {
   outside.classList.add('entered');
   inner.inert = false;
-  setTimeout(() => clunk(look.volume), 620);
+  setTimeout(() => hear('snap'), 620);
+  setScene();
 }
 function goOutside() {
   outside.classList.remove('entered');
   inner.inert = true;
+  setScene();
 }
 
 // ---------- Fitting chips ----------
@@ -568,7 +622,7 @@ function fit(kind, slot, from) {
   fitted.set(slot.key, kind);
   picked = null;
   const again = look.stack === 'once' && boards[front].slots.some((s) => s !== slot && fitted.get(s.key) === kind);
-  tick(look.volume);
+  hear('fit');
   say(kind, again && w('counted'));
   return true;
 }
@@ -593,6 +647,7 @@ function tapSlot(s) {
     if (fit(picked, s)) refresh();
   } else if (kind && twice) {
     takeOut(s);
+    hear('remove');
     say();
     refresh();
   } else if (kind) say(kind);
@@ -647,6 +702,7 @@ function startDrag(e, kind, from) {
       else if (from) {
         // Dropped away from the slots: taken out.
         takeOut(from);
+        hear('remove');
         say();
       }
     }
@@ -682,8 +738,14 @@ document.getElementById('grey-line').append(grey, el('label', { htmlFor: 'grey',
 
 const nameOf = (key, v) => (CHOICES[key].options ? CHOICES[key].options[v] : `${v}${CHOICES[key].unit}`);
 /** Every choice as text, saying what the changed ones were. */
-const summary = () =>
-  ['Chip column (previews/chip-rack), my choices:', ...Object.entries(CHOICES).map(([key, c]) => `- ${c.title}: ${nameOf(key, look[key])}${look[key] === FIRST[key] ? '' : ` (changed, was ${nameOf(key, FIRST[key])})`}`)].join('\n');
+const summary = () => {
+  const text = (from, key, { loud }) => `${nameOf(key, from[key])}${loud && from[key] !== 'none' ? `, volume ${from[loud]}` : ''}`;
+  const lines = Object.entries(CHOICES).filter(([, c]) => !c.part).map(([key, c]) => {
+    const [now, first] = [text(look, key, c), text(FIRST, key, c)];
+    return `- ${c.title}: ${now}${now === first ? '' : ` (changed, was ${first})`}`;
+  });
+  return ['Cortex (previews/chip-rack), my choices:', ...lines].join('\n');
+};
 const COPY = 'Copy my choices for Claude';
 const copied = el('pre');
 const copy = el('button', { type: 'button', id: 'copy', textContent: COPY, onclick: async () => {
@@ -731,6 +793,42 @@ const slide = (key) => {
   input.setAttribute('aria-label', title);
   return el('div', { className: 'line' }, el('span', { textContent: title }), input, shown);
 };
+/** A sound: which one, a button to hear it, and how loud. */
+const chooseSound = (key, after) => {
+  const { title, options, loud } = CHOICES[key];
+  const event = key in MOMENTS;
+  const select = el('select', { onchange: () => set(select.value) }, ...Object.entries(options).map(([id, name]) => el('option', { value: id, textContent: name })));
+  select.value = look[key];
+  select.setAttribute('aria-label', title);
+  const set = (id) => {
+    look[key] = select.value = id;
+    chosen();
+    if (event) hear(key);
+    after?.(id);
+    setScene();
+  };
+  const ids = Object.keys(options);
+  const shown = el('em', { textContent: `${Math.round(look[loud] * 100)}%` });
+  const volume = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: look[loud], oninput: () => {
+    look[loud] = Number(volume.value);
+    shown.textContent = `${Math.round(volume.value * 100)}%`;
+    chosen();
+    setScene();
+  }, onchange: () => event && hear(key) });
+  volume.setAttribute('aria-label', `${title}, volume`);
+  const next = el('button', { type: 'button', textContent: 'Next', onclick: () => set(ids[(ids.indexOf(look[key]) + 1) % ids.length]) });
+  const again = event ? [el('button', { type: 'button', textContent: '▶ Hear', onclick: () => hear(key) })] : [];
+  if (event) for (const id of ids) prepare(key, id);
+  return el('div', { className: 'line sound' }, el('span', { textContent: event ? MOMENTS[key].title : title }), select, next, ...again, el('div', { className: 'loud' }, volume, shown));
+};
+const file = el('input', { type: 'file', accept: 'audio/*', hidden: true, onchange: () => {
+  if (!file.files[0]) return;
+  useTrack(file.files[0]);
+  trackName.textContent = `Playing ${file.files[0].name}. It stays on this device.`;
+} });
+const trackName = el('em', { textContent: 'It stays on this device, and has to be chosen again after a reload.' });
+const trackLine = el('div', { className: 'line' }, el('span'), el('button', { type: 'button', textContent: 'Choose an MP3', onclick: () => file.click() }), file, trackName);
+trackLine.hidden = look.music !== 'mine';
 const openAll = el('input', { type: 'checkbox', id: 'open-all', onchange: () => { look.openAll = openAll.checked; refresh(); } });
 const more = (n) => el('button', { type: 'button', textContent: `Add ${n}`, onclick: () => { addChips(n); refresh(); } });
 document.getElementById('more').append(
@@ -738,12 +836,18 @@ document.getElementById('more').append(
   pick('sides', () => { build(); turnBy(1); }),
   slide('seconds'),
   slide('overshoot'),
-  slide('volume'),
   el('div', { className: 'line' }, el('span', { textContent: 'Chips in store' }), more(10), more(100)),
   el('div', { className: 'line' }, el('span', { textContent: 'Locked slots' }), openAll, el('label', { htmlFor: 'open-all', textContent: 'Open them all, to try the special chips' })),
   pick('rows', () => { build(); }),
   pick('stack', () => refresh()),
   choose('Language', 'language', { en: 'English', fr: 'Français' }, () => { refresh(); place(); say(); showDesigns(); }),
+  el('h2', { textContent: 'Sounds' }),
+  el('p', { className: 'dim', textContent: "The background plays only inside the Cortex. Music plays clearly outside the ship, and through the walls once you're in: use Open and Leave to compare." }),
+  ...Object.keys(MOMENTS).map((key) => chooseSound(key)),
+  chooseSound('room'),
+  chooseSound('music', (id) => (trackLine.hidden = id !== 'mine')),
+  trackLine,
+  pick('walls', setScene),
   el('h2', { textContent: 'Your choices' }),
   copied,
   copy,
@@ -752,7 +856,7 @@ chosen();
 document.getElementById('notes').append(
   el('h2', { textContent: 'Notes' }),
   el('ul', {},
-    el('li', { textContent: 'The column is aboard the orbiter, so chips and opened slots are safe when a station is lost.' }),
+    el('li', { textContent: 'The Cortex is aboard the orbiter, so chips and opened slots are safe when a station is lost.' }),
     el('li', { textContent: 'Chips of one shape and one type share a colour: green for output, blue for armour, lime for upkeep, orange for climate. On the lettered cards, the number in the corner is the strength.' }),
     el('li', { textContent: 'Special slots will open with achievements, such as restoring a planet to 100%. Until then they show N/A.' }),
     el('li', { textContent: 'The special chips, their names and all the numbers are examples.' }),
@@ -777,4 +881,5 @@ const pulse = (now) => {
 };
 requestAnimationFrame(pulse);
 // For testing: stops the column at any place.
-window.chipColumn = { look, show: (at) => { cancelAnimationFrame(frame); moving = { target: null }; pos = at; place(); }, build, refresh, addChips, at: () => pos };
+window.chipColumn = { look, show: (at) => { cancelAnimationFrame(frame); moving = { target: null }; pos = at; place(); }, build, refresh, addChips, at: () => pos, listen };
+setScene();

@@ -14,6 +14,7 @@ import { loadSetting } from './engine/settings'
 import { useFrameCap, useSavedSwitch, useUiScale } from './kit/useSaved'
 import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
+import { TestBadge } from './StageJump'
 import { WelcomeScreen } from './WelcomeScreen'
 import type { Signal } from './game/sounds'
 import { FIRST_DEPLOY_LINES } from './game/bootText'
@@ -266,6 +267,7 @@ export default function App() {
       )}
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 
+      {import.meta.env.DEV && <TestBadge />}
       {/* Everything but the switch: hidden together (body.ui-hidden in kit/kit.css). */}
       <div className="ui">
       {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}

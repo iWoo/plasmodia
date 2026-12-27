@@ -44,12 +44,30 @@ await t.run(300, { protect: true });                     // five minutes of game
 await finish();
 ```
 
+- **Later in the game:** `openGame({ stage: 'late', conditions: ['heat', 'slime'] })` opens partway through, in about 6 seconds and
+  without the welcome screen. Stages: `early` (5 buildings, 5 minutes in), `middle` (half the research, some orbiter upgrades,
+  12 buildings at tiers 2 to 3, one chip each) and `late` (all research and upgrades, 40 buildings at their top tier, 3 chips each).
+  Conditions: `heat`, `cold`, `rain`, `slime` (at the station's edge), `night`, `full`, `empty`, `frozen`, `warm`, `between` (expeditions).
 - `t.ok` is a check. `t.need` is a starting condition: **STOPPED** means the test's set-up is wrong, **FAIL** means a check failed.
 - `openPage('/previews/sounds/index.html')` opens any other page, with the same aiming and waiting.
 - `t.page` is Playwright's own page, for anything else.
 - Several at once: open each with its own `name` and use `Promise.all`.
 
-`node tools/game-test-check.mjs <folder>` checks the helper itself (under a minute). Run it after changing the
+`node tools/game-test-check.mjs <folder>` checks the helper itself (about a minute). Run it after changing the
 helper, or when the welcome screen, zoom list or start of the game has changed.
+
+Only part of it: `node tools/game-test-check.mjs <folder> ownGame stages`.
+
+## Jump to stage (Options, dev server only)
+
+The same stages, to play: `src/game/stages.ts` makes them, `src/game/testGame.ts` lists them and the conditions.
+Also straight from the address: http://localhost:5173/?stage=late&with=heat,slime
+
+- **It can't touch the player's own game.** A page with `stage` in its address keeps its saves, backups and expedition log in memory
+  only (`src/engine/storage.ts`), from before anything loads. The `ownGame` check compares everything stored before and after.
+  Anything new that stores progress must go through `storage()` too, never `localStorage` directly.
+- Settings (volume, interface size) are shared with the player's own game.
+- A stage shows that the game *works* there, not that it's fun or reachable: that takes real play.
+- New research, orbiter upgrades, chips and buildings are included by themselves. New kinds of progress must be added in `stages.ts`.
 
 For a quick picture without a script, there is still `tools/screenshot.mjs`. It doesn't get past the welcome screen by itself.

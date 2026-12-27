@@ -3,6 +3,7 @@
 
 import type { Game, Hud } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
+import { StageJump } from './StageJump'
 import { FILE_GAME, readSaveFile } from './game/saveFile'
 import { Backups, Controls, DangerButton, FrameRateLimit, InterfaceSize, MoveSave, OptionsMenu, OptionsSection, Sharpness, Switch, Volume } from './kit/options'
 
@@ -111,6 +112,7 @@ export function OptionsPanel({
           <Controls keys={KEYS} touch={TOUCH} />
           <Backups backups={save.backups} minutes={CONFIG.save.backupEveryMinutes} restore={(n) => game?.restoreBackup(n)} />
           <MoveSave name={FILE_GAME} make={() => game?.exportGame() ?? null} read={(text) => readGame(text, game)} />
+          {import.meta.env.DEV && <StageJump save={() => game?.save()} />}
           <OptionsSection title="Start over">
             <DangerButton
               question="Erase all data and start from the very beginning? This deletes your planet, chips, orbiter upgrades, Telemetry, expedition log and every backup. It can't be undone. (Display and sound settings are kept.)"

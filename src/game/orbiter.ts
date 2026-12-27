@@ -13,7 +13,7 @@ export const SPOKES = Object.keys(CONFIG.orbiter.spokes) as Spoke[];
 
 /** Things that pay extra Telemetry the first time ever. */
 export type First = keyof typeof CONFIG.orbiter.firsts;
-const FIRSTS = Object.keys(CONFIG.orbiter.firsts) as First[];
+export const FIRSTS = Object.keys(CONFIG.orbiter.firsts) as First[];
 
 export interface Orbiter {
   /** Telemetry held. */

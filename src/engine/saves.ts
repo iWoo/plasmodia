@@ -1,4 +1,4 @@
-// Keeps a game's saves in this browser's storage (localStorage), and gets them back in one piece.
+// Keeps a game's saves in this browser's storage (localStorage; see storage.ts), and gets them back in one piece.
 // It only handles text: the game turns its world into text and back. Storage holds, after the game's id:
 //   save             the latest save
 //   backup.1         the newest backup ... backup.N the oldest (copies of earlier saves)
@@ -10,6 +10,7 @@
 // "landId":"..." within its first 400 characters. For the backups' dates, it needs a "savedAt" (ms).
 
 import { textId } from './pack';
+import { storage } from './storage';
 
 export interface SaveStoreOptions<T> {
   /** The game's id (settings.ts GAME_ID), so games at the same web address don't mix up their saves. */
@@ -85,12 +86,12 @@ export class SaveStore<T extends object> {
     if (!this.options.shared) return;
     try {
       const start = this.sharedKey('');
-      const stored = Object.keys(localStorage).filter((k) => k.startsWith(start));
+      const stored = Object.keys(storage()).filter((k) => k.startsWith(start));
       if (stored.length < 2) return;
       const idOf = (k: string) => k.slice(start.length).replace(/\.copy$/, '');
       const saved = this.names().flatMap((n) => [read(n), read(`${n}.damaged`)]);
       const used = new Set([text, ...saved].map((t) => this.sharedIdIn(t)));
-      for (const k of stored) if (!used.has(idOf(k))) localStorage.removeItem(k);
+      for (const k of stored) if (!used.has(idOf(k))) storage().removeItem(k);
     } catch {
       // Storage blocked: nothing to tidy.
     }
@@ -118,7 +119,7 @@ export class SaveStore<T extends object> {
     const spare = [...names.map((n) => `${n}.damaged`), ...names.slice(1).reverse(), ...(id ? [`${this.sharedKey(id)}.copy`] : [])];
     for (const name of spare) {
       if (read(name) === null) continue;
-      localStorage.removeItem(name);
+      storage().removeItem(name);
       this.dropUnused(text);
       if (write(latest, text)) return true;
     }
@@ -145,10 +146,10 @@ export class SaveStore<T extends object> {
   erase(): boolean {
     try {
       for (const name of this.names()) {
-        localStorage.removeItem(name);
-        localStorage.removeItem(`${name}.damaged`);
+        storage().removeItem(name);
+        storage().removeItem(`${name}.damaged`);
       }
-      if (this.options.shared) for (const k of Object.keys(localStorage)) if (k.startsWith(this.sharedKey(''))) localStorage.removeItem(k);
+      if (this.options.shared) for (const k of Object.keys(storage())) if (k.startsWith(this.sharedKey(''))) storage().removeItem(k);
       return true;
     } catch {
       return false;
@@ -194,7 +195,7 @@ export class SaveStore<T extends object> {
 
 function read(name: string): string | null {
   try {
-    return localStorage.getItem(name);
+    return storage().getItem(name);
   } catch {
     return null;
   }
@@ -203,7 +204,7 @@ function read(name: string): string | null {
 /** Returns false if storage is blocked or full. */
 function write(name: string, text: string): boolean {
   try {
-    localStorage.setItem(name, text);
+    storage().setItem(name, text);
     return true;
   } catch {
     return false;

@@ -1,6 +1,7 @@
 // The expedition log: one record per finished expedition, kept in this browser's storage (separate from saves).
 
 import { GAME_ID } from '../engine/settings';
+import { storage } from '../engine/storage';
 import { CHIP_KINDS } from './config';
 import { awardFor, expeditionSeconds } from './orbiter';
 import type { World } from './world';
@@ -44,7 +45,7 @@ export const VERSION = `v${__BUILD__}`;
 /** All recorded expeditions, newest first. */
 export function loadExpeditions(): ExpeditionRecord[] {
   try {
-    return parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? '[]');
+    return parse(storage().getItem(KEY) ?? storage().getItem(OLD_KEY) ?? '[]');
   } catch {
     return [];
   }
@@ -80,8 +81,8 @@ export function mergeExpeditions(others: ExpeditionRecord[]) {
 
 function store(expeditions: ExpeditionRecord[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(expeditions.slice(0, MAX_EXPEDITIONS)));
-    localStorage.removeItem(OLD_KEY);
+    storage().setItem(KEY, JSON.stringify(expeditions.slice(0, MAX_EXPEDITIONS)));
+    storage().removeItem(OLD_KEY);
   } catch {
     // Storage full or blocked: they just aren't kept.
   }
@@ -90,8 +91,8 @@ function store(expeditions: ExpeditionRecord[]) {
 /** Erases every recorded expedition. */
 export function eraseExpeditions() {
   try {
-    localStorage.removeItem(KEY);
-    localStorage.removeItem(OLD_KEY);
+    storage().removeItem(KEY);
+    storage().removeItem(OLD_KEY);
   } catch {
     // Storage blocked: there was nothing kept.
   }

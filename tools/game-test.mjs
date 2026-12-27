@@ -47,8 +47,12 @@ export async function openPage(path, { screen = 'computer', shots = 'screenshots
   return t;
 }
 
-/** Opens the game. deploy: false stops at far orbit, before the first landing. */
-export async function openGame({ screen = 'computer', shots = 'screenshots', name = '', deploy = true } = {}) {
+/**
+ * Opens the game, as a new player. deploy: false stops at far orbit, before the first landing.
+ * stage: starts partway through instead ('early', 'middle' or 'late', see src/game/stages.ts), without the
+ * welcome screen. conditions: things to add to it, such as ['heat', 'slime'] (the list: src/game/testGame.ts).
+ */
+export async function openGame({ screen = 'computer', shots = 'screenshots', name = '', deploy = true, stage = null, conditions = [] } = {}) {
   const t = await newTest(screen, shots, name);
   const { page } = t;
   // The running game, reachable as __g (only in this test browser). If its start ever changes, say so.
@@ -59,6 +63,14 @@ export async function openGame({ screen = 'computer', shots = 'screenshots', nam
     hooked = code.includes('this.stopLoop = startLoop(');
     await route.fulfill({ response: answer, body: code.replace('this.stopLoop = startLoop(', 'globalThis.__g = this;\n    this.stopLoop = startLoop(') });
   });
+  if (stage) {
+    await page.goto(`${URL_BASE}/?stage=${stage}&with=${conditions.join(',')}`);
+    await t.until('the stage has opened', () => globalThis.__g, 60_000);
+    const got = await t.rules(['testGame'], ({ testGame }) => testGame.TEST_GAME);
+    t.need(`stage ${stage} with ${conditions.join(', ') || 'nothing added'} exists`, got?.stage === stage && conditions.every((c) => got.conditions.includes(c)), JSON.stringify(got));
+    if (!conditions.includes('between')) await t.settled();
+    return t;
+  }
   await page.goto(URL_BASE);
 
   // The welcome screen: tap the real signal, then hold the button until the rings have joined.
@@ -97,8 +109,9 @@ async function newTest(screen, shots, name) {
     if (m) loaded.set(m[1], r.url());
   });
   let opened = false;
+  let leaving = false;
   page.on('load', () => {
-    if (opened) t.ok('the page did not reload during the test (was a file saved?)', false);
+    if (opened && !leaving) t.ok('the page did not reload during the test (was a file saved?)', false);
     opened = true;
   });
   page.on('pageerror', (e) => t.ok('no errors in the browser', false, e.message));
@@ -132,6 +145,13 @@ async function newTest(screen, shots, name) {
         await t.shot('stuck').catch(() => {});
         throw new SetupError(`${tag}waited ${ms / 1000}s, but never: ${what} (${String(e.message).split('\n')[0]})`);
       }
+    },
+    /** Does something that's meant to open another page of the game, and waits for that one. */
+    async leaves(what) {
+      leaving = true;
+      await Promise.all([page.waitForEvent('load'), what()]);
+      leaving = false;
+      await t.until('the game has opened', () => globalThis.__g, 60_000);
     },
     /** Waits until the zoom and the camera stand still, and the interface has caught up. */
     async settled() {

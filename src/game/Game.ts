@@ -39,6 +39,7 @@ import { drawShip, type ShipView } from './shipRender';
 import { makeSaveFile, type ImportedGame } from './saveFile';
 import { PLANET_VERSION, fromSaveText, saves, toSaveText } from './save';
 import { newTerrain } from './jobs';
+import { TEST_GAME } from './testGame';
 import { isWater, type PlanetTerrain } from './terrain';
 import { waterLookChanged } from './terrainRender';
 import { sunlightSignature } from './buildingLight';
@@ -430,6 +431,8 @@ export class Game {
   private cleanup: (() => void)[] = [];
 
   static async create(canvas: HTMLCanvasElement, onHud: (hud: Hud) => void) {
+    // (A test game is made and put in memory as the latest save, to be loaded like any other.)
+    if (import.meta.env.DEV && TEST_GAME) await (await import('./stages')).openStage(TEST_GAME);
     let loaded = saves.loadLatest();
     // A save from an older version of the game (e.g. before a new kind of terrain): its expedition is ended
     // (recorded in the expedition log, and kept as a backup), and a new one starts.
@@ -451,6 +454,7 @@ export class Game {
     const game = new Game(canvas, assets, sounds, onHud, loaded, terrain, orbiter);
     // (Without them, the modem only lacks its last part.)
     void makeModemNotes().then((notes) => (game.modemNotes = notes)).catch(() => {});
+    if (TEST_GAME) game.skipWelcome();
     if (ended) {
       game.justEnded = ended;
       game.openExpeditionLog();
@@ -616,6 +620,14 @@ export class Game {
     this.modem = null;
     this.modemNotes = null;
     this.hudAt = 0;
+  }
+
+  /** A test game (testGame.ts) starts straight away, close to the Command Center (or at the ship, between expeditions). */
+  private skipWelcome() {
+    this.connect();
+    if (this.stage) return;
+    const step = CONFIG.camera.zoomSteps.indexOf(1);
+    this.setView({ camX: this.camX, camY: this.camY, zoomIndex: step < 0 ? 1 : step });
   }
 
   /** Whether the browser lets sound play yet. */

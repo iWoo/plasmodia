@@ -787,6 +787,18 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   return type === CONFIG.startBuilding || inBuildRange(w, type, tx, ty);
 }
 
+/** The nearest tile to a spot (the Command Center's, if none is given) where this kind of building may go, from `from` to `most` tiles away. Null if there's none. (For test games: stages.ts.) */
+export function bestSpotFor(w: World, type: BuildingType, most: number, near = w.home, from = 0): { tx: number; ty: number } | null {
+  for (let d = from; d <= most; d++)
+    for (let y = -d; y <= d; y++)
+      // (Only the ring at this distance: whole rows at its top and bottom, the two ends in between.)
+      for (let x = -d; x <= d; x += Math.abs(y) === d || d === 0 ? 1 : 2 * d) {
+        const at = { tx: wrapX(near.tx + x), ty: near.ty + y };
+        if (canPlace(w, type, at.tx, at.ty)) return at;
+      }
+  return null;
+}
+
 /** How many tiles from this building new ones may go (its buildRange, or buildRange.radius; plus research, and the orbiter's upgrades: reach for the Command Center, relay for the rest). */
 export function buildRadius(w: World, b: Building): number {
   let r = defOf(b.type).buildRange ?? CONFIG.buildRange.radius;
@@ -1151,7 +1163,7 @@ function laserTarget(w: World, from: Building): number {
 }
 
 /** Clears tiles of slime, whichever patches they belonged to. (The patches can grow back onto them.) */
-function clearSlime(w: World, gone: Set<number>) {
+export function clearSlime(w: World, gone: Set<number>) {
   for (const i of gone) {
     w.slime[i] = 0;
     w.slimeFrom[i] = 0;
@@ -1171,7 +1183,7 @@ function clearSlime(w: World, gone: Set<number>) {
 }
 
 /** Puts a new vent on a random empty tile far enough from the Command Center. Gives up quietly if it can't find one. */
-function addVent(w: World) {
+export function addVent(w: World) {
   const min = CONFIG.slime.minTilesFromStart;
   for (let tries = 0; tries < 200; tries++) {
     const tx = Math.floor(Math.random() * MAP_W);
@@ -1184,7 +1196,7 @@ function addVent(w: World) {
 }
 
 /** Starts a slime vent on a tile. */
-function startPatch(w: World, i: number) {
+export function startPatch(w: World, i: number) {
   w.slime[i] = 1;
   touch(w, i);
   w.vents.push({ ...tileOf(i), patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
@@ -1214,7 +1226,7 @@ function slimeMoveCost(w: World, from: number, to: number): number {
  * (see slimeMoveCost). It looks at a few possible moves and prefers the easiest (downhill).
  * A boxed-in patch just waits (as long as a move on flat ground).
  */
-function grow(w: World, v: Vent): number {
+export function grow(w: World, v: Vent): number {
   const seek = CONFIG.slime.seek;
   const heat = w.cache.heat;
   const home = w.cache.toCommand;

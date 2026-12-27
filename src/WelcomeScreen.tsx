@@ -2,7 +2,8 @@
 // rings, the station's and the planet's, to bring together before the game shows.
 // Drag them (they can slide past each other), or hold the button; let go while they're white and they
 // snap into one, the size of the planet in far orbit, which then appears in it. Letting go is also what
-// lets the browser play sound. Its look: CONFIG.ui.welcome. Tried out in previews/welcome-rings/.
+// lets the browser play sound. Then the planet's name leaves the words at the top, and grows into a title
+// across the screen as the planet appears. Its look: CONFIG.ui.welcome. Tried out in previews/welcome-rings/.
 
 import { useEffect, useRef } from 'react'
 import { CONFIG, PLANET_NAME } from './game/config'
@@ -14,12 +15,14 @@ import { createSearch } from './welcomeSearch'
 const PIXEL = 2
 /** Letting go while they're white: how long the snap takes (seconds). */
 const SNAP_SECONDS = 0.12
-/** Let go too early: the rings drift apart this many times faster than the button brings them together. */
-const REVERT = 1.5
 /** The found signal opening into the two rings (seconds). */
 const OPEN_SECONDS = 0.9
 /** The planet starts loading in this long before the white ring fades (it's black at first: globe.reveal.blackSeconds). */
 const HEAD_START = 0.3
+/** Connected: how long the words and clocks take to fade, before the name reaches the middle (seconds). */
+const WORDS_FADE = 0.3
+/** How big the name is when it reaches the middle (1 = its full size). It keeps growing slowly while it stays and fades. */
+const ARRIVES = 0.92
 
 const steady = (n: number) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453
@@ -71,6 +74,7 @@ export function WelcomeScreen(props: Props) {
     now.current = props
   })
   const rootRef = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const root = rootRef.current!
@@ -83,6 +87,8 @@ export function WelcomeScreen(props: Props) {
     const button = find<HTMLButtonElement>('button')
     const pad = find<HTMLLabelElement>('label')
     const times = find('.welcome-times')
+    const name = find('.welcome-hail em')
+    const title = titleRef.current!
     const g = canvas.getContext('2d')!
     const look = CONFIG.ui.welcome
     // (Kept as it was when it opened: connecting mustn't change it.)
@@ -103,12 +109,37 @@ export function WelcomeScreen(props: Props) {
     let opening = -1 // seconds since the found signal began to open into the rings (-1: it isn't)
     let buzzed = false
     let time = 0
+    let titleFor = -1 // seconds since the name began to become the title (-1: not yet)
+    let titleFrom = { x: 0, y: 0, scale: 1 }
     let starsAt = 0 // when the stars were last drawn
     const radius = () => Math.min(root.clientWidth, root.clientHeight) * CONFIG.globe.radius * CONFIG.globe.far.scale
     const rest = () => radius() * look.apart
     /** The rings can be moved. */
     const ready = () => !searching && opening < 0 && since < 0
     const near = () => ready() && d !== null && Math.abs(d) <= look.snap
+
+    /** The name's flight, from its place in the words to the middle: drawn at full size and shrunk, so it stays sharp. */
+    const drawTitle = (w: number, h: number, dt: number) => {
+      if (titleFor < 0) {
+        titleFor = 0
+        title.style.fontSize = '100px'
+        const size = (100 * look.nameWidth * Math.min(w, h)) / title.offsetWidth
+        title.style.fontSize = `${size}px`
+        const at = name.getBoundingClientRect()
+        titleFrom = { x: at.left + at.width / 2, y: at.top + at.height / 2, scale: parseFloat(getComputedStyle(name).fontSize) / size }
+        title.style.visibility = 'visible'
+        name.style.visibility = 'hidden'
+      } else titleFor += dt
+      const t = titleFor - look.nameDelay
+      const way = smooth(clamp01(t / look.nameSeconds))
+      const after = clamp01((t - look.nameSeconds) / (look.nameHold + look.nameFade))
+      const scale = titleFrom.scale + (ARRIVES - titleFrom.scale) * way + (1 - ARRIVES) * after
+      const x = titleFrom.x + (w / 2 - titleFrom.x) * way
+      const y = titleFrom.y + (h / 2 - titleFrom.y) * way
+      title.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`
+      title.style.opacity = String(1 - clamp01((t - look.nameSeconds - look.nameHold) / Math.max(0.01, look.nameFade)))
+    }
+    const titleDone = () => titleFor >= look.nameDelay + look.nameSeconds + look.nameHold + look.nameFade
 
     const search = createSearch(find('.welcome-search'), [...hail.children, signal] as HTMLElement[], (what) => now.current.sound(what), () => {
       searching = false
@@ -172,7 +203,7 @@ export function WelcomeScreen(props: Props) {
         const side = d < 0 ? -1 : 1
         if (holding) d = side * Math.max(0, off - move)
         // (Let go: back to where they waited, on whichever side they are. The two look the same.)
-        else if (!drag) d = side * (off < rest() ? Math.min(rest(), off + move * REVERT) : Math.max(rest(), off - move * REVERT))
+        else if (!drag) d = side * (off < rest() ? Math.min(rest(), off + move * look.driftBack) : Math.max(rest(), off - move * look.driftBack))
       }
       const aligned = opening >= 0 ? 0 : clamp01(1 - Math.abs(d) / rest())
       now.current.modem(holding || drag ? aligned : null)
@@ -198,7 +229,11 @@ export function WelcomeScreen(props: Props) {
         ring(g, W - d / PIXEL, H / 2, r, s, smooth(aligned), 0)
         ring(g, W + d / PIXEL, H / 2, r, s, smooth(aligned), aligned < 1 ? 5000 : 0)
       }
-      times.style.opacity = String(clamp01(open * 2 - 1))
+      // Connected (and sound awake: no tap to wait for): the name leaves, the other words and the clocks fade.
+      if (titleFor >= 0 || (since >= 0 && !waiting && (tapped || started || now.current.soundAwake()))) drawTitle(w, h, dt)
+      const words = 1 - clamp01(titleFor / WORDS_FADE)
+      hail.style.opacity = signal.style.opacity = String(words)
+      times.style.opacity = String(clamp01(open * 2 - 1) * words)
       // (Cleared behind the clocks, so they stay readable.)
       for (const e of times.children as unknown as HTMLElement[]) {
         const cw = Math.round(e.offsetWidth / PIXEL + 3)
@@ -229,7 +264,7 @@ export function WelcomeScreen(props: Props) {
         now.current.onConnect()
       }
       root.style.opacity = String(1 - clamp01((since - look.holdSeconds) / Math.max(0.01, look.fadeSeconds)))
-      if (since > look.holdSeconds + look.fadeSeconds) {
+      if (since > look.holdSeconds + look.fadeSeconds && titleDone()) {
         gone = true
         now.current.onGone()
       }
@@ -305,6 +340,7 @@ export function WelcomeScreen(props: Props) {
   }, [])
 
   return (
+    <>
     <div className="welcome" ref={rootRef}>
       <canvas className="welcome-stars" />
       <canvas className="welcome-rings" />
@@ -330,5 +366,8 @@ export function WelcomeScreen(props: Props) {
       {/* (Filled by welcomeSearch.ts.) */}
       <div className="welcome-search" />
     </div>
+    {/* (Beside it, not in it: it stays a moment longer, over the planet.) */}
+    <div className="welcome-title" ref={titleRef} aria-hidden="true">{PLANET_NAME}</div>
+    </>
   )
 }

@@ -5,7 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- The welcome screen now has gently twinkling stars behind it.
+- The welcome screen now has gently twinkling stars behind it, and once you connect, the planet's name grows into a title across the screen.
+- New players hold the button a little longer to connect, so the whole modem sound can be heard. Let go early and the rings drift back more slowly.
 - **Climate Regulator:** much simpler. Everything inside its circle is kept at a mild 15°, safe from heatwaves and cold snaps. It uses energy for each degree it has to heat or cool, so it costs little on mild ground and more during extreme weather. Upgrades widen the circle and use a little less energy. The ones you've built are switched over.
 - The game now stays in far orbit when it opens, instead of gliding in by itself during an expedition. Zoom in whenever you're ready.
 - An upgrade that lowers upkeep now shows the saving in green, not red.

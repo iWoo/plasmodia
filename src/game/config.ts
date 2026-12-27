@@ -1799,12 +1799,16 @@ export const CONFIG = {
      * - modemVolume: how loud the modem is while the rings are moved (modem.ts).
      * - apart: how far apart the rings wait (1: each a whole planet's radius from the middle).
      * - alignSeconds: how long the button is held to bring them together; returningSeconds: for a returning player.
+     *   (4.5: long enough to hear each part of the modem's sound, modem.ts.) driftBack: let go early, how fast
+     *   the rings drift apart again, against that (1: as fast as they came).
      * - snap: how close they must be to turn white and connect when let go (screen points, each ring).
      * - jitter: how ragged they are. peaks, peakHeight: the wave they clear up into. ringOffset: bigger or smaller than the planet (points).
      * - farColor, nearColor: far apart, and close.
      * - holdSeconds: the white ring by itself; fadeSeconds: fading as the planet appears (in far orbit, where the view stays).
+     * - the planet's name, once connected: after nameDelay it glides from the words to the middle in nameSeconds and
+     *   grows to nameWidth (share of the screen's shorter side), stays for nameHold and fades over nameFade.
      */
-    welcome: { starBalls: 2, starTwinkle: 1, starFps: 10, signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 1.8, returningSeconds: 0.8, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2 },
+    welcome: { starBalls: 2, starTwinkle: 1, starFps: 10, signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 4.5, returningSeconds: 0.8, driftBack: 1.2, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2, nameWidth: 0.9, nameDelay: 0.2, nameSeconds: 1, nameHold: 0.6, nameFade: 0.8 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

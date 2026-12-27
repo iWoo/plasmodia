@@ -645,14 +645,21 @@ function biopower(w: World, b: Building): number {
   return b.type === c.building && b.tier >= c.fromTier ? fitted(w, 'biopower') : 0;
 }
 
+/** One way the ground changes what a building makes: by how much (a share), and how many mountains or height steps it's for. */
+export interface GroundNote {
+  kind: 'mountains' | 'height' | 'water';
+  share: number;
+  count: number;
+}
+
 /**
  * How the ground at (tx, ty) changes what a building of this type makes there (see
- * BuildingDef.terrain): a multiplier (1 = no change), and why, in words for the panels.
+ * BuildingDef.terrain): a multiplier (1 = no change), and why (in words: groundNote in names.ts).
  */
-export function terrainEffect(w: World, type: BuildingType, tx: number, ty: number): { factor: number; notes: string[] } {
+export function terrainEffect(w: World, type: BuildingType, tx: number, ty: number): { factor: number; notes: GroundNote[] } {
   const def = defOf(type);
   const t = def.terrain;
-  const notes: string[] = [];
+  const notes: GroundNote[] = [];
   if (!t) return { factor: 1, notes };
   // What's around it: the ring of tiles touching its sides and corners.
   let mountains = 0;
@@ -665,22 +672,21 @@ export function terrainEffect(w: World, type: BuildingType, tx: number, ty: numb
       if (isMountain(w.terrain[i])) mountains++;
       if (isWater(w.terrain[i])) water = true;
     }
-  const pct = (share: number) => `${share > 0 ? '+' : '−'}${Math.round(Math.abs(share) * 100)}%`;
   let factor = 1;
   if (t.perMountain && mountains) {
     const n = Math.min(mountains, t.maxMountains ?? Infinity);
     factor += n * t.perMountain;
-    notes.push(`${pct(n * t.perMountain)}: ${n} mountain tile${n === 1 ? '' : 's'} next to it`);
+    notes.push({ kind: 'mountains', share: n * t.perMountain, count: n });
   }
   const i = tileIndex(tx, ty);
   const steps = i < 0 ? 0 : w.height[i] - LEVEL.land;
   if (t.perStepUp && steps > 0) {
     factor += steps * t.perStepUp;
-    notes.push(`${pct(steps * t.perStepUp)}: ${steps} height step${steps === 1 ? '' : 's'} above the lowest land`);
+    notes.push({ kind: 'height', share: steps * t.perStepUp, count: steps });
   }
   if (t.nextToWater && water) {
     factor += t.nextToWater;
-    notes.push(`${pct(t.nextToWater)}: next to water`);
+    notes.push({ kind: 'water', share: t.nextToWater, count: 1 });
   }
   return { factor: Math.max(0.1, factor), notes };
 }
@@ -1112,17 +1118,17 @@ export function tooCold(w: World, tx: number, ty: number): boolean {
   return toPoleAt(wrapX(tx), ty + POLE_ROWS, w.coldSeed) > coldReach(w);
 }
 
-/** Why a building can't go at (tx, ty), when it's something the player should be told ('' otherwise). */
-export function placeProblem(w: World, type: BuildingType, tx: number, ty: number): string {
+/** Why a building can't go at (tx, ty), when it's something the player should be told (null otherwise). In words: place.* in the language file. */
+export function placeProblem(w: World, type: BuildingType, tx: number, ty: number): 'cold' | 'ice' | 'pool' | null {
   const def = defOf(type);
-  for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) if (tileIndex(x, y) >= 0 && tooCold(w, x, y)) return 'Polar regions require advanced research';
+  for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) if (tileIndex(x, y) >= 0 && tooCold(w, x, y)) return 'cold';
   for (let y = ty; y < ty + def.tilesHigh; y++)
     for (let x = tx; x < tx + def.tilesWide; x++) {
       const i = tileIndex(x, y);
-      if (i >= 0 && w.ice[i]) return 'Ice: nothing can be built on it until it melts (a Climate Regulator can melt it back)';
-      if (i >= 0 && w.pools[i]) return 'Meltwater pool: nothing can be built on it';
+      if (i >= 0 && w.ice[i]) return 'ice';
+      if (i >= 0 && w.pools[i]) return 'pool';
     }
-  return '';
+  return null;
 }
 
 /** The Command Center's laser (the orbiter's upgrade): every so often it burns away the nearest slime tile in range, for energy. */

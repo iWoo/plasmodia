@@ -2,7 +2,7 @@
 
 import { figure, fmt } from '../format';
 import { t } from '../lang/text';
-import { buildingName, chipName, salvageName, techName } from '../names';
+import { anyOf, buildingName, chipName, groundNote, resourceName, salvageName, techName } from '../names';
 import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { FrameRate } from '../engine/frameRate';
@@ -15,7 +15,7 @@ import { Sounds, type SoundKind, type SoundLevel } from '../engine/sound';
 import { type Modem, type ModemNotes, createModem, makeModemNotes } from './modem';
 import { SIGNALS, SOUNDS, investPitch, type Signal } from './sounds';
 import {
-  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, RESOURCE_NAMES, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
+  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ClimateMode, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { noonX, timeAt } from './sun';
@@ -260,8 +260,8 @@ export interface Hud {
   hoverSlime: boolean;
   /** While placing a building whose output depends on the ground: how the spot under the mouse changes it. */
   placeTerrain: { name: string; notes: string[] } | null;
-  /** While placing: why it can't go under the mouse, when the player should be told ('' otherwise). */
-  placeWarning: string;
+  /** While placing: why it can't go under the mouse, when the player should be told (null otherwise). */
+  placeWarning: ReturnType<typeof placeProblem>;
   /**
    * While placing a building the field station can't afford yet: next to the pointed tile (x, y in CSS
    * pixels: its right edge, middle), each resource it's short of: how much it has and needs, and
@@ -1016,14 +1016,14 @@ export class Game {
     if (w.sites.length < 2) return [];
     const key = JSON.stringify(w.sites);
     if (this.siteNotes.key !== key) {
-      const tiles = (n: number) => `${Math.max(1, Math.round(n))} tile${Math.round(n) > 1 ? 's' : ''} away`;
+      const tiles = (n: number) => Math.max(1, Math.round(n));
       this.siteNotes = {
         key,
         notes: w.sites.map((s) => {
           const d = describeSite(w, s.tx, s.ty);
           return [
-            Number.isFinite(d.salvageAt) ? `${salvageName(d.salvage!)}: ${tiles(d.salvageAt)}` : 'No wrecks left',
-            Number.isFinite(d.vent) ? `Geothermal vent: ${tiles(d.vent)}` : 'No geothermal vents',
+            Number.isFinite(d.salvageAt) ? t('site.wreck', { wreck: salvageName(d.salvage!), tiles: tiles(d.salvageAt) }) : t('site.noWrecks'),
+            Number.isFinite(d.vent) ? t('site.vent', { tiles: tiles(d.vent) }) : t('site.noVents'),
           ];
         }),
       };
@@ -2040,9 +2040,9 @@ export class Game {
         if (!near) continue;
         const dx = deltaX(near.tx, tx);
         const dy = ty - near.ty;
-        const way = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][(Math.round((Math.atan2(dy, dx) / (Math.PI * 2)) * 8) + 8) % 8];
+        const way = (['east', 'southEast', 'south', 'southWest', 'west', 'northWest', 'north', 'northEast'] as const)[(Math.round((Math.atan2(dy, dx) / (Math.PI * 2)) * 8) + 8) % 8];
         const tiles = Math.max(1, Math.round(best));
-        this.alert = { text: `${tiles} tile${tiles === 1 ? '' : 's'} ${way} of the ${buildingName(near.type)}`, until: now + seconds * 1000, tx, ty };
+        this.alert = { text: t('alert.slime.text', { tiles, way: t(`compass.${way}`), building: buildingName(near.type) }), until: now + seconds * 1000, tx, ty };
         this.pointAt(`slime ${n}`, tx, ty);
         // (Steady growth keeps the warning up; its sound comes back only now and then.)
         if (now >= this.slimeHeard + CONFIG.slime.alert.soundEvery * 1000) {
@@ -2069,7 +2069,6 @@ export class Game {
     const w = this.world;
     const c = CONFIG.weather;
     const list = w.buildings.filter((b) => b.status === 'ok');
-    const count = (n: number) => `${n} building${n === 1 ? '' : 's'}`;
     // Harm now comes first.
     const harm = list.map((b) => (b.buildLeft > 0 ? '' : suffersAt(w, b, temperatureAt(b))));
     const hot = harm.filter((s) => s === 'hot').length;
@@ -2085,7 +2084,7 @@ export class Game {
       }
     };
     if (hot) spot('hot', list[harm.indexOf('hot')]);
-    if (hot) return (this.weatherShown = { kind: 'heat', title: 'Heatwave', text: `${count(hot)} overheating` });
+    if (hot) return (this.weatherShown = { kind: 'heat', title: t('alert.heat.title'), text: t('alert.heat.text', { count: hot }) });
     const lead = c.warnSeconds + (fitted(w, 'survey') ? c.surveyWarn : 0);
     const coming = w.weather.events.filter((e) => e.startedAt > w.time && e.startedAt - w.time <= lead).sort((a, b) => a.startedAt - b.startedAt);
     for (const e of coming) {
@@ -2102,13 +2101,13 @@ export class Game {
         this.sounds.play('sfx.weather');
       }
       const left = Math.max(5, Math.ceil((e.startedAt - w.time) / 5) * 5);
-      return (this.weatherShown = { kind: e.kind, title: `${e.kind === 'heat' ? 'Heatwave' : 'Cold snap'} in ${left}s`, text: `${count(n)} not protected` });
+      return (this.weatherShown = { kind: e.kind, title: t(`alert.${e.kind}.coming`, { seconds: left }), text: t('alert.unprotected', { count: n }) });
     }
     if (cold) spot('cold', list[harm.indexOf('cold')]);
-    if (cold) return (this.weatherShown = { kind: 'cold', title: 'Extreme cold', text: `${count(cold)} slowed` });
+    if (cold) return (this.weatherShown = { kind: 'cold', title: t('alert.cold.title'), text: t('alert.cold.text', { count: cold }) });
     const wet = list.find((b) => rainingOn(w, b));
     if (wet) spot('rain', wet);
-    if (wet) return (this.weatherShown = { kind: 'rain', title: 'Rainstorm', text: 'More water; slime washing away' });
+    if (wet) return (this.weatherShown = { kind: 'rain', title: t('alert.rain.title'), text: t('alert.rain.text') });
     return null;
   }
   private weatherShown: Hud['weatherAlert'] = null;
@@ -2141,9 +2140,8 @@ export class Game {
     const off = this.shutdowns;
     if (off.length) {
       this.upkeepSpot = off[0].building;
-      const name = off.length === 1 ? buildingName(off[0].building.type) : `${off.length} buildings`;
-      const short = [...new Set(off.map((s) => RESOURCE_NAMES[s.resource].toLowerCase()))].join(' or ');
-      this.upkeepShown = { title: `${name} switched off`, text: `Not enough ${short}` };
+      const title = off.length === 1 ? t('alert.upkeep.offOne', { building: buildingName(off[0].building.type) }) : t('alert.upkeep.offMany', { count: off.length });
+      this.upkeepShown = { title, text: t('alert.upkeep.short', { resources: anyOf([...new Set(off.map((s) => s.resource))]) }) };
     } else {
       const next = nextShortage(w);
       if (!next || next.seconds > c.warnSeconds) return null;
@@ -2151,7 +2149,7 @@ export class Game {
       const first = [...w.buildings].reverse().find((b) => upkeepOf(w, b)[next.resource]);
       if (!first) return null;
       this.upkeepSpot = first;
-      this.upkeepShown = { title: `${RESOURCE_NAMES[next.resource]} runs out in ${Math.max(5, Math.ceil(next.seconds / 5) * 5)}s`, text: `${buildingName(first.type)} switches off first` };
+      this.upkeepShown = { title: t('alert.upkeep.runsOut', { resource: resourceName(next.resource), seconds: Math.max(5, Math.ceil(next.seconds / 5) * 5) }), text: t('alert.upkeep.first', { building: buildingName(first.type) }) };
     }
     if (!before) {
       this.pointAt('upkeep', this.upkeepSpot.tx, this.upkeepSpot.ty);
@@ -2449,7 +2447,7 @@ export class Game {
         const cycle = cycleSeconds();
         return {
           id: r,
-          name: RESOURCE_NAMES[r],
+          name: resourceName(r),
           icon: this.fileFor(RESOURCE_ICONS[r]),
           amount: Math.floor(this.shown.amount[r]),
           perCycle: Math.round(rates[r] * cycle),
@@ -2493,7 +2491,7 @@ export class Game {
         output: perCycle(outputOf(w, s)),
         cycle,
         stores: list(storageOf(w, s)),
-        terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes, ...chipNotes(w, s)],
+        terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes.map(groundNote), ...chipNotes(w, s)],
         upkeep: this.upkeepLines(upkeepOf(w, s, true), cycle),
         unpaid: s.unpaid,
         decays: fitted(w, 'standby', 1) > 0,
@@ -2502,11 +2500,11 @@ export class Game {
         salvaging: !droneCount(w, s.type)
           ? ''
           : w.cache.salvaging.get(s)
-            ? `Stripping: ${salvageName(w.cache.salvaging.get(s)!)} (about ${Math.round(salvageRate(w, s, w.cache.salvaging.get(s)!) * cycle)} metal per cycle)`
+            ? t('card.stripping', { wreck: salvageName(w.cache.salvaging.get(s)!), metal: Math.round(salvageRate(w, s, w.cache.salvaging.get(s)!) * cycle) })
             : working(s) && w.cache.salvageFull
-              ? 'Paused: metal storage is full'
+              ? t('card.storageFull')
               : working(s)
-              ? `No wreck or ruin within ${Math.floor(droneRange(w, s))} tiles`
+              ? t('card.noWrecks', { tiles: Math.floor(droneRange(w, s)) })
               : '',
         upgrade: up
           ? { price: price(up), affordable: this.affords(up), changes: upgradeChanges(w, s, cycle, (r) => this.fileFor(RESOURCE_ICONS[r])), shortage: shortageLine(shortageIfUpgraded(w, this.comingDay(), s, up)) }
@@ -2523,9 +2521,9 @@ export class Game {
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       placeTerrain:
         hover && this.placing && (defOf(this.placing).terrain || defOf(this.placing).climate)
-          ? { name: buildingName(this.placing), notes: defOf(this.placing).climate ? [climateNote(this.placing, hover)] : terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
+          ? { name: buildingName(this.placing), notes: defOf(this.placing).climate ? [climateNote(this.placing, hover)] : terrainEffect(w, this.placing, hover.tx, hover.ty).notes.map(groundNote) }
           : null,
-      placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : '',
+      placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : null,
       placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
       slimeAlert: this.slimeAlert(),
       announcements: this.announcements(),
@@ -2734,15 +2732,15 @@ function harmTo(w: World, b: Building) {
 
 /** What a Climate Regulator would use at a spot, for the tip while it's being placed. */
 function climateNote(type: BuildingType, at: { tx: number; ty: number }): string {
-  return `it's ${Math.round(climateOutside(at))}° now, so keeping it at ${defOf(type).climate!.target}° takes ${tenths(climateEnergy({ type, ...at, tier: 1 }))} energy every ${cycleSeconds()}s`;
+  return t('place.climate', { now: Math.round(climateOutside(at)), target: defOf(type).climate!.target, energy: tenths(climateEnergy({ type, ...at, tier: 1 })), seconds: cycleSeconds() });
 }
 
 /** A Climate Regulator's setting, for its card (null: another kind of building). */
 function climateView(b: Building) {
   const mode = climateMode(b);
   if (!mode) return null;
-  const outside = `Outside it's ${Math.round(climateOutside(b))}°.`;
-  const does = mode === 'on' ? `Keeps everything within ${climateRadius(b)} tiles at ${defOf(b.type).climate!.target}°, safe from heat and cold. ${outside}` : `Switched off: protects nothing and uses no energy. ${outside}`;
+  const now = Math.round(climateOutside(b));
+  const does = mode === 'on' ? t('card.climate.on', { tiles: climateRadius(b), target: defOf(b.type).climate!.target, now }) : t('card.climate.off', { now });
   return { mode, does };
 }
 
@@ -2752,27 +2750,25 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   const def = defOf(b.type);
   const out: UpgradeChange[] = [];
   // (The difference is between the rounded numbers, so what's shown always adds up.)
-  const add = (name: string, before: number, after: number, round: (n: number) => number, unit = '', cost = false, icon = '') => {
+  const add = (name: string, before: number, after: number, round: (n: number) => number, show: (n: number) => string = figure, cost = false, icon = '') => {
     const from = round(before);
     const to = round(after);
     if (from === to) return;
-    const text = (n: number) => (name === 'HP' ? String(n) : figure(n)) + unit;
-    out.push({ icon, name, before: text(from), after: text(to), change: (to > from ? '+' : '') + text(tenths(to - from)), cost });
+    out.push({ icon, name, before: show(from), after: show(to), change: (to > from ? '+' : '') + show(tenths(to - from)), cost });
   };
   const each = (name: (r: Resource) => string, before: Amounts, after: Amounts, k: number, round: (n: number) => number, cost = false) => {
     // (Upkeep: the resource's icon instead of its name.)
-    for (const r of RESOURCES) add(name(r), (before[r] ?? 0) * k, (after[r] ?? 0) * k, round, '', cost, cost ? iconOf(r) : '');
+    for (const r of RESOURCES) add(name(r), (before[r] ?? 0) * k, (after[r] ?? 0) * k, round, figure, cost, cost ? iconOf(r) : '');
   };
-  const per = ` /${cycle}s`;
-  each((r) => `${RESOURCE_NAMES[r]} made${def.needsSun ? ' in full sun' : ''}${per}`, outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
-  each((r) => `${RESOURCE_NAMES[r]} storage`, storageOf(w, b), storageOf(w, next), 1, Math.round);
-  if (def.climate) add('Protected radius', climateRadius(b), climateRadius(next), tenths, ' tiles');
-  add('HP', maxHp(w, b), maxHp(w, next), Math.ceil);
+  each((r) => t(def.needsSun ? 'upgrade.madeInSun' : 'upgrade.made', { resource: resourceName(r), seconds: cycle }), outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
+  each((r) => t('upgrade.storage', { resource: resourceName(r) }), storageOf(w, b), storageOf(w, next), 1, Math.round);
+  if (def.climate) add(t('upgrade.radius'), climateRadius(b), climateRadius(next), tenths, (n) => t('common.tiles', { number: figure(n) }));
+  add(t('upgrade.hp'), maxHp(w, b), maxHp(w, next), Math.ceil, String);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 1, 2, Math.round);
   // (Switched off, a Climate Regulator uses nothing: what it would use when on.)
   const running = (x: Building): Building => (climateMode(x) === 'off' ? { ...x, mode: 'on' } : x);
-  each(() => `upkeep${per}`, upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, true);
+  each(() => t('upgrade.upkeep', { seconds: cycle }), upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, true);
   return out;
 }
 
@@ -2791,11 +2787,11 @@ function addExpedition(total: ExpeditionStats, r: ExpeditionStats) {
 /** A line about what a building does, for its build button's tooltip ('' when its name says it all). */
 function buildHint(w: World, type: BuildingType): string {
   const def = defOf(type);
-  if (def.onVent) return 'Build on a steaming geothermal vent';
-  if (def.salvageRange) return `Its drones strip metal from wrecks and ruins within ${Math.floor(droneRange(w, type))} tiles (nearer is faster)`;
+  if (def.onVent) return t('build.hint.vent');
+  if (def.salvageRange) return t('build.hint.salvager', { tiles: Math.floor(droneRange(w, type)) });
   if (def.climate) {
     const c = def.climate;
-    return `Shelters everything within ${c.radius} tiles from heat and cold, and melts ice there. Every ${cycleSeconds()}s it uses ${c.energyPerDegree} energy for each degree the land is away from ${c.target}°, so more during a heatwave or cold snap`;
+    return t('build.hint.climate', { tiles: c.radius, seconds: cycleSeconds(), energy: c.energyPerDegree, target: c.target });
   }
   return '';
 }

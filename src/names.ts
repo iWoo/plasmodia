@@ -2,14 +2,28 @@
 // (A new building, chip, technology or wreck without its texts there stops the build.)
 
 import { price } from './format'
-import { CONFIG, type BuildingType, type ChipKind, type TechKind } from './game/config'
-import type { Salvage, SlotLock } from './game/world'
+import { CONFIG, type BuildingType, type ChipKind, type Resource, type TechKind } from './game/config'
+import type { GroundNote, Salvage, SlotLock } from './game/world'
 import { t, type TextName } from './lang/text'
 
 export const buildingName = (type: BuildingType) => t(`building.${type}.name`)
 export const techName = (kind: TechKind) => t(`tech.${kind}.name`)
 export const techEffect = (kind: TechKind) => t(`tech.${kind}.effect`)
 export const chipName = (kind: ChipKind) => t(`chip.${kind}.name`)
+
+export const resourceName = (r: Resource) => t(`resource.${r}.name`)
+
+/** Resources in the middle of a sentence: metal or water. */
+export const anyOf = (list: Resource[]) => list.map((r) => t(`resource.${r}.inText`)).reduce((a, b) => t('common.or', { a, b }))
+
+/** Amounts of resources, one after the other: 12 Energy, 3 Metal. */
+export const amounts = (list: { resource: Resource; amount: string }[]) => list.map((o) => t('common.amountOf', { amount: o.amount, resource: resourceName(o.resource) })).join(', ')
+
+/** One way the ground changes what a building makes. */
+export function groundNote({ kind, share, count }: GroundNote): string {
+  const change = `${share > 0 ? '+' : '−'}${Math.round(Math.abs(share) * 100)}%`
+  return t(`ground.${kind}`, { change, count })
+}
 
 /** A wreck's or ruin's name, for the panels. */
 export const salvageName = (s: Salvage) => (s.kind === 'ruin' ? t('wreck.ruin.name', { building: buildingName(s.ruinOf!) }) : t(`wreck.${s.kind}.name`))

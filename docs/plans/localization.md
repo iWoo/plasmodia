@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** steps 1 to 3 are built, and the first area of step 4 (228 texts moved so far). Next: the rest of step 4, one area at a time. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 to 3 are built, and the first area of step 4 and the second area too (326 texts moved so far). Next: the rest of step 4, one area at a time. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -83,7 +83,9 @@ Each step works by itself and can be published. English players should notice no
 3. **The table page (done)** (below).
 4. **The rest, one area at a time.** Done: names and effects of buildings, research, chips and wrecks, with the lab and chips windows and their
    notices (`src/names.ts` turns an id into words). Tried in the test language on a computer and an iPhone 13: no plain English left in either window, and
-   the text wraps, except building names in the chips window on a phone (5.5rem wide: a word over about 10 letters is too wide). Left: resource names and the other names in `config.ts`; warnings and hints (`Game.ts`, `world.ts`); main screen (`App.tsx`,
+   the text wraps, except building names in the chips window on a phone (5.5rem wide: a word over about 10 letters is too wide). Also done: resource names, warnings, prices and shortages,
+   the building and wreck cards, build tooltips, placing tips and landing site notes; not yet looked at in the test language. Icons or coloured numbers inside
+   a text: `rich()` (`src/lang/rich.ts`). Left: the other names in `config.ts`; save notices (`Game.ts`); the rest of the main screen (`App.tsx`,
    `Resources.tsx`, `Temperature.tsx`, `DayClock.tsx`); windows (lab, chips, orbiter, expedition log, statistics); Options, saves and the crash screen.
    *Done when:* the test language shows no plain English anywhere.
 5. **Numbers, times and dates** (`format.ts`): decimal commas, and short amounts (English K, M, B; French k, M, Md).

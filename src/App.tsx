@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
-import { CONFIG, RESOURCE_NAMES, type BuildingType, PLANET_NAME } from './game/config'
+import { CONFIG, type BuildingType, PLANET_NAME } from './game/config'
 import { clock, fmt, roughTime } from './format'
 import { LabWindow } from './LabWindow'
 import { ChipsWindow } from './ChipsWindow'
 import { OrbiterWindow } from './OrbiterWindow'
 import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
+import { rich } from './lang/rich'
+import { amounts } from './names'
 import { Price, ShortageNote, ShortLines, Upkeep } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
@@ -407,20 +409,20 @@ export default function App() {
       {!booting && (hud?.weatherAlert || hud?.slimeAlert || hud?.upkeepAlert) && (
         <div className={`alerts ${hud.orbit ? 'far' : ''}`} role="status">
           {hud.weatherAlert && (
-            <button className={`panel slime-alert ${hud.weatherAlert.kind}`} title="Click to go there" onClick={() => game.current?.goToAlert('weather')} onWheel={wheelOver}>
+            <button className={`panel slime-alert ${hud.weatherAlert.kind}`} title={t('alert.goThere')} onClick={() => game.current?.goToAlert('weather')} onWheel={wheelOver}>
               <div className="slime-alert-title">{hud.weatherAlert.kind === 'rain' ? '' : '⚠ '}{hud.weatherAlert.title}</div>
               <div>{hud.weatherAlert.text}</div>
             </button>
           )}
           {hud.upkeepAlert && (
-            <button className="panel slime-alert upkeep-alert" title="Click to go there" onClick={() => game.current?.goToAlert('upkeep')} onWheel={wheelOver}>
+            <button className="panel slime-alert upkeep-alert" title={t('alert.goThere')} onClick={() => game.current?.goToAlert('upkeep')} onWheel={wheelOver}>
               <div className="slime-alert-title">⚠ {hud.upkeepAlert.title}</div>
               <div>{hud.upkeepAlert.text}</div>
             </button>
           )}
           {hud.slimeAlert && (
-            <button className="panel slime-alert" title="Click to go there" onClick={() => game.current?.goToAlert('slime')} onWheel={wheelOver}>
-              <div className="slime-alert-title">⚠ Slime advancement detected</div>
+            <button className="panel slime-alert" title={t('alert.goThere')} onClick={() => game.current?.goToAlert('slime')} onWheel={wheelOver}>
+              <div className="slime-alert-title">⚠ {t('alert.slime.title')}</div>
               <div>{hud.slimeAlert}</div>
             </button>
           )}
@@ -439,13 +441,13 @@ export default function App() {
       {/* Just above the build bar (however tall it is): tips about the pointed tile, then the card about what's selected. */}
       <div className="above-bar">
       <div className="tips">
-        {hud?.hoverSlime && <div className="panel tip">Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.</div>}
+        {hud?.hoverSlime && <div className="panel tip">{t('place.slime')}</div>}
         {/* While placing: why it can't go here, when that needs explaining (the cold). */}
-        {hud?.placeWarning && <div className="panel tip problem">{hud.placeWarning}</div>}
+        {hud?.placeWarning && <div className="panel tip problem">{t(`place.${hud.placeWarning}`)}</div>}
         {/* While placing a mine or water generator: how the ground under the mouse changes what it would make. */}
         {!hud?.placeWarning && hud?.placeTerrain && !hud.hoverSlime && (
           <div className="panel tip">
-            {hud.placeTerrain.name} here: {hud.placeTerrain.notes.length ? hud.placeTerrain.notes.join('; ') : 'no bonus from the ground'}
+            {t('place.here', { building: hud.placeTerrain.name, notes: hud.placeTerrain.notes.join('; ') || t('place.noBonus') })}
           </div>
         )}
       </div>
@@ -453,51 +455,50 @@ export default function App() {
       {sel && (
         <div className="panel selected" ref={cardRef}>
           <div className="selected-info">
-          <div className="title">{sel.name} T{sel.tier}<span className="dim">/{sel.maxTier}</span></div>
-          <div>HP: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span> / {sel.maxHp}</div>
-          {sel.buildLeft > 0 && <div className="dim">Under construction: ready in {clock(sel.buildLeft)}</div>}
+          <div className="title">{sel.name} {t('card.tier', { tier: sel.tier })}<span className="dim">/{sel.maxTier}</span></div>
+          <div>{rich('card.hp', { hp: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span>, most: sel.maxHp })}</div>
+          {sel.buildLeft > 0 && <div className="dim">{t('card.building', { time: clock(sel.buildLeft) })}</div>}
           {sel.status === 'overgrown' && (
-            <div className="problem">Overgrown by slime: switched off. Being consumed in {clock(sel.statusLeft)}</div>
+            <div className="problem">{t('card.overgrown', { time: clock(sel.statusLeft) })}</div>
           )}
           {sel.status === 'consumed' && (
-            <div className="problem">Being consumed by slime: destroyed in {clock(sel.statusLeft)}</div>
+            <div className="problem">{t('card.consumed', { time: clock(sel.statusLeft) })}</div>
           )}
           {sel.isLab && (
-            <button onClick={() => game.current?.toggleLab(true)}>Open lab<span className="key"> (L)</span></button>
+            <button onClick={() => game.current?.toggleLab(true)}>{t('card.openLab')}<span className="key"> (L)</span></button>
           )}
           {sel.stores.length > 0 && (
-            <div>Holds: {sel.stores.map((o) => `+${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')}</div>
+            <div>{t('card.holds', { list: amounts(sel.stores.map((o) => ({ resource: o.resource, amount: `+${fmt(o.amount)}` }))) })}</div>
           )}
           {sel.climate && (
             <>
               <div>{sel.climate.does}</div>
-              <button className={`climate-mode ${sel.climate.mode}`} title={`Switch it ${sel.climate.mode === 'on' ? 'off' : 'on'}`} onClick={() => game.current?.switchClimate()}>
-                Climate control: <span>{sel.climate.mode}</span>
+              <button className={`climate-mode ${sel.climate.mode}`} title={t(sel.climate.mode === 'on' ? 'card.climate.switchOff' : 'card.climate.switchOn')} onClick={() => game.current?.switchClimate()}>
+                {rich('card.climate.control', { mode: <span>{t(sel.climate.mode === 'on' ? 'card.climate.modeOn' : 'card.climate.modeOff')}</span> })}
               </button>
             </>
           )}
           {!sel.isLab && !sel.climate && sel.stores.length === 0 && <div>
-            Makes:{' '}
             {sel.status !== 'ok'
-              ? 'nothing (switched off)'
+              ? t('card.makesNothingOff')
               : sel.output.length
-                ? `${sel.output.map((o) => `${fmt(o.amount)} ${RESOURCE_NAMES[o.resource]}`).join(', ')} /${sel.cycle}s`
-                : 'nothing'}
+                ? t('card.makes', { list: amounts(sel.output.map((o) => ({ resource: o.resource, amount: fmt(o.amount) }))), seconds: sel.cycle })
+                : t('card.makesNothing')}
           </div>}
-          {sel.terrain.map((t) => <div key={t} className="dim">{t}</div>)}
+          {sel.terrain.map((note) => <div key={note} className="dim">{note}</div>)}
           {sel.salvaging && <div className="dim">{sel.salvaging}</div>}
-          {sel.upkeep.length > 0 && <div className="dim">Upkeep: <Upkeep lines={sel.upkeep} cycle={sel.cycle} /></div>}
+          {sel.upkeep.length > 0 && <div className="dim">{rich('card.upkeep', { upkeep: <Upkeep lines={sel.upkeep} cycle={sel.cycle} /> })}</div>}
           {sel.unpaid && (
-            <div className="problem">Switched off: the field station can't pay its upkeep. {sel.decays ? 'Decaying until it can.' : 'It comes back on when it can.'}</div>
+            <div className="problem">{t(sel.decays ? 'card.unpaidDecaying' : 'card.unpaid')}</div>
           )}
-          {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Climate Regulator nearby protects it.</div>}
-          {sel.weather === 'rain' && <div className="dim">Rain: making more water</div>}
-          {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Climate Regulator nearby protects it.</div>}
+          {sel.weather === 'hot' && <div className="problem">{t('card.hot')}</div>}
+          {sel.weather === 'rain' && <div className="dim">{t('card.rain')}</div>}
+          {sel.weather === 'cold' && <div className="problem">{t('card.cold', { pace: CONFIG.weather.harm.coldPace })}</div>}
           </div>
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">
-              <button disabled={!sel.upgrade.affordable} title="Upgrade" onClick={() => game.current?.upgradeSelected()}>
-                T{sel.tier} {'->'} T{sel.tier + 1}<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
+              <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>
+                {t('card.tier', { tier: sel.tier })} {'->'} {t('card.tier', { tier: sel.tier + 1 })}<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
               </button>
               <div className="upgrade-changes">
                 {sel.upgrade.changes.map((c) => (
@@ -509,7 +510,7 @@ export default function App() {
               </div>
             </div>
           ) : sel.maxTier > 1 ? (
-            <div className="dim">Top tier</div>
+            <div className="dim">{t('card.topTier')}</div>
           ) : null}
         </div>
       )}
@@ -517,13 +518,13 @@ export default function App() {
         <div className="panel selected" ref={cardRef}>
           <div className="selected-info">
           <div className="title">{hud.salvage.name}</div>
-          <div>Metal left: {hud.salvage.metal} / {hud.salvage.full}</div>
+          <div>{t('salvage.left', { metal: hud.salvage.metal, full: hud.salvage.full })}</div>
           <div className="dim">
             {hud.salvage.salvagers > 0
-              ? `${hud.salvage.salvagers} Salvager${hud.salvage.salvagers > 1 ? 's' : ''} stripping it`
+              ? t('salvage.salvagers', { count: hud.salvage.salvagers })
               : hud.salvage.command
-              ? "The Command Center's drone is stripping it"
-              : 'Build a Salvager nearby to strip its metal.'}
+              ? t('salvage.command')
+              : t('salvage.none')}
           </div>
           </div>
         </div>
@@ -615,13 +616,13 @@ export default function App() {
               <span className="key">{b.key}. </span>
               {b.name}
             </div>
-            {b.limitReached ? <div className="dim">Only one allowed</div> : (
+            {b.limitReached ? <div className="dim">{t('build.onlyOne')}</div> : (
               <>
                 {b.price.some((p) => p.enough) && <div className="tip-costs"><Price price={b.price.filter((p) => p.enough)} /></div>}
                 <ShortLines lines={b.short} />
               </>
             )}
-            {b.upkeep.length > 0 && <div className="upkeep">Uses <Upkeep lines={b.upkeep} cycle={CONFIG.income.cycleSeconds} /> while working</div>}
+            {b.upkeep.length > 0 && <div className="upkeep">{rich('build.uses', { upkeep: <Upkeep lines={b.upkeep} cycle={CONFIG.income.cycleSeconds} /> })}</div>}
             {b.hint && <div className="dim">{b.hint}</div>}
             <ShortageNote shortage={b.shortage} />
           </div>,

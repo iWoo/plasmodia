@@ -3,12 +3,6 @@
 export type Resource = 'energy' | 'metal' | 'water' | 'food';
 /** The resources, in the order the screen shows them. */
 export const RESOURCES: Resource[] = ['energy', 'metal', 'water', 'food'];
-export const RESOURCE_NAMES: Record<Resource, string> = {
-  energy: 'Energy',
-  metal: 'Metal',
-  water: 'Water',
-  food: 'Biomass',
-};
 
 /** Each resource's icon, by manifest name. */
 export const RESOURCE_ICONS: Record<Resource, string> = {

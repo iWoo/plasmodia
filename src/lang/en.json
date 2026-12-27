@@ -910,5 +910,397 @@
   "notice.chip.hint": {
     "defaultMessage": "Click to make another",
     "description": "Announcement at the edge of the screen."
+  },
+  "resource.energy.name": {
+    "defaultMessage": "Energy",
+    "description": "A resource."
+  },
+  "resource.metal.name": {
+    "defaultMessage": "Metal",
+    "description": "A resource."
+  },
+  "resource.water.name": {
+    "defaultMessage": "Water",
+    "description": "A resource."
+  },
+  "resource.food.name": {
+    "defaultMessage": "Biomass",
+    "description": "A resource, grown in Bioreactors."
+  },
+  "resource.energy.inText": {
+    "defaultMessage": "energy",
+    "description": "The resource in the middle of a sentence (alert.upkeep.short)."
+  },
+  "resource.metal.inText": {
+    "defaultMessage": "metal",
+    "description": "The resource in the middle of a sentence (alert.upkeep.short)."
+  },
+  "resource.water.inText": {
+    "defaultMessage": "water",
+    "description": "The resource in the middle of a sentence (alert.upkeep.short)."
+  },
+  "resource.food.inText": {
+    "defaultMessage": "biomass",
+    "description": "The resource in the middle of a sentence (alert.upkeep.short)."
+  },
+  "common.amountOf": {
+    "defaultMessage": "{amount} {resource}",
+    "description": "An amount in a list, such as 12 Energy."
+  },
+  "common.or": {
+    "defaultMessage": "{a} or {b}",
+    "description": "Joins two resources, such as: metal or water."
+  },
+  "common.tiles": {
+    "defaultMessage": "{number} tiles",
+    "description": "A distance in map tiles. number can have a decimal or a plus sign, such as +0.5."
+  },
+  "price.overCap": {
+    "defaultMessage": "{resource}: more than you can hold. Build storage first.",
+    "description": "Tooltip on a price."
+  },
+  "price.needsStorage": {
+    "defaultMessage": "needs more storage",
+    "description": "Under a resource there is too little of. Keep it short."
+  },
+  "price.noIncome": {
+    "defaultMessage": "no income",
+    "description": "Under a resource there is too little of, instead of a waiting time. Keep it short."
+  },
+  "price.runsOut": {
+    "defaultMessage": "{resource} would run out in about {time} ({amount} /{seconds}s)",
+    "description": "Warning before building or upgrading. amount: the income after it, below zero. seconds: how long one income cycle lasts."
+  },
+  "price.runsOutAtNight": {
+    "defaultMessage": "{resource} would run out in about {time}, as nights use more than is made",
+    "description": "Warning before building or upgrading."
+  },
+  "alert.goThere": {
+    "defaultMessage": "Click to go there",
+    "description": "Tooltip on every warning."
+  },
+  "alert.slime.title": {
+    "defaultMessage": "Slime advancement detected",
+    "description": "Warning title. Keep it short: it must fit beside others on a phone."
+  },
+  "alert.slime.text": {
+    "defaultMessage": "{tiles, plural, one {# tile} other {# tiles}} {way} of the {building}",
+    "description": "Warning: where the slime is growing. way: one of the compass texts. building: its name, without an article."
+  },
+  "alert.heat.title": {
+    "defaultMessage": "Heatwave",
+    "description": "Warning title: heat is harming buildings now."
+  },
+  "alert.heat.coming": {
+    "defaultMessage": "Heatwave in {seconds}s",
+    "description": "Warning title: it starts in so many seconds."
+  },
+  "alert.heat.text": {
+    "defaultMessage": "{count, plural, one {# building} other {# buildings}} overheating",
+    "description": "Warning."
+  },
+  "alert.cold.title": {
+    "defaultMessage": "Extreme cold",
+    "description": "Warning title: cold is slowing buildings now."
+  },
+  "alert.cold.coming": {
+    "defaultMessage": "Cold snap in {seconds}s",
+    "description": "Warning title: it starts in so many seconds."
+  },
+  "alert.cold.text": {
+    "defaultMessage": "{count, plural, one {# building} other {# buildings}} slowed",
+    "description": "Warning."
+  },
+  "alert.unprotected": {
+    "defaultMessage": "{count, plural, one {# building} other {# buildings}} not protected",
+    "description": "Warning, under a coming heatwave or cold snap."
+  },
+  "alert.rain.title": {
+    "defaultMessage": "Rainstorm",
+    "description": "Notice title (good news)."
+  },
+  "alert.rain.text": {
+    "defaultMessage": "More water; slime washing away",
+    "description": "Notice."
+  },
+  "alert.upkeep.offOne": {
+    "defaultMessage": "{building} switched off",
+    "description": "Warning title. building: its name, without an article."
+  },
+  "alert.upkeep.offMany": {
+    "defaultMessage": "{count, plural, one {# building} other {# buildings}} switched off",
+    "description": "Warning title. Used from 2 up."
+  },
+  "alert.upkeep.short": {
+    "defaultMessage": "Not enough {resources}",
+    "description": "Warning. resources: such as \"metal\" or \"metal or water\" (the inText names)."
+  },
+  "alert.upkeep.runsOut": {
+    "defaultMessage": "{resource} runs out in {seconds}s",
+    "description": "Warning title. resource: its name, with a capital."
+  },
+  "alert.upkeep.first": {
+    "defaultMessage": "{building} switches off first",
+    "description": "Warning. building: its name, without an article."
+  },
+  "compass.east": {
+    "defaultMessage": "east",
+    "description": "A direction, in alert.slime.text. Include any small word it needs there."
+  },
+  "compass.southEast": {
+    "defaultMessage": "south-east",
+    "description": "A direction, in alert.slime.text. Include any small word it needs there."
+  },
+  "compass.south": {
+    "defaultMessage": "south",
+    "description": "A direction, in alert.slime.text. Include any small word it needs there."
+  },
+  "compass.southWest": {
+    "defaultMessage": "south-west",
+    "description": "A direction, in alert.slime.text. Include any small word it needs there."
+  },
+  "compass.west": {
+    "defaultMessage": "west",
+    "description": "A direction, in alert.slime.text. Include any small word it needs there."
+  },
+  "compass.northWest": {
+    "defaultMessage": "north-west",
+    "description": "A direction, in alert.slime.text. Include any small word it needs there."
+  },
+  "compass.north": {
+    "defaultMessage": "north",
+    "description": "A direction, in alert.slime.text. Include any small word it needs there."
+  },
+  "compass.northEast": {
+    "defaultMessage": "north-east",
+    "description": "A direction, in alert.slime.text. Include any small word it needs there."
+  },
+  "place.slime": {
+    "defaultMessage": "Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.",
+    "description": "Tip about the tile under the mouse."
+  },
+  "place.cold": {
+    "defaultMessage": "Polar regions require advanced research",
+    "description": "Why a building can't go there."
+  },
+  "place.ice": {
+    "defaultMessage": "Ice: nothing can be built on it until it melts (a Climate Regulator can melt it back)",
+    "description": "Why a building can't go there."
+  },
+  "place.pool": {
+    "defaultMessage": "Meltwater pool: nothing can be built on it",
+    "description": "Why a building can't go there."
+  },
+  "place.here": {
+    "defaultMessage": "{building} here: {notes}",
+    "description": "Tip while choosing a place. notes: one or more of the ground texts, place.noBonus or place.climate."
+  },
+  "place.noBonus": {
+    "defaultMessage": "no bonus from the ground",
+    "description": "Tip while choosing a place; follows place.here."
+  },
+  "place.climate": {
+    "defaultMessage": "it's {now}° now, so keeping it at {target}° takes {energy} energy every {seconds}s",
+    "description": "Tip while placing a Climate Regulator; follows place.here."
+  },
+  "ground.mountains": {
+    "defaultMessage": "{change}: {count, plural, one {# mountain tile} other {# mountain tiles}} next to it",
+    "description": "What the ground does to a building. change: such as +15%."
+  },
+  "ground.height": {
+    "defaultMessage": "{change}: {count, plural, one {# height step} other {# height steps}} above the lowest land",
+    "description": "What the ground does to a building. change: such as -8%."
+  },
+  "ground.water": {
+    "defaultMessage": "{change}: next to water",
+    "description": "What the ground does to a building. change: such as +40%."
+  },
+  "build.onlyOne": {
+    "defaultMessage": "Only one allowed",
+    "description": "Build button's tooltip: the station already has it."
+  },
+  "build.uses": {
+    "defaultMessage": "Uses {upkeep} while working",
+    "description": "Build button's tooltip. upkeep: icons with amounts."
+  },
+  "build.hint.vent": {
+    "defaultMessage": "Build on a steaming geothermal vent",
+    "description": "Build button's tooltip."
+  },
+  "build.hint.salvager": {
+    "defaultMessage": "Its drones strip metal from wrecks and ruins within {tiles} tiles (nearer is faster)",
+    "description": "Build button's tooltip."
+  },
+  "build.hint.climate": {
+    "defaultMessage": "Shelters everything within {tiles} tiles from heat and cold, and melts ice there. Every {seconds}s it uses {energy} energy for each degree the land is away from {target}°, so more during a heatwave or cold snap",
+    "description": "Build button's tooltip."
+  },
+  "site.wreck": {
+    "defaultMessage": "{wreck}: {tiles, plural, one {# tile} other {# tiles}} away",
+    "description": "Choosing a landing site: the nearest wreck. wreck: its name."
+  },
+  "site.noWrecks": {
+    "defaultMessage": "No wrecks left",
+    "description": "Choosing a landing site."
+  },
+  "site.vent": {
+    "defaultMessage": "Geothermal vent: {tiles, plural, one {# tile} other {# tiles}} away",
+    "description": "Choosing a landing site."
+  },
+  "site.noVents": {
+    "defaultMessage": "No geothermal vents",
+    "description": "Choosing a landing site."
+  },
+  "card.tier": {
+    "defaultMessage": "T{tier}",
+    "description": "A building's tier, very short: also on the upgrade button (T1 -> T2)."
+  },
+  "card.topTier": {
+    "defaultMessage": "Top tier",
+    "description": "Card of the chosen building. It can't be upgraded further."
+  },
+  "card.hp": {
+    "defaultMessage": "HP: {hp} / {most}",
+    "description": "Card of the chosen building. Hit points left, of how many."
+  },
+  "card.building": {
+    "defaultMessage": "Under construction: ready in {time}",
+    "description": "Card of the chosen building."
+  },
+  "card.overgrown": {
+    "defaultMessage": "Overgrown by slime: switched off. Being consumed in {time}",
+    "description": "Card of the chosen building."
+  },
+  "card.consumed": {
+    "defaultMessage": "Being consumed by slime: destroyed in {time}",
+    "description": "Card of the chosen building."
+  },
+  "card.openLab": {
+    "defaultMessage": "Open lab",
+    "description": "Button on the Research Laboratory's card."
+  },
+  "card.holds": {
+    "defaultMessage": "Holds: {list}",
+    "description": "Card of the chosen building. A storage building. list: such as +500 Metal."
+  },
+  "card.makes": {
+    "defaultMessage": "Makes: {list} /{seconds}s",
+    "description": "Card of the chosen building. list: such as 12 Energy. seconds: how long one income cycle lasts."
+  },
+  "card.makesNothing": {
+    "defaultMessage": "Makes: nothing",
+    "description": "Card of the chosen building."
+  },
+  "card.makesNothingOff": {
+    "defaultMessage": "Makes: nothing (switched off)",
+    "description": "Card of the chosen building."
+  },
+  "card.upkeep": {
+    "defaultMessage": "Upkeep: {upkeep}",
+    "description": "Card of the chosen building. upkeep: icons with amounts."
+  },
+  "card.unpaidDecaying": {
+    "defaultMessage": "Switched off: the field station can't pay its upkeep. Decaying until it can.",
+    "description": "Card of the chosen building."
+  },
+  "card.unpaid": {
+    "defaultMessage": "Switched off: the field station can't pay its upkeep. It comes back on when it can.",
+    "description": "Card of the chosen building."
+  },
+  "card.hot": {
+    "defaultMessage": "Overheating: losing hit points. A Heat Shield chip or a Climate Regulator nearby protects it.",
+    "description": "Card of the chosen building."
+  },
+  "card.cold": {
+    "defaultMessage": "Freezing: working at {pace, number, percent} speed. An Insulated chip or a Climate Regulator nearby protects it.",
+    "description": "Card of the chosen building."
+  },
+  "card.rain": {
+    "defaultMessage": "Rain: making more water",
+    "description": "Card of the chosen building."
+  },
+  "card.climate.on": {
+    "defaultMessage": "Keeps everything within {tiles} tiles at {target}°, safe from heat and cold. Outside it's {now}°.",
+    "description": "Climate Regulator's card, switched on."
+  },
+  "card.climate.off": {
+    "defaultMessage": "Switched off: protects nothing and uses no energy. Outside it's {now}°.",
+    "description": "Climate Regulator's card, switched off."
+  },
+  "card.climate.control": {
+    "defaultMessage": "Climate control: {mode}",
+    "description": "Button on the Climate Regulator's card. mode: card.climate.modeOn or modeOff."
+  },
+  "card.climate.modeOn": {
+    "defaultMessage": "on",
+    "description": "The setting shown on the Climate Regulator's button."
+  },
+  "card.climate.modeOff": {
+    "defaultMessage": "off",
+    "description": "The setting shown on the Climate Regulator's button."
+  },
+  "card.climate.switchOn": {
+    "defaultMessage": "Switch it on",
+    "description": "Tooltip on the Climate Regulator's button."
+  },
+  "card.climate.switchOff": {
+    "defaultMessage": "Switch it off",
+    "description": "Tooltip on the Climate Regulator's button."
+  },
+  "card.stripping": {
+    "defaultMessage": "Stripping: {wreck} (about {metal} metal per cycle)",
+    "description": "Salvager's card. wreck: its name."
+  },
+  "card.storageFull": {
+    "defaultMessage": "Paused: metal storage is full",
+    "description": "Salvager's card."
+  },
+  "card.noWrecks": {
+    "defaultMessage": "No wreck or ruin within {tiles} tiles",
+    "description": "Salvager's card."
+  },
+  "upgrade.button": {
+    "defaultMessage": "Upgrade",
+    "description": "Tooltip on the upgrade button."
+  },
+  "upgrade.made": {
+    "defaultMessage": "{resource} made /{seconds}s",
+    "description": "What an upgrade changes. The old and new amounts follow it."
+  },
+  "upgrade.madeInSun": {
+    "defaultMessage": "{resource} made in full sun /{seconds}s",
+    "description": "What an upgrade changes. The old and new amounts follow it."
+  },
+  "upgrade.storage": {
+    "defaultMessage": "{resource} storage",
+    "description": "What an upgrade changes. The old and new amounts follow it."
+  },
+  "upgrade.radius": {
+    "defaultMessage": "Protected radius",
+    "description": "What an upgrade changes. The old and new distances follow it."
+  },
+  "upgrade.hp": {
+    "defaultMessage": "HP",
+    "description": "What an upgrade changes: hit points. The old and new amounts follow it."
+  },
+  "upgrade.upkeep": {
+    "defaultMessage": "upkeep /{seconds}s",
+    "description": "What an upgrade changes. The resource's icon stands before it."
+  },
+  "salvage.left": {
+    "defaultMessage": "Metal left: {metal} / {full}",
+    "description": "Card of a chosen wreck or ruin."
+  },
+  "salvage.salvagers": {
+    "defaultMessage": "{count, plural, one {# Salvager} other {# Salvagers}} stripping it",
+    "description": "Card of a chosen wreck or ruin."
+  },
+  "salvage.command": {
+    "defaultMessage": "The Command Center's drone is stripping it",
+    "description": "Card of a chosen wreck or ruin."
+  },
+  "salvage.none": {
+    "defaultMessage": "Build a Salvager nearby to strip its metal.",
+    "description": "Card of a chosen wreck or ruin."
   }
 }

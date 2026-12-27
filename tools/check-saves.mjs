@@ -24,9 +24,12 @@ try {
 
   // Words the game shows: the language file's, and the names and descriptions still in config.ts.
   const shown = new Set(Object.values(english));
+  // (An id can be spelled like a word: the building `water`.)
+  const ids = new Set();
   const collect = (value) => {
     if (!value || typeof value !== 'object') return;
     for (const [key, v] of Object.entries(value)) {
+      ids.add(key);
       if (typeof v === 'string' && ['name', 'title', 'description', 'about'].includes(key)) shown.add(v);
       else collect(v);
     }
@@ -38,7 +41,7 @@ try {
   const look = (value, where) => {
     if (typeof value === 'string') {
       looked++;
-      if (/\s/.test(value) || shown.has(value)) found.push(`${where}: "${value.slice(0, 80)}"`);
+      if (/\s/.test(value) || (shown.has(value) && !ids.has(value))) found.push(`${where}: "${value.slice(0, 80)}"`);
     } else if (value && typeof value === 'object') for (const [key, v] of Object.entries(value)) look(v, `${where}.${key}`);
   };
   look(save, 'save');

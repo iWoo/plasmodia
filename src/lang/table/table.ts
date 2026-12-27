@@ -37,6 +37,17 @@ const AREAS: Record<string, string> = {
   lab: 'Lab window',
   chips: 'Chips window and slots',
   notice: 'Announcements',
+  resource: 'Resources',
+  price: 'Prices and shortages',
+  alert: 'Warnings',
+  compass: 'Directions',
+  place: 'Tips while choosing a place',
+  ground: 'What the ground does',
+  build: "Build buttons' tooltips",
+  site: 'Choosing a landing site',
+  card: 'Card of the chosen building',
+  upgrade: 'What an upgrade changes',
+  salvage: 'Card of a wreck or ruin',
 };
 /** From this much longer than the English, it may not fit. */
 const MUCH_LONGER = 0.3;

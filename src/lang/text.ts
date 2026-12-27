@@ -61,6 +61,13 @@ export function changeLanguage(to: string) {
   window.location.reload()
 }
 
+/** Like t, for values that aren't words (see rich.ts): the text in pieces, with those values between them. */
+export function pieces<T>(name: TextName, values: Record<string, string | number | T>): (string | T)[] {
+  const format = intl.formatMessage as (text: { id: string; defaultMessage: string }, values: Record<string, unknown>) => unknown
+  const out = format({ id: name, defaultMessage: ENGLISH[name] }, values)
+  return (Array.isArray(out) ? out : [out]) as (string | T)[]
+}
+
 /** A text in the chosen language, with its values filled in: t('scan.structures', { count: 3 }). */
 export function t(name: TextName, values?: Record<string, string | number>): string {
   return intl.formatMessage({ id: name, defaultMessage: ENGLISH[name] }, values)

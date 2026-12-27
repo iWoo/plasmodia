@@ -223,7 +223,7 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
 }
 
 /** What a chip does where it is. */
-const effectOf = (chip: ChipView) => (chip.spare ? t('chips.spare') : chipEffect(chip.kind, chip.strength, chip.learned))
+const effectOf = (chip: ChipView) => chipEffect(chip.kind, chip.strength, chip.learned)
 
 /** Carries out a finished drag, depending on where it started and where it was let go. */
 function drop(game: Game | null, d: Drag) {

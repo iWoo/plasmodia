@@ -127,9 +127,9 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - Research stops while the lab is overgrown.
   - The lab window's chip-making section is **Chip Fabrication**. Its "Install or modify chips" button (or C, or selecting the Command Center) opens the separate **Chips window** (`ChipsWindow.tsx`): the chip store and every type's slots. Slots are square, showing the chip's picture; pointing at one (or tapping it once) shows a tooltip: the fitted chip, or how a dark slot opens.
   - Chips go into slots for a *building type* (Solar Panels, Mines, Water Generators, Bioreactors, Salvagers, Geothermal Generators) and affect every building of that type. On Salvagers, chips that change output change what their drones carry.
-  - **Chip kinds** (`chips`; each kind counts once per building type, a second adds nothing, so stacking doesn't pay):
+  - **Chip kinds** (`chips`; several of a kind on a building type add up. Savings in upkeep stop at 75% (`upkeep.mostSaved`), and output penalties multiply (two Armoured: 0.8 × 0.8 = 64%), so nothing runs for free or stops producing. The brake on stacking is the price: each further chip of a kind costs 1.5 times the last):
     - **Cluster:** +8% output for each working building of the same type touching it (corners too), up to 4.
-    - **Learning:** +1% output for each minute it's fitted while one of its buildings works, up to 40%; moving it starts it again (so swapping doesn't pay). Kept through a lost Command Center.
+    - **Learning:** +1% output for each minute it's fitted while one of its buildings works, up to 40%, each chip on its own; moving it starts it again (so swapping doesn't pay). Kept through a lost Command Center.
     - **Armoured:** +100% hit points, −20% output. **Efficient:** −30% upkeep, −10% output.
     - **Insulated:** full speed below 0°, −10% upkeep. **Heat Shield:** no damage over 75°, −10% upkeep.
   - Changing durability keeps each building's damage taken the same.

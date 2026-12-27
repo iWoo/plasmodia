@@ -34,7 +34,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
-  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
+  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, chipsOf, chipSum, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
@@ -77,8 +77,6 @@ export interface ChipView {
   strength: number;
   /** Fitted: what it has learned so far (a share, in whole percents). */
   learned?: number;
-  /** The building type already has one of this kind: this one does nothing. */
-  spare: boolean;
   /** A chip that charges up: how far it is toward its next step (0 to 1; see chipCharge). Null: it doesn't, or it's full. */
   charge: number | null;
 }
@@ -2616,7 +2614,7 @@ export class Game {
 
   private chipsHud(): ChipsHud {
     const w = this.world;
-    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, kind: c.kind, icon: this.chipPicture(c.kind), strength: c.strength, ...(fitted && { learned: wholePct(c.learned ?? 0) }), spare: false, charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
+    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, kind: c.kind, icon: this.chipPicture(c.kind), strength: c.strength, ...(fitted && { learned: wholePct(c.learned ?? 0) }), charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
     return {
       open: this.chipsOpen,
       store: w.chips.map((c) => view(c)),
@@ -2625,10 +2623,7 @@ export class Game {
         icon: this.fileFor(defOf(type).sprite),
         slots: Array.from({ length: CONFIG.chipSlots.shown }, (_, i) => {
           const c = w.sockets[type]?.[i];
-          // (Only the first of a kind counts.)
-          const spare = !!c && w.sockets[type]!.findIndex((x) => x?.kind === c.kind) < i;
           const chip = c ? view(c, true) : null;
-          if (chip && spare) Object.assign(chip, { spare, charge: null });
           const locked = slotLock(w, type, i);
           // (made: short, so the screen isn't told of every tiny change.)
           return { chip, locked, made: locked === 'made' ? fmt(w.madeBy[type] ?? 0) : '', progress: locked && this.chipsOpen ? clockStep(slotProgress(w, type, i)) : 0 };
@@ -2650,13 +2645,13 @@ export class Game {
 /** How chips that depend on the building change its output, in words (for its panel). */
 function chipNotes(w: World, b: World['buildings'][number]): string[] {
   const notes: string[] = [];
-  const cluster = bestChip(w, b.type, 'cluster');
+  const cluster = chipSum(w, b.type, 'cluster');
   if (cluster) {
     const n = clusterOf(w, b);
     notes.push(t('chips.clusterNote', { share: cluster * n, count: n }));
   }
-  const learning = w.sockets[b.type]?.find((c) => c?.kind === 'learning');
-  if (learning) notes.push(t('chips.learningNote', { share: wholePct(learning.learned ?? 0) }));
+  const learning = chipsOf(w, b.type, 'learning');
+  if (learning.length) notes.push(t('chips.learningNote', { share: learning.reduce((sum, c) => sum + wholePct(c.learned ?? 0), 0) }));
   return notes;
 }
 

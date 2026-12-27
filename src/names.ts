@@ -31,7 +31,7 @@ export const salvageName = (s: Salvage) => (s.kind === 'ruin' ? t('wreck.ruin.na
 
 /** What a chip does. `learned`: what a fitted Learning chip has learned so far (a share, in whole percents). */
 export function chipEffect(kind: ChipKind, share: number, learned?: number): string {
-  const { chips, weather } = CONFIG
+  const { chips, weather, upkeep } = CONFIG
   switch (kind) {
     case 'cluster': return t('chip.cluster.effect', { share, most: chips.cluster.most })
     case 'learning': {
@@ -39,7 +39,7 @@ export function chipEffect(kind: ChipKind, share: number, learned?: number): str
       return learned === undefined ? t('chip.learning.effect', { share, minute }) : t('chip.learning.effectSoFar', { share, minute, learned })
     }
     case 'armoured': return t('chip.armoured.effect', { share, less: chips.armoured.lessOutput })
-    case 'efficient': return t('chip.efficient.effect', { share, less: chips.efficient.lessOutput })
+    case 'efficient': return t('chip.efficient.effect', { share, less: chips.efficient.lessOutput, most: upkeep.mostSaved })
     case 'insulated': return t('chip.insulated.effect', { share, degrees: weather.harm.coldBelow })
     case 'heatshield': return t('chip.heatshield.effect', { share, degrees: weather.harm.hotFrom })
   }

@@ -704,8 +704,8 @@
     "description": "What this chip does."
   },
   "chip.efficient.effect": {
-    "defaultMessage": "-{share, number, percent} upkeep, -{less, number, percent} output",
-    "description": "What this chip does. Upkeep: what a building uses up to keep running."
+    "defaultMessage": "-{share, number, percent} upkeep (chips save {most, number, percent} at most), -{less, number, percent} output",
+    "description": "What this chip does. Upkeep: what a building uses up to keep running. most: the most all its chips together can save."
   },
   "chip.insulated.effect": {
     "defaultMessage": "Full speed in the cold (below {degrees}°), -{share, number, percent} upkeep",
@@ -846,10 +846,6 @@
   "chips.tapToFit": {
     "defaultMessage": "Tap to fit the {chip}",
     "description": "Chips window. An empty slot's tooltip while a chip is picked. chip: its name, without an article."
-  },
-  "chips.spare": {
-    "defaultMessage": "No effect: this type already has one. Only one of each kind counts.",
-    "description": "Chips window. A second chip of the same kind on a type of building."
   },
   "chips.locked": {
     "defaultMessage": "Locked slot",

@@ -813,6 +813,8 @@ export const CONFIG = {
   upkeep: {
     /** Each tier uses this much times the tier below (lower than outputGrowth, so upgrades still pay). */
     growth: 1.3,
+    /** A building type's chips save this much of its upkeep at most, all together (0.75 = 75%), so running one is never free. */
+    mostSaved: 0.75,
     /** A switched-off building loses this many hit points a second (it rots and corrodes); at 0 it's a ruin. */
     decayPerSecond: 1,
     /** A working building with no slime touching it mends this many hit points a second, up to full. */
@@ -1177,7 +1179,7 @@ export const CONFIG = {
     overgrowth: { start: 0.12, steps: 24, edge: 1.5, tube: 0.07, film: ['#6f8a26', '#3a4612'], filmAlpha: [0.3, 0.85] as [number, number], thicken: 0.8 },
   },
 
-  /** Computer chips (their names and words are in src/lang/en.json, by id; so are those of techs, buildings and wrecks). Each kind counts once for a building type: a second of the same kind adds nothing. */
+  /** Computer chips (their names and words are in src/lang/en.json, by id; so are those of techs, buildings and wrecks). Several of a kind on a building type add up; what they take off its output is multiplied (0.8 x 0.8), and what they save in upkeep stops at upkeep.mostSaved. */
   chips: {
     cluster: {
       strength: 0.08,

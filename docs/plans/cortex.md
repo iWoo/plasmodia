@@ -8,8 +8,8 @@ The orbiter's column for fitting chips, to replace the Chips window. Design: `pr
 - The same chip twice: **adds up**.
 - Sounds: side going past, Glass bead 0.75; snapping into place, Clunk and latch 0.1; fitting, Synapse 0.8; removing, Synapse, fading 0.8. Background: Thinking 0.3. Music: heard Through the hull (the page's pads were a stand-in: the game plays its own track, muffled). Recipes: `previews/chip-rack/sounds.js`.
 
-## What "adds up" does to today's numbers
-Today each kind counts once (`bestChip`, `learner` in `world.ts`).
+## What "adds up" does to the numbers
+Built in step 2 (`chipSum`, `upkeepSaved`, `chipOutput` in `world.ts`), with both suggestions below. Before, each kind counted once.
 - **Upkeep goes below zero.** Efficient is −30%, so four make −120%: buildings would be paid to run. It needs a floor. Suggested: chips can take off 75% at most.
 - **Output penalties** (Armoured −20%, Efficient −10%): suggested to multiply (two Armoured: 0.8 × 0.8 = 64%), so output never reaches zero.
 - **Output:** today's best is ×1.72 (one Cluster with 4 neighbours, one fully learned Learning). Adding up, with the 3 slots that can open today: ×2.2 (three Learning). With 20 slots: up to ×9 (20 Learning), worth more than 4 building tiers (×1.6 each).
@@ -19,7 +19,7 @@ Today each kind counts once (`bestChip`, `learner` in `world.ts`).
 
 ## Steps
 1. **Chip pictures. Done (2026-12-27).** Image files in `public/assets/chips/`: Molecules, or Icons or Curves (Options → Chip pictures). No rules changed.
-2. **Adding up.** `world.ts`, `config.ts` (new: the upkeep floor), the words that say a second adds nothing (`en.json`, `fr.json`), `docs/design.md`.
+2. **Adding up. Done (2026-12-27).** With the 75% limit on upkeep saved, and penalties that multiply.
 3. **The Cortex replaces the Chips window,** with the six buildings that take chips today and the slots there are today (5 each). `ChipsWindow.tsx` becomes the Cortex; sounds in `src/game/sounds.ts`; the music filter in the engine's sound; look and sound numbers in `CONFIG.ui`. Opens from the same places as now (C, the lab, the Command Center, announcements). Measured on an iPhone 13 size before it's kept.
 4. **Eight sides and about 20 slots.** Needs the decisions below.
 

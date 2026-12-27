@@ -516,7 +516,7 @@ export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   if (def.climate) return perSecond({ energy: climateEnergy(b) });
   const bio = biopower(w, b);
   const uses: Amounts = bio ? { ...def.upkeep, water: (def.upkeep?.water ?? 0) + CONFIG.orbiter.biopower.water } : def.upkeep ?? {};
-  return perSecond(uses, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - bestChip(w, b.type, 'efficient') - bestChip(w, b.type, 'insulated') - bestChip(w, b.type, 'heatshield')));
+  return perSecond(uses, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - upkeepSaved(w, b.type)));
 }
 
 /** Not enough of a resource for the upkeep: switches off the newest buildings using it until income covers the rest. */
@@ -691,12 +691,12 @@ export function terrainEffect(w: World, type: BuildingType, tx: number, ty: numb
   return { factor: Math.max(0.1, factor), notes };
 }
 
-/** Most hit points this building can have (its type's Armoured chip adds more, and the orbiter's hull upgrades for the Command Center). */
+/** Most hit points this building can have (its type's Armoured chips add more, and the orbiter's hull upgrades for the Command Center). */
 export function maxHp(w: World, b: Building) {
   const def = defOf(b.type);
   let base = def.hitPoints;
   if (b.type === CONFIG.startBuilding) base += fitted(w, 'hull');
-  return base * (1 + (def.hitPointsPerTier ?? 0) * (b.tier - 1)) * (1 + bestChip(w, b.type, 'armoured'));
+  return base * (1 + (def.hitPointsPerTier ?? 0) * (b.tier - 1)) * (1 + chipSum(w, b.type, 'armoured'));
 }
 
 /** What the whole field station makes per second (remembered until a building or chip changes). */
@@ -967,8 +967,8 @@ export function temperatureAt(b: Building): number {
 export function suffersAt(w: World, b: Building, degrees: number): 'hot' | 'cold' | '' {
   if (b.type === CONFIG.startBuilding) return '';
   const c = CONFIG.weather.harm;
-  if (degrees > c.hotFrom) return bestChip(w, b.type, 'heatshield') ? '' : 'hot';
-  if (degrees < c.coldBelow) return bestChip(w, b.type, 'insulated') ? '' : 'cold';
+  if (degrees > c.hotFrom) return chipSum(w, b.type, 'heatshield') ? '' : 'hot';
+  if (degrees < c.coldBelow) return chipSum(w, b.type, 'insulated') ? '' : 'cold';
   return '';
 }
 
@@ -2002,15 +2002,14 @@ export function labWorks(w: World) {
   return !!lab && working(lab);
 }
 
-/** The strongest of one kind of chip in a building type's slots (0: none). A second one adds nothing. */
-export function bestChip(w: World, type: BuildingType, kind: ChipKind) {
-  let best = 0;
-  for (const c of w.sockets[type] ?? []) if (c?.kind === kind) best = Math.max(best, c.strength);
-  return best;
-}
+/** The chips of one kind in a building type's slots. */
+export const chipsOf = (w: World, type: BuildingType, kind: ChipKind) => (w.sockets[type] ?? []).filter((c): c is Chip => c?.kind === kind);
 
-/** The Learning chip that counts for a building type: its first. */
-const learner = (w: World, type: BuildingType) => (w.sockets[type] ?? []).find((c) => c?.kind === 'learning');
+/** How strong a building type's chips of one kind are together (0: none). They add up. */
+export const chipSum = (w: World, type: BuildingType, kind: ChipKind) => chipsOf(w, type, kind).reduce((sum, c) => sum + c.strength, 0);
+
+/** The share of its upkeep a building type's chips save, up to a limit (so running a building is never free). */
+const upkeepSaved = (w: World, type: BuildingType) => Math.min(CONFIG.upkeep.mostSaved, chipSum(w, type, 'efficient') + chipSum(w, type, 'insulated') + chipSum(w, type, 'heatshield'));
 
 /** Working buildings of the same type touching this one (sides and corners), as many as a Cluster chip counts. */
 export function clusterOf(w: World, b: Building): number {
@@ -2024,12 +2023,13 @@ export function clusterOf(w: World, b: Building): number {
   return Math.min(near.size, chipDef('cluster').most ?? Infinity);
 }
 
-/** What a building's chips multiply its output by. */
+/** What a building's chips multiply its output by: what they add is added up, what they cost is multiplied (so it never reaches nothing). */
 export function chipOutput(w: World, b: Building): number {
   if (!w.sockets[b.type]?.some((c) => c)) return 1;
-  const cluster = bestChip(w, b.type, 'cluster');
-  let k = 1 + (cluster ? cluster * clusterOf(w, b) : 0) + (learner(w, b.type)?.learned ?? 0);
-  for (const kind of ['armoured', 'efficient'] as const) if (bestChip(w, b.type, kind)) k *= 1 - (chipDef(kind).lessOutput ?? 0);
+  const cluster = chipSum(w, b.type, 'cluster');
+  let k = 1 + (cluster ? cluster * clusterOf(w, b) : 0);
+  for (const c of chipsOf(w, b.type, 'learning')) k += c.learned ?? 0;
+  for (const kind of ['armoured', 'efficient'] as const) k *= (1 - (chipDef(kind).lessOutput ?? 0)) ** chipsOf(w, b.type, kind).length;
   return k;
 }
 
@@ -2045,12 +2045,12 @@ export function chipCharge(c: Chip): number | null {
   return (learned / step) % 1;
 }
 
-/** Learning chips learn while a building of their type works. */
+/** Learning chips learn while a building of their type works, each on its own. */
 function updateLearning(w: World, dt: number) {
   for (const type of CHIP_TYPES) {
-    const c = learner(w, type);
-    if (!c || (c.learned ?? 0) >= c.strength || !w.buildings.some((b) => b.type === type && working(b))) continue;
-    c.learned = Math.min(c.strength, (c.learned ?? 0) + ((chipDef('learning').perMinute ?? 0) * dt) / 60);
+    const learning = chipsOf(w, type, 'learning').filter((c) => (c.learned ?? 0) < c.strength);
+    if (!learning.length || !w.buildings.some((b) => b.type === type && working(b))) continue;
+    for (const c of learning) c.learned = Math.min(c.strength, (c.learned ?? 0) + ((chipDef('learning').perMinute ?? 0) * dt) / 60);
   }
 }
 

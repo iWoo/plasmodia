@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** steps 1 and 2 are built (117 texts moved). Stopped to look at it together; next: step 3. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 to 3 are built (117 texts moved; the user looked at step 2 and is happy). Next: step 4. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -80,7 +80,7 @@ Each step works by itself and can be published. English players should notice no
    They have every hard case: plurals, percentages, random lines, a very narrow button.
    *Done when:* English looks the same as before, and the test language fits on a computer and an iPhone 13.
    **Stop here and look at it together before going on.**
-3. **The table page** (below).
+3. **The table page (done)** (below).
 4. **The rest, one area at a time:** `config.ts` names and descriptions; warnings and hints (`Game.ts`, `world.ts`); main screen (`App.tsx`,
    `Resources.tsx`, `Temperature.tsx`, `DayClock.tsx`); windows (lab, chips, orbiter, expedition log, statistics); Options, saves and the crash screen.
    *Done when:* the test language shows no plain English anywhere.
@@ -89,9 +89,11 @@ Each step works by itself and can be published. English players should notice no
 6. **French.** Once the wording has settled: Claude drafts, the user edits in the table, a native speaker checks. Then the language choice appears in Options.
 
 ## The table page
+`texts.html`, made by `src/lang/table/` (`table.ts` the page, `message.ts` how a text becomes boxes and back). Edits stay in the browser until
+"Copy changes for Claude" is pasted into the chat; `tools/apply-texts.mjs` checks them and changes the files.
 Like the tuning page: on the dev server and online with `noindex` (so nothing private in it), and not linked from the game.
 - Columns: name, English, French, note, length compared with the English.
-- Search, and filters: missing, much longer than the English, and *English changed since it was translated* (a small file keeps which English each French line was made from).
+- Search, and filters: missing, much longer than the English, and *English changed since it was translated* (`src/lang/made-from/fr.json` keeps which English each French line was made from).
 - Plurals show as separate boxes, so nobody has to edit `{count, plural, ...}` by hand.
 - English and French can both be edited. **Copy changes for Claude** copies name, old text and new text; Claude checks the old text still matches, then changes the files.
 - Later, only if a translator needs it: export and import as CSV.

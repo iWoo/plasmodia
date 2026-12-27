@@ -1,6 +1,7 @@
 // Checks the language files (src/lang/), as part of npm run build. Stops when:
 // - a text can't be read (a missing bracket), or an English one has no note for the translator;
-// - a translation has lost an inserted value such as {count}, or has a name the English doesn't.
+// - a translation has lost an inserted value such as {count}, or has a name the English doesn't;
+// - the English a translation was made from isn't kept (made-from/), so nobody could tell when it's out of date.
 // Texts not translated yet are only counted: until then, the English shows.
 // (Names the code asks for are checked by TypeScript: src/lang/text.ts.)
 
@@ -44,8 +45,11 @@ try {
     writeFileSync(join(plain, file), JSON.stringify(texts));
     formatjs('compile', join(plain, file), '--out-file', join(plain, 'read', file));
     formatjs('verify', '--source-locale', 'en', '--structural-equality', '--extra-keys', join(plain, 'en.json'), join(plain, file));
+    const madeFrom = read(join('made-from', file));
+    for (const name of new Set([...Object.keys(texts), ...Object.keys(madeFrom)])) if (!texts[name] || !madeFrom[name]) problems.push(`${file} and made-from/${file} must have the same names: see ${name}`);
+    const recheck = Object.keys(texts).filter((name) => madeFrom[name] !== english[name]).length;
     const missing = Object.keys(english).filter((name) => !texts[name]).length;
-    console.log(`Language files: ${file} has ${Object.keys(english).length - missing} of ${Object.keys(english).length} texts`);
+    console.log(`Language files: ${file} has ${Object.keys(english).length - missing} of ${Object.keys(english).length} texts${recheck ? `, ${recheck} to check again: the English changed` : ''}`);
   }
 } finally {
   rmSync(plain, { recursive: true, force: true });

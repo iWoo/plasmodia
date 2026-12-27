@@ -40,7 +40,8 @@ function languages(): Plugin {
     name: 'languages',
     enforce: 'pre',
     transform(code, id) {
-      if (!id.split('?')[0].endsWith(english)) return
+      // (The table page reads the file as it is, notes too: ?raw.)
+      if (!id.split('?')[0].endsWith(english) || id.endsWith('?raw')) return
       const texts = Object.entries(JSON.parse(code) as Record<string, { defaultMessage: string }>)
       return { code: JSON.stringify(Object.fromEntries(texts.map(([name, text]) => [name, text.defaultMessage]))), map: null }
     },
@@ -62,8 +63,8 @@ function languages(): Plugin {
 
 export default defineConfig({
   plugins: [react(), previewPages(), languages()],
-  // The game, and the tuning page.
-  build: { rollupOptions: { input: ['index.html', 'tuning.html'] } },
+  // The game, the tuning page and the table of texts.
+  build: { rollupOptions: { input: ['index.html', 'tuning.html', 'texts.html'] } },
   // Relative paths, so the built game works at any web address.
   base: './',
   // Read in the game as __BUILD__ (worked out when the dev server starts or the game is built).
@@ -74,5 +75,5 @@ export default defineConfig({
     watch: { usePolling: true, interval: 1000, binaryInterval: 1000, ignored: ['**/pixel-game-starter/**', '**/dist/**', '**/screenshots/**'] },
   },
   // (Only this game's pages: not the starter template's, in its own folder in here.)
-  optimizeDeps: { entries: ['index.html', 'tuning.html'] },
+  optimizeDeps: { entries: ['index.html', 'tuning.html', 'texts.html'] },
 })

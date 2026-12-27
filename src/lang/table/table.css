@@ -1,0 +1,36 @@
+/* The table page only (texts.html), on top of the tuning page's looks (devtools/tuning.css). */
+select, textarea { font: inherit; color: inherit; background: #1a202c; border: 1px solid #3a4656; border-radius: 4px; padding: 4px 8px; }
+button:disabled { opacity: 0.45; cursor: default; }
+tr.row td { vertical-align: top; }
+td.what { width: 26%; }
+td.what .label { overflow-wrap: anywhere; }
+td.text { width: 34%; }
+td.length { width: 6%; color: #9aa8b8; white-space: nowrap; }
+td.length.long { color: #ffb050; }
+td.text label { display: block; margin-bottom: 6px; }
+td.text .form { display: block; font-size: 11px; color: #9aa8b8; }
+/* (A box as tall as its text: the invisible copy after it has the same text in the same looks.) */
+.grow { display: grid; }
+.grow > textarea, .grow::after { grid-area: 1 / 1; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; padding: 4px 8px; border: 1px solid #3a4656; font: inherit; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.grow > textarea { resize: none; overflow: hidden; }
+.grow::after { content: attr(data-text) ' '; visibility: hidden; }
+td.edited textarea { border-color: #ffd23f; }
+.wrong { color: #ff8080; }
+.recheck { color: #ffb050; }
+.was { color: #9aa8b8; }
+.wrong, .recheck, .was { font-size: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+.wrong:empty, .recheck:empty, .was:empty { display: none; }
+.recheck button, .was button { padding: 0 8px; }
+.by-hand { box-sizing: border-box; width: 100%; height: 8rem; margin-top: 10px; }
+.nothing { color: #9aa8b8; }
+
+/* On a phone: each text is a block (name and note, English, French, length). */
+@media (max-width: 47rem) {
+  tr.row:not([hidden]) { display: block; }
+  td.what, td.text, td.length { width: auto; }
+  td.text::before { content: attr(data-language); display: block; margin-top: 6px; font-size: 11px; color: #8fd3ff; }
+  td.length:not(:empty)::before { content: 'Length: '; }
+  /* (Smaller than 16px, iPhones zoom the page in when it's tapped.) */
+  .grow > textarea, .grow::after, select { font-size: 16px; }
+  .recheck button, .was button { padding: 4px 12px; }
+}

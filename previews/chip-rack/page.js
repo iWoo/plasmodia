@@ -1,44 +1,71 @@
-// Chip rack: every building type has a board of chip slots; a jog wheel turns from one to the next.
-// Try it as a clothes rack or as a six-sided column, with different ways for the slots to leave and arrive.
+// Chip column: every building type has a board of chip slots on one side of a column aboard the orbiter; a jog wheel turns it.
+// (The first ideas, with a clothes rack and other motions, are kept in first/.)
 
 import { chipPicture, slotPicture } from './art.js';
-import { MOTIONS } from './motions.js';
+import { drawBay, drawOutside, drawWindow } from './ship.js';
+import { clunk, tick } from './sounds.js';
 import { WORDS } from './words.js';
 
 // ---------- What there is ----------
 
-/** What each kind does, as shares. The special ones are made up for this page. */
-const CHIPS = {
-  cluster: { art: 'cluster', does: { output: 0.32 } },
-  learning: { art: 'learning', does: { output: 0.4 } },
-  armoured: { art: 'armoured', does: { hp: 1, output: -0.2 } },
-  efficient: { art: 'efficient', does: { upkeep: -0.3, output: -0.1 } },
-  insulated: { art: 'insulated', does: { upkeep: -0.1, cold: true } },
-  heatshield: { art: 'heatshield', does: { upkeep: -0.1, heat: true } },
-  core: { shape: 'hex', does: { output: 1, upkeep: 0.5 } },
-  lens: { shape: 'round', does: { range: 0.3, output: 0.2 } },
-  crystal: { shape: 'diamond', does: { output: 0.6, hp: -0.25 } },
-  twin: { shape: 'long', does: { upkeep: -0.4, storage: 0.5 } },
+/** Families of chips: one shape and one colour each. */
+const FAMILIES = {
+  output: { shape: 'square', colour: '#38f0b0' },
+  armour: { shape: 'square', colour: '#5c9cff' },
+  saving: { shape: 'square', colour: '#c0f048' },
+  climate: { shape: 'square', colour: '#ff9440' },
+  core: { shape: 'hex', colour: '#ff5468' },
+  lens: { shape: 'round', colour: '#40d8ff' },
+  crystal: { shape: 'diamond', colour: '#e070ff' },
+  twin: { shape: 'long', colour: '#ffd24a' },
 };
-const COLOURS = { hex: '#ff7a3a', round: '#5ac8ff', diamond: '#e070ff', long: '#ffd24a' };
-const EDGES = { square: '#3a4656', hex: '#a0522e', round: '#36809c', diamond: '#8a4a9c', long: '#9a8036' };
-const shapeOf = (kind) => CHIPS[kind].shape ?? 'square';
-const pictureOf = (kind) => (CHIPS[kind].shape ? chipPicture(CHIPS[kind].shape, COLOURS[CHIPS[kind].shape]) : `./art/${CHIPS[kind].art}.png`);
+/** What each kind does, as shares. The special ones are made up for this page. `strength`: the number on its corner. */
+const CHIPS = {
+  cluster: { family: 'output', strength: 32, does: { output: 0.32 } },
+  learning: { family: 'output', strength: 40, does: { output: 0.4 } },
+  armoured: { family: 'armour', strength: 100, does: { hp: 1, output: -0.2 } },
+  efficient: { family: 'saving', strength: 30, does: { upkeep: -0.3, output: -0.1 } },
+  insulated: { family: 'climate', strength: 10, does: { upkeep: -0.1, cold: true } },
+  heatshield: { family: 'climate', strength: 10, does: { upkeep: -0.1, heat: true } },
+  core: { family: 'core', does: { output: 1, upkeep: 0.5 } },
+  lens: { family: 'lens', does: { range: 0.3, output: 0.2 } },
+  crystal: { family: 'crystal', does: { output: 0.6, hp: -0.25 } },
+  twin: { family: 'twin', strength: 40, does: { upkeep: -0.4, storage: 0.5 } },
+};
+const KINDS = Object.keys(CHIPS);
+const EDGES = { square: '#3a4656', hex: '#a03a48', round: '#36809c', diamond: '#8a4a9c', long: '#9a8036' };
+const shapeOf = (kind) => FAMILIES[CHIPS[kind].family].shape;
+const pictureOf = (kind) => chipPicture(shapeOf(kind), FAMILIES[CHIPS[kind].family].colour, WORDS[look.language].initials[kind], CHIPS[kind].strength ?? '');
 
 // Slots, five across: s square, h hexagon, o round, d diamond, L- long (two wide). `open`: how many square ones are open.
 const LETTERS = { s: 'square', h: 'hex', o: 'round', d: 'diamond', L: 'long' };
-const BUILDINGS = [
+const ALL = [
   { id: 'solar', art: 'solar-panel', open: 9, rows: ['ssoss', 'sssss', 'L-hss', 'sssss', 'ossso', 'sssss'], fitted: { 0: 'cluster', 1: 'learning', 3: 'efficient' } },
   { id: 'mine', art: 'mine', open: 7, rows: ['sdsds', 'sssss', 'shsL-', 'sssss', 'sssss', 'sdsds'], fitted: { 0: 'cluster', 2: 'armoured' } },
   { id: 'water', art: 'water-generator', open: 8, rows: ['sosos', 'sssss', 'sL-ss', 'ssdss', 'sssss', 'sosos'], fitted: { 0: 'insulated', 5: 'learning' } },
   { id: 'bio', art: 'bio-generator', open: 4, rows: ['sshss', 'sssss', 'L-sL-', 'ssoss', 'sssss', 'sssss'], fitted: { 0: 'cluster' } },
   { id: 'salvager', art: 'salvager', open: 3, rows: ['dsssd', 'sssss', 'ssoss', 'sL-ss', 'sssss', 'dsssd'], fitted: { 1: 'armoured' } },
   { id: 'geo', art: 'geothermal-generator', open: 5, rows: ['shshs', 'sssss', 'dsssd', 'ssoss', 'sssss', 'shshs'], fitted: { 0: 'heatshield', 2: 'learning' } },
+  { id: 'lab', art: 'research-lab', open: 3, rows: ['L-sL-', 'sssss', 'ssdss', 'sssss', 'L-sL-', 'sssss'], fitted: { 2: 'efficient' } },
+  { id: 'climate', art: 'climate-regulator', open: 4, rows: ['ossso', 'sssss', 'ssoss', 'sssss', 'ossso', 'sssss'], fitted: { 1: 'efficient' } },
+  { id: 'battery', art: 'battery-bank', open: 3, rows: ['sL-ss', 'sssss', 'ssL-s', 'sssss', 'sssss', 'sssss'], fitted: { 0: 'armoured' } },
+  { id: 'depot', art: 'metal-depot', open: 3, rows: ['sL-ss', 'sssss', 'ssL-s', 'sssss', 'sssss', 'sssss'], fitted: {} },
+  { id: 'tank', art: 'water-tank', open: 3, rows: ['sL-ss', 'sssss', 'ssL-s', 'sssss', 'sssss', 'sssss'], fitted: { 0: 'insulated' } },
+  { id: 'silo', art: 'food-silo', open: 3, rows: ['sL-ss', 'sssss', 'ssL-s', 'sssss', 'sssss', 'sssss'], fitted: {} },
 ];
+let BUILDINGS = ALL.slice(0, 6);
+let COUNT = 6;
 /** What's fitted: "solar:0:1" -> a kind. */
-const fitted = new Map(BUILDINGS.flatMap((b) => Object.entries(b.fitted).map(([n, kind]) => [`${b.id}:${Math.floor(n / 5)}:${n % 5}`, kind])));
+const fitted = new Map(ALL.flatMap((b) => Object.entries(b.fitted).map(([n, kind]) => [`${b.id}:${Math.floor(n / 5)}:${n % 5}`, kind])));
+/** Every chip not fitted, one by one: there's no limit to how many. */
+const store = [];
+const addChips = (n) => {
+  for (let i = 0; i < n; i++) store.push(KINDS[store.length < 10 && n === 24 ? i % 10 : Math.floor(Math.random() ** 1.4 * KINDS.length)]);
+  store.sort((a, b) => KINDS.indexOf(a) - KINDS.indexOf(b));
+};
+addChips(24);
 
-const look = { form: 'rack', motion: 'one', rows: 4, language: 'en', openAll: false, stack: 'once', seconds: 0.6, stagger: 0.5, step: 0 };
+const look = { sides: 6, rows: 4, language: 'en', openAll: false, stack: 'once', seconds: 0.5, overshoot: 14, volume: 0.6 };
 const w = (key) => WORDS[look.language][key];
 
 // ---------- Sizes ----------
@@ -50,6 +77,8 @@ const PITCH = CELL + GAP;
 const HEADER = 46;
 const ROW = PITCH / 2;
 const boardHeight = () => 122 + look.rows * PITCH + 98;
+/** The column goes on past the boards, above and below, out of sight. */
+const TOP = 22;
 
 const el = (tag, props = {}, ...children) => {
   const e = Object.assign(document.createElement(tag), props);
@@ -57,33 +86,48 @@ const el = (tag, props = {}, ...children) => {
   return e;
 };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const smooth = (x) => x * x * (3 - 2 * x);
 
 // ---------- The page ----------
 
-const stage = el('div', { id: 'stage' });
+const space = el('canvas', { id: 'space', height: 28 });
+const shipName = el('b');
+const roomName = el('span');
+const leave = el('button', { type: 'button', onclick: () => goOutside() });
+const bay = el('canvas', { id: 'bay' });
+const column = el('div', { id: 'column' });
+const stage = el('div', { id: 'stage' }, bay, column, el('div', { id: 'dark' }));
 const jog = el('canvas', { id: 'jog', width: 148, height: 18, tabIndex: 0 });
 jog.setAttribute('role', 'slider');
-const lights = el('div', { id: 'lights' }, ...BUILDINGS.map(() => el('i')));
+const jumps = el('div', { id: 'jumps' });
 const says = el('div', { id: 'says' });
 says.setAttribute('role', 'status');
-const store = el('div', { id: 'store' });
+const storeName = el('div', { id: 'store-name' });
+const strip = el('div', { id: 'store' });
 const arrow = (text, by, label) => {
   const b = el('button', { type: 'button', textContent: text, onclick: () => turnBy(by) });
   b.setAttribute('aria-label', label);
   return b;
 };
-document.getElementById('window').append(stage, el('div', { id: 'wheel' }, arrow('◀', -1, 'Previous building'), jog, arrow('▶', 1, 'Next building')), lights, says, store);
+const inner = el('div', { id: 'inside' },
+  el('div', { id: 'top' }, space, el('div', { id: 'top-words' }, el('div', {}, shipName, roomName), leave)),
+  stage, el('div', { id: 'wheel' }, arrow('◀', -1, 'Previous building'), jog, arrow('▶', 1, 'Next building')), jumps, says, storeName, strip);
+const sky = el('canvas', { id: 'sky' });
+const enter = el('button', { type: 'button', id: 'enter', onclick: () => goInside() });
+const ship = el('div', { id: 'ship' }, el('img', { src: './art/orbiter.png', alt: '', draggable: false }), el('i'));
+const outside = el('div', { id: 'outside' }, sky, ship, enter);
+document.getElementById('window').append(inner, outside);
+inner.inert = true;
 
 let boards = [];
 let picked = null;
 let front = 0;
 
 function build() {
+  BUILDINGS = ALL.slice(0, look.sides);
+  COUNT = look.sides;
+  pos = Math.round(pos) % COUNT;
   const height = boardHeight();
-  const top = look.form === 'rack' ? 26 : 6;
-  stage.className = look.form;
-  stage.style.height = `${height + top + 8}px`;
+  stage.style.height = `${height + TOP * 2}px`;
   boards = BUILDINGS.map((b) => {
     const icon = new Image();
     icon.src = `./art/${b.art}.png`;
@@ -95,7 +139,7 @@ function build() {
     const tally = el('div', { className: 'tally' });
     const shade = el('div', { className: 'shade' });
     const root = el('div', { className: 'board' }, el('div', { className: 'back' }), title, lines, pulses, slotsBox, tally, shade);
-    Object.assign(root.style, { top: `${top}px`, height: `${height}px` });
+    Object.assign(root.style, { top: `${TOP}px`, height: `${height}px` });
     let squares = 0;
     const slots = [];
     b.rows.slice(0, look.rows).forEach((letters, row) =>
@@ -106,8 +150,7 @@ function build() {
         const open = shape === 'square' ? squares++ < b.open : false;
         const button = el('button', { type: 'button', className: 'slot' });
         Object.assign(button.style, { left: `${col * PITCH}px`, top: `${row * PITCH}px`, width: `${wide}px` });
-        const toIcon = { x: 148 - (col * PITCH + wide / 2), y: -60 - (row * PITCH + CELL / 2) };
-        const slot = { key: `${b.id}:${row}:${col}`, shape, row, col, wide, open, button, toIcon, rowShare: row / (look.rows - 1), far: 0 };
+        const slot = { key: `${b.id}:${row}:${col}`, shape, row, col, wide, open, button };
         slot.path = pathOf(slot);
         button.onclick = () => tapSlot(slot);
         button.onpointerdown = (e) => fitted.has(slot.key) && startDrag(e, fitted.get(slot.key), slot);
@@ -115,40 +158,60 @@ function build() {
         slotsBox.append(button);
       }),
     );
-    const far = slots.map((s) => Math.hypot(s.toIcon.x, s.toIcon.y));
-    const [near, most] = [Math.min(...far), Math.max(...far)];
-    slots.forEach((s, i) => (s.far = (far[i] - near) / (most - near)));
     const board = { ...b, root, title, lines, pulses, slotsBox, tally, shade, slots, icon };
     icon.onload = () => drawLines(board);
     return board;
   });
-  stage.replaceChildren(el('div', { id: 'rail' }), ...boards.map((b) => b.root));
+  column.replaceChildren(...boards.map((b) => b.root));
+  jumps.replaceChildren(...BUILDINGS.map((b, i) => el('button', { type: 'button', onclick: () => turnBy(around(i - Math.round(moving?.target ?? pos))) }, el('img', { src: `./art/${b.art}.png`, alt: '' }))));
   refresh();
   place();
+  sizeUp();
 }
+
+/** The drawings behind and above the column follow the window's width. */
+function sizeUp() {
+  const wide = Math.ceil(stage.clientWidth / 2);
+  bay.width = space.width = wide;
+  bay.height = Math.ceil(stage.clientHeight / 2);
+  drawBay(bay);
+  sky.width = wide;
+  sky.height = Math.ceil(outside.clientHeight / 2);
+  drawOutside(sky);
+}
+window.addEventListener('resize', sizeUp);
 
 const isOpen = (slot) => slot.open || look.openAll;
 
 /** Shows what's fitted, open and picked, in the chosen language. */
 function refresh() {
   document.documentElement.lang = look.language;
-  for (const b of boards) {
+  shipName.textContent = w('ship');
+  roomName.textContent = w('column');
+  leave.textContent = w('leave');
+  enter.textContent = w('enter');
+  boards.forEach((b, i) => {
     b.title.textContent = w(b.id);
+    jumps.children[i].title = w(b.id);
+    jumps.children[i].setAttribute('aria-label', w(b.id));
     for (const s of b.slots) {
       const kind = fitted.get(s.key);
       const open = isOpen(s);
       const fits = picked && open && shapeOf(picked) === s.shape;
       s.button.className = `slot${kind ? ' fitted' : ''}${open ? '' : ' locked'}${picked ? (fits ? ' fits' : ' nofit') : ''}`;
       s.button.style.backgroundImage = `url(${slotPicture(s.shape, open ? '#16202a' : '#0a1012', open || s.shape !== 'square' ? EDGES[s.shape] : '#222c36')})`;
-      s.button.setAttribute('aria-label', kind ? WORDS[look.language][kind][0] : open ? w('empty') : s.shape === 'square' ? w('locked') : `${w('special')}: ${w('na')}`);
+      s.button.setAttribute('aria-label', kind ? w(kind)[0] : open ? w('empty') : s.shape === 'square' ? w('locked') : `${w('special')}: ${w('na')}`);
       s.button.replaceChildren(...(kind ? [el('img', { src: pictureOf(kind), alt: '', draggable: false })] : open ? [] : s.shape === 'square' ? [el('span', { className: 'lock' })] : [w('na')]));
     }
     drawLines(b);
     tallyUp(b);
-  }
-  store.replaceChildren(
-    ...Object.keys(CHIPS).map((kind) => {
-      const button = el('button', { type: 'button', className: `${kind === picked ? 'on' : ''}${kind === 'twin' ? ' wide' : ''}`, title: WORDS[look.language][kind][0] }, el('img', { src: pictureOf(kind), alt: WORDS[look.language][kind][0], draggable: false }));
+  });
+  storeName.textContent = `${w('store')}${look.language === 'fr' ? '\u00a0' : ''}: ${store.length}`;
+  const at = strip.scrollLeft;
+  strip.replaceChildren(
+    ...store.map((kind, i) => {
+      // (The picked one: the first of its kind, as they're all alike.)
+      const button = el('button', { type: 'button', className: kind === picked && store.indexOf(kind) === i ? 'on' : '', title: w(kind)[0] }, el('img', { src: pictureOf(kind), alt: w(kind)[0], draggable: false }));
       button.onpointerdown = (e) => startDrag(e, kind, null);
       button.onclick = () => {
         if (dropped) return;
@@ -159,13 +222,12 @@ function refresh() {
       return button;
     }),
   );
+  strip.scrollLeft = at;
 }
 
-/** The line under the wheel: a chip (its name and what it does), or a title, and something about it. */
-function say(what, more) {
-  const chip = what && WORDS[look.language][what];
-  const text = Array.isArray(chip) ? [chip[0], `${chip[1]}.`] : [what || '', ''];
-  says.replaceChildren(...(text[0] ? [el('b', { textContent: text[0] }), ` ${text[1]} `] : []), more || (what ? '' : w('hint')));
+/** The line under the wheel: a chip (its name and what it does), and something about it. */
+function say(kind, more) {
+  says.replaceChildren(...(kind ? [el('b', { textContent: w(kind)[0] }), ` ${w(kind)[1]}. `] : []), more || (kind ? '' : w('hint')));
 }
 
 // ---------- Adding up ----------
@@ -186,7 +248,7 @@ function tallyUp(b) {
     const v = sum[k];
     const good = v === true || v > 0 !== (k === 'upkeep');
     const text = v === true ? w('yes') : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}${look.language === 'fr' ? '\u00a0' : ''}%`;
-    return el('span', {}, w(k), el('em', { className: good ? 'good' : 'bad', textContent: text, style: 'font-style: normal' }));
+    return el('span', {}, w(k), el('em', { className: good ? 'good' : 'bad', textContent: text}));
   });
   b.tally.replaceChildren(el('b', { textContent: w('total') }), lines.length ? el('div', {}, ...lines) : w('none'));
 }
@@ -272,58 +334,31 @@ function drawPulses(now) {
 /** Which building is in front: 0, 1, 2 ... with parts of a turn between, and no end either way. */
 let pos = 0;
 let moving = null;
-const COUNT = BUILDINGS.length;
 const around = (d) => ((((d + COUNT / 2) % COUNT) + COUNT) % COUNT) - COUNT / 2;
 
+let heard = 0;
 function place() {
-  const column = look.form === 'column';
-  look.step = column ? 360 / COUNT : 62;
-  const depth = column ? 160 / Math.tan(Math.PI / COUNT) : 160;
-  const motion = MOTIONS[look.motion];
-  const base = Math.floor(pos);
-  const part = pos - base;
+  const step = 360 / COUNT;
+  const depth = 160 / Math.tan(Math.PI / COUNT);
   front = ((Math.round(pos) % COUNT) + COUNT) % COUNT;
+  // (A light tick for every side that goes past.)
+  if (Math.round(pos) !== heard) {
+    heard = Math.round(pos);
+    if (moving) tick(look.volume);
+  }
   boards.forEach((b, i) => {
     const d = around(i - pos);
-    const hidden = Math.abs(d) > (column ? 1.6 : 2.5);
+    const turned = d * step;
+    const hidden = Math.abs(turned) > 84;
     b.root.style.visibility = hidden ? 'hidden' : '';
     b.root.inert = i !== front || !!moving;
     if (hidden) return;
-    if (column) b.root.style.transform = `translateZ(${-depth}px) rotateY(${d * look.step}deg) translateZ(${depth}px)`;
-    else {
-      // Hanging from a round rail: the board in front faces you, the others hang nearly edge-on.
-      const a = d * 0.62;
-      const turned = Math.sign(d) * smooth(clamp01(Math.abs(d))) * -look.step;
-      b.root.style.transform = `translate3d(${Math.sin(a) * 400}px, 0, ${(Math.cos(a) - 1) * 420 - 60 * clamp01(Math.abs(d))}px) rotateY(${turned}deg)`;
-    }
-    b.root.style.zIndex = String(10 - Math.round(Math.abs(d) * 3));
-    b.shade.style.opacity = String(Math.min(0.75, Math.abs(d) * 0.6));
-
-    // The slots: each follows a clock of its own, a little behind the wheel's.
-    let away = 0;
-    for (const s of b.slots) {
-      const st = s.button.style;
-      if (!motion.place || part === 0) {
-        if (s.moved) st.transform = st.opacity = '';
-        s.moved = false;
-        continue;
-      }
-      const mine = base + smooth(clamp01((part - motion.order(s) * look.stagger) / (1 - look.stagger)));
-      const own = around(i - mine);
-      const { x = 0, y = 0, size = 1, fade = 0, spin = 0, flip = 0 } = motion.place(s, own, own - d, look);
-      s.moved = true;
-      away = Math.max(away, Math.min(1, Math.abs(own) * 2));
-      // (Turning with its row: around the middle of the column, not its own, and lifted clear of the board's flat sides.)
-      const middle = 148 - (s.col * PITCH + s.wide / 2);
-      st.transform = spin
-        ? `translate3d(${middle}px, 0, ${-depth}px) rotateY(${column ? spin : -spin * 0.6}deg) translate3d(${-middle}px, 0, ${depth + 48 * Math.sin(Math.PI * Math.min(1, Math.abs(spin) / look.step))}px)`
-        : `translate3d(${x}px, ${y}px, ${flip ? 30 : 0}px) scale(${size}) rotateX(${flip}deg)`;
-      st.opacity = fade ? String(1 - fade) : '';
-    }
-    b.lines.style.opacity = motion.place ? String(1 - 0.75 * away) : '';
+    b.root.style.transform = `translateZ(${-depth}px) rotateY(${turned}deg) translateZ(${depth}px)`;
+    // Lit from the front: sides darken as they turn away.
+    b.shade.style.opacity = String(Math.min(0.8, Math.abs(turned) / 75));
   });
   drawJog();
-  [...lights.children].forEach((e, i) => e.classList.toggle('on', i === front));
+  [...jumps.children].forEach((e, i) => e.classList.toggle('on', i === front));
   jog.setAttribute('aria-valuenow', front + 1);
   jog.setAttribute('aria-valuemin', 1);
   jog.setAttribute('aria-valuemax', COUNT);
@@ -363,20 +398,33 @@ function drawJog() {
 }
 
 let frame = 0;
+/** Turns to a side like a heavy thing on a spring: a little too far, then back into place. `speed`: sides a millisecond it already has. */
 function goTo(target, speed = 0) {
-  const [from, start] = [pos, performance.now()];
-  const far = Math.abs(target - from);
-  if (far < 0.001) return stop(target);
-  const time = look.seconds * 1000 * Math.max(0.35, Math.min(1.6, Math.sqrt(far)));
-  // (Starts at the speed the finger left it with, and slows into place.)
-  const push = Math.min(3, Math.max(0, (speed * time) / (target - from)));
-  moving = { target };
   cancelAnimationFrame(frame);
+  const away = pos - target;
+  if (Math.abs(away) < 0.001 && !speed) return stop(target);
+  const start = performance.now();
+  // How far it goes past, as a share of the way there; the same few degrees however long the turn was.
+  const past = Math.min(0.3, (look.overshoot / 100) / Math.max(1, Math.abs(away)));
+  const damping = past > 0.001 ? -Math.log(past) / Math.hypot(Math.PI, Math.log(past)) : 1;
+  const fast = 3.2 / look.seconds / Math.max(0.4, damping) / Math.sqrt(Math.max(1, Math.abs(away)));
+  const swing = fast * Math.sqrt(Math.max(1e-6, 1 - damping ** 2));
+  const v = speed * 1000;
+  const b = (v + damping * fast * away) / swing;
+  let landed = false;
+  moving = { target };
   const step = (now) => {
-    const x = clamp01((now - start) / time);
-    if (x >= 1) return stop(target);
-    const s = push * (x * (1 - x) ** 2) + smooth(x);
-    pos = from + (target - from) * s;
+    const s = Math.max(0, now - start) / 1000;
+    const left = Math.exp(-damping * fast * s);
+    const offset = left * (away * Math.cos(swing * s) + b * Math.sin(swing * s));
+    pos = target + offset;
+    // The clunk: when it first reaches its place.
+    if (!landed && (Math.sign(offset) !== Math.sign(away) || Math.abs(offset) < 0.01)) {
+      landed = true;
+      heard = target;
+      clunk(look.volume);
+    }
+    if (landed && left * Math.hypot(away, b) < 0.002) return stop(target);
     place();
     frame = requestAnimationFrame(step);
   };
@@ -384,7 +432,7 @@ function goTo(target, speed = 0) {
 }
 function stop(at) {
   moving = null;
-  pos = ((at % COUNT) + COUNT) % COUNT;
+  pos = heard = ((at % COUNT) + COUNT) % COUNT;
   place();
 }
 const turnBy = (n) => {
@@ -430,7 +478,7 @@ function turnable(target, perBuilding, tapped) {
     for (const [name, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) window.addEventListener(name, f);
   });
 }
-turnable(stage, 200);
+turnable(stage, 240);
 turnable(jog, WHEEL_STEP, (e) => {
   const r = jog.getBoundingClientRect();
   turnBy(e.clientX < r.left + r.width / 2 ? -1 : 1);
@@ -444,6 +492,24 @@ jog.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (!moving) turnBy(Math.sign(e.deltaY || e.deltaX));
 }, { passive: false });
+// (And over the store it scrolls sideways.)
+strip.addEventListener('wheel', (e) => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || strip.scrollWidth <= strip.clientWidth) return;
+  e.preventDefault();
+  strip.scrollLeft += e.deltaY;
+}, { passive: false });
+
+// ---------- Into the orbiter and out again ----------
+
+function goInside() {
+  outside.classList.add('entered');
+  inner.inert = false;
+  setTimeout(() => clunk(look.volume), 620);
+}
+function goOutside() {
+  outside.classList.remove('entered');
+  inner.inert = true;
+}
 
 // ---------- Fitting chips ----------
 
@@ -456,25 +522,39 @@ function ignoreClick() {
 }
 let lastTap = { key: '', time: 0 };
 
-function fit(kind, slot) {
+function takeOut(slot) {
+  store.push(fitted.get(slot.key));
+  store.sort((a, b) => KINDS.indexOf(a) - KINDS.indexOf(b));
+  fitted.delete(slot.key);
+}
+/** Puts a chip in a slot: from the store, or from another slot. */
+function fit(kind, slot, from) {
   if (!isOpen(slot) || shapeOf(kind) !== slot.shape) {
-    slot.button.classList.remove('no');
-    void slot.button.offsetWidth;
-    slot.button.classList.add('no');
+    shake(slot);
     if (!isOpen(slot)) sayLocked(slot);
-    else says.replaceChildren(el('b', { textContent: WORDS[look.language][kind][0] }), ` ${w('wrong')}.`);
+    else says.replaceChildren(el('b', { textContent: w(kind)[0] }), ` ${w('wrong')}.`);
     return false;
   }
-  const again = look.stack === 'once' && boards[front].slots.some((s) => s !== slot && fitted.get(s.key) === kind);
+  if (from) fitted.delete(from.key);
+  else store.splice(store.indexOf(kind), 1);
+  if (fitted.has(slot.key)) takeOut(slot);
   fitted.set(slot.key, kind);
   picked = null;
+  const again = look.stack === 'once' && boards[front].slots.some((s) => s !== slot && fitted.get(s.key) === kind);
+  tick(look.volume);
   say(kind, again && w('counted'));
   return true;
 }
-const kindFor = (shape) => Object.keys(CHIPS).find((k) => CHIPS[k].shape === shape);
+function shake({ button }) {
+  button.classList.remove('no');
+  void button.offsetWidth;
+  button.classList.add('no');
+}
+const colon = () => (look.language === 'fr' ? '\u00a0:' : ':');
+const kindFor = (shape) => KINDS.find((k) => shapeOf(k) === shape);
 function sayLocked(s) {
   if (s.shape === 'square') says.replaceChildren(el('b', { textContent: w('locked') }), ` ${w('later')}`);
-  else says.replaceChildren(el('b', { textContent: `${w('special')} (${w('na')})` }), ` ${w('takes')}${look.language === 'fr' ? '\u00a0' : ''}: ${WORDS[look.language][kindFor(s.shape)][0]}. ${w('notOpen')}`);
+  else says.replaceChildren(el('b', { textContent: `${w('special')} (${w('na')})` }), ` ${w('takes')}${colon()} ${w(kindFor(s.shape))[0]}. ${w('notOpen')}`);
 }
 function tapSlot(s) {
   if (dropped) return;
@@ -485,29 +565,34 @@ function tapSlot(s) {
   if (picked) {
     if (fit(picked, s)) refresh();
   } else if (kind && twice) {
-    fitted.delete(s.key);
+    takeOut(s);
     say();
     refresh();
   } else if (kind) say(kind);
   else if (!isOpen(s)) sayLocked(s);
-  else says.replaceChildren(el('b', { textContent: w('empty') }), s.shape === 'square' ? '' : ` ${w('takes')}${look.language === 'fr' ? '\u00a0' : ''}: ${WORDS[look.language][kindFor(s.shape)][0]}.`);
+  else says.replaceChildren(el('b', { textContent: w('empty') }), s.shape === 'square' ? '' : ` ${w('takes')}${colon()} ${w(kindFor(s.shape))[0]}.`);
 }
 
-/** Dragging a chip: from the store (from: null) or out of a slot. */
+/** Dragging a chip: from the store (from: null) or out of a slot. Sideways in the store scrolls it instead. */
 function startDrag(e, kind, from) {
   if (e.button !== 0) return;
   e.stopPropagation();
   drag = { kind, from };
   let ghost = null;
   let over = null;
+  let scrolling = null;
   const slotAt = (m) => {
     const button = document.elementFromPoint(m.clientX, m.clientY)?.closest('.slot');
     return button && boards[front].slots.find((s) => s.button === button);
   };
   const move = (m) => {
     if (m.pointerId !== e.pointerId) return;
+    if (scrolling !== null) return void (strip.scrollLeft = scrolling - (m.clientX - e.clientX));
     if (!ghost) {
-      if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 8) return;
+      const [dx, dy] = [Math.abs(m.clientX - e.clientX), Math.abs(m.clientY - e.clientY)];
+      if (Math.hypot(dx, dy) < 8) return;
+      // (Fingers scroll the store by themselves: see touch-action in styles.css.)
+      if (!from && dx > dy * 1.5) return void (scrolling = strip.scrollLeft);
       ghost = el('div', { id: 'ghost' }, el('img', { src: pictureOf(kind), alt: '' }));
       document.body.append(ghost);
       // (Shows where it fits, as when it's picked with a tap.)
@@ -525,22 +610,21 @@ function startDrag(e, kind, from) {
     if (u.pointerId !== e.pointerId) return;
     for (const [name, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) window.removeEventListener(name, f);
     drag = null;
+    if (scrolling !== null) return ignoreClick();
     if (!ghost) return;
     ghost.remove();
     ignoreClick();
     let refused = null;
     if (u.type === 'pointerup' && over !== from) {
-      if (over) {
-        if (fit(kind, over)) from && fitted.delete(from.key);
-        else refused = over;
-      } else if (from) {
+      if (over) refused = fit(kind, over, from) ? null : over;
+      else if (from) {
         // Dropped away from the slots: taken out.
-        fitted.delete(from.key);
+        takeOut(from);
         say();
       }
     }
     refresh();
-    refused?.button.classList.add('no');
+    if (refused) shake(refused);
   };
   for (const [name, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) window.addEventListener(name, f);
 }
@@ -561,7 +645,7 @@ const choose = (title, key, options, after) => {
   return el('div', { className: 'line' }, el('span', { textContent: title }), ...buttons);
 };
 const slide = (title, key, min, max, step, unit) => {
-  const shown = el('em', { textContent: `${look[key]}${unit}`, style: 'font-style: normal' });
+  const shown = el('em', { textContent: `${look[key]}${unit}` });
   const input = el('input', { type: 'range', min, max, step, value: look[key], oninput: () => {
     look[key] = Number(input.value);
     shown.textContent = `${input.value}${unit}`;
@@ -569,33 +653,29 @@ const slide = (title, key, min, max, step, unit) => {
   input.setAttribute('aria-label', title);
   return el('div', { className: 'line' }, el('span', { textContent: title }), input, shown);
 };
-const motionAbout = el('p', { className: 'dim' });
-const showMotion = () => {
-  motionAbout.textContent = MOTIONS[look.motion].about;
-  turnBy(1);
-};
 const openAll = el('input', { type: 'checkbox', id: 'open-all', onchange: () => { look.openAll = openAll.checked; refresh(); } });
-document.getElementById('choices').append(
-  choose('The rack', 'form', { rack: 'Clothes rack', column: 'Six-sided column' }, () => { build(); turnBy(1); }),
-  choose('How slots change', 'motion', Object.fromEntries(Object.entries(MOTIONS).map(([k, m]) => [k, m.name])), showMotion),
-  motionAbout,
-);
+const more = (n) => el('button', { type: 'button', textContent: `Add ${n}`, onclick: () => { addChips(n); refresh(); } });
 document.getElementById('more').append(
+  el('h2', { textContent: 'Try' }),
+  choose('Sides (buildings)', 'sides', { 6: '6', 8: '8', 12: '12' }, () => { build(); turnBy(1); }),
   slide('Time to turn', 'seconds', 0.3, 1.5, 0.1, ' s'),
-  slide('One after another', 'stagger', 0, 0.8, 0.1, ''),
+  slide('Overshoot', 'overshoot', 0, 30, 1, '% of a side'),
+  slide('Click volume', 'volume', 0, 1, 0.1, ''),
+  el('div', { className: 'line' }, el('span', { textContent: 'Chips in store' }), more(10), more(100)),
+  el('div', { className: 'line' }, el('span', { textContent: 'Locked slots' }), openAll, el('label', { htmlFor: 'open-all', textContent: 'Open them all, to try the special chips' })),
   choose('Rows of slots', 'rows', { 2: '2', 4: '4 (about 20 slots)', 6: '6 (about 30)' }, () => { build(); }),
   choose('Same chip twice', 'stack', { once: 'Counts once (today)', half: 'Each one half as much', all: 'Adds up' }, () => refresh()),
   choose('Language', 'language', { en: 'English', fr: 'Français' }, () => { refresh(); place(); say(); }),
-  el('div', { className: 'line' }, el('span', { textContent: 'Locked slots' }), openAll, el('label', { htmlFor: 'open-all', textContent: 'Open them all, to try the special chips' })),
 );
-motionAbout.textContent = MOTIONS[look.motion].about;
 document.getElementById('notes').append(
   el('h2', { textContent: 'Notes' }),
   el('ul', {},
-    el('li', { textContent: 'Special chips only go in a slot of their own shape, so the number of those slots is the limit for each building.' }),
-    el('li', { textContent: 'The special chips, their names and all the numbers are examples. How their slots open is not decided yet.' }),
-    el('li', { textContent: 'In the game today a second chip of the same kind adds nothing. With twenty slots that needs a new rule: try the three above and watch the total.' }),
+    el('li', { textContent: 'The column is aboard the orbiter, so chips and opened slots are safe when a station is lost.' }),
+    el('li', { textContent: 'Chips of one shape and one type share a colour: green for output, blue for armour, lime for upkeep, orange for climate. The number in the corner is the strength.' }),
+    el('li', { textContent: 'Special slots will open with achievements, such as restoring a planet to 100%. Until then they show N/A.' }),
+    el('li', { textContent: 'The special chips, their names and all the numbers are examples.' }),
   ),
+  el('p', {}, el('a', { href: './first/index.html', textContent: 'The first ideas: the clothes rack, and five other ways for slots to change' })),
 );
 
 build();
@@ -603,9 +683,15 @@ say();
 let drawn = 0;
 const pulse = (now) => {
   // (30 times a second is plenty for the dots.)
-  if (now - drawn > 32 && !document.hidden) { drawn = now; drawPulses(now); }
+  if (now - drawn > 32 && !document.hidden) {
+    drawn = now;
+    if (outside.classList.contains('entered')) {
+      drawPulses(now);
+      drawWindow(space, now);
+    }
+  }
   requestAnimationFrame(pulse);
 };
 requestAnimationFrame(pulse);
-// For the lab's picture and for testing: stops the wheel at any place.
-window.chipRack = { look, show: (at) => { cancelAnimationFrame(frame); moving = { target: null }; pos = at; place(); }, build, refresh };
+// For testing: stops the column at any place.
+window.chipColumn = { look, show: (at) => { cancelAnimationFrame(frame); moving = { target: null }; pos = at; place(); }, build, refresh, addChips, at: () => pos };

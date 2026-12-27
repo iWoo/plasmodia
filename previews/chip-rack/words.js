@@ -2,6 +2,9 @@
 export const WORDS = {
   en: {
     solar: 'Solar Panel', mine: 'Mine', water: 'Water Generator', bio: 'Bioreactor', salvager: 'Salvager', geo: 'Geothermal Generator',
+    lab: 'Research Lab', battery: 'Battery Bank', depot: 'Metal Depot', tank: 'Water Tank', silo: 'Biomass Silo', climate: 'Climate Regulator',
+    initials: { cluster: 'C', learning: 'L', armoured: 'A', efficient: 'E', insulated: 'I', heatshield: 'H', core: 'FC', lens: 'FL', crystal: 'OC', twin: 'TP' },
+    ship: 'Orbiter', column: 'Chip column', enter: 'Open the chip column', leave: 'Leave', store: 'Chips in store',
     cluster: ['Cluster Chip', '+32% output (with 4 neighbours)'], learning: ['Learning Chip', '+40% output (fully learned)'],
     armoured: ['Armoured Chip', '+100% hit points, -20% output'], efficient: ['Efficient Chip', '-30% upkeep, -10% output'],
     insulated: ['Insulated Chip', 'Full speed in the cold, -10% upkeep'], heatshield: ['Heat Shield Chip', 'No damage from heat, -10% upkeep'],
@@ -9,11 +12,14 @@ export const WORDS = {
     crystal: ['Overclock Crystal', '+60% output, -25% hit points'], twin: ['Twin Processor', '-40% upkeep, +50% storage'],
     output: 'Output', upkeep: 'Upkeep', hp: 'Hit points', storage: 'Storage', range: 'Range', cold: 'Cold-proof', heat: 'Heat-proof',
     total: 'All chips together', none: 'No chips fitted', yes: 'yes', na: 'N/A',
-    empty: 'Empty slot', locked: 'Locked slot', special: 'Special slot', takes: 'Takes only', notOpen: 'Not available yet.', later: 'Opens later.',
+    empty: 'Empty slot', locked: 'Locked slot', special: 'Special slot', takes: 'Takes only', notOpen: 'Opens with an achievement.', later: 'Opens later.',
     wrong: "doesn't fit a slot of this shape", hint: 'Pick a chip, then a slot it fits.', picked: 'Tap a glowing slot to fit it.', counted: 'A second one of the same kind adds nothing here.',
   },
   fr: {
     solar: 'Panneau solaire', mine: 'Mine', water: "Condenseur d'eau", bio: 'Bioréacteur', salvager: 'Récupérateur', geo: 'Centrale géothermique',
+    lab: 'Laboratoire', battery: 'Parc de batteries', depot: 'Dépôt de métal', tank: "Réservoir d'eau", silo: 'Silo à biomasse', climate: 'Régulateur climatique',
+    initials: { cluster: 'R', learning: 'A', armoured: 'B', efficient: 'E', insulated: 'I', heatshield: 'P', core: 'CF', lens: 'LC', crystal: 'CS', twin: 'PD' },
+    ship: 'Orbiteur', column: 'Colonne de puces', enter: 'Ouvrir la colonne de puces', leave: 'Sortir', store: 'Puces en réserve',
     cluster: ['Puce de réseau', '+32\u00a0% de production (avec 4 voisins)'], learning: ["Puce d'apprentissage", '+40\u00a0% de production (tout appris)'],
     armoured: ['Puce blindée', '+100\u00a0% de points de vie, -20\u00a0% de production'], efficient: ['Puce économe', "-30\u00a0% d'entretien, -10\u00a0% de production"],
     insulated: ['Puce isolante', "Pleine vitesse dans le froid, -10\u00a0% d'entretien"], heatshield: ['Puce pare-chaleur', "Aucun dégât de chaleur, -10\u00a0% d'entretien"],
@@ -21,7 +27,7 @@ export const WORDS = {
     crystal: ['Cristal de surcadence', '+60\u00a0% de production, -25\u00a0% de points de vie'], twin: ['Processeur double', "-40\u00a0% d'entretien, +50\u00a0% de stockage"],
     output: 'Production', upkeep: 'Entretien', hp: 'Points de vie', storage: 'Stockage', range: 'Portée', cold: 'Antifroid', heat: 'Pare-chaleur',
     total: 'Total des puces', none: 'Aucune puce installée', yes: 'oui', na: 'n.d.',
-    empty: 'Emplacement vide', locked: 'Emplacement verrouillé', special: 'Emplacement spécial', takes: 'Accepte seulement', notOpen: 'Pas encore disponible.', later: "S'ouvre plus tard.",
+    empty: 'Emplacement vide', locked: 'Emplacement verrouillé', special: 'Emplacement spécial', takes: 'Accepte seulement', notOpen: "S'ouvre avec un succès.", later: "S'ouvre plus tard.",
     wrong: "n'entre pas dans un emplacement de cette forme", hint: "Choisir une puce, puis un emplacement à sa forme.", picked: "Toucher un emplacement éclairé pour l'installer.", counted: "Une deuxième de la même sorte n'ajoute rien ici.",
   },
 };

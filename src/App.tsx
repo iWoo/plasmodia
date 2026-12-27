@@ -499,7 +499,7 @@ export default function App() {
               <div className="upgrade-changes">
                 {sel.upgrade.changes.map((c) => (
                   <div key={c.icon + c.name}>
-                    {c.icon && <img className="res-icon" src={c.icon} alt="" />}{c.name}: <span className="upgrade-numbers">{c.before} {'->'} {c.after} <span className={c.cost ? 'problem' : 'gain'}>{c.change}</span></span>
+                    {c.icon && <img className="res-icon" src={c.icon} alt="" />}{c.name}: <span className="upgrade-numbers">{c.before} {'->'} {c.after} <span className={c.cost && !c.change.startsWith('-') ? 'problem' : 'gain'}>{c.change}</span></span>
                   </div>
                 ))}
                 <ShortageNote shortage={sel.upgrade.shortage} />

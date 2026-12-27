@@ -61,6 +61,12 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** the orbiter's upgrades are next extended or rebalanced (see note 5), enemy waves are added, or progress while away is next worked on (a flat rate for time would pay for that too).
 - **Where:** `CONFIG.orbiter.award` and `awardFor` in `src/game/orbiter.ts`.
 
+### 9. Climate Regulator limits for extreme planets
+- **Added:** 2026-12-26. **Status:** waiting
+- **Idea:** energy alone shouldn't be enough to live at -200° or +700°: it seems unrealistic that a Climate Regulator does that well before any research or Telemetry upgrades (or both). Suggested: a limit on how many degrees it can shift. On Plasmodia about 80°, enough for the worst heatwave, so its promise always holds and new players never meet the limit. Beyond it the inside falls short (at +700° with an 80° limit it's still 620° inside). Research raises the limit in big steps (such as 80, 250, 750), each opening a new class of planet; Telemetry upgrades lower the energy cost. Research decides whether you can live there, Telemetry how cheaply. The card gets one more line, only when it matters: "Too extreme: needs better climate research."
+- **Bring up when:** a second planet is planned, planets get their own temperatures, or climate research or the orbiter's upgrades are next extended.
+- **Where:** `BuildingDef.climate` in `src/game/config.ts`, `climateEnergy` and `climateOf` in `src/game/world.ts`, `climate` and `underWeather` in `src/game/ice.ts` (they hold the circle at its target), `CONFIG.techs`, `CONFIG.orbiter`.
+
 ## Done
 
 (None yet.)

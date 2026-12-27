@@ -156,17 +156,19 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
 
 /**
  * Only the stars of the nearest `balls` balls, see-through and still (no twinkling), for a picture
- * drawn once: the welcome screen. One pixel of `ctx` is one sky pixel.
+ * drawn once: the welcome screen. One pixel of `ctx` is one sky pixel. No star touches the circle of
+ * radius `clear` in the middle (the planet's place). It looks toward the sky's pole, so it's another
+ * region of space than the one behind the planet.
  */
-export function drawStillStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, balls: number) {
+export function drawStillStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, balls: number, clear: number) {
   const n = CONFIG.sky.layers.length;
   ctx.save();
-  for (let i = Math.max(0, n - balls); i < n; i++) drawStars(ctx, fw, fh, focalLength(fw, fh), 1, i, { yaw: 0, pitch: 0 }, 1, null);
+  for (let i = Math.max(0, n - balls); i < n; i++) drawStars(ctx, fw, fh, focalLength(fw, fh), 1, i, { yaw: 0, pitch: Math.PI / 2 }, 1, null, clear);
   ctx.restore();
 }
 
-/** The stars of ball i. `now`: seconds, for the twinkling; null = still, each held to the picture's pixels. */
-function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, i: number, { yaw, pitch }: { yaw: number; pitch: number }, alpha: number, now: number | null) {
+/** The stars of ball i. `now`: seconds, for the twinkling; null = still, each held to the picture's pixels. `clear`: no stars this near the middle. */
+function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, i: number, { yaw, pitch }: { yaw: number; pitch: number }, alpha: number, now: number | null, clear = 0) {
   makeStars();
   const s = stars!.layers[i];
   const tw = CONFIG.sky.layers[i].twinkle;
@@ -189,6 +191,8 @@ function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: num
     const sx = cx + (f * x) / z;
     const sy = cy - (f * y) / z;
     if (sx < -3 * P || sy < -3 * P || sx > fw + 3 * P || sy > fh + 3 * P) continue;
+    // (3 more: the biggest star reaches that far from its middle.)
+    if (clear > 0 && Math.hypot(sx - cx, sy - cy) < clear + 3 * P) continue;
     const twinkle = 1 - tw + tw * (now === null ? 0.5 : 0.5 + 0.5 * Math.sin(now * s[j + 5] + s[j + 6]));
     ctx.globalAlpha = alpha * s[j + 3] * twinkle;
     ctx.fillStyle = TINTS[s[j + 7]];

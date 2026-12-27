@@ -109,6 +109,7 @@ export default function App() {
   const [welcomeFading, setWelcomeFading] = useState(false)
   const playSignal = useCallback((what: Signal) => game.current?.signal(what), [])
   const soundAwake = useCallback(() => game.current?.soundAwake ?? true, [])
+  const density = useCallback(() => game.current?.density ?? (window.devicePixelRatio || 1), [])
   const tuneModem = useCallback((aligned: number | null) => game.current?.tuneModem(aligned), [])
   const connect = () => {
     setWelcomeFading(true)
@@ -263,7 +264,7 @@ export default function App() {
     <>
       <canvas ref={canvas} />
       {hud && (hud.welcome || welcomeFading) && (
-        <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} sound={playSignal} soundAwake={soundAwake} modem={tuneModem} onConnect={connect} onGone={() => setWelcomeFading(false)} />
+        <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} sound={playSignal} soundAwake={soundAwake} density={density} modem={tuneModem} onConnect={connect} onGone={() => setWelcomeFading(false)} />
       )}
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} />}
 

@@ -640,6 +640,10 @@ export class Game {
     this.sounds.playSoon(SIGNALS[what].sound, { volume: SIGNALS[what].volume });
   }
 
+  /** Canvas pixels per screen point in the game's picture (fewer with Options → Sharpness "Lighter"). */
+  get density() {
+    return this.renderer.resolution * (window.devicePixelRatio || 1);
+  }
   /** While the welcome screen's rings are held: how well they line up (0 to 1). Null once they're let go. Call it every frame. */
   tuneModem(aligned: number | null) {
     const live = this.sounds.live;

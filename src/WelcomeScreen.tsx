@@ -6,7 +6,7 @@
 
 import { useEffect, useRef } from 'react'
 import { CONFIG, PLANET_NAME } from './game/config'
-import { drawStillStars } from './game/sky'
+import { drawStillStars, skyPixel } from './game/sky'
 import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
 
@@ -55,6 +55,8 @@ interface Props {
   sound: (what: Signal) => void
   /** Whether the browser lets sound play yet. */
   soundAwake: () => boolean
+  /** Canvas pixels per screen point in the game's own picture, so the stars are the same size here. */
+  density: () => number
   /** Every frame: how well the rings line up while they're held (0 to 1), or null. */
   modem: (aligned: number | null) => void
   /** Connected: the game can start. */
@@ -127,11 +129,13 @@ export function WelcomeScreen(props: Props) {
       root.classList.toggle('welcome-small', Math.min(w, h) < 500)
       root.classList.toggle('welcome-short', h < 450)
       // (The stars don't move: drawn once, and again only when the screen changes size.)
-      const [sw, sh] = [Math.ceil(w / PIXEL), Math.ceil(h / PIXEL)]
+      // (As big as in orbit: skyPixel() pixels of the game's picture, not this screen's own PIXEL.)
+      const star = skyPixel() / now.current.density()
+      const [sw, sh] = [Math.ceil(w / star), Math.ceil(h / star)]
       if (stars.width !== sw || stars.height !== sh) {
         Object.assign(stars, { width: sw, height: sh })
-        Object.assign(stars.style, { width: `${sw * PIXEL}px`, height: `${sh * PIXEL}px` })
-        drawStillStars(stars.getContext('2d')!, sw, sh, look.starBalls)
+        Object.assign(stars.style, { width: `${sw * star}px`, height: `${sh * star}px` })
+        drawStillStars(stars.getContext('2d')!, sw, sh, look.starBalls, radius() / star)
       }
       const R = radius()
       if (opening >= 0) {

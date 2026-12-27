@@ -1,6 +1,8 @@
 // Connects input, rules, drawing and sound.
 
-import { figure } from '../format';
+import { figure, fmt } from '../format';
+import { t } from '../lang/text';
+import { buildingName, chipName, salvageName, techName } from '../names';
 import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { FrameRate } from '../engine/frameRate';
@@ -31,7 +33,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
-  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, salvageSize, upkeepOf, working,
+  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
@@ -68,11 +70,14 @@ export interface PriceLine {
 /** A chip as the lab window shows it. */
 export interface ChipView {
   id: number;
-  name: string;
+  kind: ChipKind;
   /** Picture URL, or '' if the art is missing. */
   icon: string;
-  /** What it does, e.g. "+25% output". */
-  effect: string;
+  strength: number;
+  /** Fitted: what it has learned so far (a share, in whole percents). */
+  learned?: number;
+  /** The building type already has one of this kind: this one does nothing. */
+  spare: boolean;
   /** A chip that charges up: how far it is toward its next step (0 to 1; see chipCharge). Null: it doesn't, or it's full. */
   charge: number | null;
 }
@@ -83,10 +88,10 @@ export interface LabHud {
   /** The lab works (not overgrown by slime). */
   works: boolean;
   /** The chip or technology being made, if any. */
-  research: { name: string; icon: string; left: number; total: number; tech: boolean } | null;
-  options: { kind: ChipKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
+  research: { kind: ChipKind | TechKind; icon: string; left: number; total: number } | null;
+  options: { kind: ChipKind; icon: string; strength: number; time: number; price: PriceLine[]; affordable: boolean }[];
   /** Technologies not researched yet. */
-  techs: { kind: TechKind; name: string; icon: string; effect: string; time: number; price: PriceLine[]; affordable: boolean }[];
+  techs: { kind: TechKind; icon: string; time: number; price: PriceLine[]; affordable: boolean }[];
 }
 
 /** The orbiter: its Telemetry, and its window (upgrades, and the Command Centers on it). */
@@ -114,8 +119,8 @@ export interface ChipsHud {
   open: boolean;
   /** Chips made and not in a slot. */
   store: ChipView[];
-  /** Each slot: the chip in it (null: empty), or why it isn't open yet ('' when it's open) and how far it is toward opening (0 to 1). */
-  slots: { type: BuildingType; name: string; icon: string; slots: { chip: ChipView | null; locked: string; progress: number }[] }[];
+  /** Each slot: the chip in it (null: empty), or why it isn't open yet (null when it's open) and how far it is toward opening (0 to 1). made: the resources the type has made, once that counts (names.ts lockText). */
+  slots: { type: BuildingType; icon: string; slots: { chip: ChipView | null; locked: SlotLock | null; made: string; progress: number }[] }[];
 }
 
 /** What the React screen shows. */
@@ -1017,7 +1022,7 @@ export class Game {
         notes: w.sites.map((s) => {
           const d = describeSite(w, s.tx, s.ty);
           return [
-            Number.isFinite(d.salvageAt) ? `${d.salvage}: ${tiles(d.salvageAt)}` : 'No wrecks left',
+            Number.isFinite(d.salvageAt) ? `${salvageName(d.salvage!)}: ${tiles(d.salvageAt)}` : 'No wrecks left',
             Number.isFinite(d.vent) ? `Geothermal vent: ${tiles(d.vent)}` : 'No geothermal vents',
           ];
         }),
@@ -1875,10 +1880,10 @@ export class Game {
     this.announced = this.announced.filter((a) => now < a.until).slice(0, Math.max(1, most));
     return this.announced.map(({ id, notice: n }) => {
       if (n.kind === 'slot')
-        return { id, title: 'Chip slot unlocked', text: `${defOf(n.type).name}: slot ${n.slot + 1}`, icon: this.fileFor(defOf(n.type).sprite), hint: 'Click to fit a chip' };
+        return { id, title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(n.type), number: n.slot + 1 }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
       if (n.kind === 'tech')
-        return { id, title: 'Research complete', text: techDef(n.tech).name, icon: this.fileFor(techDef(n.tech).sprite), hint: 'Click to research more' };
-      return { id, title: 'Chip finished', text: chipDef(n.chip).name, icon: this.fileFor(chipDef(n.chip).sprite), hint: 'Click to make another' };
+        return { id, title: t('notice.tech.title'), text: techName(n.tech), icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
+      return { id, title: t('notice.chip.title'), text: chipName(n.chip), icon: this.fileFor(chipDef(n.chip).sprite), hint: t('notice.chip.hint') };
     });
   }
 
@@ -2037,7 +2042,7 @@ export class Game {
         const dy = ty - near.ty;
         const way = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][(Math.round((Math.atan2(dy, dx) / (Math.PI * 2)) * 8) + 8) % 8];
         const tiles = Math.max(1, Math.round(best));
-        this.alert = { text: `${tiles} tile${tiles === 1 ? '' : 's'} ${way} of the ${CONFIG.buildings[near.type].name}`, until: now + seconds * 1000, tx, ty };
+        this.alert = { text: `${tiles} tile${tiles === 1 ? '' : 's'} ${way} of the ${buildingName(near.type)}`, until: now + seconds * 1000, tx, ty };
         this.pointAt(`slime ${n}`, tx, ty);
         // (Steady growth keeps the warning up; its sound comes back only now and then.)
         if (now >= this.slimeHeard + CONFIG.slime.alert.soundEvery * 1000) {
@@ -2136,7 +2141,7 @@ export class Game {
     const off = this.shutdowns;
     if (off.length) {
       this.upkeepSpot = off[0].building;
-      const name = off.length === 1 ? defOf(off[0].building.type).name : `${off.length} buildings`;
+      const name = off.length === 1 ? buildingName(off[0].building.type) : `${off.length} buildings`;
       const short = [...new Set(off.map((s) => RESOURCE_NAMES[s.resource].toLowerCase()))].join(' or ');
       this.upkeepShown = { title: `${name} switched off`, text: `Not enough ${short}` };
     } else {
@@ -2146,7 +2151,7 @@ export class Game {
       const first = [...w.buildings].reverse().find((b) => upkeepOf(w, b)[next.resource]);
       if (!first) return null;
       this.upkeepSpot = first;
-      this.upkeepShown = { title: `${RESOURCE_NAMES[next.resource]} runs out in ${Math.max(5, Math.ceil(next.seconds / 5) * 5)}s`, text: `${defOf(first.type).name} switches off first` };
+      this.upkeepShown = { title: `${RESOURCE_NAMES[next.resource]} runs out in ${Math.max(5, Math.ceil(next.seconds / 5) * 5)}s`, text: `${buildingName(first.type)} switches off first` };
     }
     if (!before) {
       this.pointAt('upkeep', this.upkeepSpot.tx, this.upkeepSpot.ty);
@@ -2460,7 +2465,7 @@ export class Game {
         const cost = buildCost(w, type);
         return {
           type,
-          name: defOf(type).name,
+          name: buildingName(type),
           icon: this.fileFor(defOf(type).sprite),
           key: n + 1,
           price: price(cost),
@@ -2476,7 +2481,7 @@ export class Game {
       }),
       selected: s && {
         key: `${s.tx},${s.ty}`,
-        name: defOf(s.type).name,
+        name: buildingName(s.type),
         isLab: s.type === 'lab',
         tier: s.tier,
         maxTier: defOf(s.type).maxTier,
@@ -2518,7 +2523,7 @@ export class Game {
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       placeTerrain:
         hover && this.placing && (defOf(this.placing).terrain || defOf(this.placing).climate)
-          ? { name: defOf(this.placing).name, notes: defOf(this.placing).climate ? [climateNote(this.placing, hover)] : terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
+          ? { name: buildingName(this.placing), notes: defOf(this.placing).climate ? [climateNote(this.placing, hover)] : terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
           : null,
       placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : '',
       placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
@@ -2579,44 +2584,42 @@ export class Game {
       open: this.labOpen,
       works: labWorks(w),
       research: r && {
-        name: isTech(r.kind) ? techDef(r.kind).name : chipDef(r.kind).name,
+        kind: r.kind,
         icon: isTech(r.kind) ? techIcon(r.kind) : icon(r.kind),
         left: Math.ceil(r.left),
         total: researchTime(r.kind),
-        tech: isTech(r.kind),
       },
       // (Not done yet, and any it needs done first.)
       techs: TECH_KINDS.filter((kind) => !w.techs.includes(kind) && (!techDef(kind).needs || w.techs.includes(techDef(kind).needs!))).map((kind) => {
         const def = techDef(kind);
-        return { kind, name: def.name, icon: techIcon(kind), effect: def.effect, time: def.researchTime, price: price(def.researchCost), affordable: this.affords(def.researchCost) };
+        return { kind, icon: techIcon(kind), time: def.researchTime, price: price(def.researchCost), affordable: this.affords(def.researchCost) };
       }),
       options: CHIP_KINDS.map((kind) => {
         const cost = researchCost(w, kind);
         const def = chipDef(kind);
-        return { kind, name: def.name, icon: icon(kind), effect: chipEffect(kind, def.strength), time: def.researchTime, price: price(cost), affordable: this.affords(cost) };
+        return { kind, icon: icon(kind), strength: def.strength, time: def.researchTime, price: price(cost), affordable: this.affords(cost) };
       }),
     };
   }
 
   private chipsHud(): ChipsHud {
     const w = this.world;
-    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, name: chipDef(c.kind).name, icon: this.fileFor(chipDef(c.kind).sprite), effect: chipEffect(c.kind, c.strength, fitted ? (c.learned ?? 0) : undefined), charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
+    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, kind: c.kind, icon: this.fileFor(chipDef(c.kind).sprite), strength: c.strength, ...(fitted && { learned: wholePct(c.learned ?? 0) }), spare: false, charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
     return {
       open: this.chipsOpen,
       store: w.chips.map((c) => view(c)),
       slots: CHIP_TYPES.map((type) => ({
         type,
-        name: defOf(type).name,
         icon: this.fileFor(defOf(type).sprite),
         slots: Array.from({ length: CONFIG.chipSlots.shown }, (_, i) => {
           const c = w.sockets[type]?.[i];
           // (Only the first of a kind counts.)
           const spare = !!c && w.sockets[type]!.findIndex((x) => x?.kind === c.kind) < i;
           const chip = c ? view(c, true) : null;
-          if (chip && spare) chip.effect = 'No effect: this type already has one. Only one of each kind counts.';
-          if (chip && spare) chip.charge = null;
+          if (chip && spare) Object.assign(chip, { spare, charge: null });
           const locked = slotLock(w, type, i);
-          return { chip, locked, progress: locked && this.chipsOpen ? clockStep(slotProgress(w, type, i)) : 0 };
+          // (made: short, so the screen isn't told of every tiny change.)
+          return { chip, locked, made: locked === 'made' ? fmt(w.madeBy[type] ?? 0) : '', progress: locked && this.chipsOpen ? clockStep(slotProgress(w, type, i)) : 0 };
         }),
       })),
     };
@@ -2632,30 +2635,16 @@ export class Game {
   }
 }
 
-/** What a chip does, in words. `learned`: what a fitted Learning chip has learned so far. */
-function chipEffect(kind: ChipKind, strength: number, learned?: number) {
-  const pct = (share: number) => `${Math.round(share * 100)}%`;
-  const def = chipDef(kind);
-  const { harm } = CONFIG.weather;
-  const less = def.lessOutput ? `, -${pct(def.lessOutput)} output` : '';
-  if (kind === 'cluster') return `+${pct(strength)} output for each building of the same type touching it (up to ${def.most})`;
-  if (kind === 'learning') return `${learned === undefined ? '' : `+${wholePct(learned)} output so far. `}Learns +${pct(def.perMinute ?? 0)} output a minute while fitted, up to ${pct(strength)}. Moving it starts it again`;
-  if (kind === 'armoured') return `+${pct(strength)} hit points${less}`;
-  if (kind === 'efficient') return `-${pct(strength)} upkeep${less}`;
-  if (kind === 'insulated') return `Full speed in the cold (below ${harm.coldBelow}°), -${pct(strength)} upkeep`;
-  return `No damage from heat (over ${harm.hotFrom}°), -${pct(strength)} upkeep`;
-}
-
 /** How chips that depend on the building change its output, in words (for its panel). */
 function chipNotes(w: World, b: World['buildings'][number]): string[] {
   const notes: string[] = [];
   const cluster = bestChip(w, b.type, 'cluster');
   if (cluster) {
     const n = clusterOf(w, b);
-    notes.push(`+${Math.round(cluster * n * 100)}%: Cluster chip, ${n} neighbour${n === 1 ? '' : 's'}`);
+    notes.push(t('chips.clusterNote', { share: cluster * n, count: n }));
   }
   const learning = w.sockets[b.type]?.find((c) => c?.kind === 'learning');
-  if (learning) notes.push(`+${wholePct(learning.learned ?? 0)}: Learning chip`);
+  if (learning) notes.push(t('chips.learningNote', { share: wholePct(learning.learned ?? 0) }));
   return notes;
 }
 
@@ -2669,8 +2658,8 @@ function clockStep<T extends number | null>(share: T): T {
   return (share === null ? share : Math.min(1, share > 0 && share < 1 / 60 ? 1 / 60 : Math.floor(share * 60 + 1e-6) / 60)) as T;
 }
 
-/** What a Learning chip has learned, in whole percents: it goes up as its clock comes round. */
-const wholePct = (share: number) => `${Math.floor(share * 100 + 1e-6)}%`;
+/** What a Learning chip has learned (a share), in whole percents: it goes up as its clock comes round. */
+const wholePct = (share: number) => Math.floor(share * 100 + 1e-6) / 100;
 
 /** To one decimal place at most (upkeep is small: 1.3 mustn't show as 1). */
 const tenths = (n: number) => Math.round(n * 10) / 10;
@@ -2780,7 +2769,7 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   if (def.climate) add('Protected radius', climateRadius(b), climateRadius(next), tenths, ' tiles');
   add('HP', maxHp(w, b), maxHp(w, next), Math.ceil);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
-  if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(`${def.name} chip slots`, 1, 2, Math.round);
+  if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 1, 2, Math.round);
   // (Switched off, a Climate Regulator uses nothing: what it would use when on.)
   const running = (x: Building): Building => (climateMode(x) === 'off' ? { ...x, mode: 'on' } : x);
   each(() => `upkeep${per}`, upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, true);

@@ -1,6 +1,5 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
-import { fmt, price } from '../format';
 import { fitted, leftToPay, newOrbiter, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
@@ -1471,11 +1470,6 @@ function quarterTurned(angle: number) {
   return Math.round(angle / 90) % 2 !== 0;
 }
 
-/** A wreck's or ruin's name, for the panels. */
-export function salvageName(s: Salvage): string {
-  return s.kind === 'ruin' ? `Ruined ${defOf(s.ruinOf!).name}` : CONFIG.salvage.wrecks[s.kind].name;
-}
-
 /** The art for a wreck or ruin, by manifest name. */
 export function salvageSprite(s: Salvage): string {
   return s.kind === 'ruin' ? `${defOf(s.ruinOf!).sprite}.ruin` : CONFIG.salvage.wrecks[s.kind].sprite;
@@ -1719,15 +1713,15 @@ function countMade(w: World, dt: number) {
   }
 }
 
-/** Why a building type's chip slot `n` (0 = the first) isn't open yet, in words; '' if it is open. */
-export function slotLock(w: World, type: BuildingType, n: number): string {
-  if (n < (w.sockets[type]?.length ?? 0)) return '';
-  const cfg = CONFIG.chipSlots;
-  const name = defOf(type).name;
-  if (n === 1) return `Opens the first time a ${name} is upgraded to tier ${cfg.tierFor2nd}`;
-  if (n === 2 && slotProgress(w, type, n) >= 1) return 'Earned: opens as soon as the 2nd slot does';
-  if (n === 2) return `Opens once ${name}s have made ${price(cfg.resourcesFor3rd)} resources (${fmt(w.madeBy[type] ?? 0)} so far)`;
-  return 'Not open yet: a way to open it is still to come';
+/** Why a chip slot isn't open yet: 'tier' (a building must reach one), 'made' (the type must make more), 'earned' (it waits for the slot before it), 'later' (nothing opens it yet). */
+export type SlotLock = 'tier' | 'made' | 'earned' | 'later';
+
+/** Why a building type's chip slot `n` (0 = the first) isn't open yet; null if it is open. In words: names.ts. */
+export function slotLock(w: World, type: BuildingType, n: number): SlotLock | null {
+  if (n < (w.sockets[type]?.length ?? 0)) return null;
+  if (n === 1) return 'tier';
+  if (n === 2) return slotProgress(w, type, n) >= 1 ? 'earned' : 'made';
+  return 'later';
 }
 
 /** How far a building type is toward opening its chip slot `n` (0 to 1; 0 when there's no way to open it yet). */
@@ -1929,13 +1923,13 @@ export function chooseSite(w: World, n: number): boolean {
 }
 
 /** What there is around a landing site: the nearest wreck or ruin, and the nearest geothermal vent (tiles away). */
-export function describeSite(w: World, tx: number, ty: number): { salvage: string; salvageAt: number; vent: number } {
-  let salvage = '';
+export function describeSite(w: World, tx: number, ty: number): { salvage: Salvage | null; salvageAt: number; vent: number } {
+  let salvage: Salvage | null = null;
   let salvageAt = Infinity;
   for (const s of w.salvage) {
     const d = s.metal > 0 ? tilesTo(s, tx, ty) : Infinity;
     if (d >= salvageAt) continue;
-    salvage = salvageName(s);
+    salvage = s;
     salvageAt = d;
   }
   return { salvage, salvageAt, vent: Math.min(Infinity, ...w.heatVents.map((h) => distance(h.tx, h.ty, tx, ty))) };

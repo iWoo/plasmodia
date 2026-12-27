@@ -28,7 +28,6 @@ export const TEMPERATURE_ICON = 'icon.temperature';
 export type Amounts = Partial<Record<Resource, number>>;
 
 export interface BuildingDef {
-  name: string;
   /** Art, by manifest name. */
   sprite: string;
   /** Size in grid tiles (separate from the image size). */
@@ -121,11 +120,8 @@ export type TechKind =
   | 'climate';
 
 export interface TechDef {
-  name: string;
   /** Picture for the lab (manifest name). */
   sprite: string;
-  /** What it unlocks, in a few words for the lab. */
-  effect: string;
   researchCost: Amounts;
   /** Seconds the lab takes. */
   researchTime: number;
@@ -148,7 +144,6 @@ export interface TechDef {
 export type ChipKind = 'cluster' | 'learning' | 'armoured' | 'efficient' | 'insulated' | 'heatshield';
 
 export interface ChipDef {
-  name: string;
   /** Art, by manifest name. */
   sprite: string;
   /**
@@ -689,19 +684,19 @@ export const CONFIG = {
      * random number between the two), a tile apart.
      */
     wrecks: {
-      ship: { name: 'Crashed Ship', sprite: 'wreck.ship', tilesWide: 3, tilesHigh: 2, metal: 4600 },
-      mech: { name: 'Wrecked Battle Mech', sprite: 'wreck.mech', tilesWide: 2, tilesHigh: 2, metal: 3100 },
-      factory: { name: 'Ruined Factory', sprite: 'wreck.factory', tilesWide: 3, tilesHigh: 3, metal: 21300 },
-      dropship: { name: 'Downed Dropship', sprite: 'wreck.dropship', tilesWide: 3, tilesHigh: 2, metal: 6100 },
-      satellite: { name: 'Fallen Satellite', sprite: 'wreck.satellite', tilesWide: 2, tilesHigh: 2, metal: 2500 },
-      fighter: { name: 'Crashed Fighter', sprite: 'wreck.fighter', tilesWide: 2, tilesHigh: 2, metal: 1900 },
-      reactor: { name: 'Cracked Reactor', sprite: 'wreck.reactor', tilesWide: 3, tilesHigh: 3, metal: 14400 },
-      containers: { name: 'Container Spill', sprite: 'wreck.containers', tilesWide: 2, tilesHigh: 2, metal: 2900 },
-      pod: { name: 'Escape Pod', sprite: 'wreck.pod', tilesWide: 2, tilesHigh: 2, metal: 4600 },
-      gun: { name: 'Gun Emplacement', sprite: 'wreck.gun', tilesWide: 2, tilesHigh: 2, metal: 6600 },
-      excavator: { name: 'Bucket-wheel Excavator', sprite: 'wreck.excavator', tilesWide: 3, tilesHigh: 3, metal: 5200 },
-      radar: { name: 'Toppled Radar Mast', sprite: 'wreck.radar', tilesWide: 2, tilesHigh: 2, metal: 2600 },
-      pipeline: { name: 'Ruptured Pipeline', sprite: 'wreck.pipeline', tilesWide: 3, tilesHigh: 1, metal: 3600, jitter: 0, chain: [1, 2] },
+      ship: { sprite: 'wreck.ship', tilesWide: 3, tilesHigh: 2, metal: 4600 },
+      mech: { sprite: 'wreck.mech', tilesWide: 2, tilesHigh: 2, metal: 3100 },
+      factory: { sprite: 'wreck.factory', tilesWide: 3, tilesHigh: 3, metal: 21300 },
+      dropship: { sprite: 'wreck.dropship', tilesWide: 3, tilesHigh: 2, metal: 6100 },
+      satellite: { sprite: 'wreck.satellite', tilesWide: 2, tilesHigh: 2, metal: 2500 },
+      fighter: { sprite: 'wreck.fighter', tilesWide: 2, tilesHigh: 2, metal: 1900 },
+      reactor: { sprite: 'wreck.reactor', tilesWide: 3, tilesHigh: 3, metal: 14400 },
+      containers: { sprite: 'wreck.containers', tilesWide: 2, tilesHigh: 2, metal: 2900 },
+      pod: { sprite: 'wreck.pod', tilesWide: 2, tilesHigh: 2, metal: 4600 },
+      gun: { sprite: 'wreck.gun', tilesWide: 2, tilesHigh: 2, metal: 6600 },
+      excavator: { sprite: 'wreck.excavator', tilesWide: 3, tilesHigh: 3, metal: 5200 },
+      radar: { sprite: 'wreck.radar', tilesWide: 2, tilesHigh: 2, metal: 2600 },
+      pipeline: { sprite: 'wreck.pipeline', tilesWide: 3, tilesHigh: 1, metal: 3600, jitter: 0, chain: [1, 2] },
     } satisfies Record<WreckKind, WreckDef> as Record<WreckKind, WreckDef>,
     /** All the metal in a planet's wrecks together (near enough: counts are whole numbers). */
     totalMetal: 850000,
@@ -1187,10 +1182,9 @@ export const CONFIG = {
     overgrowth: { start: 0.12, steps: 24, edge: 1.5, tube: 0.07, film: ['#6f8a26', '#3a4612'], filmAlpha: [0.3, 0.85] as [number, number], thicken: 0.8 },
   },
 
-  /** Computer chips. Each kind counts once for a building type: a second of the same kind adds nothing. */
+  /** Computer chips (their names and words are in src/lang/en.json, by id; so are those of techs, buildings and wrecks). Each kind counts once for a building type: a second of the same kind adds nothing. */
   chips: {
     cluster: {
-      name: 'Cluster Chip',
       sprite: 'chip.cluster',
       strength: 0.08,
       most: 4,
@@ -1198,7 +1192,6 @@ export const CONFIG = {
       researchTime: 60,
     },
     learning: {
-      name: 'Learning Chip',
       sprite: 'chip.learning',
       strength: 0.4,
       perMinute: 0.01,
@@ -1206,7 +1199,6 @@ export const CONFIG = {
       researchTime: 60,
     },
     armoured: {
-      name: 'Armoured Chip',
       sprite: 'chip.armoured',
       strength: 1,
       lessOutput: 0.2,
@@ -1214,7 +1206,6 @@ export const CONFIG = {
       researchTime: 60,
     },
     efficient: {
-      name: 'Efficient Chip',
       sprite: 'chip.efficient',
       strength: 0.3,
       lessOutput: 0.1,
@@ -1222,14 +1213,12 @@ export const CONFIG = {
       researchTime: 60,
     },
     insulated: {
-      name: 'Insulated Chip',
       sprite: 'chip.insulated',
       strength: 0.1,
       researchCost: { metal: 700, food: 500 },
       researchTime: 60,
     },
     heatshield: {
-      name: 'Heat Shield Chip',
       sprite: 'chip.heatshield',
       strength: 0.1,
       researchCost: { metal: 700, water: 500 },
@@ -1239,128 +1228,98 @@ export const CONFIG = {
   /** One-off research in the lab that unlocks things. */
   techs: {
     storage1: {
-      name: 'Compressed Storage',
       sprite: 'building.depot',
-      effect: '+50% storage for every resource',
       researchCost: { metal: 700, energy: 600 },
       researchTime: 60,
       storageBonus: 0.5,
     },
     geothermal: {
-      name: 'Geothermal Power',
       sprite: 'building.geo',
-      effect: 'Unlocks the Geothermal Generator',
       researchCost: { metal: 1200, energy: 800 },
       researchTime: 90,
     },
     storage2: {
-      name: 'Dense Storage',
       sprite: 'building.tank',
-      effect: '+50% more storage for every resource',
       researchCost: { metal: 2200, energy: 1800, water: 800 },
       researchTime: 120,
       needs: 'storage1',
       storageBonus: 0.5,
     },
     storage3: {
-      name: 'Lattice Storage',
       sprite: 'building.silo',
-      effect: '+100% more storage for every resource',
       researchCost: { metal: 5600, energy: 4800, water: 2000, food: 2000 },
       researchTime: 240,
       needs: 'storage2',
       storageBonus: 1,
     },
     polar1: {
-      name: 'Cold-Weather Engineering',
       sprite: 'building.tank',
-      effect: 'Build further into the cold toward the poles',
       researchCost: { metal: 3000, energy: 3000, water: 1000 },
       researchTime: 180,
       needs: 'storage2',
       coldBonus: 0.3,
     },
     polar2: {
-      name: 'Polar Engineering',
       sprite: 'building.tank',
-      effect: 'Build anywhere, even on the ice caps',
       researchCost: { metal: 20000, energy: 20000, water: 8000, food: 4000 },
       researchTime: 360,
       needs: 'polar1',
       coldBonus: 2,
     },
     storage4: {
-      name: 'Phase Storage',
       sprite: 'building.battery',
-      effect: '+150% more storage for every resource',
       researchCost: { metal: 50000, energy: 50000, water: 24000, food: 24000 },
       researchTime: 480,
       needs: 'storage3',
       storageBonus: 1.5,
     },
     climate: {
-      name: 'Climate Engineering',
       sprite: 'building.climate',
-      effect: 'Unlocks the Climate Regulator, which shelters buildings from heat and cold',
       researchCost: { metal: 2500, energy: 2500, water: 800 },
       researchTime: 150,
       needs: 'geothermal',
     },
     droneRange1: {
-      name: 'Drone Range I',
       sprite: 'building.salvager',
-      effect: 'Salvage drones reach 80% further',
       researchCost: { metal: 900, energy: 700 },
       researchTime: 60,
       droneRange: true,
     },
     droneRange2: {
-      name: 'Drone Range II',
       sprite: 'building.salvager',
-      effect: 'Salvage drones reach further again',
       researchCost: { metal: 3000, energy: 2400, water: 600 },
       researchTime: 150,
       needs: 'droneRange1',
       droneRange: true,
     },
     droneRange3: {
-      name: 'Drone Range III',
       sprite: 'building.salvager',
-      effect: 'Salvage drones reach further still',
       researchCost: { metal: 9000, energy: 7000, water: 2000, food: 1500 },
       researchTime: 300,
       needs: 'droneRange2',
       droneRange: true,
     },
     droneSpeed1: {
-      name: 'Drone Speed I',
       sprite: 'building.salvager',
-      effect: 'Salvage drones fly 30% faster',
       researchCost: { metal: 1400, energy: 1400 },
       researchTime: 90,
       droneSpeed: 0.3,
     },
     droneSpeed2: {
-      name: 'Drone Speed II',
       sprite: 'building.salvager',
-      effect: 'Salvage drones fly another 30% faster',
       researchCost: { metal: 6000, energy: 6000, water: 1500 },
       researchTime: 240,
       needs: 'droneSpeed1',
       droneSpeed: 0.3,
     },
     droneCarry1: {
-      name: 'Drone Cargo I',
       sprite: 'building.salvager',
-      effect: 'Salvage drones carry 50% more metal',
       researchCost: { metal: 1000, energy: 900 },
       researchTime: 75,
       droneCarry: 0.5,
     },
     droneCarry2: {
-      name: 'Drone Cargo II',
       sprite: 'building.salvager',
-      effect: 'Salvage drones carry another 50% more',
       researchCost: { metal: 4500, energy: 4000, water: 1000 },
       researchTime: 210,
       needs: 'droneCarry1',
@@ -1856,7 +1815,6 @@ export const CONFIG = {
 
   buildings: {
     command: {
-      name: 'Command Center',
       sprite: 'building.command',
       buildRange: 3,
       tilesWide: 1,
@@ -1871,7 +1829,6 @@ export const CONFIG = {
       buildTime: 0,
     },
     solar: {
-      name: 'Solar Panel',
       sprite: 'building.solar',
       tilesWide: 1,
       tilesHigh: 1,
@@ -1886,7 +1843,6 @@ export const CONFIG = {
       buildTime: 10,
     },
     mine: {
-      name: 'Mine',
       sprite: 'building.mine',
       tilesWide: 1,
       tilesHigh: 1,
@@ -1901,7 +1857,6 @@ export const CONFIG = {
       buildTime: 15,
     },
     water: {
-      name: 'Water Generator',
       sprite: 'building.water',
       tilesWide: 1,
       tilesHigh: 1,
@@ -1917,7 +1872,6 @@ export const CONFIG = {
       buildTime: 12,
     },
     bio: {
-      name: 'Bioreactor',
       sprite: 'building.bio',
       tilesWide: 1,
       tilesHigh: 1,
@@ -1931,7 +1885,6 @@ export const CONFIG = {
       buildTime: 12,
     },
     salvager: {
-      name: 'Salvager',
       sprite: 'building.salvager',
       tilesWide: 1,
       tilesHigh: 1,
@@ -1948,7 +1901,6 @@ export const CONFIG = {
       buildTime: 8,
     },
     lab: {
-      name: 'Research Lab',
       sprite: 'building.lab',
       tilesWide: 1,
       tilesHigh: 1,
@@ -1965,7 +1917,6 @@ export const CONFIG = {
       maxCount: 1,
     },
     geo: {
-      name: 'Geothermal Generator',
       sprite: 'building.geo',
       tilesWide: 1,
       tilesHigh: 1,
@@ -1982,7 +1933,6 @@ export const CONFIG = {
     },
     // Keeps the land around it mild, for energy (see BuildingDef.climate and CONFIG.ice).
     climate: {
-      name: 'Climate Regulator',
       sprite: 'building.climate',
       tilesWide: 1,
       tilesHigh: 1,
@@ -1998,7 +1948,6 @@ export const CONFIG = {
     },
     // Storage: each holds more of one resource; they get pricey fast (costGrowth).
     battery: {
-      name: 'Battery Bank',
       sprite: 'building.battery',
       tilesWide: 1,
       tilesHigh: 1,
@@ -2014,7 +1963,6 @@ export const CONFIG = {
       buildTime: 15,
     },
     depot: {
-      name: 'Metal Depot',
       sprite: 'building.depot',
       tilesWide: 1,
       tilesHigh: 1,
@@ -2030,7 +1978,6 @@ export const CONFIG = {
       buildTime: 15,
     },
     tank: {
-      name: 'Water Tank',
       sprite: 'building.tank',
       tilesWide: 1,
       tilesHigh: 1,
@@ -2046,7 +1993,6 @@ export const CONFIG = {
       buildTime: 15,
     },
     silo: {
-      name: 'Biomass Silo',
       sprite: 'building.silo',
       tilesWide: 1,
       tilesHigh: 1,
@@ -2079,7 +2025,6 @@ export type WreckKind = 'ship' | 'mech' | 'factory' | 'dropship' | 'satellite' |
 
 /** A kind of wreck (CONFIG.salvage.wrecks). */
 export interface WreckDef {
-  name: string;
   sprite: string;
   tilesWide: number;
   tilesHigh: number;

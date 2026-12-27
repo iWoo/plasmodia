@@ -27,6 +27,8 @@ export interface TuningOptions {
   /** A link before the title, back to where the page is listed. */
   home?: { name: string; href: string };
   hints: SliderHints;
+  /** Headings for things whose name isn't in the config: by path, such as "buildings.mine". */
+  titles?: (path: string) => string | undefined;
   /** Settings that are a list of amounts (like a price): these names (`keys`) get a row for every kind there is (id -> name), even if it's not used yet. */
   amounts?: { keys: string[]; names: Record<string, string> };
 }
@@ -79,7 +81,7 @@ function walk(key: string, path: string, value: unknown, items: Item[]) {
     const hasNumbers = children.some(([, v]) => typeof v !== 'string');
     // Objects under a section (a building, a chip) get their own heading.
     if (path.includes('.') && hasNumbers) {
-      const name = typeof value.name === 'string' ? value.name : humanize(key);
+      const name = options.titles?.(path) ?? (typeof value.name === 'string' ? value.name : humanize(key));
       items.push({ kind: 'group', title: name, doc: docs.get(path) ?? '' });
     }
     for (const [k, v] of children) walk(k, `${path}.${k}`, v, items);

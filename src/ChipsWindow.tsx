@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { BuildingType } from './game/config'
 import type { ChipView, ChipsHud, Game } from './game/Game'
+import { t } from './lang/text'
+import { buildingName, chipEffect, chipName, lockText } from './names'
 
 /** Where a chip is dragged from. */
 type Source = { from: 'store' } | { from: 'slot'; type: BuildingType; slot: number }
@@ -113,27 +115,27 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
   const tipText = (() => {
     if (!tip) return null
     const [type, n] = tip.key.split(':')
-    const s = chips.slots.find((t) => t.type === type)?.slots[Number(n)]
+    const s = chips.slots.find((row) => row.type === type)?.slots[Number(n)]
     if (!s) return null
-    if (s.locked) return { title: 'Locked slot', text: s.locked }
-    if (s.chip) return { title: s.chip.name, text: s.chip.effect }
-    return { title: 'Empty slot', text: pickedChip ? `Tap to fit the ${pickedChip.name}` : 'Drag a chip here, or tap a chip and then this slot' }
+    if (s.locked) return { title: t('chips.locked'), text: lockText(s.locked, type as BuildingType, s.made) }
+    if (s.chip) return { title: chipName(s.chip.kind), text: effectOf(s.chip) }
+    return { title: t('chips.empty'), text: pickedChip ? t('chips.tapToFit', { chip: chipName(pickedChip.kind) }) : t('chips.emptyHint') }
   })()
 
   return (
     <div className="panel lab chips-window">
       <div className="lab-head">
-        <span className="title">Chips</span>
+        <span className="title">{t('chips.title')}</span>
         <button onClick={() => game?.toggleChips(false)}>
-          Close<span className="key"> (C)</span>
+          {t('common.close')}<span className="key"> (C)</span>
         </button>
       </div>
 
-      <h3>Chips in store</h3>
+      <h3>{t('chips.store')}</h3>
       {/* The store is also where a fitted chip can be dragged back to. */}
       <div data-drop="store" className={`store ${over === 'store' && drag?.source.from === 'slot' ? 'drop-here' : ''}`}>
         {chips.store.length === 0 ? (
-          <div className="dim">None yet. Make chips in the Research Lab.</div>
+          <div className="dim">{t('chips.none')}</div>
         ) : (
           <div className="row">
             {chips.store.map((c) => (
@@ -147,8 +149,8 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
               >
                 <ChipIcon icon={c.icon} />
                 <div>
-                  <div className="title">{c.name}</div>
-                  <div className="dim">{c.effect}</div>
+                  <div className="title">{chipName(c.kind)}</div>
+                  <div className="dim">{effectOf(c)}</div>
                 </div>
               </button>
             ))}
@@ -156,33 +158,33 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
         )}
       </div>
 
-      <h3>Building chip slots</h3>
+      <h3>{t('chips.slots')}</h3>
       <div className="dim">
         {pickedChip
-          ? `Tap a slot to fit the ${pickedChip.name}. It affects every building of that type.`
-          : 'Drag a chip onto a slot, or tap a chip and then a slot. Double-tap a fitted chip (or drag it back to the store) to take it out.'}
+          ? t('chips.tapSlot', { chip: chipName(pickedChip.kind) })
+          : t('chips.howTo')}
       </div>
       <div className="slots">
-        {chips.slots.map((t) => (
-          <div key={t.type} className="slot-row">
+        {chips.slots.map((row) => (
+          <div key={row.type} className="slot-row">
             <span className="slot-name">
-              {t.icon && <img className="slot-type-icon" src={t.icon} alt="" draggable={false} />}
-              {t.name}
+              {row.icon && <img className="slot-type-icon" src={row.icon} alt="" draggable={false} />}
+              {buildingName(row.type)}
             </span>
-            {t.slots.map((s, i) => {
-              const key = `${t.type}:${i}`
-              const target = `slot:${t.type}:${i}`
+            {row.slots.map((s, i) => {
+              const key = `${row.type}:${i}`
+              const target = `slot:${row.type}:${i}`
               const locked = !!s.locked
               return (
                 <button
                   key={i}
                   data-drop={locked ? undefined : target}
-                  aria-label={locked ? 'Locked slot' : s.chip ? s.chip.name : 'Empty slot'}
+                  aria-label={locked ? t('chips.locked') : s.chip ? chipName(s.chip.kind) : t('chips.empty')}
                   className={`slot square ${locked ? 'locked' : ''} ${s.chip ? 'draggable' : ''} ${over === target ? 'drop-here' : ''} ${tip?.key === key ? 'tipped' : ''}`}
-                  onPointerDown={(e) => s.chip && startDrag(e, { from: 'slot', type: t.type, slot: i }, s.chip)}
+                  onPointerDown={(e) => s.chip && startDrag(e, { from: 'slot', type: row.type, slot: i }, s.chip)}
                   onPointerEnter={(e) => e.pointerType === 'mouse' && showTip(key, e.currentTarget)}
                   onPointerLeave={(e) => e.pointerType === 'mouse' && tip?.key === key && setTip(null)}
-                  onClick={(e) => tapSlot(e, t.type, i, s.chip, locked)}
+                  onClick={(e) => tapSlot(e, row.type, i, s.chip, locked)}
                 >
                   {s.chip ? <ChipIcon icon={s.chip.icon} /> : locked ? <span className="slot-lock" /> : null}
                   {/* How far a chip that charges up is toward its next step, or a locked slot toward opening. */}
@@ -217,6 +219,9 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
     </div>
   )
 }
+
+/** What a chip does where it is. */
+const effectOf = (chip: ChipView) => (chip.spare ? t('chips.spare') : chipEffect(chip.kind, chip.strength, chip.learned))
 
 /** Carries out a finished drag, depending on where it started and where it was let go. */
 function drop(game: Game | null, d: Drag) {

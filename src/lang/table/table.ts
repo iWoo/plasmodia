@@ -29,6 +29,14 @@ const AREAS: Record<string, string> = {
   boot: 'Startup log',
   landing: 'Between expeditions',
   end: 'End of an expedition',
+  building: 'Buildings',
+  tech: 'Technologies',
+  chip: 'Chips',
+  wreck: 'Wrecks and ruins',
+  common: 'Used in several places',
+  lab: 'Lab window',
+  chips: 'Chips window and slots',
+  notice: 'Announcements',
 };
 /** From this much longer than the English, it may not fit. */
 const MUCH_LONGER = 0.3;

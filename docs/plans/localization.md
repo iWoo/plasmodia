@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** steps 1 to 3 are built (117 texts moved; the user looked at step 2 and is happy). Next: step 4. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 to 3 are built, and the first area of step 4 (228 texts moved so far). Next: the rest of step 4, one area at a time. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -47,8 +47,8 @@ Anything inserted has a name: `{count}`, `{building}`.
 ## What the code must keep to
 - **Rules give names, not sentences.** `world.ts` and the other rule files return a name and its values; the interface
   turns that into words. So the simulation never depends on the language.
-- **`config.ts` keeps all numbers; its names and descriptions move out** (about 64 names). They're found by the id that's already
-  there: `mine` -> `building.mine.name`. The tuning page takes its headings from `name` today, so it must look them up too.
+- **`config.ts` keeps all numbers; its names and descriptions move out.** They're found by the id that's already
+  there: `mine` -> `building.mine.name`. The tuning page looks its headings up too (`src/tuning/tuning.ts`).
 - **`src/kit/` and `src/engine/` never import the game's texts.** `kit/options.tsx` has about 30 of its own: the game hands them over,
   as it already does for some. (The starter template shares these folders: copy the change over.)
 - **Look a text up when it changes, not on every frame**, for anything that's redrawn constantly (welcome screen, startup log).
@@ -81,7 +81,8 @@ Each step works by itself and can be published. English players should notice no
    *Done when:* English looks the same as before, and the test language fits on a computer and an iPhone 13.
    **Stop here and look at it together before going on.**
 3. **The table page (done)** (below).
-4. **The rest, one area at a time:** `config.ts` names and descriptions; warnings and hints (`Game.ts`, `world.ts`); main screen (`App.tsx`,
+4. **The rest, one area at a time.** Done: names and effects of buildings, research, chips and wrecks, with the lab and chips windows and their
+   notices (`src/names.ts` turns an id into words); not yet looked at in the test language. Left: resource names and the other names in `config.ts`; warnings and hints (`Game.ts`, `world.ts`); main screen (`App.tsx`,
    `Resources.tsx`, `Temperature.tsx`, `DayClock.tsx`); windows (lab, chips, orbiter, expedition log, statistics); Options, saves and the crash screen.
    *Done when:* the test language shows no plain English anywhere.
 5. **Numbers, times and dates** (`format.ts`): decimal commas, and short amounts (English K, M, B; French k, M, Md).

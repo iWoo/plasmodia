@@ -3,32 +3,37 @@
 
 import type { Game, LabHud } from './game/Game'
 import { clock } from './format'
+import { isTech } from './game/world'
+import { t } from './lang/text'
+import { chipEffect, chipName, techEffect, techName } from './names'
 import { Price } from './Price'
 
 export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
   return (
     <div className="panel lab">
       <div className="lab-head">
-        <span className="title">Research Laboratory</span>
+        <span className="title">{t('lab.title')}</span>
         <button onClick={() => game?.toggleLab(false)}>
-          Close<span className="key"> (L)</span>
+          {t('common.close')}<span className="key"> (L)</span>
         </button>
       </div>
-      {!lab.works && <div className="problem">The lab is overgrown by slime: research has stopped.</div>}
+      {!lab.works && <div className="problem">{t('lab.overgrown')}</div>}
 
-      <h3>Chip Fabrication</h3>
+      <h3>{t('lab.fabrication')}</h3>
       {lab.research ? (
         <div className="researching">
           <ChipIcon icon={lab.research.icon} />
           <div>
-            {lab.research.tech ? 'Researching' : 'Making a'} {lab.research.name}: {clock(lab.research.left)} left
+            {isTech(lab.research.kind)
+              ? t('lab.researching', { tech: techName(lab.research.kind), time: clock(lab.research.left) })
+              : t('lab.making', { chip: chipName(lab.research.kind), time: clock(lab.research.left) })}
             <div className="bar">
               <div style={{ width: `${100 * (1 - lab.research.left / lab.research.total)}%` }} />
             </div>
           </div>
         </div>
       ) : (
-        <div className="dim">Pick a chip to make. The lab makes one at a time.</div>
+        <div className="dim">{t('lab.pick')}</div>
       )}
       <div className="row">
         {lab.options.map((o) => (
@@ -40,8 +45,8 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
           >
             <ChipIcon icon={o.icon} />
             <div>
-              <div className="title">{o.name}</div>
-              <div className="dim">{o.effect}</div>
+              <div className="title">{chipName(o.kind)}</div>
+              <div className="dim">{chipEffect(o.kind, o.strength)}</div>
               <div className="dim">{clock(o.time)}</div>
               <Price price={o.price} />
             </div>
@@ -49,27 +54,27 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
         ))}
       </div>
       <button className="chips-link" onClick={() => game?.toggleChips(true)}>
-        Install or modify chips<span className="key"> (C)</span>
+        {t('lab.install')}<span className="key"> (C)</span>
       </button>
 
       {lab.techs.length > 0 && (
         <>
-          <h3>Technologies</h3>
-          <div className="dim">Researched once, to unlock something new.</div>
+          <h3>{t('lab.techs')}</h3>
+          <div className="dim">{t('lab.techsNote')}</div>
           <div className="row">
-            {lab.techs.map((t) => (
+            {lab.techs.map((tech) => (
               <button
-                key={t.kind}
+                key={tech.kind}
                 className="chip-button"
-                disabled={!t.affordable || !!lab.research || !lab.works}
-                onClick={() => game?.researchTech(t.kind)}
+                disabled={!tech.affordable || !!lab.research || !lab.works}
+                onClick={() => game?.researchTech(tech.kind)}
               >
-                <ChipIcon icon={t.icon} />
+                <ChipIcon icon={tech.icon} />
                 <div>
-                  <div className="title">{t.name}</div>
-                  <div className="dim">{t.effect}</div>
-                  <div className="dim">{clock(t.time)}</div>
-                  <Price price={t.price} />
+                  <div className="title">{techName(tech.kind)}</div>
+                  <div className="dim">{techEffect(tech.kind)}</div>
+                  <div className="dim">{clock(tech.time)}</div>
+                  <Price price={tech.price} />
                 </div>
               </button>
             ))}

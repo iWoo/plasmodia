@@ -466,5 +466,449 @@
   "end.answer.printing": {
     "defaultMessage": "Orbiter: confirmed. Your next Command Center is still printing.",
     "description": "Log when an expedition ends, shown in capitals like an old computer console. The orbiter speaks. Printing: 3D-printing it. In French without tu or vous."
+  },
+  "building.command.name": {
+    "defaultMessage": "Command Center",
+    "description": "Name of a building. The heart of the field station: losing it ends the expedition. Also used inside sentences, without an article."
+  },
+  "building.solar.name": {
+    "defaultMessage": "Solar Panel",
+    "description": "Name of a building. Makes energy in daylight. Also used inside sentences, without an article."
+  },
+  "building.mine.name": {
+    "defaultMessage": "Mine",
+    "description": "Name of a building. Digs up metal. Also used inside sentences, without an article."
+  },
+  "building.water.name": {
+    "defaultMessage": "Water Generator",
+    "description": "Name of a building. Takes water from the air. Also used inside sentences, without an article."
+  },
+  "building.bio.name": {
+    "defaultMessage": "Bioreactor",
+    "description": "Name of a building. Grows biomass. Also used inside sentences, without an article."
+  },
+  "building.salvager.name": {
+    "defaultMessage": "Salvager",
+    "description": "Name of a building. Its drones strip metal from wrecks. Also used inside sentences, without an article."
+  },
+  "building.lab.name": {
+    "defaultMessage": "Research Lab",
+    "description": "Name of a building. Makes chips and researches technologies. Also used inside sentences, without an article."
+  },
+  "building.geo.name": {
+    "defaultMessage": "Geothermal Generator",
+    "description": "Name of a building. Makes energy on a steaming hot spring. Also used inside sentences, without an article."
+  },
+  "building.climate.name": {
+    "defaultMessage": "Climate Regulator",
+    "description": "Name of a building. Keeps its surroundings at a mild temperature. Also used inside sentences, without an article."
+  },
+  "building.battery.name": {
+    "defaultMessage": "Battery Bank",
+    "description": "Name of a building. Stores energy. Also used inside sentences, without an article."
+  },
+  "building.depot.name": {
+    "defaultMessage": "Metal Depot",
+    "description": "Name of a building. Stores metal. Also used inside sentences, without an article."
+  },
+  "building.tank.name": {
+    "defaultMessage": "Water Tank",
+    "description": "Name of a building. Stores water. Also used inside sentences, without an article."
+  },
+  "building.silo.name": {
+    "defaultMessage": "Biomass Silo",
+    "description": "Name of a building. Stores biomass. Also used inside sentences, without an article."
+  },
+  "building.solar.many": {
+    "defaultMessage": "Solar Panels",
+    "description": "The same building, more than one of them."
+  },
+  "building.mine.many": {
+    "defaultMessage": "Mines",
+    "description": "The same building, more than one of them."
+  },
+  "building.water.many": {
+    "defaultMessage": "Water Generators",
+    "description": "The same building, more than one of them."
+  },
+  "building.bio.many": {
+    "defaultMessage": "Bioreactors",
+    "description": "The same building, more than one of them."
+  },
+  "building.salvager.many": {
+    "defaultMessage": "Salvagers",
+    "description": "The same building, more than one of them."
+  },
+  "building.geo.many": {
+    "defaultMessage": "Geothermal Generators",
+    "description": "The same building, more than one of them."
+  },
+  "tech.storage1.name": {
+    "defaultMessage": "Compressed Storage",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.storage1.effect": {
+    "defaultMessage": "+50% storage for every resource",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.geothermal.name": {
+    "defaultMessage": "Geothermal Power",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.geothermal.effect": {
+    "defaultMessage": "Unlocks the Geothermal Generator",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.storage2.name": {
+    "defaultMessage": "Dense Storage",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.storage2.effect": {
+    "defaultMessage": "+50% more storage for every resource",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.storage3.name": {
+    "defaultMessage": "Lattice Storage",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.storage3.effect": {
+    "defaultMessage": "+100% more storage for every resource",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.polar1.name": {
+    "defaultMessage": "Cold-Weather Engineering",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.polar1.effect": {
+    "defaultMessage": "Build further into the cold toward the poles",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.polar2.name": {
+    "defaultMessage": "Polar Engineering",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.polar2.effect": {
+    "defaultMessage": "Build anywhere, even on the ice caps",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.storage4.name": {
+    "defaultMessage": "Phase Storage",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.storage4.effect": {
+    "defaultMessage": "+150% more storage for every resource",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.climate.name": {
+    "defaultMessage": "Climate Engineering",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.climate.effect": {
+    "defaultMessage": "Unlocks the Climate Regulator, which shelters buildings from heat and cold",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.droneRange1.name": {
+    "defaultMessage": "Drone Range I",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.droneRange1.effect": {
+    "defaultMessage": "Salvage drones reach 80% further",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.droneRange2.name": {
+    "defaultMessage": "Drone Range II",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.droneRange2.effect": {
+    "defaultMessage": "Salvage drones reach further again",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.droneRange3.name": {
+    "defaultMessage": "Drone Range III",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.droneRange3.effect": {
+    "defaultMessage": "Salvage drones reach further still",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.droneSpeed1.name": {
+    "defaultMessage": "Drone Speed I",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.droneSpeed1.effect": {
+    "defaultMessage": "Salvage drones fly 30% faster",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.droneSpeed2.name": {
+    "defaultMessage": "Drone Speed II",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.droneSpeed2.effect": {
+    "defaultMessage": "Salvage drones fly another 30% faster",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.droneCarry1.name": {
+    "defaultMessage": "Drone Cargo I",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.droneCarry1.effect": {
+    "defaultMessage": "Salvage drones carry 50% more metal",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.droneCarry2.name": {
+    "defaultMessage": "Drone Cargo II",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.droneCarry2.effect": {
+    "defaultMessage": "Salvage drones carry another 50% more",
+    "description": "What that technology does, in a few words."
+  },
+  "chip.cluster.name": {
+    "defaultMessage": "Cluster Chip",
+    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
+  },
+  "chip.learning.name": {
+    "defaultMessage": "Learning Chip",
+    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
+  },
+  "chip.armoured.name": {
+    "defaultMessage": "Armoured Chip",
+    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
+  },
+  "chip.efficient.name": {
+    "defaultMessage": "Efficient Chip",
+    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
+  },
+  "chip.insulated.name": {
+    "defaultMessage": "Insulated Chip",
+    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
+  },
+  "chip.heatshield.name": {
+    "defaultMessage": "Heat Shield Chip",
+    "description": "Name of a computer chip, fitted to a type of building. Also used inside sentences, without an article."
+  },
+  "chip.cluster.effect": {
+    "defaultMessage": "+{share, number, percent} output for each building of the same type touching it (up to {most})",
+    "description": "What this chip does. share: how much more. most: how many neighbours count."
+  },
+  "chip.learning.effect": {
+    "defaultMessage": "Learns +{minute, number, percent} output a minute while fitted, up to {share, number, percent}. Moving it starts it again",
+    "description": "What this chip does. minute: how much it learns each minute. share: the most it can learn."
+  },
+  "chip.learning.effectSoFar": {
+    "defaultMessage": "+{learned, number, percent} output so far. Learns +{minute, number, percent} output a minute while fitted, up to {share, number, percent}. Moving it starts it again",
+    "description": "What this chip does. The same, once fitted. learned: what it has learned."
+  },
+  "chip.armoured.effect": {
+    "defaultMessage": "+{share, number, percent} hit points, -{less, number, percent} output",
+    "description": "What this chip does."
+  },
+  "chip.efficient.effect": {
+    "defaultMessage": "-{share, number, percent} upkeep, -{less, number, percent} output",
+    "description": "What this chip does. Upkeep: what a building uses up to keep running."
+  },
+  "chip.insulated.effect": {
+    "defaultMessage": "Full speed in the cold (below {degrees}°), -{share, number, percent} upkeep",
+    "description": "What this chip does."
+  },
+  "chip.heatshield.effect": {
+    "defaultMessage": "No damage from heat (over {degrees}°), -{share, number, percent} upkeep",
+    "description": "What this chip does."
+  },
+  "wreck.ship.name": {
+    "defaultMessage": "Crashed Ship",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.mech.name": {
+    "defaultMessage": "Wrecked Battle Mech",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.factory.name": {
+    "defaultMessage": "Ruined Factory",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.dropship.name": {
+    "defaultMessage": "Downed Dropship",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.satellite.name": {
+    "defaultMessage": "Fallen Satellite",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.fighter.name": {
+    "defaultMessage": "Crashed Fighter",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.reactor.name": {
+    "defaultMessage": "Cracked Reactor",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.containers.name": {
+    "defaultMessage": "Container Spill",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.pod.name": {
+    "defaultMessage": "Escape Pod",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.gun.name": {
+    "defaultMessage": "Gun Emplacement",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.excavator.name": {
+    "defaultMessage": "Bucket-wheel Excavator",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.radar.name": {
+    "defaultMessage": "Toppled Radar Mast",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.pipeline.name": {
+    "defaultMessage": "Ruptured Pipeline",
+    "description": "Name of a wreck lying on the planet, stripped for metal."
+  },
+  "wreck.ruin.name": {
+    "defaultMessage": "Ruined {building}",
+    "description": "A destroyed building, stripped for metal. building: its name, without an article. In French, better as a label that fits any gender, such as \"Ruine : {building}\"."
+  },
+  "common.close": {
+    "defaultMessage": "Close",
+    "description": "Button that closes a window. A keyboard key may follow it, such as (L)."
+  },
+  "lab.title": {
+    "defaultMessage": "Research Laboratory",
+    "description": "Lab window. Its title."
+  },
+  "lab.overgrown": {
+    "defaultMessage": "The lab is overgrown by slime: research has stopped.",
+    "description": "Lab window. A warning."
+  },
+  "lab.fabrication": {
+    "defaultMessage": "Chip Fabrication",
+    "description": "Lab window. Heading."
+  },
+  "lab.making": {
+    "defaultMessage": "Making a {chip}: {time} left",
+    "description": "Lab window. chip: a chip's name, without an article. time: such as 0:45."
+  },
+  "lab.researching": {
+    "defaultMessage": "Researching {tech}: {time} left",
+    "description": "Lab window. tech: a technology's name. time: such as 0:45."
+  },
+  "lab.pick": {
+    "defaultMessage": "Pick a chip to make. The lab makes one at a time.",
+    "description": "Lab window. When it has nothing to do."
+  },
+  "lab.install": {
+    "defaultMessage": "Install or modify chips",
+    "description": "Lab window. Button that opens the chips window."
+  },
+  "lab.techs": {
+    "defaultMessage": "Technologies",
+    "description": "Lab window. Heading."
+  },
+  "lab.techsNote": {
+    "defaultMessage": "Researched once, to unlock something new.",
+    "description": "Lab window. Under the heading Technologies."
+  },
+  "chips.title": {
+    "defaultMessage": "Chips",
+    "description": "Chips window. Its title."
+  },
+  "chips.store": {
+    "defaultMessage": "Chips in store",
+    "description": "Chips window. Heading: chips that are made but not fitted."
+  },
+  "chips.none": {
+    "defaultMessage": "None yet. Make chips in the Research Lab.",
+    "description": "Chips window. When there are none in store."
+  },
+  "chips.slots": {
+    "defaultMessage": "Building chip slots",
+    "description": "Chips window. Heading: the slots of each type of building."
+  },
+  "chips.howTo": {
+    "defaultMessage": "Drag a chip onto a slot, or tap a chip and then a slot. Double-tap a fitted chip (or drag it back to the store) to take it out.",
+    "description": "Chips window. How it works."
+  },
+  "chips.tapSlot": {
+    "defaultMessage": "Tap a slot to fit the {chip}. It affects every building of that type.",
+    "description": "Chips window. A chip is picked. chip: its name, without an article."
+  },
+  "chips.empty": {
+    "defaultMessage": "Empty slot",
+    "description": "Chips window. A slot's tooltip: title."
+  },
+  "chips.emptyHint": {
+    "defaultMessage": "Drag a chip here, or tap a chip and then this slot",
+    "description": "Chips window. An empty slot's tooltip."
+  },
+  "chips.tapToFit": {
+    "defaultMessage": "Tap to fit the {chip}",
+    "description": "Chips window. An empty slot's tooltip while a chip is picked. chip: its name, without an article."
+  },
+  "chips.spare": {
+    "defaultMessage": "No effect: this type already has one. Only one of each kind counts.",
+    "description": "Chips window. A second chip of the same kind on a type of building."
+  },
+  "chips.locked": {
+    "defaultMessage": "Locked slot",
+    "description": "Chips window. A slot's tooltip: title."
+  },
+  "chips.lock.tier": {
+    "defaultMessage": "Opens the first time a {building} is upgraded to tier {tier}",
+    "description": "Chips window. A locked slot's tooltip: how it opens. building: its name, without an article. tier: a number."
+  },
+  "chips.lock.made": {
+    "defaultMessage": "Opens once {buildings} have made {needed} resources ({made} so far)",
+    "description": "Chips window. A locked slot's tooltip: how it opens. buildings: their name, more than one of them. needed, made: short amounts such as 48.2K."
+  },
+  "chips.lock.earned": {
+    "defaultMessage": "Earned: opens as soon as the 2nd slot does",
+    "description": "Chips window. A locked slot's tooltip: how it opens. This is the 3rd slot."
+  },
+  "chips.lock.later": {
+    "defaultMessage": "Not open yet: a way to open it is still to come",
+    "description": "Chips window. A locked slot's tooltip: how it opens. The game has no way to open it yet."
+  },
+  "chips.clusterNote": {
+    "defaultMessage": "+{share, number, percent}: Cluster chip, {count, plural, one {# neighbour} other {# neighbours}}",
+    "description": "On the card of a selected building. More output, and why. count: buildings of the same type touching it."
+  },
+  "chips.learningNote": {
+    "defaultMessage": "+{share, number, percent}: Learning chip",
+    "description": "On the card of a selected building. More output, and why."
+  },
+  "chips.buildingSlots": {
+    "defaultMessage": "{building} chip slots",
+    "description": "On the card of a selected building. What an upgrade changes: a number from 1 to 2 follows it. building: its name, without an article."
+  },
+  "notice.slot.title": {
+    "defaultMessage": "Chip slot unlocked",
+    "description": "Announcement at the edge of the screen."
+  },
+  "notice.slot.text": {
+    "defaultMessage": "{building}: slot {number}",
+    "description": "Announcement at the edge of the screen. number: 2 or 3. building: its name, without an article."
+  },
+  "notice.slot.hint": {
+    "defaultMessage": "Click to fit a chip",
+    "description": "Announcement at the edge of the screen."
+  },
+  "notice.tech.title": {
+    "defaultMessage": "Research complete",
+    "description": "Announcement at the edge of the screen. The technology's name follows it."
+  },
+  "notice.tech.hint": {
+    "defaultMessage": "Click to research more",
+    "description": "Announcement at the edge of the screen."
+  },
+  "notice.chip.title": {
+    "defaultMessage": "Chip finished",
+    "description": "Announcement at the edge of the screen. The chip's name follows it."
+  },
+  "notice.chip.hint": {
+    "defaultMessage": "Click to make another",
+    "description": "Announcement at the edge of the screen."
   }
 }

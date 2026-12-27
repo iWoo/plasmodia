@@ -1,12 +1,13 @@
 // The console when an expedition ends, in the boot console's looks: how the Command Center was lost, the
 // research uploading and the Telemetry it pays, the request for a new one, and (after a pause) the orbiter's answer. Then
-// the view pulls out to the ship. Words: src/game/bootText.ts. Times: CONFIG.signalConsole.
+// the view pulls out to the ship. Words: src/lang/en.json (which ones: src/game/bootText.ts). Times: CONFIG.signalConsole.
 
 import { useEffect, useRef, useState } from 'react'
 import { ConsoleView } from './BootConsole'
-import { CONFIG } from './game/config'
+import { CONFIG, PLANET_NAME } from './game/config'
 import type { Award } from './game/orbiter'
-import { SIGNAL_ANSWER, SIGNAL_LINES } from './game/bootText'
+import { SIGNAL_LINES } from './game/bootText'
+import { t as words } from './lang/text'
 
 export function SignalConsole({ below, how, ready, award, onDone }: { below: number; how: 'lost' | 'ended'; ready: boolean; award: Award | null; onDone: () => void }) {
   const cfg = CONFIG.signalConsole
@@ -19,19 +20,21 @@ export function SignalConsole({ below, how, ready, award, onDone }: { below: num
   // When each line starts (seconds from the first).
   let at = 0
   const pay = CONFIG.orbiter
-  const paid: { text: string; upload?: boolean }[] = award
+  const paid = award
     ? [
-        { text: award.total > 0 ? `${pay.currency} received: +${award.total}` : `${pay.currency} received: none, the expedition was too short` },
-        ...award.firsts.map((f) => ({ text: `  Including ${pay.firsts[f].name}: +${pay.firsts[f].pays}` })),
+        award.total > 0 ? words('end.paid', { amount: award.total }) : words('end.paidNone'),
+        ...award.firsts.map((f) => `  ${words('end.paidFirst', { goal: pay.firsts[f].name, amount: pay.firsts[f].pays })}`),
       ]
     : []
-  const lines = SIGNAL_LINES[how].flatMap((l) => (l.upload ? [l, ...paid] : [l])).map((l) => {
+  /** One line, `share` (0 to 1) of the way through its upload if it has one. */
+  type Line = { say: (share: number) => string; upload?: boolean }
+  const lines = SIGNAL_LINES[how].flatMap(({ name, upload }): Line[] => [{ say: (share) => words(name, { share, planet: PLANET_NAME }), upload }, ...(upload ? paid.map((text) => ({ say: () => text })) : [])]).map((l) => {
     const line = { ...l, at }
     at += l.upload ? cfg.uploadSeconds + 0.4 : cfg.lineSeconds
     return line
   })
   at += cfg.pauseSeconds
-  lines.push({ text: ready ? SIGNAL_ANSWER.ready : SIGNAL_ANSWER.printing, at })
+  lines.push({ say: () => words(ready ? 'end.answer.ready' : 'end.answer.printing'), at })
   const end = at + cfg.holdSeconds
 
   useEffect(() => {
@@ -53,7 +56,7 @@ export function SignalConsole({ below, how, ready, award, onDone }: { below: num
       fading={t > end - 0.4}
       lines={lines
         .filter((l) => l.at <= t)
-        .map((l) => ({ key: l.at, text: l.upload ? `${l.text} ${Math.min(100, Math.floor(((t - l.at) / cfg.uploadSeconds) * 100))}%` : l.text }))}
+        .map((l) => ({ key: l.at, text: l.say(Math.min(100, Math.floor(((t - l.at) / cfg.uploadSeconds) * 100)) / 100) }))}
     />
   )
 }

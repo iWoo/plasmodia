@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
-import { CONFIG, RESOURCE_NAMES, type BuildingType } from './game/config'
+import { CONFIG, RESOURCE_NAMES, type BuildingType, PLANET_NAME } from './game/config'
 import { clock, fmt, roughTime } from './format'
 import { LabWindow } from './LabWindow'
 import { ChipsWindow } from './ChipsWindow'
@@ -17,7 +17,7 @@ import { BootConsole } from './BootConsole'
 import { TestBadge } from './StageJump'
 import { WelcomeScreen } from './WelcomeScreen'
 import type { Signal } from './game/sounds'
-import { FIRST_DEPLOY_LINES } from './game/bootText'
+import { t } from './lang/text'
 import { SignalConsole } from './SignalConsole'
 import { ZoomList } from './ZoomList'
 import { Drawer } from './kit/Drawer'
@@ -313,7 +313,7 @@ export default function App() {
         <div className="landing-hint" style={{ bottom: `calc(50% + ${landing.below}px + var(--landing-gap))` }}>
           {/* (Never earned any: none held, and none spent on upgrades.) */}
           {hud.orbiter.telemetry === 0 && [hud.orbiter.levels, hud.orbiter.paid].every((x) => Object.values(x).every((n) => n === 0)) ? (
-            FIRST_DEPLOY_LINES.map((line) => <div key={line}>{line}</div>)
+            t('landing.firstHint', { planet: PLANET_NAME }).split('\n').map((line) => <div key={line}>{line}</div>)
           ) : (
             <>
               <img className="res-icon" src={hud.orbiter.icon} alt="" />

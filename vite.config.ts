@@ -45,9 +45,15 @@ function languages(): Plugin {
       return { code: JSON.stringify(Object.fromEntries(texts.map(([name, text]) => [name, text.defaultMessage]))), map: null }
     },
     resolveId: (id) => (id === test ? `\0${test}` : undefined),
+    // (Made again when the English changes: the dev server would keep the old one.)
+    configureServer(server) {
+      server.watcher.on('change', (file) => {
+        const made = server.moduleGraph.getModuleById(`\0${test}`)
+        if (made && resolve(file) === resolve(english)) server.moduleGraph.invalidateModule(made)
+      })
+    },
     load(id) {
       if (id !== `\0${test}`) return
-      this.addWatchFile(resolve(english))
       const made = execFileSync(process.execPath, ['node_modules/@formatjs/cli/bin/formatjs', 'compile', english, '--ast', '--pseudo-locale', 'en-XA'])
       return `export default ${made.toString()}`
     },

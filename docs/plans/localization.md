@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** step 1 is built (one text moved, as a try-out). Next: step 2. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 and 2 are built (117 texts moved). Stopped to look at it together; next: step 3. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -74,7 +74,9 @@ Each step works by itself and can be published. English players should notice no
 1. **The system (done).** Install the two packages; `src/lang/` (files, `t`, the language setting); the test language; the checks below; the save check.
    Add to CLAUDE.md: new text always goes in `en.json` with a note.
    *Done when:* one text on the welcome screen comes from the file, and shows in the test language.
-2. **Trial: welcome screen and startup log** (`WelcomeScreen.tsx`, `welcomeSearch.ts`, `BootConsole.tsx`, `SignalConsole.tsx`, `bootText.ts`): about 110 texts.
+2. **Trial: welcome screen and startup log (done)** (`WelcomeScreen.tsx`, `welcomeSearch.ts`, `BootConsole.tsx`, `SignalConsole.tsx`, `bootText.ts`, and the landing hint): 117 texts.
+   Tried in the test language on a computer and an iPhone 13: everything fits except the landing hint, whose lines have a limit (in its note).
+   Left for step 4 or 5: the names of firsts (`config.ts`), clocks, and short amounts and times (`format.ts`).
    They have every hard case: plurals, percentages, random lines, a very narrow button.
    *Done when:* English looks the same as before, and the test language fits on a computer and an iPhone 13.
    **Stop here and look at it together before going on.**
@@ -105,14 +107,15 @@ The planet's name, the tuning page, preview pages, FPS meter, Jump to stage, the
 
 ## French decided (2026-12-26)
 - Buttons: "Maintenir pour...".
+- **Never *tu* or *vous*.** Infinitives on buttons (*Zoomer pour continuer*), *le/la* instead of "your" (*La planète sera effacée*), facts and noun phrases
+  elsewhere (*En attente d'instructions*). Greetings: *Bon retour*, *Bienvenue*.
+- **The title for "Commander"** is *Écologue*: *Bon retour, Écologue.*
 - Field station: *Station*. Expedition: *Expédition*. Telemetry: *Télémétrie*.
 - **People: epicene nouns**, the same word with *le* or *la* (Écologue, Géologue, Biologiste, Spécialiste, Archiviste), or the name of a
   function (Direction de mission, Coordination). Never a noun with two spellings, and never pairs like *Commandant(e)*. Those starting with a
   vowel sound are the easiest: *l'Écologue* hides the article too. Avoid adjectives and participles that would still agree with the person (*prêt(e)*).
 
 ## To decide, before step 6
-- **Tu, vous or neither?** Being discussed. Suggestion: neither. Infinitives on buttons, the machine reporting facts elsewhere.
-- **The title for "Commander"**: an epicene noun (above), not chosen yet. Suggestion: *Écologue*.
 - **First visit:** follow the browser's language, or start in English? Suggestion: follow the browser, once French is complete.
 - **Game words** still open: Restoration Program, Deploy, Command Center.
 

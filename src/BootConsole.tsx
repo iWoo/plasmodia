@@ -1,33 +1,39 @@
 // The boot console: while the planet loads in on the globe, cyan text types itself out like a
 // computer console (connecting to the satellite, telemetry, the field station's buildings, real stats).
 // The expeditions' numbers decode out of noise, like in the tally. When the load-in is done it folds to one line, greets the commander, and closes.
-// Timings: CONFIG.bootConsole. Words: src/game/bootText.ts. It never takes clicks.
+// Timings: CONFIG.bootConsole. Words: src/lang/en.json (which ones: src/game/bootText.ts). It never takes clicks.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { BootReport } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
-import { BUILDING_NOTES, FIRST_WELCOME_MESSAGES, NO_STATION_SCAN, STATUS_LINES, WELCOME_MESSAGES } from './game/bootText'
+import { BUILDING_NOTES, FIRST_WELCOMES, WELCOMES } from './game/bootText'
 import { fmt, longTime } from './format'
+import { t as words, type TextName } from './lang/text'
 import { noiseAt } from './tally'
 import type { Signal } from './game/sounds'
 
-/** One line: its text, and for some a number that spins up to `to` (shown after the text). */
+/** One line: its text, or statistics, or a text with a share in it that spins up to `to` (0 to 1). */
 interface Line {
-  text: string
-  /** Statistics, instead of the text. */
+  text?: string
   stats?: Piece[][]
-  spin?: { to: number; decimals: number; unit: string }
+  spin?: { name: TextName; to: number }
   /** Something's wrong: shown in orange. */
   warn?: boolean
 }
 
-const HOW: Record<string, string> = { overrun: 'OVERRUN', ended: 'ENDED', update: 'UPDATED', lost: 'CC LOST' }
 
 /** Part of a statistic: words, or data that decodes out of noise. */
 type Piece = string | { data: string }
-const data = (text: string): Piece => ({ data: text })
+/** Marks a value as data before it goes into a text, wherever the language puts it (two invisible characters around it)... */
+const data = (text: string) => `\u0001${text}\u0002`
+/** ... and this takes the finished text apart again. */
+const pieces = (text: string): Piece[] =>
+  text.split('\u0002').flatMap((p) => {
+    const [plain, marked] = p.split('\u0001')
+    return [...(plain ? [plain] : []), ...(marked ? [{ data: marked }] : [])]
+  })
 /** A long time: its numbers are data, its d, h and m aren't. */
-const timeData = (seconds: number): Piece[] => longTime(seconds).split(/(\d+)/).filter(Boolean).map((p) => (/\d/.test(p) ? data(p) : p))
+const timeData = (seconds: number) => longTime(seconds).replace(/\d+/g, data)
 
 /** A line of statistics, `t` seconds after it appeared. Where it's too long for the console it wraps between them, never inside one. */
 function Stats({ stats, t, row }: { stats: Piece[][]; t: number; row: number }) {
@@ -38,8 +44,8 @@ function Stats({ stats, t, row }: { stats: Piece[][]; t: number; row: number }) 
       const i = n++
       return letter === ' ' || t >= wait + i * digit ? letter : noiseAt(t, row, i)
     }).join('')
-  return stats.map((pieces, i) => (
-    <span key={i}>{i > 0 && ' '}<span className="boot-part">{pieces.map(show).join('')}{i < stats.length - 1 && ' /'}</span></span>
+  return stats.map((parts, i) => (
+    <span key={i}>{i > 0 && ' '}<span className="boot-part">{parts.map(show).join('')}{i < stats.length - 1 && ' /'}</span></span>
   ))
 }
 
@@ -50,40 +56,46 @@ function pick<T>(list: T[]): T {
 /** A new player: no expedition yet, now or before. */
 const isFirst = (r: BootReport) => !r.underway && r.total.expeditions === 0
 
+/** How the last expedition ended (as it's stored in the expedition log). */
+const HOW: Record<string, TextName> = { overrun: 'boot.how.overrun', ended: 'boot.how.ended', update: 'boot.how.update', lost: 'boot.how.lost' }
+
 /** The lines to type out, from the real numbers. */
 function script(r: BootReport): Line[] {
+  const say = (name: TextName, values?: Record<string, string | number>): Line => ({ text: words(name, values) })
+  const warn = (name: TextName, values?: Record<string, string | number>): Line => ({ ...say(name, values), warn: true })
+  const spin = (name: TextName, to = 1): Line => ({ spin: { name, to } })
+  const stat = (name: TextName, values: Record<string, string | number>) => pieces(words(name, values))
+  const amounts = (s: { built: number; gathered: number }) => [stat('boot.built', { amount: data(fmt(s.built)) }), stat('boot.gathered', { amount: data(fmt(s.gathered)) })]
   const notes = (r.underway ? [...r.kinds] : [])
     .sort(() => Math.random() - 0.5)
     .slice(0, 3)
-    .map((k) => ({ text: `${pick(BUILDING_NOTES[k])} ... OK` }))
-  const last = r.lastExpedition
+    .map((k) => say(pick(BUILDING_NOTES[k])))
+  const { lastExpedition: last, total } = r
   return [
-    { text: `Recovery OS ${r.version} - cold boot` },
-    { text: 'Core memory check', spin: { to: 100, decimals: 0, unit: '%' } },
-    { text: 'Loading orbital drivers ... OK' },
-    { text: 'Acquiring satellite carrier ... locked' },
-    { text: 'Handshake with Recovery Orbiter ... OK' },
-    { text: 'Receiving sensor data', spin: { to: 100, decimals: 0, unit: '%' } },
-    { text: 'Orbit stable / attitude nominal' },
-    { text: r.underway ? `Surface scan: ${r.structures} structure${r.structures === 1 ? '' : 's'} online` : NO_STATION_SCAN },
+    say('boot.version', { version: r.version }),
+    spin('boot.memory'),
+    say('boot.drivers'),
+    say('boot.carrier'),
+    say('boot.handshake'),
+    spin('boot.sensors'),
+    say('boot.orbit'),
+    r.underway ? say('boot.scan', { count: r.structures }) : say('boot.noStation'),
     ...notes,
-    { text: 'Ice coverage:', spin: { to: r.ice * 100, decimals: 1, unit: '%' } },
-    { text: 'Land coverage:', spin: { to: r.land * 100, decimals: 1, unit: '%' } },
-    { text: 'Water coverage:', spin: { to: r.water * 100, decimals: 1, unit: '%' } },
-    { text: 'Downloading xenocontamination report', spin: { to: 100, decimals: 0, unit: '%' } },
-    { text: 'Xenocontamination of surface:', spin: { to: r.slime * 100, decimals: 1, unit: '%' } },
-    last
-      ? { text: '', stats: [['Last expedition: ', ...timeData(last.time)], [data(fmt(last.built)), ' built'], [data(fmt(last.gathered)), ' gathered'], [data(HOW[last.how] ?? 'ENDED')]] }
-      : { text: 'Last expedition: no record' },
-    { text: '', stats: [[`Restoration Program: ${PLANET_NAME}`], [data(String(r.total.expeditions)), ` expedition${r.total.expeditions === 1 ? '' : 's'}`]] },
-    { text: '', stats: [['Program total: ', ...timeData(r.total.time)], [data(fmt(r.total.built)), ' built'], [data(fmt(r.total.gathered)), ' gathered']] },
+    spin('boot.ice', r.ice),
+    spin('boot.land', r.land),
+    spin('boot.water', r.water),
+    spin('boot.slimeReport'),
+    spin('boot.slime', r.slime),
+    last ? { stats: [stat('boot.last', { time: timeData(last.time) }), ...amounts(last), pieces(data(words(HOW[last.how] ?? 'boot.how.ended')))] } : say('boot.noLast'),
+    { stats: [stat('boot.program', { planet: PLANET_NAME }), stat('boot.expeditions', { count: total.expeditions, amount: data(String(total.expeditions)) })] },
+    { stats: [stat('boot.total', { time: timeData(total.time) }), ...amounts(total)] },
     !r.underway
-      ? { text: isFirst(r) ? STATUS_LINES.first : STATUS_LINES.noStation }
+      ? say(isFirst(r) ? 'boot.status.first' : 'boot.status.noStation')
       : r.offline > 0
-        ? { text: STATUS_LINES.offline(r.offline), warn: true }
+        ? warn('boot.status.offline', { count: r.offline })
         : r.slimeNear
-          ? { text: STATUS_LINES.slime, warn: true }
-          : { text: STATUS_LINES.well },
+          ? warn('boot.status.slime')
+          : say('boot.status.well'),
   ]
 }
 
@@ -119,7 +131,7 @@ export function BootConsole({ below, report, done, onClose, sound }: { below: nu
     let made = 0
     let heard = 0
     let welcomed = false
-    let welcomes = WELCOME_MESSAGES
+    let welcomes = WELCOMES
     let loadedAt: number | null = null
     let foldAt: number | null = null
     const id = setInterval(() => {
@@ -131,7 +143,7 @@ export function BootConsole({ below, report, done, onClose, sound }: { below: nu
           const all = script(r)
           made = all.length
           setLines(all)
-          if (isFirst(r)) welcomes = FIRST_WELCOME_MESSAGES
+          if (isFirst(r)) welcomes = FIRST_WELCOMES
         }
       }
       // (Several at once, after a hitch, make one sound.)
@@ -143,7 +155,7 @@ export function BootConsole({ below, report, done, onClose, sound }: { below: nu
       if (doneNow.current) loadedAt ??= now
       if (foldAt === null && loadedAt !== null && now - loadedAt >= cfg.hold) {
         foldAt = now
-        setFold({ at: now, text: pick(welcomes) })
+        setFold({ at: now, text: words(pick(welcomes), { planet: PLANET_NAME }) })
       }
       if (foldAt !== null && !welcomed && now - foldAt >= cfg.fold) {
         welcomed = true
@@ -159,10 +171,10 @@ export function BootConsole({ below, report, done, onClose, sound }: { below: nu
   const shown = lines.map((l, i) => ({ l, at: i * gap })).filter((x) => x.at <= t)
   const text = (l: Line, at: number, i: number) => {
     if (l.stats) return <Stats stats={l.stats} t={t - at} row={Math.round(at / gap)} />
-    if (!l.spin) return l.text
+    if (!l.spin) return l.text ?? ''
     const p = Math.min(1, (t - at) / Math.min(1.2, gap * 0.9))
     const v = spinning(l.spin.to, p, Math.floor(t * 20) + i)
-    return `${l.text} ${v.toFixed(l.spin.decimals)}${l.spin.unit}`
+    return words(l.spin.name, { share: v })
   }
   const fading = fold !== null && t - fold.at > cfg.fold + cfg.welcome - 0.4
 

@@ -1,6 +1,470 @@
 {
+  "welcome.program": {
+    "defaultMessage": "Restoration Program",
+    "description": "Welcome screen. Small title at the top: the name of the whole effort to restore the planet, over many expeditions."
+  },
+  "welcome.orbit": {
+    "defaultMessage": "Recovery Orbiter now holding\ngeostationary around {planet}",
+    "description": "Welcome screen. One sentence on two lines of similar length (\\n is the line break). planet: the planet's name, which must be there once; it later grows into a title."
+  },
+  "welcome.stationTime": {
+    "defaultMessage": "Station time",
+    "description": "Welcome screen. Above a clock with the player's own time. Very narrow: it sits inside the rings."
+  },
+  "welcome.spin": {
+    "defaultMessage": "Spin",
+    "description": "Welcome screen. The planet turning, above the length of its day. Very narrow."
+  },
+  "welcome.dayLength": {
+    "defaultMessage": "{hours}h day cycle",
+    "description": "Welcome screen. How long the planet's day is. hours: a number. Very narrow."
+  },
+  "welcome.localTime": {
+    "defaultMessage": "Local time",
+    "description": "Welcome screen. Above a clock with the time of day on the planet. Very narrow."
+  },
   "welcome.hold": {
     "defaultMessage": "Hold to synchronize signal",
     "description": "Button on the welcome screen, held down while two rings come together. Keep it short: it must fit on a phone."
+  },
+  "welcome.release": {
+    "defaultMessage": "Release to connect",
+    "description": "Welcome screen. The same button, once the rings are close enough: let go now. Keep it short."
+  },
+  "welcome.start": {
+    "defaultMessage": "Tap to start",
+    "description": "Welcome screen. The same button, when the phone needs one more tap to allow sound. Keep it short."
+  },
+  "welcome.signal.searching": {
+    "defaultMessage": "Ansible signal: searching",
+    "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). A new player is looking for the right signal."
+  },
+  "welcome.signal.reacquiring": {
+    "defaultMessage": "Reacquiring signal",
+    "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The same, for a player who has been here before."
+  },
+  "welcome.signal.apart": {
+    "defaultMessage": "Ansible signal: out of phase",
+    "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The two rings are apart, waiting."
+  },
+  "welcome.signal.closing": {
+    "defaultMessage": "Synchronizing: {share, number, percent}",
+    "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The player is bringing the rings together. share: how far along."
+  },
+  "welcome.signal.slipping": {
+    "defaultMessage": "Signal slipping: {share, number, percent}. Hold to recover",
+    "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The player let go too early and the rings drift apart. Hold: hold the button again."
+  },
+  "welcome.signal.locked": {
+    "defaultMessage": "Phase locked",
+    "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The rings are close enough to let go."
+  },
+  "welcome.signal.connected": {
+    "defaultMessage": "Connected: Initiate startup",
+    "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The rings have joined."
+  },
+  "search.several": {
+    "defaultMessage": "Several signals. Tap the strongest.",
+    "description": "Welcome screen, searching for the signal. What to do. One is a bit brighter than the others."
+  },
+  "search.one": {
+    "defaultMessage": "Signal detected. Tap to receive.",
+    "description": "Welcome screen, searching for the signal. What to do, once only the right one is left."
+  },
+  "search.empty": {
+    "defaultMessage": "Only static there.",
+    "description": "Welcome screen, searching for the signal. Tapped where there is no signal."
+  },
+  "search.found": {
+    "defaultMessage": "Carrier found. Tuning in.",
+    "description": "Welcome screen, searching for the signal. Tapped the right one. Carrier: a radio carrier wave."
+  },
+  "search.false.pulsar": {
+    "defaultMessage": "Pulsar. Regular, but natural.",
+    "description": "Welcome screen, searching for the signal. What a wrong signal turns out to be. A star that sends regular pulses."
+  },
+  "search.false.solarWind": {
+    "defaultMessage": "Solar wind. No carrier.",
+    "description": "Welcome screen, searching for the signal. What a wrong signal turns out to be. Carrier: a radio carrier wave."
+  },
+  "search.false.echo": {
+    "defaultMessage": "Echo of our own hail.",
+    "description": "Welcome screen, searching for the signal. What a wrong signal turns out to be. Hail: our own radio call."
+  },
+  "search.false.debris": {
+    "defaultMessage": "Reflection off orbital debris.",
+    "description": "Welcome screen, searching for the signal. What a wrong signal turns out to be."
+  },
+  "search.false.beacon": {
+    "defaultMessage": "Old beacon. Its sender is long gone.",
+    "description": "Welcome screen, searching for the signal. What a wrong signal turns out to be. A little sad."
+  },
+  "search.false.lightning": {
+    "defaultMessage": "Lightning in the upper atmosphere.",
+    "description": "Welcome screen, searching for the signal. What a wrong signal turns out to be."
+  },
+  "search.false.background": {
+    "defaultMessage": "Background radiation. Keep listening.",
+    "description": "Welcome screen, searching for the signal. What a wrong signal turns out to be."
+  },
+  "search.false.spam": {
+    "defaultMessage": "... Ship warranty? A spam beacon.",
+    "description": "Welcome screen, searching for the signal. What a wrong signal turns out to be. A joke: an advert caught mid-sentence, like spam calls about a car warranty. Keep the dots at the start."
+  },
+  "search.signal": {
+    "defaultMessage": "Signal {number}",
+    "description": "Welcome screen, searching for the signal. For screen readers: one of the wrong signals. number: 1, 2, 3 ..."
+  },
+  "search.strongest": {
+    "defaultMessage": "Stronger signal {number}",
+    "description": "Welcome screen, searching for the signal. For screen readers: the right signal. number: 1, 2, 3 ..."
+  },
+  "boot.version": {
+    "defaultMessage": "Recovery OS {version} - cold boot",
+    "description": "Startup log, shown in capitals like an old computer console. The first line. version: such as v274. Cold boot: starting a computer that was off."
+  },
+  "boot.memory": {
+    "defaultMessage": "Core memory check {share, number, percent}",
+    "description": "Startup log, shown in capitals like an old computer console. share: counts up to 100%."
+  },
+  "boot.drivers": {
+    "defaultMessage": "Loading orbital drivers ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending."
+  },
+  "boot.carrier": {
+    "defaultMessage": "Acquiring satellite carrier ... locked",
+    "description": "Startup log, shown in capitals like an old computer console. Carrier: a radio carrier wave. Locked: found and held."
+  },
+  "boot.handshake": {
+    "defaultMessage": "Handshake with Recovery Orbiter ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. Handshake: two computers greeting each other."
+  },
+  "boot.sensors": {
+    "defaultMessage": "Receiving sensor data {share, number, percent}",
+    "description": "Startup log, shown in capitals like an old computer console. share: counts up to 100%."
+  },
+  "boot.orbit": {
+    "defaultMessage": "Orbit stable / attitude nominal",
+    "description": "Startup log, shown in capitals like an old computer console. Attitude: which way the ship points in space."
+  },
+  "boot.scan": {
+    "defaultMessage": "Surface scan: {count, plural, one {# structure} other {# structures}} online",
+    "description": "Startup log, shown in capitals like an old computer console. count: buildings standing."
+  },
+  "boot.noStation": {
+    "defaultMessage": "Surface scan: no active field station",
+    "description": "Startup log, shown in capitals like an old computer console. Between expeditions. French for field station: Station."
+  },
+  "boot.ice": {
+    "defaultMessage": "Ice coverage: {share, number, ::percent .0}",
+    "description": "Startup log, shown in capitals like an old computer console. share: how much of the map is ice."
+  },
+  "boot.land": {
+    "defaultMessage": "Land coverage: {share, number, ::percent .0}",
+    "description": "Startup log, shown in capitals like an old computer console. share: how much of the map is bare land."
+  },
+  "boot.water": {
+    "defaultMessage": "Water coverage: {share, number, ::percent .0}",
+    "description": "Startup log, shown in capitals like an old computer console. share: how much of the map is open water."
+  },
+  "boot.slimeReport": {
+    "defaultMessage": "Downloading xenocontamination report {share, number, percent}",
+    "description": "Startup log, shown in capitals like an old computer console. Xenocontamination: the alien slime. share: counts up to 100%."
+  },
+  "boot.slime": {
+    "defaultMessage": "Xenocontamination of surface: {share, number, ::percent .0}",
+    "description": "Startup log, shown in capitals like an old computer console. share: how much of the map the alien slime covers."
+  },
+  "boot.last": {
+    "defaultMessage": "Last expedition: {time}",
+    "description": "Startup log, shown in capitals like an old computer console. Starts a line of statistics about the last expedition. time: how long it lasted."
+  },
+  "boot.noLast": {
+    "defaultMessage": "Last expedition: no record",
+    "description": "Startup log, shown in capitals like an old computer console. A new player has none."
+  },
+  "boot.built": {
+    "defaultMessage": "{amount} built",
+    "description": "Startup log, shown in capitals like an old computer console. Buildings built. amount: a short number such as 12 or 1.2K, already written out: choose words that fit any number, such as \"Construits : 12\"."
+  },
+  "boot.gathered": {
+    "defaultMessage": "{amount} gathered",
+    "description": "Startup log, shown in capitals like an old computer console. Resources gathered. amount: a short number such as 950 or 48.2K, already written out: choose words that fit any number."
+  },
+  "boot.how.overrun": {
+    "defaultMessage": "OVERRUN",
+    "description": "Startup log, shown in capitals like an old computer console. How the last expedition ended, one or two words. Slime destroyed every building."
+  },
+  "boot.how.ended": {
+    "defaultMessage": "ENDED",
+    "description": "Startup log, shown in capitals like an old computer console. How the last expedition ended, one or two words. The player ended it."
+  },
+  "boot.how.update": {
+    "defaultMessage": "UPDATED",
+    "description": "Startup log, shown in capitals like an old computer console. How the last expedition ended, one or two words. A new version of the game needed a new planet."
+  },
+  "boot.how.lost": {
+    "defaultMessage": "CC LOST",
+    "description": "Startup log, shown in capitals like an old computer console. How the last expedition ended, one or two words. CC: the Command Center."
+  },
+  "boot.program": {
+    "defaultMessage": "Restoration Program: {planet}",
+    "description": "Startup log, shown in capitals like an old computer console. Starts a line of statistics. The program is all of the planet's expeditions together."
+  },
+  "boot.expeditions": {
+    "defaultMessage": "{count, plural, one {{amount} expedition} other {{amount} expeditions}}",
+    "description": "Startup log, shown in capitals like an old computer console. How many expeditions so far. count: chooses the form. amount: the same number, as shown."
+  },
+  "boot.total": {
+    "defaultMessage": "Program total: {time}",
+    "description": "Startup log, shown in capitals like an old computer console. Starts a line of statistics about all expeditions together. time: how long was played."
+  },
+  "boot.status.offline": {
+    "defaultMessage": "Warning: {count, plural, one {# structure} other {# structures}} offline",
+    "description": "Startup log, shown in capitals like an old computer console. The last line: how the field station is doing. count: buildings not working."
+  },
+  "boot.status.slime": {
+    "defaultMessage": "Warning: xenocontamination near field station",
+    "description": "Startup log, shown in capitals like an old computer console. The last line: how the field station is doing. The alien slime is close to a building."
+  },
+  "boot.status.well": {
+    "defaultMessage": "All systems nominal",
+    "description": "Startup log, shown in capitals like an old computer console. The last line: how the field station is doing. Nominal: as it should be."
+  },
+  "boot.status.noStation": {
+    "defaultMessage": "Command Center drop on standby",
+    "description": "Startup log, shown in capitals like an old computer console. The last line: how the field station is doing. Between expeditions. Drop: landing it from orbit."
+  },
+  "boot.status.first": {
+    "defaultMessage": "First Command Center ready to deploy",
+    "description": "Startup log, shown in capitals like an old computer console. The last line: how the field station is doing. A new player, before the first expedition."
+  },
+  "boot.note.command.1": {
+    "defaultMessage": "Syncing Command Center core logs ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the Command Center."
+  },
+  "boot.note.command.2": {
+    "defaultMessage": "Verifying Command Center reactor seal ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the Command Center."
+  },
+  "boot.note.solar.1": {
+    "defaultMessage": "Calibrating solar array tracking motors ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the solar array."
+  },
+  "boot.note.solar.2": {
+    "defaultMessage": "Measuring panel dust occlusion ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the solar array."
+  },
+  "boot.note.mine.1": {
+    "defaultMessage": "Polling mine drill-head wear sensors ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the mine."
+  },
+  "boot.note.mine.2": {
+    "defaultMessage": "Mapping ore seam density ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the mine."
+  },
+  "boot.note.water.1": {
+    "defaultMessage": "Testing condenser membrane pressure ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the water generator."
+  },
+  "boot.note.water.2": {
+    "defaultMessage": "Sampling water generator purity ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the water generator."
+  },
+  "boot.note.bio.1": {
+    "defaultMessage": "Checking bioreactor parameters ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the bioreactor."
+  },
+  "boot.note.bio.2": {
+    "defaultMessage": "Reading bioreactor culture viability ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the bioreactor."
+  },
+  "boot.note.salvager.1": {
+    "defaultMessage": "Indexing salvage manifests ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the salvager."
+  },
+  "boot.note.salvager.2": {
+    "defaultMessage": "Scanning wrecks for recoverable alloys ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the salvager."
+  },
+  "boot.note.lab.1": {
+    "defaultMessage": "Downloading research lab journals ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the research lab."
+  },
+  "boot.note.lab.2": {
+    "defaultMessage": "Verifying lab sample containment ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the research lab."
+  },
+  "boot.note.geo.1": {
+    "defaultMessage": "Reading geothermal bore temperatures ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the geothermal plant."
+  },
+  "boot.note.geo.2": {
+    "defaultMessage": "Checking geothermal turbine vibration ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the geothermal plant."
+  },
+  "boot.note.climate.1": {
+    "defaultMessage": "Reading climate regulator coil temperatures ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the climate regulator."
+  },
+  "boot.note.climate.2": {
+    "defaultMessage": "Checking regulator fins for frost ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the climate regulator."
+  },
+  "boot.note.climate.3": {
+    "defaultMessage": "Testing regulator refrigerant pressure ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the climate regulator."
+  },
+  "boot.note.battery.1": {
+    "defaultMessage": "Balancing battery bank cell charge ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the battery bank."
+  },
+  "boot.note.battery.2": {
+    "defaultMessage": "Measuring battery bank thermal drift ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the battery bank."
+  },
+  "boot.note.depot.1": {
+    "defaultMessage": "Auditing metal depot inventory ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the metal depot."
+  },
+  "boot.note.depot.2": {
+    "defaultMessage": "Checking depot load-bearing frames ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the metal depot."
+  },
+  "boot.note.tank.1": {
+    "defaultMessage": "Inspecting water tank seals for leaks ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the water tank."
+  },
+  "boot.note.tank.2": {
+    "defaultMessage": "Testing water tank fill sensors ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the water tank."
+  },
+  "boot.note.silo.1": {
+    "defaultMessage": "Checking biomass silo humidity ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the biomass silo."
+  },
+  "boot.note.silo.2": {
+    "defaultMessage": "Venting biomass silo spore pressure ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the biomass silo."
+  },
+  "boot.welcome.1": {
+    "defaultMessage": "Welcome back, Commander. {planet} remembers you.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous. planet: the planet's name."
+  },
+  "boot.welcome.2": {
+    "defaultMessage": "Link stable. Good to have you back on watch, Commander.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous."
+  },
+  "boot.welcome.3": {
+    "defaultMessage": "Commander on deck. Recovery operations resuming.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous."
+  },
+  "boot.welcome.4": {
+    "defaultMessage": "This world can still be saved, Commander.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous."
+  },
+  "boot.welcome.5": {
+    "defaultMessage": "Welcome, Commander. Let's bring this world back.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous."
+  },
+  "boot.welcome.6": {
+    "defaultMessage": "Uplink green. The world is waiting, Commander.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous."
+  },
+  "boot.firstWelcome.1": {
+    "defaultMessage": "Welcome, Commander. {planet} awaits its first expedition.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous. For a new player. planet: the planet's name."
+  },
+  "boot.firstWelcome.2": {
+    "defaultMessage": "Orbit reached, Commander. Deploy when ready.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous. For a new player."
+  },
+  "boot.firstWelcome.3": {
+    "defaultMessage": "Welcome aboard, Commander. The restoration of {planet} starts here.",
+    "description": "Greeting when the startup log closes. In French the title is \"Écologue\", without tu or vous. For a new player. planet: the planet's name."
+  },
+  "landing.firstHint": {
+    "defaultMessage": "{planet} is hostile. Expect to lose field stations.\nEven a failed expedition sends back valuable data,\nso the next can better adapt to this planet.",
+    "description": "Far orbit, above the orbiter, for a new player: losing isn't the end. Exactly three short lines (\\n is the line break): phones have no room for more. At most 52 characters a line, with {planet} as 9: a longer one runs off a phone's sides."
+  },
+  "end.lost.breach": {
+    "defaultMessage": "Warning: Command Center hull breached",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. The Command Center was destroyed."
+  },
+  "end.lost.reactor": {
+    "defaultMessage": "Reactor offline / life support offline",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console."
+  },
+  "end.lost.carrier": {
+    "defaultMessage": "Carrier signal degrading ...",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. Carrier: a radio carrier wave."
+  },
+  "end.lost.connection": {
+    "defaultMessage": "Connection to Command Center lost",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console."
+  },
+  "end.lost.stores": {
+    "defaultMessage": "Field station stores gone: all resources lost",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console."
+  },
+  "end.lost.upload": {
+    "defaultMessage": "Uploading research data {share, number, percent}",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. share: counts up to 100%."
+  },
+  "end.lost.archive": {
+    "defaultMessage": "Research archive safe in orbit",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. Reassuring: research is kept."
+  },
+  "end.ended.order": {
+    "defaultMessage": "Shutdown order received",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. The player ended the expedition."
+  },
+  "end.ended.power": {
+    "defaultMessage": "Command Center powering down",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console."
+  },
+  "end.ended.connection": {
+    "defaultMessage": "Connection to Command Center closed",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console."
+  },
+  "end.ended.stores": {
+    "defaultMessage": "Field station stores abandoned: all resources lost",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console."
+  },
+  "end.ended.upload": {
+    "defaultMessage": "Uploading expedition log {share, number, percent}",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. share: counts up to 100%."
+  },
+  "end.ended.course": {
+    "defaultMessage": "Setting course for a new region of {planet}",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. planet: the planet's name."
+  },
+  "end.uplink": {
+    "defaultMessage": "Opening uplink to orbiter ... OK",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. Keep the \"... OK\" ending."
+  },
+  "end.request": {
+    "defaultMessage": "Requesting new Command Center drop ...",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. Drop: landing it from orbit."
+  },
+  "end.paid": {
+    "defaultMessage": "Telemetry received: +{amount}",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. Telemetry: what expeditions earn, spent on upgrades. French: Télémétrie."
+  },
+  "end.paidNone": {
+    "defaultMessage": "Telemetry received: none, the expedition was too short",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console."
+  },
+  "end.paidFirst": {
+    "defaultMessage": "Including {goal}: +{amount}",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. Part of the Telemetry received. goal: something done for the first time, such as \"First chip made\"."
+  },
+  "end.answer.ready": {
+    "defaultMessage": "Orbiter: drop confirmed. Awaiting your order, Commander.",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. The orbiter speaks. In French the title is \"Écologue\", without tu or vous."
+  },
+  "end.answer.printing": {
+    "defaultMessage": "Orbiter: confirmed. Your next Command Center is still printing.",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. The orbiter speaks. Printing: 3D-printing it. In French without tu or vous."
   }
 }

@@ -1451,7 +1451,7 @@ export const CONFIG = {
   /**
    * The boot console: cyan text that types itself out while the planet loads in on the globe
    * (globe.reveal), then folds to one line with a welcome for the commander, then closes.
-   * Its words are in bootText.ts. Times in seconds.
+   * Its words are in src/lang/en.json, chosen from by bootText.ts. Times in seconds.
    * lines: the boot lines are spread over the reveal, minus this much at the end.
    * shown: most lines on screen at once (older ones scroll away).
    * decode: a line of statistics shows noise for `wait`, then its numbers come clear, a digit every `digit`.

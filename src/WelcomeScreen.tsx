@@ -10,7 +10,7 @@ import { CONFIG, PLANET_NAME } from './game/config'
 import { drawFixedStars, skyPixel } from './game/sky'
 import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
-import { t } from './lang/text'
+import { t, type TextName } from './lang/text'
 
 /** Screen points per pixel of the drawing. */
 const PIXEL = 2
@@ -92,7 +92,6 @@ export function WelcomeScreen(props: Props) {
     const title = titleRef.current!
     const g = canvas.getContext('2d')!
     const look = CONFIG.ui.welcome
-    const holdText = t('welcome.hold')
     // (Kept as it was when it opened: connecting mustn't change it.)
     const first = now.current.first
 
@@ -129,16 +128,25 @@ export function WelcomeScreen(props: Props) {
     const canHold = () => ready() || opening >= 0
     const near = () => ready() && d !== null && Math.abs(d) <= look.snap
 
-    /** The line about the signal, under the rings. */
-    const signalLine = (aligned: number) => {
-      if (since >= 0) return 'Connected: Initiate startup'
-      if (searching) return first ? 'Ansible signal: searching' : 'Reacquiring signal'
-      if (near()) return 'Phase locked'
-      const percent = `${Math.floor(aligned * 100)}%`
-      if (holding || drag) return `Synchronizing: ${percent}`
+    /** Puts a text in place once it has changed. (data-says: its name, for the tests, which work in any language.) */
+    const showing = new Map<HTMLElement, string>()
+    const show = (e: HTMLElement, name: TextName, percent = 0) => {
+      const what = `${name} ${percent}`
+      if (showing.get(e) === what) return
+      showing.set(e, what)
+      e.dataset.says = name
+      e.textContent = t(name, { share: percent / 100 })
+    }
+    /** The line about the signal, under the rings: its text, and how far along it is (percent). */
+    const signalLine = (aligned: number): [TextName, number?] => {
+      if (since >= 0) return ['welcome.signal.connected']
+      if (searching) return [first ? 'welcome.signal.searching' : 'welcome.signal.reacquiring']
+      if (near()) return ['welcome.signal.locked']
+      const percent = Math.floor(aligned * 100)
+      if (holding || drag) return ['welcome.signal.closing', percent]
       // (Let go too early: the rings are drifting apart again.)
-      if (aligned > 0) return `Signal slipping: ${percent}. Hold to recover`
-      return 'Ansible signal: out of phase'
+      if (aligned > 0) return ['welcome.signal.slipping', percent]
+      return ['welcome.signal.apart']
     }
     /** The name's flight, from its place in the words to just above the planet: drawn at full size and shrunk, so it stays sharp. */
     const drawTitle = (w: number, h: number, ms: number, dt: number) => {
@@ -292,8 +300,8 @@ export function WelcomeScreen(props: Props) {
       const gap = R * 1.12 + (h < 450 ? 4 : 20)
       hail.style.bottom = `${h / 2 + gap}px`
       foot.style.top = `${h / 2 + gap}px`
-      signal.textContent = signalLine(aligned)
-      button.textContent = waiting ? 'Tap to start' : near() ? 'Release to connect' : holdText
+      show(signal, ...signalLine(aligned))
+      show(button, waiting ? 'welcome.start' : near() ? 'welcome.release' : 'welcome.hold')
       button.className = waiting ? 'ready' : since >= 0 ? 'gone' : near() ? 'ready' : ''
       button.style.setProperty('--held', `${aligned * 100}%`)
       pad.hidden = since >= 0 && !waiting
@@ -395,15 +403,17 @@ export function WelcomeScreen(props: Props) {
       <canvas className="welcome-stars" />
       <canvas className="welcome-rings" />
       <div className="welcome-hail">
-        <div><span>Restoration Program</span></div>
-        <div>Recovery Orbiter now holding</div>
-        <div>geostationary around <em>{PLANET_NAME}</em></div>
+        <div><span>{t('welcome.program')}</span></div>
+        {t('welcome.orbit', { planet: PLANET_NAME }).split('\n').map((line) => {
+          const [before, after] = line.split(PLANET_NAME)
+          return <div key={line}>{before}{after !== undefined && <em>{PLANET_NAME}</em>}{after}</div>
+        })}
       </div>
       <div className="welcome-times">
-        <div>Station time<b /></div>
+        <div>{t('welcome.stationTime')}<b /></div>
         {/* (A minute of play is an hour in the story.) */}
-        <div>Spin<b>{`${Math.round((CONFIG.day.length / 60) * 10) / 10}h day cycle`}</b></div>
-        <div>Local time<b /></div>
+        <div>{t('welcome.spin')}<b>{t('welcome.dayLength', { hours: Math.round((CONFIG.day.length / 60) * 10) / 10 })}</b></div>
+        <div>{t('welcome.localTime')}<b /></div>
       </div>
       <div className="welcome-foot">
         <div className="welcome-signal" />

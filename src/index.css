@@ -386,7 +386,8 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
   transition: max-height var(--boot-fold) ease-in-out, opacity 0.4s;
   z-index: 5;
 }
-.boot-console.folded { max-height: 1.35em; }
+/* (Folded: the greeting, on up to two lines.) */
+.boot-console.folded { max-height: 2.7em; }
 .boot-console.fading { opacity: 0; }
 /* (A line too long for the console goes on below, indented; statistics only break between them.) */
 .boot-part { white-space: nowrap; }

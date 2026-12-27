@@ -74,14 +74,14 @@ export async function openGame({ screen = 'computer', shots = 'screenshots', nam
   await page.goto(URL_BASE);
 
   // The welcome screen: tap the real signal, then hold the button until the rings have joined.
-  await t.aim(page.locator('.welcome-search [aria-label^="Stronger"]')).then((at) => t.tapAt(at));
+  await t.aim(page.locator('.welcome-search [data-real]')).then((at) => t.tapAt(at));
   if (!hooked) throw new SetupError('Game.ts no longer starts with "this.stopLoop = startLoop(": update tools/game-test.mjs');
   // (The clocks are fully visible once the rings have opened: only then does holding count.)
-  await t.until('the rings have opened', () => /out of phase/.test(document.querySelector('.welcome-signal')?.textContent) && document.querySelector('.welcome-times').style.opacity === '1');
-  await t.holdUntil(page.locator('.welcome-press label'), 'the rings have joined', () => /^Release/.test(document.querySelector('.welcome-press button')?.textContent));
+  await t.until('the rings have opened', () => document.querySelector('.welcome-signal')?.dataset.says === 'welcome.signal.apart' && document.querySelector('.welcome-times').style.opacity === '1');
+  await t.holdUntil(page.locator('.welcome-press label'), 'the rings have joined', () => document.querySelector('.welcome-press button')?.dataset.says === 'welcome.release');
   // (A phone whose sound is still asleep asks for one more tap.)
-  await t.until('connected', () => !document.querySelector('.welcome') || document.querySelector('.welcome.connected') || /^Tap/.test(document.querySelector('.welcome-press button').textContent));
-  if (await page.evaluate(() => /^Tap/.test(document.querySelector('.welcome-press button')?.textContent ?? ''))) await t.tapAt({ x: 20, y: 20 });
+  await t.until('connected', () => !document.querySelector('.welcome') || document.querySelector('.welcome.connected') || document.querySelector('.welcome-press button').dataset.says === 'welcome.start');
+  if (await page.evaluate(() => document.querySelector('.welcome-press button')?.dataset.says === 'welcome.start')) await t.tapAt({ x: 20, y: 20 });
   // (It stays, hidden, until the planet's name has faded.)
   await t.until('the welcome screen has gone', () => { const w = document.querySelector('.welcome'); return !w || w.style.visibility === 'hidden'; });
   // The planet's load-in and the startup log.

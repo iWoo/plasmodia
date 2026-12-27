@@ -27,7 +27,7 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Idea:** we may add some tips or hints as lines of text. First example: the planet keeps turning while you wait to deploy, so it's strategic to deploy at the beginning of the day cycle rather than during the night (Solar Panels make little or nothing in the dark).
 - **Another tip:** 1 minute = 1 Earth hour. Just say it: no explanation of why (no complicated relativity).
 - **Bring up when:** new players' first expeditions are next worked on, another rule turns up that players wouldn't guess, or the far orbit messages are next reworked.
-- **Where:** the far orbit message above the orbiter (`landing-hint` in `src/App.tsx`, first-time words in `FIRST_DEPLOY_LINES`) and the boot console's words (`src/game/bootText.ts`) already show lines like this.
+- **Where:** the far orbit message above the orbiter (`landing-hint` in `src/App.tsx`, first-time words: `landing.firstHint` in `src/lang/en.json`) and the boot console's words (`src/lang/en.json`, chosen by `src/game/bootText.ts`) already show lines like this.
 
 ### 4. Commander manual
 - **Added:** 2026-12-25. **Status:** waiting

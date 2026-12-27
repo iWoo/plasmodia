@@ -4,6 +4,7 @@
 
 import { CONFIG } from './game/config'
 import type { Signal } from './game/sounds'
+import { t, type TextName } from './lang/text'
 
 /** Screen points per pixel of the drawing (as the rings). */
 const PIXEL = 2
@@ -16,20 +17,16 @@ const FADE = 0.5
 const GLIDE = 0.6
 const READ = 3
 
-const SEVERAL = 'Several signals. Tap the strongest.'
-const ONE = 'Signal detected. Tap to receive.'
-const EMPTY = 'Only static there.'
-const FOUND = 'Carrier found. Tuning in.'
 /** What a wrong one turns out to be. */
-const FALSE = [
-  'Pulsar. Regular, but natural.',
-  'Solar wind. No carrier.',
-  'Echo of our own hail.',
-  'Reflection off orbital debris.',
-  'Old beacon. Its sender is long gone.',
-  'Lightning in the upper atmosphere.',
-  'Background radiation. Keep listening.',
-  '... Ship warranty? A spam beacon.',
+const FALSE: TextName[] = [
+  'search.false.pulsar',
+  'search.false.solarWind',
+  'search.false.echo',
+  'search.false.debris',
+  'search.false.beacon',
+  'search.false.lightning',
+  'search.false.background',
+  'search.false.spam',
 ]
 
 const steady = (n: number) => {
@@ -89,7 +86,9 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
   const count = Math.max(1, Math.round(look.signals))
   const signals = shuffled(Array.from({ length: count }, (_, i) => i === 0)).map((real, i): Weak => {
     const button = Object.assign(document.createElement('button'), { type: 'button' })
-    button.setAttribute('aria-label', `${real && count > 1 ? 'Stronger signal' : 'Signal'} ${i + 1}`)
+    button.setAttribute('aria-label', t(real && count > 1 ? 'search.strongest' : 'search.signal', { number: i + 1 }))
+    // (For the tests, which work in any language.)
+    if (real) button.dataset.real = ''
     const q: Weak = { real, button, seed: Math.floor(Math.random() * 900) + i * 1000, power: real ? between(WEAK[1], 1, look.standsOut) : between(WEAK[0], WEAK[1], Math.random()), fading: -1, x: 0, y: 0 }
     button.onclick = (e) => {
       e.stopPropagation()
@@ -99,11 +98,11 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
     return q
   })
 
-  const say = (text: string, seconds = 0) => {
-    says.textContent = text
+  const say = (name: TextName, seconds = 0) => {
+    says.textContent = t(name)
     readFor = seconds
   }
-  const prompt = () => (signals.filter((q) => q.fading < 0).length > 1 ? SEVERAL : ONE)
+  const prompt = (): TextName => (signals.filter((q) => q.fading < 0).length > 1 ? 'search.several' : 'search.one')
 
   /** Random places, clear of the words, the edges and each other. */
   function place(w: number, h: number) {
@@ -140,7 +139,7 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
     if (q.real) {
       found = q
       for (const o of signals) if (o !== q && o.fading < 0) o.fading = 0
-      say(FOUND)
+      say('search.found')
       navigator.vibrate?.(12)
       sound('found')
       return
@@ -151,7 +150,7 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
   }
   root.onclick = () => {
     if (found) return
-    say(EMPTY, READ / 2)
+    say('search.empty', READ / 2)
     sound('empty')
   }
 

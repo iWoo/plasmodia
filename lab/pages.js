@@ -12,6 +12,7 @@ export const GROUPS = {
 export const PAGES = [
   { id: 'localization', group: 'edit', title: 'Localization', href: '../localization.html', added: '2026-12-26', about: "The game's text, English and French side by side, with notes, warnings and a length check." },
   { id: 'tuning', group: 'edit', title: 'Tuning', href: '../tuning.html', added: '2026-12-21', about: 'Every number and colour in the game, with sliders: costs, timers, weather, looks.' },
+  { id: 'orbiter-rooms', group: 'compare', title: 'Rooms of the orbiter', href: '../previews/orbiter-rooms/index.html', added: '2026-12-27', about: 'Six ways to move between Telemetry and the Cortex, how to choose a room, and the trip up from the Command Center.', },
   { id: 'chip-rack', group: 'compare', title: 'Cortex', href: '../previews/chip-rack/index.html', added: '2026-12-27', about: 'Where the orbiter keeps its chips: a turning column of circuit boards, with chip designs and sounds to choose from.' },
   { id: 'welcome-rings', group: 'compare', title: 'Welcome screen', href: '../previews/welcome-rings/index.html', added: '2026-12-26', about: 'Find the real signal among the weak ones, then bring its two rings together until they snap into one.' },
   { id: 'boot-console', group: 'compare', title: 'Startup log', href: '../previews/boot-console/index.html', added: '2026-12-25', about: 'The console while the planet loads in, second by second, with clicks and beeps to mix.' },

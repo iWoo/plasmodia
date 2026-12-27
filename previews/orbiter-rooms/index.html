@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Rooms of the orbiter: preview</title>
+    <!-- Ways to move between the rooms of the orbiter. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Rooms of the orbiter</p>
+    <h1>How should it feel to move between the orbiter's rooms?</h1>
+    <p>Choose a way below, then switch rooms in the picture (or use the left and right arrow keys). <b>Leave the ship</b> takes you back to the planet, to try the Command Center's panel and the trip up. The rooms are simple stand-ins, and none of this is in the game yet.</p>
+    <div id="view" aria-label="The orbiter"></div>
+    <h2>Moving between rooms</h2>
+    <div class="cards"></div>
+    <div id="choices"></div>
+  </body>
+</html>

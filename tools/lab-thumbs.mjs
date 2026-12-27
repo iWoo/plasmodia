@@ -20,6 +20,7 @@ const SHOW = {
   },
   tuning: { at: ['table', 0.5, 0.07, 0.36] },
   'chip-rack': { at: ['#stage', 0.13, 0.05, 0.74], first: async (page) => { await page.locator('#enter').click(); await page.waitForTimeout(1200); } },
+  'orbiter-rooms': { at: ['#view', 0.1, 0, 0.88], first: async (page) => { await page.locator('.cards button', { hasText: 'Step back' }).click(); await page.waitForTimeout(550); } },
   'welcome-rings': {
     first: async (page) => {
       await page.locator('#screen [aria-label^="Stronger"]').click();

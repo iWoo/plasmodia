@@ -26,7 +26,8 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Added:** 2026-12-25. **Status:** waiting
 - **Idea:** we may add some tips or hints as lines of text. First example: the planet keeps turning while you wait to deploy, so it's strategic to deploy at the beginning of the day cycle rather than during the night (Solar Panels make little or nothing in the dark).
 - **Another tip:** 1 minute = 1 Earth hour. Just say it: no explanation of why (no complicated relativity).
-- **Bring up when:** new players' first expeditions are next worked on, another rule turns up that players wouldn't guess, or the far orbit messages are next reworked.
+- **Where to show them (decided 2026-12-27):** in the Command Center's panel, under the buttons to the orbiter's rooms, so far orbit and Orbit stay clean ("screensaver mode"). Statistics may go there later too.
+- **Bring up when:** the Command Center's panel is built (`docs/plans/cortex.md`), new players' first expeditions are next worked on, another rule turns up that players wouldn't guess, or the far orbit messages are next reworked.
 - **Where:** the far orbit message above the orbiter (`landing-hint` in `src/App.tsx`, first-time words: `landing.firstHint` in `src/lang/en.json`) and the boot console's words (`src/lang/en.json`, chosen by `src/game/bootText.ts`) already show lines like this.
 
 ### 4. Commander manual
@@ -95,7 +96,7 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 ### 15. The orbiter's engine room: the trip to the next planet
 - **Added:** 2026-12-27. **Status:** waiting
 - **Idea:** the engine room of the orbiter could need a certain amount of investment of resources, and the condition of finishing the restoration project on the planet, in order to make the trip to the next project (planet).
-- **Fits with:** the idea of the orbiter having rooms to switch between (Telemetry and the Cortex: suggested 2026-12-27, not built yet). The engine room would be a third.
+- **Fits with:** the idea of the orbiter having rooms to switch between (Telemetry and the Cortex: `docs/plans/cortex.md`, tried out in `previews/orbiter-rooms/`, not built yet). The engine room would be a third.
 - **To decide:** which resources, how many, and how they get up to the ship; whether they can be put in bit by bit, like Telemetry; whether what's invested is kept when a Command Center is lost.
 - **Bring up when:** the orbiter's rooms are built, reaching 100% Recovery Index is given its ending, or a second planet is planned (notes 2, 6 and 9).
 - **Where:** `src/game/orbiter.ts` (what belongs to the player and is kept), `src/OrbiterWindow.tsx`. Today Options → End expedition goes to a new planet without any condition.

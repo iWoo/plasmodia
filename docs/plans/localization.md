@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** steps 1 to 5 are built, and step 6's first French draft is in (542 texts). Next: the chips window's names on phones, then a native speaker checks it. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 to 5 are built, and step 6's first French draft is in (542 texts). Next: the user's edits, then a native speaker checks it. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -96,9 +96,9 @@ Each step works by itself and can be published. English players should notice no
    Not yet looked at in French on a screen.
    Must follow the game's language, not the device's: dates now follow the device.
 6. **French.** Drafted by Claude (2026-12-27): all of it. The language choice is in Options for everyone, and a first visit follows the browser's language.
-   Seen on both screens in French (2026-12-27): it all fits, apart from three building names in the chips window on phones (*Bioréacteur*,
-   *Récupérateur*, *Centrale géothermique* run into the slots). Idea: the icon above the name, long names slightly smaller.
-   Still to do: that fix, the user's edits in the table, a native speaker's check.
+   Seen on both screens in French (2026-12-27): it all fits. (Three building names ran into the slots in the chips window on phones: names now
+   have a line of their own above the slots.)
+   Still to do: the user's edits in the table, a native speaker's check.
 
 ## The table page
 The localization page, `localization.html`, made by `src/lang/table/` (`table.ts` the page, `message.ts` how a text becomes boxes and back). Edits stay in the browser until

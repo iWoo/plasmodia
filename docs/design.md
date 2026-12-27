@@ -182,6 +182,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
 - **Prestige / expansion:** when growth hits a wall, the player can prestige or expand.
 - **New planets:** reached by finishing one (100% Recovery Index).
 - **Chip slots 4 and 5:** how they open (achievements?).
+- **Chip rack** (`previews/chip-rack/`, to try; nothing in the game yet): a turning rack or six-sided column with a board of about 20 slots for each building type, wired up to its picture, a jog wheel to turn it and the total bonuses below. Special slots with shapes of their own take only their own powerful chips, so how many a building has is the limit; they show N/A (French: n.d.) until how they open is decided. Open: which rack and slot motion; what several chips of the same kind do (today a second adds nothing, which doesn't suit 20 slots).
 - **Found chips:** rarer, stronger chips as random rewards (e.g. from tower-defense waves).
 
 ### Later

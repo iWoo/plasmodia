@@ -171,27 +171,29 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
               {row.icon && <img className="slot-type-icon" src={row.icon} alt="" draggable={false} />}
               {buildingName(row.type)}
             </span>
-            {row.slots.map((s, i) => {
-              const key = `${row.type}:${i}`
-              const target = `slot:${row.type}:${i}`
-              const locked = !!s.locked
-              return (
-                <button
-                  key={i}
-                  data-drop={locked ? undefined : target}
-                  aria-label={locked ? t('chips.locked') : s.chip ? chipName(s.chip.kind) : t('chips.empty')}
-                  className={`slot square ${locked ? 'locked' : ''} ${s.chip ? 'draggable' : ''} ${over === target ? 'drop-here' : ''} ${tip?.key === key ? 'tipped' : ''}`}
-                  onPointerDown={(e) => s.chip && startDrag(e, { from: 'slot', type: row.type, slot: i }, s.chip)}
-                  onPointerEnter={(e) => e.pointerType === 'mouse' && showTip(key, e.currentTarget)}
-                  onPointerLeave={(e) => e.pointerType === 'mouse' && tip?.key === key && setTip(null)}
-                  onClick={(e) => tapSlot(e, row.type, i, s.chip, locked)}
-                >
-                  {s.chip ? <ChipIcon icon={s.chip.icon} /> : locked ? <span className="slot-lock" /> : null}
-                  {/* How far a chip that charges up is toward its next step, or a locked slot toward opening. */}
-                  <ChipClock share={s.chip ? s.chip.charge : s.progress} />
-                </button>
-              )
-            })}
+            <div className="slot-line">
+              {row.slots.map((s, i) => {
+                const key = `${row.type}:${i}`
+                const target = `slot:${row.type}:${i}`
+                const locked = !!s.locked
+                return (
+                  <button
+                    key={i}
+                    data-drop={locked ? undefined : target}
+                    aria-label={locked ? t('chips.locked') : s.chip ? chipName(s.chip.kind) : t('chips.empty')}
+                    className={`slot square ${locked ? 'locked' : ''} ${s.chip ? 'draggable' : ''} ${over === target ? 'drop-here' : ''} ${tip?.key === key ? 'tipped' : ''}`}
+                    onPointerDown={(e) => s.chip && startDrag(e, { from: 'slot', type: row.type, slot: i }, s.chip)}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && showTip(key, e.currentTarget)}
+                    onPointerLeave={(e) => e.pointerType === 'mouse' && tip?.key === key && setTip(null)}
+                    onClick={(e) => tapSlot(e, row.type, i, s.chip, locked)}
+                  >
+                    {s.chip ? <ChipIcon icon={s.chip.icon} /> : locked ? <span className="slot-lock" /> : null}
+                    {/* How far a chip that charges up is toward its next step, or a locked slot toward opening. */}
+                    <ChipClock share={s.chip ? s.chip.charge : s.progress} />
+                  </button>
+                )
+              })}
+            </div>
           </div>
         ))}
       </div>

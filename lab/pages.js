@@ -12,6 +12,7 @@ export const GROUPS = {
 export const PAGES = [
   { id: 'localization', group: 'edit', title: 'Localization', href: '../localization.html', added: '2026-12-26', about: "The game's text, English and French side by side, with notes, warnings and a length check." },
   { id: 'tuning', group: 'edit', title: 'Tuning', href: '../tuning.html', added: '2026-12-21', about: 'Every number and colour in the game, with sliders: costs, timers, weather, looks.' },
+  { id: 'chip-rack', group: 'compare', title: 'Chip rack', href: '../previews/chip-rack/index.html', added: '2026-12-27', about: 'A turning rack of circuit boards for fitting chips, with specially shaped slots and six ways to change building.' },
   { id: 'welcome-rings', group: 'compare', title: 'Welcome screen', href: '../previews/welcome-rings/index.html', added: '2026-12-26', about: 'Find the real signal among the weak ones, then bring its two rings together until they snap into one.' },
   { id: 'boot-console', group: 'compare', title: 'Startup log', href: '../previews/boot-console/index.html', added: '2026-12-25', about: 'The console while the planet loads in, second by second, with clicks and beeps to mix.' },
   { id: 'resource-bar', group: 'compare', title: 'Resource bar', href: '../previews/resource-bar/index.html', added: '2026-12-25', about: 'Amounts, storage, and the next income counting down. The chosen look, and earlier styles below it.' },

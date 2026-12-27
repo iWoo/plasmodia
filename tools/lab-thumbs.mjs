@@ -19,6 +19,7 @@ const SHOW = {
     at: ['table', 0.255, 0.07, 0.5],
   },
   tuning: { at: ['table', 0.5, 0.07, 0.36] },
+  'chip-rack': { at: ['#stage', 0.13, 0.03, 0.74] },
   'welcome-rings': {
     first: async (page) => {
       await page.locator('#screen [aria-label^="Stronger"]').click();

@@ -63,7 +63,7 @@ async function phone() {
 }
 
 async function preview() {
-  const t = await openPage('/previews/index.html', { name: 'preview', shots });
+  const t = await openPage('/lab/index.html', { name: 'preview', shots });
   await stops(t, 'several matches are stopped', () => t.click('a'), /one match/);
 }
 

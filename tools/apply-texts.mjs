@@ -1,4 +1,4 @@
-// Puts the edits from the texts page ("Copy changes for Claude") in the language files.
+// Puts the edits from the localization page ("Copy changes for Claude") in the language files.
 //   node tools/apply-texts.mjs <file with the pasted text> [language folder]
 // Checks first that every old text still matches: if one doesn't, nothing is changed.
 

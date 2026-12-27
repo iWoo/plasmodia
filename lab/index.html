@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./research-lab.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Plasmodia Research Lab</title>
+    <link rel="stylesheet" href="./lab.css" />
+    <script type="module" src="./lab.js"></script>
+  </head>
+  <body>
+    <!-- The Plasmodia Research Lab: one page to find the tools, the preview pages and what the project is. Plain HTML and
+         JavaScript, published as it is (vite.config.ts); the game never links to it. The list of pages is in pages.js. -->
+    <canvas class="stars" aria-hidden="true"></canvas>
+    <header>
+      <div class="sign" aria-hidden="true"><canvas></canvas><img src="./research-lab.png" alt="" /></div>
+      <p class="small">Restoration Program</p>
+      <h1><em>Plasmodia</em> Research Lab</h1>
+      <p class="signal" role="status">Opening uplink ...</p>
+      <nav aria-label="Project links">
+        <a class="button" href="../index.html">Play the game</a>
+        <a class="button" href="https://github.com/iWoo/plasmodia/releases">Release notes</a>
+        <a class="button" href="https://github.com/iWoo/plasmodia">Source code</a>
+      </nav>
+    </header>
+    <main>
+      <div class="bar">
+        <input type="search" placeholder="Search the lab" aria-label="Search the lab" />
+        <label>Sort <select>
+          <option value="group">By purpose</option>
+          <option value="newest">Newest first</option>
+          <option value="name">By name</option>
+        </select></label>
+      </div>
+      <div id="pages"></div>
+      <section>
+        <h2>About the project</h2>
+        <p>Plasmodia is an idle and tower defense game: industry and wars have left planets ravaged, and it's your job to restore them. Run a field station, survive the slime and the weather, and bring a dead world back.</p>
+        <p>It's also a first experiment in game design, built from scratch with Claude. This lab, named after the building in the game, is where its looks, sounds, numbers and words get tried out.</p>
+        <div id="numbers"></div>
+      </section>
+    </main>
+  </body>
+</html>

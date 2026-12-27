@@ -1,0 +1,46 @@
+/* The Plasmodia Research Lab, in the welcome screen's looks (.welcome in src/index.css): black sky, cyan console text, orange signal. */
+* { box-sizing: border-box; }
+html { background: #000; color-scheme: dark; }
+body { margin: 0; color: #b9d4d9; font: 0.875rem/1.5 ui-monospace, Consolas, monospace; }
+.stars { position: fixed; inset: 0; z-index: -1; image-rendering: pixelated; }
+h1, h2, .small, .signal, .button, .tag, .bar { text-transform: uppercase; letter-spacing: 0.08em; }
+h1, h2, .small { color: #5ff4ff; text-shadow: 0 0 6px rgb(60 230 255 / 0.45); }
+header { padding: 1.5rem 1rem 0.5rem; text-align: center; }
+header p, h1 { margin: 0; }
+.sign { position: relative; width: 208px; height: 208px; margin: 0 auto 0.5rem; }
+.sign canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.sign img { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; transform: translate(-50%, -50%); image-rendering: pixelated; }
+.small { font-size: 0.75rem; letter-spacing: 0.2em; }
+h1 { font-size: 1.5rem; line-height: 1.4; font-weight: normal; }
+h1 em { font-style: normal; color: #fff; }
+.signal { color: #ffb050; font-size: 0.8125rem; text-shadow: 0 0 6px rgb(255 176 80 / 0.45); }
+nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.625rem; margin: 1rem 0; }
+.button { display: inline-block; padding: 0.625rem 1rem; font-size: 0.8125rem; color: #5ff4ff; text-decoration: none; border: 1px solid #5ff4ff; border-radius: 0.25rem; background: #06222a; }
+a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+main { max-width: 68rem; margin: 0 auto; padding: 0.5rem 1rem calc(3rem + env(safe-area-inset-bottom)); }
+.bar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; font-size: 0.8125rem; }
+/* (At least 16px: iPhones zoom the page in when a smaller one is tapped.) */
+.bar input, .bar select { font: 1rem ui-monospace, Consolas, monospace; color: #e8f8fa; background: #06141a; border: 1px solid #2b6570; border-radius: 0.25rem; padding: 0.375rem 0.625rem; }
+.bar input { flex: 1 1 14rem; max-width: 24rem; min-width: 0; }
+section { margin-top: 1.75rem; }
+h2 { margin: 0; font-size: 1.0625rem; font-weight: normal; border-bottom: 1px solid #2b6570; padding-bottom: 0.25rem; }
+section > p { margin: 0.5rem 0 0; max-width: 46rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.card { display: grid; grid-template-columns: 11rem 1fr; gap: 0.875rem; padding: 0.625rem; color: inherit; text-decoration: none; background: rgb(6 20 26 / 0.85); border: 1px solid #1d4650; border-radius: 0.375rem; }
+.card img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 0.1875rem; background: #0b0e14; }
+.card h3 { margin: 0; font-size: 1rem; line-height: 1.3; color: #fff; }
+.card p { margin: 0.125rem 0 0.375rem; font-size: 0.8125rem; line-height: 1.4; }
+.tag { font-size: 0.6875rem; color: #8fb8c0; }
+.edit .tag { color: #ffb050; }
+.card:hover, .button:hover { border-color: #fff; box-shadow: 0 0 12px rgb(60 230 255 / 0.35); }
+#numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.625rem; margin-top: 1rem; }
+#numbers:empty { display: none; }
+#numbers > div { padding: 0.5rem 0.75rem; background: rgb(6 20 26 / 0.85); border: 1px solid #1d4650; border-radius: 0.375rem; font-size: 0.75rem; }
+#numbers b { display: block; font-size: 1.375rem; line-height: 1.3; font-weight: normal; color: #fff; }
+#numbers + p { margin-top: 0.75rem; }
+#numbers + p a { color: #5ff4ff; }
+@media (max-width: 30rem) {
+  h1 { font-size: 1.125rem; }
+  .card { grid-template-columns: 7.5rem 1fr; gap: 0.75rem; }
+}

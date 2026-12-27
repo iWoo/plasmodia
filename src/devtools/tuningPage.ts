@@ -24,6 +24,8 @@ export interface TuningOptions {
   source: string;
   file: string;
   build: string;
+  /** A link before the title, back to where the page is listed. */
+  home?: { name: string; href: string };
   hints: SliderHints;
   /** Settings that are a list of amounts (like a price): these names (`keys`) get a row for every kind there is (id -> name), even if it's not used yet. */
   amounts?: { keys: string[]; names: Record<string, string> };
@@ -367,7 +369,7 @@ function build() {
   const header = el(
     'header',
     {},
-    el('h1', { textContent: `${options.name} tuning  ·  build v${options.build}` }),
+    el('h1', {}, ...(options.home ? [el('a', { href: options.home.href, textContent: options.home.name }), ' / '] : []), `${options.name} tuning  ·  build v${options.build}`),
     el(
       'p',
       {},

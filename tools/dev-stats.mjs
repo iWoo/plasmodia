@@ -59,10 +59,11 @@ for (const line of readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8').split(/\r?\n
 
 // ---------- The chat logs ----------
 
-/** Only what was typed: without pasted blocks, and without the settings copied from the tuning and preview pages. */
+/** Only what was typed: without pasted blocks, and without what's copied from the tuning, localization and preview pages. */
 function typed(text) {
   let list = false
   return text
+    .replace(/Apply these text changes \(from the localization page[\s\S]*?```json[\s\S]*?```/g, '')
     .replace(/<(pasted_content|ide_\w+|system-reminder)\b[^>]*>[\s\S]*?<\/\1>/g, '')
     .split('\n')
     .map((line) => {

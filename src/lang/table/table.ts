@@ -1,4 +1,4 @@
-// The table page (texts.html): every text a player reads, in English and French side by side, with its note.
+// The localization page (localization.html): every text a player reads, in English and French side by side, with its note.
 // It shows the language files and never changes them: edits stay in this browser until "Copy changes for
 // Claude" is pasted into the chat, and Claude puts them in the files (tools/apply-texts.mjs).
 // How texts are taken apart into boxes is in message.ts.
@@ -254,7 +254,7 @@ function forClaude() {
   });
   // (English first: the French is checked against it.)
   changes.sort((a, b) => a.language.localeCompare(b.language));
-  return { left: left.length, changes: changes.length, text: `Apply these text changes (from the texts page, build ${__BUILD__}) with tools/apply-texts.mjs:\n\n\`\`\`json\n${JSON.stringify(changes, null, 2)}\n\`\`\`\n` };
+  return { left: left.length, changes: changes.length, text: `Apply these text changes (from the localization page, build ${__BUILD__}) with tools/apply-texts.mjs:\n\n\`\`\`json\n${JSON.stringify(changes, null, 2)}\n\`\`\`\n` };
 }
 
 copy.onclick = async () => {
@@ -289,11 +289,11 @@ for (const area of new Set(names.map((name) => name.split('.')[0]))) {
   sections.push({ body, rows: mine });
   table.append(body);
 }
-document.getElementById('texts')!.append(
+document.getElementById('localization')!.append(
   el(
     'header',
     {},
-    el('h1', { textContent: 'Plasmodia texts' }),
+    el('h1', {}, el('a', { href: './lab/index.html', textContent: 'Research Lab' }), ' / Localization'),
     el('p', { textContent: 'Every text a player reads. Edit the English or the French, press Copy changes for Claude, and paste it into the chat. Keep anything in { } exactly as it is: the game puts a value there (# is the number). Edits are kept in this browser; nothing here changes the game directly.' }),
     el('div', { className: 'bar' }, search, filter, copy, undoAll, counter),
     byHand,

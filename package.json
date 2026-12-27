@@ -10,6 +10,7 @@
     "check-saves": "node tools/check-saves.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
+    "lab-thumbs": "node tools/lab-thumbs.mjs",
     "make-art": "node tools/make-placeholder-art.mjs",
     "make-sfx": "node tools/make-placeholder-sfx.mjs",
     "screenshot": "node tools/screenshot.mjs"

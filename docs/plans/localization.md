@@ -89,7 +89,7 @@ Each step works by itself and can be published. English players should notice no
 6. **French.** Once the wording has settled: Claude drafts, the user edits in the table, a native speaker checks. Then the language choice appears in Options.
 
 ## The table page
-`texts.html`, made by `src/lang/table/` (`table.ts` the page, `message.ts` how a text becomes boxes and back). Edits stay in the browser until
+The localization page, `localization.html`, made by `src/lang/table/` (`table.ts` the page, `message.ts` how a text becomes boxes and back). Edits stay in the browser until
 "Copy changes for Claude" is pasted into the chat; `tools/apply-texts.mjs` checks them and changes the files.
 Like the tuning page: on the dev server and online with `noindex` (so nothing private in it), and not linked from the game.
 - Columns: name, English, French, note, length compared with the English.

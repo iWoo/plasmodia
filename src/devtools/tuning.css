@@ -17,6 +17,9 @@ h1 {
   margin: 0 0 6px;
   font-size: 18px;
 }
+h1 a {
+  color: #8fd3ff;
+}
 header p {
   margin: 0 0 10px;
   color: #9aa8b8;

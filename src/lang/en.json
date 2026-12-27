@@ -5,7 +5,7 @@
   },
   "welcome.orbit": {
     "defaultMessage": "Recovery Orbiter now holding\ngeostationary around {planet}",
-    "description": "Welcome screen. One sentence on two lines of similar length (\\n is the line break). planet: the planet's name, which must be there once; it later grows into a title."
+    "description": "Welcome screen. One sentence on two lines of similar length: keep the line break. planet: the planet's name, which must be there once; it later grows into a title."
   },
   "welcome.stationTime": {
     "defaultMessage": "Station time",
@@ -385,7 +385,7 @@
   },
   "landing.firstHint": {
     "defaultMessage": "{planet} is hostile. Expect to lose field stations.\nEven a failed expedition sends back valuable data,\nso the next can better adapt to this planet.",
-    "description": "Far orbit, above the orbiter, for a new player: losing isn't the end. Exactly three short lines (\\n is the line break): phones have no room for more. At most 52 characters a line, with {planet} as 9: a longer one runs off a phone's sides."
+    "description": "Far orbit, above the orbiter, for a new player: losing isn't the end. Exactly three short lines: phones have no room for more. At most 52 characters a line, with {planet} as 9: a longer one runs off a phone's sides."
   },
   "end.lost.breach": {
     "defaultMessage": "Warning: Command Center hull breached",

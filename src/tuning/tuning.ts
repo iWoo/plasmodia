@@ -12,6 +12,7 @@ tuningPage({
   source: configSource,
   file: 'src/game/config.ts',
   build: __BUILD__,
+  home: { name: 'Research Lab', href: './lab/index.html' },
   hints: HINTS,
   amounts: { keys: ['produces', 'cost', 'upgradeCost', 'researchCost', 'startResources'], names: RESOURCE_NAMES },
 });

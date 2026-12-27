@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execFileSync, execSync } from 'node:child_process'
-import { cpSync, readFileSync, readdirSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 /** The game's build number: how many commits the project has (so it goes up with every commit). */
@@ -14,17 +14,25 @@ function buildNumber() {
 }
 
 /**
- * Publishes the preview pages with the game, as they are (they're plain HTML and JavaScript), at previews/.
- * Each must ask search engines to stay away: the build stops if one doesn't.
+ * Publishes the Research Lab and the preview pages with the game, as they are (they're plain HTML and JavaScript), at lab/ and
+ * previews/. The build stops if one doesn't ask search engines to stay away, or if the lab doesn't list a preview.
  */
-function previewPages(): Plugin {
+function labPages(): Plugin {
   return {
-    name: 'preview-pages',
+    name: 'lab-pages',
     apply: 'build',
     writeBundle({ dir }) {
-      for (const page of readdirSync('previews', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html')))
-        if (!/<meta name="robots" content="noindex/.test(readFileSync(`previews/${page}`, 'utf8'))) this.error(`previews/${page} has no robots "noindex" tag (copy it from previews/index.html).`)
-      cpSync('previews', `${dir}/previews`, { recursive: true })
+      const list = readFileSync('lab/pages.js', 'utf8')
+      for (const { name } of readdirSync('previews', { withFileTypes: true }).filter((f) => f.isDirectory()))
+        // (The statistics are linked from the lab's own numbers.)
+        if (name !== 'stats' && !list.includes(`'../previews/${name}/index.html'`)) this.error(`previews/${name} isn't in the lab's list (lab/pages.js).`)
+      for (const [, id] of list.matchAll(/\{ id: '([\w-]+)'/g))
+        if (!existsSync(`lab/thumbs/${id}.webp`)) this.error(`lab/thumbs/${id}.webp is missing: npm run lab-thumbs -- ${id}`)
+      for (const folder of ['lab', 'previews']) {
+        for (const page of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html')))
+          if (!/<meta name="robots" content="noindex/.test(readFileSync(`${folder}/${page}`, 'utf8'))) this.error(`${folder}/${page} has no robots "noindex" tag (copy it from lab/index.html).`)
+        cpSync(folder, `${dir}/${folder}`, { recursive: true })
+      }
     },
   }
 }
@@ -40,7 +48,7 @@ function languages(): Plugin {
     name: 'languages',
     enforce: 'pre',
     transform(code, id) {
-      // (The table page reads the file as it is, notes too: ?raw.)
+      // (The localization page reads the file as it is, notes too: ?raw.)
       if (!id.split('?')[0].endsWith(english) || id.endsWith('?raw')) return
       const texts = Object.entries(JSON.parse(code) as Record<string, { defaultMessage: string }>)
       return { code: JSON.stringify(Object.fromEntries(texts.map(([name, text]) => [name, text.defaultMessage]))), map: null }
@@ -62,9 +70,9 @@ function languages(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), previewPages(), languages()],
-  // The game, the tuning page and the table of texts.
-  build: { rollupOptions: { input: ['index.html', 'tuning.html', 'texts.html'] } },
+  plugins: [react(), labPages(), languages()],
+  // The game, the tuning page and the localization page.
+  build: { rollupOptions: { input: ['index.html', 'tuning.html', 'localization.html'] } },
   // Relative paths, so the built game works at any web address.
   base: './',
   // Read in the game as __BUILD__ (worked out when the dev server starts or the game is built).
@@ -75,5 +83,5 @@ export default defineConfig({
     watch: { usePolling: true, interval: 1000, binaryInterval: 1000, ignored: ['**/pixel-game-starter/**', '**/dist/**', '**/screenshots/**'] },
   },
   // (Only this game's pages: not the starter template's, in its own folder in here.)
-  optimizeDeps: { entries: ['index.html', 'tuning.html', 'texts.html'] },
+  optimizeDeps: { entries: ['index.html', 'tuning.html', 'localization.html'] },
 })

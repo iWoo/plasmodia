@@ -85,6 +85,21 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** the user next plays on their phone, or the welcome screen or the sound's start-up is changed.
 - **Where:** `src/WelcomeScreen.tsx`, `src/welcomeSearch.ts`, `src/engine/sound.ts`.
 
+### 14. Easter egg: fuse with the slime mould
+- **Added:** 2026-12-27. **Status:** waiting
+- **Idea:** an Easter egg mode where you fuse with the slime mould.
+- **To decide:** how players find it, and what changes once fused (for example, whether you grow and steer the slime yourself).
+- **Bring up when:** the slime's rules are next extended, a way to remove slime is designed, or secrets and extra modes come up.
+- **Where:** the slime's growth in `src/game/world.ts` (`grow`, `heatField`), its numbers in `CONFIG.slime`, "Slime mould" in `docs/design.md`.
+
+### 15. The orbiter's engine room: the trip to the next planet
+- **Added:** 2026-12-27. **Status:** waiting
+- **Idea:** the engine room of the orbiter could need a certain amount of investment of resources, and the condition of finishing the restoration project on the planet, in order to make the trip to the next project (planet).
+- **Fits with:** the idea of the orbiter having rooms to switch between (Telemetry and the Cortex: suggested 2026-12-27, not built yet). The engine room would be a third.
+- **To decide:** which resources, how many, and how they get up to the ship; whether they can be put in bit by bit, like Telemetry; whether what's invested is kept when a Command Center is lost.
+- **Bring up when:** the orbiter's rooms are built, reaching 100% Recovery Index is given its ending, or a second planet is planned (notes 2, 6 and 9).
+- **Where:** `src/game/orbiter.ts` (what belongs to the player and is kept), `src/OrbiterWindow.tsx`. Today Options → End expedition goes to a new planet without any condition.
+
 ## Done
 
 ### 13. Chip pictures without initials

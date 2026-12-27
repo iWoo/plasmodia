@@ -67,6 +67,24 @@ Ideas saved for a later stage. (What's already built or decided is in `design.md
 - **Bring up when:** a second planet is planned, planets get their own temperatures, or climate research or the orbiter's upgrades are next extended.
 - **Where:** `BuildingDef.climate` in `src/game/config.ts`, `climateEnergy` and `climateOf` in `src/game/world.ts`, `climate` and `underWeather` in `src/game/ice.ts` (they hold the circle at its target), `CONFIG.techs`, `CONFIG.orbiter`.
 
+### 10. Heat and cold chips that don't replace Climate Regulators
+- **Added:** 2026-12-26. **Status:** waiting
+- **Idea:** every player may slot a heat and a cold chip into everything by default, to sidestep building any Climate Regulators. Claude's suggestion, not decided yet: the Heat Shield and Insulated chips soften the weather instead of blocking it completely, and lose their upkeep discount, so a Climate Regulator stays the way to be fully safe.
+- **Bring up when:** chips or the Climate Regulator are next changed or rebalanced, or playing shows that nobody builds regulators.
+- **Where:** `CONFIG.chips` (`insulated`, `heatshield`), `suffersAt` and `upkeepOf` in `src/game/world.ts`.
+
+### 11. Late-game energy outgrows its storage
+- **Added:** 2026-12-26. **Status:** waiting
+- **Idea:** seen in the late test stage (Options → Jump to stage), not in real play: at noon the station made about 95,000 energy every 5 seconds but could store only about 75,000, so energy costs stop mattering by day. It had 15 top-tier solar panels with 3 chips each, and 2 top-tier Battery Banks. First check whether a real late game gets there too. If so, weigh changing the numbers against something to unlock (a use for the extra energy, or bigger storage).
+- **Bring up when:** the late game or energy is next balanced, or the user has a real late-game station to compare.
+- **Where:** `CONFIG.outputGrowth`, the `solar` and `battery` buildings and the Cluster and Learning chips in `src/game/config.ts`; the test stage in `src/game/stages.ts`.
+
+### 12. Check the welcome screen's sound on a real iPhone
+- **Added:** 2026-12-26. **Status:** waiting
+- **Idea:** since v274, tapping a signal on the welcome screen should wake the sound before the rings are dragged. It passed on a simulated iPhone, but was never confirmed on a real one. To check: open the published game on the phone with silent mode off, tap the right signal, then drag the rings: the modem should be heard.
+- **Bring up when:** the user next plays on their phone, or the welcome screen or the sound's start-up is changed.
+- **Where:** `src/WelcomeScreen.tsx`, `src/welcomeSearch.ts`, `src/engine/sound.ts`.
+
 ## Done
 
 (None yet.)

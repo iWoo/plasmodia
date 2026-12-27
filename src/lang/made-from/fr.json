@@ -1,3 +1,15 @@
 {
-  "welcome.hold": "Hold to synchronize signal"
+  "welcome.hold": "Hold to synchronize signal",
+  "number.thousand": "{number}K",
+  "number.million": "{number}M",
+  "number.billion": "{number}B",
+  "number.trillion": "{number}T",
+  "time.seconds": "{number}s",
+  "time.minutes": "{number}m",
+  "time.hours": "{number}h",
+  "time.days": "{number}d",
+  "time.hoursMinutes": "{hours}h {minutes}m",
+  "time.long": "{days}d {hours}h {minutes}m",
+  "time.every": "/{seconds}s",
+  "time.date": "{year}/{month}/{day} {time}"
 }

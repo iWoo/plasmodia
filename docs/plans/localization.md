@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** steps 1 to 3 are built, and step 4's texts are all moved (528). Next: look at Options in the test language, then step 5. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 to 5 are built (540 texts). Next: step 6, French, once the wording has settled. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -87,10 +87,13 @@ Each step works by itself and can be published. English players should notice no
    the building and wreck cards, build tooltips, placing tips and landing site notes; tried in the test language on a computer and an iPhone 13 (long warnings now wrap). Also done: the main screen, with far
    orbit's statistics, save messages and Telemetry (`common.telemetry`); tried in the test language on both (far orbit's statistics shrink a little on a phone, and still fit). Also done: the orbiter's window and
    upgrades (their numbers come from `CONFIG.orbiter`: `upgradeEffect` in `names.ts`), the firsts and the expedition log; tried in the test language on both ("Ready" by the ship's slots has room for 7 letters: in its note). Also done: Options,
-   what can be wrong with an imported file, and the crash screen; not yet looked at in the test language. Icons or coloured numbers inside
+   what can be wrong with an imported file, and the crash screen; Options fits in the test language on both. Icons or coloured numbers inside
    a text: `rich()` (`src/lang/rich.ts`).
    *Done when:* the test language shows no plain English anywhere.
-5. **Numbers, times and dates** (`format.ts`): decimal commas, and short amounts (English K, M, B; French k, M, Md).
+5. **Numbers, times and dates (done)** (`format.ts`): decimal commas, percents, short amounts (English K, M, B, T; French k, M, Md, Bn), times and dates.
+   The units are texts (`number.*`, `time.*`), already drafted in French. A number that can have decimals goes into a text through `plain()` or `figure()`.
+   Dates follow the game's language, written as the player's device does if it's the same one (British or American English).
+   Not yet looked at in French on a screen.
    Must follow the game's language, not the device's: dates now follow the device.
 6. **French.** Once the wording has settled: Claude drafts, the user edits in the table, a native speaker checks. Then the language choice appears in Options.
 

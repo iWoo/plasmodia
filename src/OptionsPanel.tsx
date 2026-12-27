@@ -8,6 +8,7 @@ import { StageJump } from './StageJump'
 import { FILE_GAME, readSaveFile } from './game/saveFile'
 import { Backups, Controls, DangerButton, FrameRateLimit, InterfaceSize, MoveSave, OptionsMenu, OptionsSection, Sharpness, Switch, Volume } from './kit/options'
 import { OptionWords } from './kit/optionWords'
+import { dateTime } from './format'
 import { t } from './lang/text'
 import { optionWords } from './optionWords'
 
@@ -139,7 +140,7 @@ function readGame(text: string, game: Game | null) {
   const read = readSaveFile(text)
   if (typeof read === 'string') return t(`file.${read}`)
   return {
-    question: t('file.question', { when: new Date(read.loaded.savedAt).toLocaleString(), version: read.version, count: read.expeditions.length }),
+    question: t('file.question', { when: dateTime(read.loaded.savedAt), version: read.version, count: read.expeditions.length }),
     play: () => !!game?.importGame(read),
   }
 }

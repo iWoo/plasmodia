@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { loadSetting, saveSetting } from './engine/settings'
 import type { Hud } from './game/Game'
 import { CONFIG } from './game/config'
-import { fmt, longTime } from './format'
+import { fmt, longTime, percent } from './format'
 import { t as words, type TextName } from './lang/text'
 import { BEATS, decoded, droneAt, noiseAt, part, settle, sparksAt, type Route, type Spot } from './tally'
 
@@ -58,10 +58,10 @@ const EXPEDITIONS_ROW = ROWS.length
 
 /** A value as it's shown (a dash when it wasn't recorded). */
 const textOf = (f: Field, v: number | null | undefined) => (v == null ? '-' : f.text(v))
-/** The d, h and m of a time aren't data: they're always blue, like the labels. */
-const isUnit = (f: Field, letter: string) => f.key === 'time' && /[dhm]/.test(letter)
+/** The letters of a time (d, h and m) aren't data: they're always blue, like the labels. */
+const isUnit = (f: Field, letter: string) => f.key === 'time' && /\p{L}/u.test(letter)
 
-/** A value's pieces: `look` for its letters, apart from a time's d, h and m. `letterAt` can swap a letter (while it decodes). */
+/** A value's pieces: `look` for its letters, apart from the letters of a time. `letterAt` can swap a letter (while it decodes). */
 function pieces(f: Field, text: string, look: Piece['look'] = 'value', letterAt?: (i: number) => Piece | null): Piece[] {
   const out: Piece[] = []
   ;[...text].forEach((letter, i) => {
@@ -217,7 +217,7 @@ function Chevron({ x, y, size, color, alpha }: { x: number; y: number; size: num
 /** What the chevrons' colours mean, ending at x. */
 function Legend({ x, y, size, letter, alpha }: { x: number; y: number; size: number; letter: number; alpha: number }) {
   const c = CONFIG.ui.tally.chevrons
-  const share = (n: number) => (n === 1 ? words('orbit.double') : `+${Math.round(n * 100)}%`)
+  const share = (n: number) => (n === 1 ? words('orbit.double') : `+${percent(Math.round(n * 100))}`)
   let at = x
   return ([[c.gold, share(c.goldAt)], [c.silver, share(c.silverAt)], [c.bronze, words('orbit.better')]] as const).map(([color, meaning]) => {
     const wordsAt = (at -= meaning.length * letter * 0.8)
@@ -351,7 +351,7 @@ export function OrbitStats({ orbit, uiScale, clear, stage, ship }: { orbit: Orbi
   const shown = t === null ? 1 : settle(part(t, BEATS.chevrons, 0.5))
   const chevrons = now && previous && shown > 0 ? ROWS.map((row) => chevronColor(now[row[0].key], previous[row[0].key])) : []
   const legendAt = place(true, lastFinal.length, lastFinal.length)
-  const legendWide = (`+${Math.round(CONFIG.ui.tally.chevrons.silverAt * 100)}%${words('orbit.double')}${words('orbit.better')}`.length * 0.8 * letter + 46 * size) / 2
+  const legendWide = (`+${percent(Math.round(CONFIG.ui.tally.chevrons.silverAt * 100))}${words('orbit.double')}${words('orbit.better')}`.length * 0.8 * letter + 46 * size) / 2
 
   // The drone hovers just inside each title (upright phones: just above it).
   const title = (left: boolean): Spot => {

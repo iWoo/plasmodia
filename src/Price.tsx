@@ -32,7 +32,7 @@ export function Upkeep({ lines, cycle }: { lines: UpkeepLine[]; cycle: number })
           {figure(l.amount)}
         </span>
       ))}
-      /{cycle}s
+      {t('time.every', { seconds: cycle })}
     </span>
   )
 }

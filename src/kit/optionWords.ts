@@ -5,6 +5,12 @@ import { createContext } from 'react'
 
 const ENGLISH = {
   options: 'Options',
+  /** Whole percents: 45%. */
+  percent: (n: number) => `${n}%`,
+  /** How long ago, in its largest unit only: 59s, 4m, 2h, 3d. */
+  ago: (seconds: number) =>
+    seconds < 60 ? `${seconds}s` : seconds < 3600 ? `${Math.floor(seconds / 60)}m` : seconds < 86400 ? `${Math.floor(seconds / 3600)}h` : `${Math.floor(seconds / 86400)}d`,
+  dateTime: (ms: number) => new Date(ms).toLocaleString(),
   save: 'Save',
   /** `ago`: such as 4m. */
   saveLast: (ago: string) => `Save (Last: ${ago})`,

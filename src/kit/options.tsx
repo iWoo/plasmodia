@@ -31,7 +31,7 @@ export function OptionsMenu({ save, onSave, inDrawer, children }: { save: SaveSt
       {save.failed && <div className="problem">{words.saveFailed}</div>}
       <div className="save-line options-line">
         <button className="save-button" onClick={onSave} title={words.saveTip}>
-          {save.savedAgo === null ? words.save : words.saveLast(since(save.savedAgo))}
+          {save.savedAgo === null ? words.save : words.saveLast(words.ago(save.savedAgo))}
         </button>
         {!inDrawer && <button className={open ? 'active' : ''} onClick={() => setOpen(!open)}>{words.options}</button>}
       </div>
@@ -131,7 +131,7 @@ export function Volume({ name, level, set, done }: { name: string; level: { on: 
           onKeyUp={release}
           onBlur={release}
         />
-        <span className="volume-number">{level.on ? `${Math.round(volume * 100)}%` : words.muted}</span>
+        <span className="volume-number">{level.on ? words.percent(Math.round(volume * 100)) : words.muted}</span>
       </label>
     </div>
   )
@@ -158,7 +158,7 @@ export function InterfaceSize({ scales, scale, setScale }: { scales: number[]; s
   const words = useContext(OptionWords)
   return (
     <OptionsSection title={words.size}>
-      <Choices choices={scales.map((s) => ({ value: s, label: `${Math.round(s * 100)}%` }))} chosen={scale} choose={setScale} />
+      <Choices choices={scales.map((s) => ({ value: s, label: words.percent(Math.round(s * 100)) }))} chosen={scale} choose={setScale} />
     </OptionsSection>
   )
 }
@@ -229,7 +229,7 @@ export function Backups({ backups, minutes, restore }: { backups: { n: number; s
       ) : (
         backups.map((b) => (
           <div key={b.n} className="save-line">
-            <span>{words.backupFrom(new Date(b.savedAt).toLocaleString())}</span>
+            <span>{words.backupFrom(words.dateTime(b.savedAt))}</span>
             <button
               onClick={() => {
                 if (window.confirm(words.loadQuestion)) restore(b.n)
@@ -304,12 +304,4 @@ export function MoveSave({ name, make, read }: { name: string; make: () => strin
       <div className="dim small">{words.moveNote}</div>
     </section>
   )
-}
-
-/** How long ago, in its largest unit only: 59s, 4m, 2h, 3d. */
-function since(seconds: number) {
-  if (seconds < 60) return `${seconds}s`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`
-  return `${Math.floor(seconds / 86400)}d`
 }

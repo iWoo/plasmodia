@@ -1,3 +1,15 @@
 {
-  "welcome.hold": "Maintenir pour synchroniser"
+  "welcome.hold": "Maintenir pour synchroniser",
+  "number.thousand": "{number} k",
+  "number.million": "{number} M",
+  "number.billion": "{number} Md",
+  "number.trillion": "{number} Bn",
+  "time.seconds": "{number} s",
+  "time.minutes": "{number} min",
+  "time.hours": "{number} h",
+  "time.days": "{number} j",
+  "time.hoursMinutes": "{hours}h {minutes}m",
+  "time.long": "{days}j {hours}h {minutes}m",
+  "time.every": "/{seconds} s",
+  "time.date": "{day}/{month}/{year} {time}"
 }

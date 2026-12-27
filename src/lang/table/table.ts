@@ -54,6 +54,8 @@ const AREAS: Record<string, string> = {
   interface: 'Switch that hides the interface',
   menu: 'Menu button',
   save: 'Messages about saving',
+  number: 'Short amounts',
+  time: 'Times and dates',
   orbit: 'Statistics in far orbit',
   price: 'Prices and shortages',
   alert: 'Warnings',

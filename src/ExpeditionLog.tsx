@@ -83,7 +83,7 @@ export function ExpeditionLog({ log, game }: { log: Hud['expeditionLog']; game: 
 function date(ms: number) {
   const d = new Date(ms)
   const two = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
+  return t('time.date', { year: String(d.getFullYear()), month: two(d.getMonth() + 1), day: two(d.getDate()), time: `${two(d.getHours())}:${two(d.getMinutes())}` })
 }
 
 const round = (v: number) => Math.round(v * 100) / 100

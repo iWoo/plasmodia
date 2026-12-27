@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef } from 'react'
 import type { Hud } from './game/Game'
 import { CONFIG } from './game/config'
 import { shiftRgb } from './game/skySun'
+import { plain } from './format'
 import { t } from './lang/text'
 import { useTip } from './useTip'
 
@@ -86,7 +87,7 @@ export function DayClock({ clock }: { clock: NonNullable<Hud['clock']> }) {
       {tip && (
         <div className="temp-tip clock-tip">
           <div>{t('clock.tip')}</div>
-          <div>{t('clock.dayLength', { minutes: Math.round((CONFIG.day.length / 60) * 10) / 10 })}</div>
+          <div>{t('clock.dayLength', { minutes: plain(Math.round((CONFIG.day.length / 60) * 10) / 10) })}</div>
         </div>
       )}
     </>

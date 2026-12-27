@@ -1,6 +1,6 @@
 // Connects input, rules, drawing and sound.
 
-import { figure, fmt } from '../format';
+import { dateTime, figure, fmt, plain } from '../format';
 import { t } from '../lang/text';
 import { anyOf, buildingName, chipName, groundNote, resourceName, salvageName, techName } from '../names';
 import { ASSET_ROOT, Assets } from '../engine/assets';
@@ -753,7 +753,7 @@ export class Game {
     this.lastBackupAt = loaded.lastBackupAt;
     // (The latest save is tried first, so anything damaged means a backup was loaded instead.)
     if (loaded.damaged.length)
-      this.saveNotice = t('save.damaged', { when: new Date(loaded.savedAt).toLocaleString() });
+      this.saveNotice = t('save.damaged', { when: dateTime(loaded.savedAt) });
     return loaded.world;
   }
 
@@ -2732,7 +2732,7 @@ function harmTo(w: World, b: Building) {
 
 /** What a Climate Regulator would use at a spot, for the tip while it's being placed. */
 function climateNote(type: BuildingType, at: { tx: number; ty: number }): string {
-  return t('place.climate', { now: Math.round(climateOutside(at)), target: defOf(type).climate!.target, energy: tenths(climateEnergy({ type, ...at, tier: 1 })), seconds: cycleSeconds() });
+  return t('place.climate', { now: Math.round(climateOutside(at)), target: defOf(type).climate!.target, energy: plain(tenths(climateEnergy({ type, ...at, tier: 1 }))), seconds: cycleSeconds() });
 }
 
 /** A Climate Regulator's setting, for its card (null: another kind of building). */
@@ -2740,7 +2740,7 @@ function climateView(b: Building) {
   const mode = climateMode(b);
   if (!mode) return null;
   const now = Math.round(climateOutside(b));
-  const does = mode === 'on' ? t('card.climate.on', { tiles: climateRadius(b), target: defOf(b.type).climate!.target, now }) : t('card.climate.off', { now });
+  const does = mode === 'on' ? t('card.climate.on', { tiles: plain(climateRadius(b)), target: defOf(b.type).climate!.target, now }) : t('card.climate.off', { now });
   return { mode, does };
 }
 
@@ -2791,7 +2791,7 @@ function buildHint(w: World, type: BuildingType): string {
   if (def.salvageRange) return t('build.hint.salvager', { tiles: Math.floor(droneRange(w, type)) });
   if (def.climate) {
     const c = def.climate;
-    return t('build.hint.climate', { tiles: c.radius, seconds: cycleSeconds(), energy: c.energyPerDegree, target: c.target });
+    return t('build.hint.climate', { tiles: plain(c.radius), seconds: cycleSeconds(), energy: plain(c.energyPerDegree), target: c.target });
   }
   return '';
 }

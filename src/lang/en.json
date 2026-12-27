@@ -2110,5 +2110,53 @@
   "crash.reload": {
     "defaultMessage": "Reload the game",
     "description": "Button, when the game fails."
+  },
+  "number.thousand": {
+    "defaultMessage": "{number}K",
+    "description": "A short amount in thousands: 1.2K. As short as possible: it's in the line at the top, on phones too."
+  },
+  "number.million": {
+    "defaultMessage": "{number}M",
+    "description": "A short amount in millions: 1.2M."
+  },
+  "number.billion": {
+    "defaultMessage": "{number}B",
+    "description": "A short amount in billions (thousands of millions): 1.2B."
+  },
+  "number.trillion": {
+    "defaultMessage": "{number}T",
+    "description": "A short amount in trillions (millions of millions): 1.2T."
+  },
+  "time.seconds": {
+    "defaultMessage": "{number}s",
+    "description": "A short time: 45s. It also has to fit beside the orbiter's slots: 7 letters at most."
+  },
+  "time.minutes": {
+    "defaultMessage": "{number}m",
+    "description": "A short time: 8m."
+  },
+  "time.hours": {
+    "defaultMessage": "{number}h",
+    "description": "A short time: 2h."
+  },
+  "time.days": {
+    "defaultMessage": "{number}d",
+    "description": "A short time: 3d."
+  },
+  "time.hoursMinutes": {
+    "defaultMessage": "{hours}h {minutes}m",
+    "description": "A time in hours and minutes: 1h 20m. It also has to fit beside the orbiter's slots: 7 letters at most."
+  },
+  "time.long": {
+    "defaultMessage": "{days}d {hours}h {minutes}m",
+    "description": "A long time, always two digits each: 00d 02h 05m. The letters are shown in blue."
+  },
+  "time.every": {
+    "defaultMessage": "/{seconds}s",
+    "description": "After an amount: every so many seconds. 5 /10s."
+  },
+  "time.date": {
+    "defaultMessage": "{year}/{month}/{day} {time}",
+    "description": "When an expedition ended, in the expedition log. time: such as 16:16."
   }
 }

@@ -1,7 +1,7 @@
 // What things are called, by their id in game/config.ts: the words themselves are in src/lang/en.json.
 // (A new building, chip, technology or wreck without its texts there stops the build.)
 
-import { price } from './format'
+import { percent, plain, price } from './format'
 import { CONFIG, type BuildingType, type ChipKind, type Resource, type TechKind } from './game/config'
 import { levelsOf, type Spoke } from './game/orbiter'
 import { defOf, type GroundNote, type Salvage, type SlotLock } from './game/world'
@@ -22,7 +22,7 @@ export const amounts = (list: { resource: Resource; amount: string }[]) => list.
 
 /** One way the ground changes what a building makes. */
 export function groundNote({ kind, share, count }: GroundNote): string {
-  const change = `${share > 0 ? '+' : '−'}${Math.round(Math.abs(share) * 100)}%`
+  const change = `${share > 0 ? '+' : '−'}${percent(Math.round(Math.abs(share) * 100))}`
   return t(`ground.${kind}`, { change, count })
 }
 
@@ -60,18 +60,18 @@ export function upgradeEffect(spoke: Spoke, n: number): string {
     case 'repair': {
       const tiles = orbiter.repairRange
       if (value < 2) return t('orbiter.repair.faster', { tiles, share: value - 1 })
-      return value === 2 ? t('orbiter.repair.twice', { tiles }) : t('orbiter.repair.times', { tiles, times: value })
+      return value === 2 ? t('orbiter.repair.twice', { tiles }) : t('orbiter.repair.times', { tiles, times: plain(value) })
     }
     case 'standby': return t(value > 0 ? 'orbiter.standby.half' : 'orbiter.standby.never')
     case 'reach': return t('orbiter.reach.effect', { tiles: (command.buildRange ?? 0) + value, more: value })
     case 'relay': return t('orbiter.relay.effect', { more: value })
-    case 'laser': return n ? t('orbiter.laser.faster', { seconds: value }) : t('orbiter.laser.first', { tiles: orbiter.laser.range, seconds: value })
+    case 'laser': return n ? t('orbiter.laser.faster', { seconds: plain(value) }) : t('orbiter.laser.first', { tiles: orbiter.laser.range, seconds: plain(value) })
     case 'cargo': return t('orbiter.cargo.effect', { share: value })
     case 'economy': return t('orbiter.economy.effect', { share: value })
     case 'biopower': {
       const tier = orbiter.biopower.fromTier
       if (!n) return t('orbiter.biopower.first', { tier })
-      return value < 2 * first ? t('orbiter.biopower.more', { tier, share: value / first - 1 }) : t('orbiter.biopower.times', { tier, times: Math.round((value / first) * 10) / 10 })
+      return value < 2 * first ? t('orbiter.biopower.more', { tier, share: value / first - 1 }) : t('orbiter.biopower.times', { tier, times: plain(Math.round((value / first) * 10) / 10) })
     }
     case 'drone':
       if (!n) return t('orbiter.drone.first', { tiles: orbiter.droneRange })

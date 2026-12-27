@@ -3,7 +3,7 @@
 // pips under them count down to the next income.
 
 import type { Hud } from './game/Game'
-import { fmt } from './format'
+import { fmt, percent as percents, plain } from './format'
 import { t } from './lang/text'
 import { Odometer } from './kit/Odometer'
 import { useSavedSwitch } from './kit/useSaved'
@@ -18,16 +18,16 @@ export function Resources({ resources, pips }: { resources: Hud['resources']; pi
           // What the next income will add (as far as it fits), or take away.
           const gain = Math.min(Math.max(0, r.cap - r.amount), Math.max(0, r.perCycle))
           const loss = Math.min(r.amount, Math.max(0, -r.perCycle))
-          const text = percent ? `${Math.floor((r.amount / Math.max(1, r.cap)) * 100)}%` : fmt(r.amount)
+          const text = percent ? percents(Math.floor((r.amount / Math.max(1, r.cap)) * 100)) : fmt(r.amount)
           const full = r.amount > r.cap
             ? t('resources.over')
             : r.amount === r.cap ? t('resources.full') : ''
-          const income = `${r.perCycle < 0 ? '−' : '+'}${Math.abs(r.perCycle)}`
+          const income = `${r.perCycle < 0 ? '−' : '+'}${plain(Math.abs(r.perCycle))}`
           return (
             <button
               key={r.id}
               className={`res${r.amount >= r.cap ? ' full' : ''}`}
-              title={[t('resources.tip', { resource: r.name, amount: r.amount, most: r.cap, income, seconds: r.cycle }), full, t('resources.click')].filter(Boolean).join('\n')}
+              title={[t('resources.tip', { resource: r.name, amount: plain(r.amount), most: plain(r.cap), income, seconds: r.cycle }), full, t('resources.click')].filter(Boolean).join('\n')}
               onClick={() => setPercent(!percent)}
             >
               <span className="res-held">
@@ -41,7 +41,7 @@ export function Resources({ resources, pips }: { resources: Hud['resources']; pi
                 <i className="res-loss" style={{ left: share(Math.min(r.amount, r.cap) - loss), width: share(loss) }} />
               </span>
               <span className={`res-under${percent && r.perCycle < 0 ? ' falling' : ''}`}>
-                {percent ? `${r.perCycle < 0 ? '−' : '+'}${fmt(Math.abs(r.perCycle))} /${r.cycle}s` : fmt(r.cap)}
+                {percent ? `${r.perCycle < 0 ? '−' : '+'}${fmt(Math.abs(r.perCycle))} ${t('time.every', { seconds: r.cycle })}` : fmt(r.cap)}
               </span>
             </button>
           )

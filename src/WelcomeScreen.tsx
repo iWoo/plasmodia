@@ -118,6 +118,17 @@ export function WelcomeScreen(props: Props) {
     const ready = () => !searching && opening < 0 && since < 0
     const near = () => ready() && d !== null && Math.abs(d) <= look.snap
 
+    /** The line about the signal, under the rings. */
+    const signalLine = (aligned: number) => {
+      if (since >= 0) return 'Connected: Initiate startup'
+      if (searching) return first ? 'Ansible signal: searching' : 'Reacquiring signal'
+      if (near()) return 'Phase locked'
+      const percent = `${Math.floor(aligned * 100)}%`
+      if (holding || drag) return `Synchronizing: ${percent}`
+      // (Let go too early: the rings are drifting apart again.)
+      if (aligned > 0) return `Signal slipping: ${percent}. Hold to recover`
+      return 'Ansible signal: out of phase'
+    }
     /** The name's flight, from its place in the words to the middle: drawn at full size and shrunk, so it stays sharp. */
     const drawTitle = (w: number, h: number, dt: number) => {
       if (titleFor < 0) {
@@ -229,10 +240,11 @@ export function WelcomeScreen(props: Props) {
         ring(g, W - d / PIXEL, H / 2, r, s, smooth(aligned), 0)
         ring(g, W + d / PIXEL, H / 2, r, s, smooth(aligned), aligned < 1 ? 5000 : 0)
       }
-      // Connected (and sound awake: no tap to wait for): the name leaves, the other words and the clocks fade.
+      // Connected (and sound awake: no tap to wait for): the name leaves, the words above and the clocks fade.
+      // (The line below says it's connected: it stays to be read, and fades with the ring.)
       if (titleFor >= 0 || (since >= 0 && !waiting && (tapped || started || now.current.soundAwake()))) drawTitle(w, h, dt)
       const words = 1 - clamp01(titleFor / WORDS_FADE)
-      hail.style.opacity = signal.style.opacity = String(words)
+      hail.style.opacity = String(words)
       times.style.opacity = String(clamp01(open * 2 - 1) * words)
       // (Cleared behind the clocks, so they stay readable.)
       for (const e of times.children as unknown as HTMLElement[]) {
@@ -249,7 +261,7 @@ export function WelcomeScreen(props: Props) {
       const gap = R * 1.12 + (h < 450 ? 4 : 20)
       hail.style.bottom = `${h / 2 + gap}px`
       foot.style.top = `${h / 2 + gap}px`
-      signal.textContent = `Ansible signal: ${searching ? 'searching' : `${since >= 0 ? 100 : Math.floor(aligned * 100)}%`}`
+      signal.textContent = signalLine(aligned)
       button.textContent = waiting ? 'Tap to connect' : near() ? 'Release to connect' : 'Hold to synchronize signal'
       button.className = waiting ? 'ready' : since >= 0 ? 'gone' : near() ? 'ready' : ''
       button.style.setProperty('--held', `${aligned * 100}%`)

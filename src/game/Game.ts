@@ -29,7 +29,7 @@ import { laserSignature } from './laserRender';
 import { awardFor, payAward, SPOKES, fitted, type Award, type Orbiter, type Spoke } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateMode, NEXT_MODE, nextClimateMode, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, bestChip, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageName, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
@@ -46,7 +46,7 @@ import { prepareSky, remakeNebula } from './sky';
 import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from '../engine/idle';
-import { averageTemperature, climateSources, climateTemperature, temperatureAround } from './ice';
+import { averageTemperature, temperatureAround, temperatureWith } from './ice';
 import { forecast, type WeatherKind } from './weather';
 import { dayAhead, nextShortage, shortageIfBuilt, shortageIfUpgraded, type Shortage } from './upkeepForecast';
 import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
@@ -234,8 +234,8 @@ export interface Hud {
     stores: { resource: Resource; amount: number }[];
     /** How the ground it stands on changes what it makes, in words (empty: it doesn't). */
     terrain: string[];
-    /** A Climate Regulator: what it's set to, the setting after that, and what it does, in words. */
-    climate: { mode: ClimateMode; next: ClimateMode; does: string } | null;
+    /** A Climate Regulator: whether it's switched on, and what it does, in words. */
+    climate: { mode: ClimateMode; does: string } | null;
     /** A Salvager: what it's stripping, in words ('' for other buildings). */
     salvaging: string;
     /** What it uses up while it works (empty: nothing). */
@@ -556,10 +556,10 @@ export class Game {
   /** While a building is dragged from the build bar: where it's shown (CSS pixels on the canvas; null: nowhere, the finger is over the bar). */
   private carried: { at: { x: number; y: number } | null } | null = null;
 
-  /** The Climate Regulator's button: warming, cooling, off, and round again. */
+  /** The Climate Regulator's button: on or off. */
   switchClimate() {
     this.hudAt = 0;
-    if (this.selected) nextClimateMode(this.world, this.selected);
+    if (this.selected) switchClimate(this.world, this.selected);
   }
 
   upgradeSelected() {
@@ -2066,7 +2066,7 @@ export class Game {
       const tiles = list.map((b) => tileIndex(b.tx, b.ty));
       const degrees = forecast(e, tiles);
       if (!degrees) continue;
-      const harmed = list.filter((b, k) => suffersAt(w, b, climateTemperature(tiles[k]) + degrees[k]) === (e.kind === 'heat' ? 'hot' : 'cold'));
+      const harmed = list.filter((b, k) => suffersAt(w, b, temperatureWith(tiles[k], degrees[k])) === (e.kind === 'heat' ? 'hot' : 'cold'));
       const n = harmed.length;
       if (!n) continue;
       spot(`coming ${e.startedAt}`, harmed[0]);
@@ -2076,7 +2076,7 @@ export class Game {
         this.sounds.play('sfx.weather');
       }
       const left = Math.max(5, Math.ceil((e.startedAt - w.time) / 5) * 5);
-      return (this.weatherShown = { kind: e.kind, title: `${e.kind === 'heat' ? 'Heatwave' : 'Cold snap'} in ${left}s`, text: `${count(n)} without ${e.kind === 'heat' ? 'a Heat Shield' : 'insulation'}` });
+      return (this.weatherShown = { kind: e.kind, title: `${e.kind === 'heat' ? 'Heatwave' : 'Cold snap'} in ${left}s`, text: `${count(n)} not protected` });
     }
     if (cold) spot('cold', list[harm.indexOf('cold')]);
     if (cold) return (this.weatherShown = { kind: 'cold', title: 'Extreme cold', text: `${count(cold)} slowed` });
@@ -2472,7 +2472,7 @@ export class Game {
         unpaid: s.unpaid,
         decays: fitted(w, 'standby', 1) > 0,
         climate: climateView(s),
-        weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : suffersAt(w, s, temperatureAt(s)) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
+        weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : harmTo(w, s) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
         salvaging: !droneCount(w, s.type)
           ? ''
           : w.cache.salvaging.get(s)
@@ -2496,8 +2496,8 @@ export class Game {
       },
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       placeTerrain:
-        hover && this.placing && defOf(this.placing).terrain
-          ? { name: defOf(this.placing).name, notes: terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
+        hover && this.placing && (defOf(this.placing).terrain || defOf(this.placing).climate)
+          ? { name: defOf(this.placing).name, notes: defOf(this.placing).climate ? [climateNote(this.placing, hover)] : terrainEffect(w, this.placing, hover.tx, hover.ty).notes }
           : null,
       placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : '',
       placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
@@ -2716,17 +2716,24 @@ export interface UpgradeChange {
   cost: boolean;
 }
 
-/** How many degrees a Climate Regulator warms or cools its own spot by, at its tier. */
-function climateDegrees(b: Building): number {
-  return climateSources([{ tx: b.tx, ty: b.ty, tier: b.tier, climate: defOf(b.type).climate! }])[0].degrees;
+/** What the temperature does to a building, for its card. (A Climate Regulator makes nothing the cold could slow down.) */
+function harmTo(w: World, b: Building) {
+  const harm = suffersAt(w, b, temperatureAt(b));
+  return harm === 'cold' && defOf(b.type).climate ? '' : harm;
+}
+
+/** What a Climate Regulator would use at a spot, for the tip while it's being placed. */
+function climateNote(type: BuildingType, at: { tx: number; ty: number }): string {
+  return `it's ${Math.round(climateOutside(at))}° now, so keeping it at ${defOf(type).climate!.target}° takes ${tenths(climateEnergy({ type, ...at, tier: 1 }))} energy every ${cycleSeconds()}s`;
 }
 
 /** A Climate Regulator's setting, for its card (null: another kind of building). */
 function climateView(b: Building) {
   const mode = climateMode(b);
   if (!mode) return null;
-  const reach = `the land within ${defOf(b.type).climate!.radius} tiles by up to ${tenths(climateDegrees(b))}°`;
-  return { mode, next: NEXT_MODE[mode], does: mode === 'heat' ? `Warms ${reach}` : mode === 'cool' ? `Cools ${reach}` : 'Switched off: uses no energy' };
+  const outside = `Outside it's ${Math.round(climateOutside(b))}°.`;
+  const does = mode === 'on' ? `Keeps everything within ${climateRadius(b)} tiles at ${defOf(b.type).climate!.target}°, safe from heat and cold. ${outside}` : `Switched off: protects nothing and uses no energy. ${outside}`;
+  return { mode, does };
 }
 
 /** Everything the next tier changes about a building. When a tier gets a new effect in world.ts, add it here. */
@@ -2749,15 +2756,12 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   const per = ` /${cycle}s`;
   each((r) => `${RESOURCE_NAMES[r]} made${def.needsSun ? ' in full sun' : ''}${per}`, outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
   each((r) => `${RESOURCE_NAMES[r]} storage`, storageOf(w, b), storageOf(w, next), 1, Math.round);
-  if (def.climate) {
-    const mode = climateMode(b);
-    add(mode === 'heat' ? 'Warming' : mode === 'cool' ? 'Cooling' : 'Warming or cooling', climateDegrees(b), climateDegrees(next), tenths, '°');
-  }
+  if (def.climate) add('Protected radius', climateRadius(b), climateRadius(next), tenths, ' tiles');
   add('HP', maxHp(w, b), maxHp(w, next), Math.ceil);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(`${def.name} chip slots`, 1, 2, Math.round);
   // (Switched off, a Climate Regulator uses nothing: what it would use when on.)
-  const running = (x: Building): Building => (climateMode(x) === 'off' ? { ...x, mode: 'heat' } : x);
+  const running = (x: Building): Building => (climateMode(x) === 'off' ? { ...x, mode: 'on' } : x);
   each(() => `upkeep${per}`, upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, true);
   return out;
 }
@@ -2781,7 +2785,7 @@ function buildHint(w: World, type: BuildingType): string {
   if (def.salvageRange) return `Its drones strip metal from wrecks and ruins within ${Math.floor(droneRange(w, type))} tiles (nearer is faster)`;
   if (def.climate) {
     const c = def.climate;
-    return `Warms or cools the land within ${c.radius} tiles by up to ${c.degrees}°, to melt ice back or let it grow`;
+    return `Shelters everything within ${c.radius} tiles from heat and cold, and melts ice there. Every ${cycleSeconds()}s it uses ${c.energyPerDegree} energy for each degree the land is away from ${c.target}°, so more during a heatwave or cold snap`;
   }
   return '';
 }

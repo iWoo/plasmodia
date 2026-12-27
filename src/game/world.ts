@@ -10,7 +10,7 @@ import {
 import { coldAt, toPoleAt } from './cold';
 import { cloudAt, forClouds } from './rain';
 import { newWeather, updateWeather, type Weather } from './weather';
-import { climateSources, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
+import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
@@ -30,7 +30,7 @@ export interface Building {
   buildLeft: number;
   /** Switched off: the field station couldn't pay its upkeep. It makes nothing and slowly decays until it can be paid again. */
   unpaid: boolean;
-  /** A Climate Regulator: what it's set to (none: warming). */
+  /** A Climate Regulator: whether it's switched on (none: on). */
   mode?: ClimateMode;
   /** Metal spent building and upgrading it (its ruin holds a share of this). */
   spent: number;
@@ -513,9 +513,10 @@ export function updateWorld(w: World, dt: number) {
 /** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. (Weather chips take a little off.) */
 export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
-  if (!def.upkeep || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
+  if ((!def.upkeep && !def.climate) || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
+  if (def.climate) return perSecond({ energy: climateEnergy(b) });
   const bio = biopower(w, b);
-  const uses = bio ? { ...def.upkeep, water: (def.upkeep.water ?? 0) + CONFIG.orbiter.biopower.water } : def.upkeep;
+  const uses: Amounts = bio ? { ...def.upkeep, water: (def.upkeep?.water ?? 0) + CONFIG.orbiter.biopower.water } : def.upkeep ?? {};
   return perSecond(uses, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - bestChip(w, b.type, 'efficient') - bestChip(w, b.type, 'insulated') - bestChip(w, b.type, 'heatshield')));
 }
 
@@ -877,35 +878,54 @@ function scale(a: Amounts, k: number, whole = false): Amounts {
 
 /** What a Climate Regulator is set to (null: another kind of building). */
 export function climateMode(b: Building): ClimateMode | null {
-  return defOf(b.type).climate ? b.mode ?? 'heat' : null;
+  return defOf(b.type).climate ? b.mode ?? 'on' : null;
 }
 
-/** What a Climate Regulator is really doing: 'off' too while it's being built, overgrown or switched off for want of upkeep. */
-export function climateNow(b: Building): ClimateMode | null {
-  const mode = climateMode(b);
-  return mode && !working(b) ? 'off' : mode;
+/** Whether a Climate Regulator protects its land now: not while it's off, being built, overgrown or without upkeep. */
+export function climateWorks(b: Building): boolean {
+  return climateMode(b) === 'on' && working(b);
 }
 
-/** The setting after each one, going round. */
-export const NEXT_MODE: Record<ClimateMode, ClimateMode> = { heat: 'cool', cool: 'off', off: 'heat' };
+/** How far a Climate Regulator protects at its tier, in tiles (0: another kind of building). */
+export function climateRadius(b: { type: BuildingType; tier: number }): number {
+  const c = defOf(b.type).climate;
+  return c ? c.radius + c.radiusPerTier * (b.tier - 1) : 0;
+}
 
-/** Sets a Climate Regulator to its next setting: warming, cooling, off, and round again. */
-export function nextClimateMode(w: World, b: Building) {
+/** The temperature a Climate Regulator at this spot works against: the one outside, weather included. */
+export function climateOutside(at: { tx: number; ty: number }): number {
+  const i = tileIndex(at.tx, at.ty);
+  return i < 0 ? 0 : outsideTemperature(i);
+}
+
+/** The energy a Climate Regulator uses per income cycle: for each degree between the outside and its target. */
+export function climateEnergy(b: { type: BuildingType; tx: number; ty: number; tier: number }): number {
+  const c = defOf(b.type).climate;
+  return c ? c.energyPerDegree * Math.abs(climateOutside(b) - c.target) * Math.max(0, 1 - c.savesPerTier * (b.tier - 1)) : 0;
+}
+
+/** What a Climate Regulator does now, for its picture: warming, cooling, or neither (off, or within a degree of its target). */
+export function climateNow(b: Building): 'heat' | 'cool' | 'off' | null {
+  const c = defOf(b.type).climate;
+  if (!c) return null;
+  const by = climateOutside(b) - c.target;
+  return !climateWorks(b) || Math.abs(by) < 1 ? 'off' : by > 0 ? 'cool' : 'heat';
+}
+
+/** Switches a Climate Regulator on or off. */
+export function switchClimate(w: World, b: Building) {
   const mode = climateMode(b);
   if (!mode) return;
-  b.mode = NEXT_MODE[mode];
+  b.mode = mode === 'on' ? 'off' : 'on';
   buildingChanged(w, b);
 }
 
 /** The Climate Regulators at work now (ice.ts). */
 export function climateOf(w: World): ClimateSource[] {
-  const list = [];
-  for (const b of w.buildings) {
-    const climate = defOf(b.type).climate;
-    const mode = climateNow(b);
-    if (climate && mode && mode !== 'off') list.push({ tx: b.tx, ty: b.ty, tier: b.tier, climate: { ...climate, degrees: mode === 'cool' ? -climate.degrees : climate.degrees } });
-  }
-  return climateSources(list);
+  return w.buildings.filter(climateWorks).map((b) => {
+    const { target, edge } = defOf(b.type).climate!;
+    return { tx: b.tx, ty: b.ty, target, radius: climateRadius(b), edge };
+  });
 }
 
 /** The ice's edges grow or melt a step every CONFIG.ice.seconds (ice.ts), a part of the planet each time. */

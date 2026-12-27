@@ -10,7 +10,7 @@
 // The ice doesn't jump to where it wants to be: every few seconds (ice.seconds) its edges may
 // move a tile, melting back from ground that has got too warm (sometimes leaving a meltwater
 // pool in a hollow) or growing onto ground that has got cold enough. Just past freezing that's
-// a slow creep; only well past it (ice.fastAt: a Climate Regulator close by, or a big change in
+// a slow creep; only well past it (ice.fastAt: inside a Climate Regulator's circle, or a big change in
 // the planet's temperature) is it quick.
 
 import { fbm } from './cold';
@@ -23,12 +23,13 @@ import type { World } from './world';
 /** What the ice wants on each tile now: none, snow (forms there) or glacier (flowed there). */
 export const ICE_WANT = { none: 0, snow: 1, glacier: 2 } as const;
 
-/** A Climate Regulator at work: where, and how many degrees it adds at its middle (fading to 0 at `radius` tiles). */
+/** A Climate Regulator at work: everything within `radius` tiles is `target` degrees, going back to normal over `edge` more. */
 export interface ClimateSource {
   tx: number;
   ty: number;
-  degrees: number;
+  target: number;
   radius: number;
+  edge: number;
 }
 
 /** Worked out from the planet (and the settings), kept between steps. */
@@ -43,8 +44,12 @@ interface Field {
   smooth: Float32Array;
   /** What the target was worked out for (temperature, settings, Climate Regulators). */
   wantKey: string;
-  /** Degrees each tile is warmed (or cooled, below 0) by Climate Regulators. */
-  warmth: Float32Array;
+  /** How far Climate Regulators have each tile in hold: 0 (not at all) to 1 (always at their target). */
+  hold: Float32Array;
+  /** How much colder than freezing each tile would be without any Climate Regulator, or weather. */
+  wild: Float32Array;
+  /** The degrees the weather adds to each tile outside their hold (null: not worked out yet). */
+  weather: Float32Array | null;
   /** How much colder than freezing each tile is (below 0: warmer). */
   margin: Float32Array;
   want: Uint8Array;
@@ -122,7 +127,9 @@ function fieldOf(w: World): Field {
       cold: new Float32Array(size),
       smooth: smoothHeight(w.height),
       wantKey: '',
-      warmth: new Float32Array(size),
+      hold: new Float32Array(size),
+      wild: new Float32Array(size),
+      weather: null,
       margin: new Float32Array(size),
       want: new Uint8Array(size),
       baseMargin: new Float32Array(size),
@@ -203,7 +210,7 @@ function around(i: number, out: number[]) {
 function wantOf(w: World, sources: ClimateSource[]): Field {
   const f = fieldOf(w);
   const c = CONFIG.ice;
-  const key = [temperatureOf(w), c.freezeAt, c.glacier.length, c.glacier.reach, c.glacier.width, f.coldKey, ...sources.map((s) => `${s.tx},${s.ty},${s.degrees},${s.radius}`)].join('|');
+  const key = [temperatureOf(w), c.freezeAt, c.glacier.length, c.glacier.reach, c.glacier.width, f.coldKey, ...sources.map((s) => Object.values(s).join())].join('|');
   if (f.wantKey !== key) {
     f.wantKey = key;
     climate(w, f, sources);
@@ -227,18 +234,23 @@ function wantOf(w: World, sources: ClimateSource[]): Field {
 function climate(w: World, f: Field, sources: ClimateSource[]) {
   const c = CONFIG.ice;
   const t = temperatureOf(w);
-  const { warmth, baseMargin: margin, baseWant: want } = f;
-  // Climate Regulators: their warmth (or cold) fading out to their edge.
-  warmth.fill(0);
+  const { hold, wild, baseMargin: margin, baseWant: want } = f;
+  for (let i = 0; i < wild.length; i++) margin[i] = wild[i] = f.cold[i] - (c.freezeAt + t);
+  // Climate Regulators: their target inside their circle, and back to normal just outside it.
+  // (Where two reach, the one with the firmer hold counts.)
+  hold.fill(0);
   for (const s of sources) {
-    const r = Math.ceil(s.radius);
+    const r = Math.ceil(s.radius + s.edge);
     for (let dy = -r; dy <= r; dy++) {
       const ty = s.ty + dy;
       if (ty < 0 || ty >= MAP_H) continue;
       for (let dx = -r; dx <= r; dx++) {
         const d = Math.hypot(dx, dy);
-        if (d >= s.radius) continue;
-        warmth[ty * MAP_W + wrapX(s.tx + dx)] += s.degrees * (1 - d / s.radius);
+        const k = d <= s.radius ? 1 : 1 - (d - s.radius) / Math.max(0.01, s.edge);
+        const i = ty * MAP_W + wrapX(s.tx + dx);
+        if (k <= hold[i]) continue;
+        hold[i] = k;
+        margin[i] = wild[i] * (1 - k) - s.target * k;
       }
     }
   }
@@ -249,8 +261,7 @@ function climate(w: World, f: Field, sources: ClimateSource[]) {
   for (let ty = 0; ty < MAP_H; ty++) {
     let row = 0;
     for (let i = ty * MAP_W; i < (ty + 1) * MAP_W; i++) {
-      const m = f.cold[i] - (c.freezeAt + t + warmth[i]);
-      margin[i] = m;
+      const m = margin[i];
       row += m;
       want[i] = m > 0 ? ICE_WANT.snow : ICE_WANT.none;
     }
@@ -294,11 +305,14 @@ function underWeather(w: World, f: Field) {
     f.margin[i] = f.baseMargin[i];
     f.want[i] = f.baseWant[i];
   }
-  const { tiles, degrees } = weatherDegrees(w, f.smooth, f.baseMargin);
+  const { tiles, degrees } = weatherDegrees(w, f.smooth, f.wild);
+  f.weather = degrees;
   let sum = 0;
   for (const i of tiles) {
-    const m = (f.margin[i] = f.baseMargin[i] - degrees[i]);
-    sum += degrees[i] * f.area[Math.floor(i / MAP_W)];
+    // (A Climate Regulator keeps the weather out, as far as its hold goes.)
+    const felt = degrees[i] * (1 - f.hold[i]);
+    const m = (f.margin[i] = f.baseMargin[i] - felt);
+    sum += felt * f.area[Math.floor(i / MAP_W)];
     f.want[i] = m > 0 ? ICE_WANT.snow : f.baseWant[i] === ICE_WANT.glacier && m > -reach ? ICE_WANT.glacier : ICE_WANT.none;
   }
   f.average = f.baseAverage + sum / f.weight;
@@ -358,7 +372,7 @@ export function stepIce(w: World, sources: ClimateSource[], part = 0, parts = 1)
   const dry: number[] = [];
   const next: number[] = [];
   // How quickly a tile changes: a crawl just past freezing, full speed `fastAt` degrees past it
-  // (a Climate Regulator close by, or a big change in the planet's temperature).
+  // (inside a Climate Regulator's circle, or a big change in the planet's temperature).
   const speed = (degrees: number) => Math.max(c.slowest, Math.min(1, degrees / Math.max(0.01, c.fastAt)));
   // (Whole blocks, so a picture of a block isn't made again twice in one step.)
   const row = (p: number) => Math.floor((p * (MAP_H / ICE_BLOCK)) / parts) * ICE_BLOCK * MAP_W;
@@ -402,11 +416,6 @@ export function stepIce(w: World, sources: ClimateSource[], part = 0, parts = 1)
   return changed;
 }
 
-/** The Climate Regulators at work, from a list of buildings that work (and their climate). */
-export function climateSources(list: { tx: number; ty: number; tier: number; climate: { degrees: number; radius: number; perTier: number } }[]): ClimateSource[] {
-  return list.map((b) => ({ tx: b.tx, ty: b.ty, degrees: b.climate.degrees * (1 + b.climate.perTier * (b.tier - 1)), radius: b.climate.radius }));
-}
-
 /**
  * A tile's temperature (degrees, freezing at 0), as last worked out: the planet's, plus any
  * Climate Regulator or weather there, less how cold its spot is (latitude, height). It's how far from
@@ -436,9 +445,14 @@ export function averageTemperature(): number {
   return field?.average ?? 0;
 }
 
-/** A tile's temperature without the weather (for what an event on its way will do). */
-export function climateTemperature(i: number): number {
-  return -(field?.baseMargin[i] ?? 0);
+/** A tile's temperature if the weather added this many degrees (for what an event on its way will do). */
+export function temperatureWith(i: number, degrees: number): number {
+  return field ? degrees * (1 - field.hold[i]) - field.baseMargin[i] : 0;
+}
+
+/** A tile's temperature as it would be without any Climate Regulator, weather included: what one has to work against. */
+export function outsideTemperature(i: number): number {
+  return field ? (field.weather?.[i] ?? 0) - field.wild[i] : 0;
 }
 
 /** Changes whenever any temperature does. */

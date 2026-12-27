@@ -100,16 +100,19 @@ export interface BuildingDef {
   /** Has to be researched in the lab before it can be built (a key of CONFIG.techs). */
   tech?: TechKind;
   /**
-   * Warms or cools the land around it by this many degrees while it works, whichever it's set to
-   * (ClimateMode), fading to nothing at `radius` tiles: ice melts back from warmed land, and grows
-   * onto cooled land (CONFIG.ice). Each tier above the first adds `perTier` of that (0.25 = 25%).
-   * Its usual picture is the warming one; coolSprite and offSprite: cooling, and switched off.
+   * While it works, keeps everything within `radius` tiles at `target` degrees, whatever the weather (so
+   * buildings there are safe, and ice melts away). Each tier above the first adds radiusPerTier tiles.
+   * edge: tiles beyond that over which the temperature goes back to what it is outside.
+   * energyPerDegree: its upkeep, instead of `upkeep`: energy per income cycle for each degree its spot
+   * would be away from the target without it, so it rises and falls with the weather. Each tier above
+   * the first saves savesPerTier of that (0.05 = 5%).
+   * Its usual picture is for warming; coolSprite and offSprite: for cooling, and for off or nothing to do.
    */
-  climate?: { degrees: number; radius: number; perTier: number; coolSprite: string; offSprite: string };
+  climate?: { target: number; radius: number; radiusPerTier: number; edge: number; energyPerDegree: number; savesPerTier: number; coolSprite: string; offSprite: string };
 }
 
 /** What a Climate Regulator is set to. */
-export type ClimateMode = 'heat' | 'cool' | 'off';
+export type ClimateMode = 'on' | 'off';
 
 /** One-off research in the lab that unlocks something (CONFIG.techs). */
 export type TechKind =
@@ -789,10 +792,10 @@ export const CONFIG = {
 
   /**
    * The circle round a Climate Regulator while it's being placed or selected, as wide as the land
-   * it affects: warming, cooling, or neither (off, being placed or built, or not working).
+   * it protects: on (or being placed), or not (off, being built, or not working).
    * fillAlpha, lineAlpha: how solid the circle and its edge are.
    */
-  climateCircle: { heat: '#ff5040', cool: '#40a0ff', off: '#5a5e66', fillAlpha: 0.14, lineAlpha: 0.9 },
+  climateCircle: { on: '#4fe0b0', off: '#5a5e66', fillAlpha: 0.14, lineAlpha: 0.9 },
 
   /** Dragging a building from the build bar with a finger: it shows this far above the fingertip (CSS pixels), so the finger doesn't cover it. */
   dragLift: 56,
@@ -930,7 +933,7 @@ export const CONFIG = {
    * Ice and snow (ice.ts, drawn by iceRender.ts): on the cold poles and the highest peaks, with
    * glaciers flowing down into the valleys. Every tile has a coldness, in degrees: colder toward
    * the poles and higher up. Ice forms where that's more than `freezeAt` above the planet's
-   * temperature (plus any Climate Regulator nearby). When it warms, ice melts back from its
+   * temperature (or a Climate Regulator's target, inside its circle). When it warms, ice melts back from its
    * edges, a tile at a time, sometimes leaving meltwater pools in hollows; when it cools, ice
    * grows back the same way. Nothing can be built on ice or pools, and slime can't cross them.
    * - temperature: the planet's at the start (later, terraforming raises it). shift: added to
@@ -949,7 +952,7 @@ export const CONFIG = {
    *   either side of its middle; it narrows toward its tip).
    * - seconds: how often ice grows and melts a step (its edges move a tile at most each time);
    *   growChance, meltChance: of each edge tile changing each time, at full speed. Full speed
-   *   is for ground `fastAt` degrees or more past freezing (near a Climate Regulator, or after
+   *   is for ground `fastAt` degrees or more past freezing (inside a Climate Regulator's circle, or after
    *   a big change in the planet's temperature); just past freezing it's only `slowest` of
    *   that (a slow creep over minutes), and in between in proportion. Glaciers always creep.
    * - pools: chance a melting tile in a hollow leaves a meltwater pool; they dry up on land
@@ -1298,7 +1301,7 @@ export const CONFIG = {
     climate: {
       name: 'Climate Engineering',
       sprite: 'building.climate',
-      effect: 'Unlocks the Climate Regulator, to melt ice back or grow it',
+      effect: 'Unlocks the Climate Regulator, which shelters buildings from heat and cold',
       researchCost: { metal: 2500, energy: 2500, water: 800 },
       researchTime: 150,
       needs: 'geothermal',
@@ -1967,14 +1970,13 @@ export const CONFIG = {
       onVent: true,
       tech: 'geothermal',
     },
-    // Warms or cools the land around it, or is switched off (see BuildingDef.climate and CONFIG.ice).
+    // Keeps the land around it mild, for energy (see BuildingDef.climate and CONFIG.ice).
     climate: {
       name: 'Climate Regulator',
       sprite: 'building.climate',
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
-      upkeep: { energy: 25 },
       cost: { metal: 900, energy: 600 },
       upgradeCost: { metal: 1200, energy: 900 },
       maxTier: 5,
@@ -1982,7 +1984,7 @@ export const CONFIG = {
       light: { height: 8, glints: [[16, 12]] },
       buildTime: 20,
       tech: 'climate',
-      climate: { degrees: 14, radius: 8, perTier: 0.25, coolSprite: 'building.climate.cool', offSprite: 'building.climate.off' },
+      climate: { target: 15, radius: 8, radiusPerTier: 1, edge: 2, energyPerDegree: 1, savesPerTier: 0.05, coolSprite: 'building.climate.cool', offSprite: 'building.climate.off' },
     },
     // Storage: each holds more of one resource; they get pricey fast (costGrowth).
     battery: {

@@ -2,7 +2,7 @@
 
 import type { Assets, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
-import { CONFIG, type BuildingType, type ClimateMode } from './config';
+import { CONFIG, type BuildingType } from './config';
 import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex, wrapX } from './grid';
 import { noonX } from './sun';
 import { isWater } from './terrain';
@@ -13,7 +13,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
-import { canPlace, climateNow, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, climateNow, climateRadius, climateWorks, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { overgrowthSprite } from './overgrowth';
 import { drawSteam, type SteamSource } from './steamRender';
@@ -260,8 +260,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     }
   }
 
-  if (p.selected) drawClimateCircle(r, p.selected.type, p.selected, climateNow(p.selected));
-  if (p.placing && p.hover) drawClimateCircle(r, p.placing, p.hover, 'off');
+  if (p.selected) drawClimateCircle(r, p.selected, climateWorks(p.selected));
+  if (p.placing && p.hover) drawClimateCircle(r, { type: p.placing, tier: 1, tx: p.hover.tx, ty: p.hover.ty }, true);
 
   for (const off of copies) {
     if (p.selected) {
@@ -362,15 +362,14 @@ export function buildingsOnScreen(r: PixelRenderer, w: World, copies = copiesInV
   return out;
 }
 
-/** A circle round a Climate Regulator (or a spot for one), as wide as the land it affects, coloured by what it's doing. */
-function drawClimateCircle(r: PixelRenderer, type: BuildingType, at: { tx: number; ty: number }, mode: ClimateMode | null) {
-  const climate = defOf(type).climate;
-  if (!climate || !mode) return;
+/** A circle round a Climate Regulator (or a spot for one), as wide as the land it protects. */
+function drawClimateCircle(r: PixelRenderer, at: { type: BuildingType; tier: number; tx: number; ty: number }, on: boolean) {
   const cfg = CONFIG.climateCircle;
   const ts = CONFIG.map.tileSize;
-  const radius = climate.radius * ts;
+  const radius = climateRadius(at) * ts;
+  if (!radius) return;
   r.drawRaw((ctx) => {
-    ctx.fillStyle = ctx.strokeStyle = cfg[mode];
+    ctx.fillStyle = ctx.strokeStyle = on ? cfg.on : cfg.off;
     ctx.lineWidth = Math.max(1, Math.round(r.worldScale));
     // (It reaches further than the building: on every copy of the map it could be seen on.)
     for (const off of copiesInView(r.view.x, r.view.w, radius)) {

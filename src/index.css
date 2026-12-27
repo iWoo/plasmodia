@@ -136,8 +136,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 /* (Up off a button drags the building onto the map; sideways scrolls the bar.) */
 .build-button { touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .climate-mode { margin: 0.25rem 0; }
-.climate-mode.heat span { color: #ff8060; }
-.climate-mode.cool span { color: #60b8ff; }
+.climate-mode.on span { color: #4fe0b0; }
 .climate-mode.off span { color: #8a96a2; }
 /* What can be built has a lit edge. Saving up: the picture goes grey, and the background fills up from
    the bottom (--p: how much of the price there is, in percent). Too little storage: a dashed edge. */

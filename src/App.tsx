@@ -468,8 +468,8 @@ export default function App() {
           {sel.climate && (
             <>
               <div>{sel.climate.does}</div>
-              <button className={`climate-mode ${sel.climate.mode}`} title={`Switch to ${sel.climate.next}`} onClick={() => game.current?.switchClimate()}>
-                Mode: <span>{sel.climate.mode}</span>
+              <button className={`climate-mode ${sel.climate.mode}`} title={`Switch it ${sel.climate.mode === 'on' ? 'off' : 'on'}`} onClick={() => game.current?.switchClimate()}>
+                Climate control: <span>{sel.climate.mode}</span>
               </button>
             </>
           )}
@@ -487,9 +487,9 @@ export default function App() {
           {sel.unpaid && (
             <div className="problem">Switched off: the field station can't pay its upkeep. {sel.decays ? 'Decaying until it can.' : 'It comes back on when it can.'}</div>
           )}
-          {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Climate Regulator set to cool protects it.</div>}
+          {sel.weather === 'hot' && <div className="problem">Overheating: losing hit points. A Heat Shield chip or a Climate Regulator nearby protects it.</div>}
           {sel.weather === 'rain' && <div className="dim">Rain: making more water</div>}
-          {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Climate Regulator set to heat protects it.</div>}
+          {sel.weather === 'cold' && <div className="problem">Freezing: working at {Math.round(CONFIG.weather.harm.coldPace * 100)}% speed. An Insulated chip or a Climate Regulator nearby protects it.</div>}
           </div>
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">

@@ -1534,5 +1534,305 @@
   "orbit.better": {
     "defaultMessage": "better",
     "description": "What a bronze mark means: better than the expedition before. One short word."
+  },
+  "first.chip.name": {
+    "defaultMessage": "First chip made",
+    "description": "Something done for the first time ever; it pays extra Telemetry. Shown inside end.paidFirst."
+  },
+  "first.tech.name": {
+    "defaultMessage": "First technology researched",
+    "description": "Something done for the first time ever; it pays extra Telemetry. Shown inside end.paidFirst."
+  },
+  "first.tier5.name": {
+    "defaultMessage": "First tier 5 building",
+    "description": "Something done for the first time ever; it pays extra Telemetry. Shown inside end.paidFirst."
+  },
+  "first.tier10.name": {
+    "defaultMessage": "First tier 10 building",
+    "description": "Something done for the first time ever; it pays extra Telemetry. Shown inside end.paidFirst."
+  },
+  "first.hour.name": {
+    "defaultMessage": "First expedition of an hour",
+    "description": "Something done for the first time ever; it pays extra Telemetry. Shown inside end.paidFirst."
+  },
+  "orbiter.hull.name": {
+    "defaultMessage": "Hull",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.repair.name": {
+    "defaultMessage": "Repair",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.standby.name": {
+    "defaultMessage": "Standby",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.reach.name": {
+    "defaultMessage": "Reach",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.relay.name": {
+    "defaultMessage": "Relay",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.laser.name": {
+    "defaultMessage": "Laser",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.cargo.name": {
+    "defaultMessage": "Cargo",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.economy.name": {
+    "defaultMessage": "Economy",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.biopower.name": {
+    "defaultMessage": "Biopower",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.drone.name": {
+    "defaultMessage": "Salvage drone",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.fabrication.name": {
+    "defaultMessage": "Fabrication",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.survey.name": {
+    "defaultMessage": "Survey",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
+  "orbiter.hull.effect": {
+    "defaultMessage": "Command Centers have {hp, number} hit points",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.repair.faster": {
+    "defaultMessage": "Buildings within {tiles} tiles of the Command Center mend {share, number, percent} faster",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.repair.twice": {
+    "defaultMessage": "Buildings within {tiles} tiles of the Command Center mend twice as fast",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.repair.times": {
+    "defaultMessage": "Buildings within {tiles} tiles of the Command Center mend {times} times as fast",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.standby.half": {
+    "defaultMessage": "Buildings switched off because their upkeep can't be paid decay half as fast",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.standby.never": {
+    "defaultMessage": "Buildings switched off because their upkeep can't be paid don't decay",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.reach.effect": {
+    "defaultMessage": "Build up to {tiles} tiles from the Command Center, and its light reaches {more, plural, one {# tile} other {# tiles}} further",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.relay.effect": {
+    "defaultMessage": "Build {more, plural, one {# tile} other {# tiles}} further from every building except the Command Center",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.laser.first": {
+    "defaultMessage": "The Command Center burns away a slime tile within {tiles} tiles every {seconds} seconds",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.laser.faster": {
+    "defaultMessage": "The laser fires every {seconds} seconds",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.laser.uses": {
+    "defaultMessage": "Each shot uses {energy} energy.",
+    "description": "Orbiter window, under what the laser does."
+  },
+  "orbiter.cargo.effect": {
+    "defaultMessage": "Command Centers land with {share, number, percent} of storage more of every resource",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.economy.effect": {
+    "defaultMessage": "Prices rise {share, number, percent} less with each further building and each upgrade",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.biopower.first": {
+    "defaultMessage": "Bioreactors from tier {tier} also turn some of their biomass and a little water into energy",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.biopower.more": {
+    "defaultMessage": "Bioreactors from tier {tier} make {share, number, percent} more energy from the same biomass",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.biopower.times": {
+    "defaultMessage": "Bioreactors from tier {tier} make {times} times the first energy from the same biomass",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.drone.first": {
+    "defaultMessage": "The Command Center has one salvage drone: it strips wrecks within {tiles} tiles, carrying half a Salvager drone's load",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.drone.more": {
+    "defaultMessage": "The Command Center's drone carries {share, number, percent} more",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.drone.full": {
+    "defaultMessage": "The Command Center's drone carries a full load",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.fabrication.closed": {
+    "defaultMessage": "The orbiter keeps printing Command Centers while the game is closed",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.fabrication.faster": {
+    "defaultMessage": "A Command Center prints in {minutes} minutes",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.survey.warnings": {
+    "defaultMessage": "Slime is reported from {tiles} tiles further away, and dangerous weather a minute sooner",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.survey.sites": {
+    "defaultMessage": "Choose between {count} landing sites",
+    "description": "Orbiter window: what an upgrade does. count: 2 or more."
+  },
+  "orbiter.ready": {
+    "defaultMessage": "Ready",
+    "description": "Orbiter window. By a slot of the ship: a Command Center is waiting in it. Keep it short."
+  },
+  "orbiter.fitted": {
+    "defaultMessage": "Fitted",
+    "description": "Orbiter window. The upgrade is already bought."
+  },
+  "orbiter.needs": {
+    "defaultMessage": "{cost} {telemetry}. Needs {upgrade} first.",
+    "description": "Orbiter window. upgrade: such as Hull 1."
+  },
+  "orbiter.invested": {
+    "defaultMessage": "{paid} of {cost} {telemetry} invested",
+    "description": "Orbiter window."
+  },
+  "orbiter.fit": {
+    "defaultMessage": "Fit for {price}",
+    "description": "Orbiter window: button that buys the upgrade. price: an icon and a number."
+  },
+  "orbiter.investAll": {
+    "defaultMessage": "Invest all {price}",
+    "description": "Orbiter window: button that pays part of it. price: an icon and a number."
+  },
+  "orbiter.holding": {
+    "defaultMessage": "Let go to stop. What's invested stays.",
+    "description": "Orbiter window. While an upgrade is pressed and held."
+  },
+  "orbiter.hold": {
+    "defaultMessage": "Or press and hold the upgrade to invest bit by bit. It can't be taken back.",
+    "description": "Orbiter window."
+  },
+  "orbiter.between": {
+    "defaultMessage": "Upgrades are fitted between expeditions.",
+    "description": "Orbiter window."
+  },
+  "orbiter.about": {
+    "defaultMessage": "Upgrades are kept for good, on every planet. Each expedition pays {telemetry} when it ends.",
+    "description": "Orbiter window."
+  },
+  "orbiter.soFar": {
+    "defaultMessage": "This expedition so far: +{amount}. Upgrades are fitted between expeditions.",
+    "description": "Orbiter window."
+  },
+  "log.title": {
+    "defaultMessage": "Expedition log",
+    "description": "Window title."
+  },
+  "log.startNew": {
+    "defaultMessage": "Start new expedition",
+    "description": "Expedition log. Button."
+  },
+  "log.newVersion": {
+    "defaultMessage": "This new version of the game makes a different kind of planet, so your expedition has ended (it's recorded below). A new one is ready; the old game is kept as a backup.",
+    "description": "Expedition log."
+  },
+  "log.none": {
+    "defaultMessage": "No finished expeditions yet. One ends when the Command Center is lost, or with Options, End expedition.",
+    "description": "Expedition log. Options and End expedition are names of a menu and a button."
+  },
+  "log.when": {
+    "defaultMessage": "Ended",
+    "description": "Expedition log. Column heading: keep it very short. The date it ended."
+  },
+  "log.how": {
+    "defaultMessage": "How",
+    "description": "Expedition log. Column heading: keep it very short. How it ended."
+  },
+  "log.time.label": {
+    "defaultMessage": "Time",
+    "description": "Expedition log. Column heading: keep it very short."
+  },
+  "log.time.about": {
+    "defaultMessage": "How long the expedition was played",
+    "description": "Tooltip on a column heading."
+  },
+  "log.built.label": {
+    "defaultMessage": "Built",
+    "description": "Expedition log. Column heading: keep it very short."
+  },
+  "log.built.about": {
+    "defaultMessage": "Buildings placed",
+    "description": "Tooltip on a column heading."
+  },
+  "log.lost.label": {
+    "defaultMessage": "Lost",
+    "description": "Expedition log. Column heading: keep it very short."
+  },
+  "log.lost.about": {
+    "defaultMessage": "Buildings destroyed by slime",
+    "description": "Tooltip on a column heading."
+  },
+  "log.tier.label": {
+    "defaultMessage": "Top tier",
+    "description": "Expedition log. Column heading: keep it very short."
+  },
+  "log.tier.about": {
+    "defaultMessage": "Highest tier any building reached",
+    "description": "Tooltip on a column heading."
+  },
+  "log.peak.label": {
+    "defaultMessage": "Peak /s",
+    "description": "Expedition log. Column heading: keep it very short."
+  },
+  "log.peak.about": {
+    "defaultMessage": "Highest output per second, all resources together",
+    "description": "Tooltip on a column heading."
+  },
+  "log.gathered.label": {
+    "defaultMessage": "Gathered",
+    "description": "Expedition log. Column heading: keep it very short."
+  },
+  "log.gathered.about": {
+    "defaultMessage": "All resources made, added together",
+    "description": "Tooltip on a column heading."
+  },
+  "log.chips.label": {
+    "defaultMessage": "Chips",
+    "description": "Expedition log. Column heading: keep it very short."
+  },
+  "log.chips.about": {
+    "defaultMessage": "Chips the lab made",
+    "description": "Tooltip on a column heading."
+  },
+  "log.ended.overrun": {
+    "defaultMessage": "Overrun",
+    "description": "Expedition log. How it ended: slime took the Command Center."
+  },
+  "log.ended.ended": {
+    "defaultMessage": "Ended",
+    "description": "Expedition log. How it ended: the player ended it."
+  },
+  "log.ended.update": {
+    "defaultMessage": "New version",
+    "description": "Expedition log. How it ended: the game changed."
+  },
+  "log.ended.lost": {
+    "defaultMessage": "Command Center lost",
+    "description": "Expedition log. How it ended."
   }
 }

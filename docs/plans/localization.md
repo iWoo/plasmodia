@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** steps 1 to 3 are built, and most of step 4 (384 texts moved so far). Next: the rest of step 4, one area at a time. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 to 3 are built, and most of step 4 (459 texts moved so far). Next: the rest of step 4, one area at a time. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -85,9 +85,9 @@ Each step works by itself and can be published. English players should notice no
    notices (`src/names.ts` turns an id into words). Tried in the test language on a computer and an iPhone 13: no plain English left in either window, and
    the text wraps, except building names in the chips window on a phone (5.5rem wide: a word over about 10 letters is too wide). Also done: resource names, warnings, prices and shortages,
    the building and wreck cards, build tooltips, placing tips and landing site notes; tried in the test language on a computer and an iPhone 13 (long warnings now wrap). Also done: the main screen, with far
-   orbit's statistics, save messages and Telemetry (`common.telemetry`); those not yet looked at in the test language. Icons or coloured numbers inside
-   a text: `rich()` (`src/lang/rich.ts`). Left: the other names in `config.ts` (firsts, orbiter upgrades);
-   windows (orbiter, expedition log); Options, saves and the crash screen.
+   orbit's statistics, save messages and Telemetry (`common.telemetry`); tried in the test language on both (far orbit's statistics shrink a little on a phone, and still fit). Also done: the orbiter's window and
+   upgrades (their numbers come from `CONFIG.orbiter`: `upgradeEffect` in `names.ts`), the firsts and the expedition log; not yet looked at in the test language. Icons or coloured numbers inside
+   a text: `rich()` (`src/lang/rich.ts`). Left: Options, saves and the crash screen.
    *Done when:* the test language shows no plain English anywhere.
 5. **Numbers, times and dates** (`format.ts`): decimal commas, and short amounts (English K, M, B; French k, M, Md).
    Must follow the game's language, not the device's: dates now follow the device.

@@ -3,7 +3,8 @@
 
 import { price } from './format'
 import { CONFIG, type BuildingType, type ChipKind, type Resource, type TechKind } from './game/config'
-import type { GroundNote, Salvage, SlotLock } from './game/world'
+import { levelsOf, type Spoke } from './game/orbiter'
+import { defOf, type GroundNote, type Salvage, type SlotLock } from './game/world'
 import { t, type TextName } from './lang/text'
 
 export const buildingName = (type: BuildingType) => t(`building.${type}.name`)
@@ -41,6 +42,42 @@ export function chipEffect(kind: ChipKind, share: number, learned?: number): str
     case 'efficient': return t('chip.efficient.effect', { share, less: chips.efficient.lessOutput })
     case 'insulated': return t('chip.insulated.effect', { share, degrees: weather.harm.coldBelow })
     case 'heatshield': return t('chip.heatshield.effect', { share, degrees: weather.harm.hotFrom })
+  }
+}
+
+/** A kind of upgrade of the orbiter. */
+export const spokeName = (spoke: Spoke) => t(`orbiter.${spoke}.name`)
+
+/** What the orbiter's upgrade `n` (0: the first) of a kind does. The numbers come from CONFIG.orbiter. */
+export function upgradeEffect(spoke: Spoke, n: number): string {
+  const { orbiter, startBuilding, rack } = CONFIG
+  const command = defOf(startBuilding)
+  const levels = levelsOf(spoke)
+  const { value } = levels[n]
+  const first = levels[0].value
+  switch (spoke) {
+    case 'hull': return t('orbiter.hull.effect', { hp: command.hitPoints + value })
+    case 'repair': {
+      const tiles = orbiter.repairRange
+      if (value < 2) return t('orbiter.repair.faster', { tiles, share: value - 1 })
+      return value === 2 ? t('orbiter.repair.twice', { tiles }) : t('orbiter.repair.times', { tiles, times: value })
+    }
+    case 'standby': return t(value > 0 ? 'orbiter.standby.half' : 'orbiter.standby.never')
+    case 'reach': return t('orbiter.reach.effect', { tiles: (command.buildRange ?? 0) + value, more: value })
+    case 'relay': return t('orbiter.relay.effect', { more: value })
+    case 'laser': return n ? t('orbiter.laser.faster', { seconds: value }) : t('orbiter.laser.first', { tiles: orbiter.laser.range, seconds: value })
+    case 'cargo': return t('orbiter.cargo.effect', { share: value })
+    case 'economy': return t('orbiter.economy.effect', { share: value })
+    case 'biopower': {
+      const tier = orbiter.biopower.fromTier
+      if (!n) return t('orbiter.biopower.first', { tier })
+      return value < 2 * first ? t('orbiter.biopower.more', { tier, share: value / first - 1 }) : t('orbiter.biopower.times', { tier, times: Math.round((value / first) * 10) / 10 })
+    }
+    case 'drone':
+      if (!n) return t('orbiter.drone.first', { tiles: orbiter.droneRange })
+      return value < 1 ? t('orbiter.drone.more', { share: value / first - 1 }) : t('orbiter.drone.full')
+    case 'fabrication': return n ? t('orbiter.fabrication.faster', { minutes: Math.round((rack.printSeconds * value) / 60) }) : t('orbiter.fabrication.closed')
+    case 'survey': return n ? t('orbiter.survey.sites', { count: value }) : t('orbiter.survey.warnings', { tiles: orbiter.surveyAlert })
   }
 }
 

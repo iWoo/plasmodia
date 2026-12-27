@@ -1,19 +1,21 @@
 // The orbiter's window (click the ship in far orbit): the ship twice as large in the middle of
 // the screen, each of its Command Centers' state beside it, and its upgrades round it like a
-// wheel: each kind is a spoke, its upgrades strung along it. Rules: game/orbiter.ts. Numbers and
-// words: CONFIG.orbiter. Looks: CONFIG.ui.orbiter. Drag anywhere (mouse or finger) to
+// wheel: each kind is a spoke, its upgrades strung along it. Rules: game/orbiter.ts. Numbers:
+// CONFIG.orbiter. Words: names.ts. Looks: CONFIG.ui.orbiter. Drag anywhere (mouse or finger) to
 // move the wheel around, or use the mouse wheel.
 // Click or tap an upgrade to keep its details up (and use its button), or press and hold it to
 // invest Telemetry in it bit by bit. A clock shows it being paid; what's paid stays, marked on
 // the upgrade's circle.
 
-import { t } from './lang/text'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Game, OrbiterHud } from './game/Game'
 import { CONFIG } from './game/config'
 import { BUILD_CLOCK } from './game/render'
 import { SPOKES, levelsOf, type Spoke } from './game/orbiter'
 import { roughTime, fmt, price } from './format'
+import { rich } from './lang/rich'
+import { t } from './lang/text'
+import { spokeName, upgradeEffect } from './names'
 
 /** How many times its size in orbit the ship is shown. */
 const SHIP_SCALE = 2
@@ -166,7 +168,6 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
 
   const pick = picked && {
     ...picked,
-    def: CONFIG.orbiter.spokes[picked.spoke],
     level: levelsOf(picked.spoke)[picked.n],
     owned: picked.n < orbiter.levels[picked.spoke],
     next: picked.n === orbiter.levels[picked.spoke],
@@ -221,7 +222,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                     key={n}
                     className={`orbiter-node ${state}${isPicked ? ' picked' : ''}`}
                     style={{ ...at(s, step * n), '--paid': paid } as React.CSSProperties}
-                    aria-label={`${CONFIG.orbiter.spokes[s.spoke].name} ${n + 1}: ${level.effect}`}
+                    aria-label={`${spokeName(s.spoke)} ${n + 1}: ${upgradeEffect(s.spoke, n)}`}
                     onPointerEnter={(e) => e.pointerType === 'mouse' && !drag.current && setPointed({ spoke: s.spoke, n })}
                     onPointerDown={(e) => press(e, { spoke: s.spoke, n }, orbiter.canBuy && n === have && orbiter.telemetry > 0)}
                     onClick={(e) => {
@@ -256,7 +257,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                 className="orbiter-name"
                 style={{ ...at(s, step * s.count - 0.25), transform: `translate(${50 * s.x - 50}%, ${50 * s.y - 50}%)` }}
               >
-                {CONFIG.orbiter.spokes[s.spoke].name}
+                {spokeName(s.spoke)}
               </div>
             </div>
           ))}
@@ -266,7 +267,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
             const k = CONFIG.globe.far.ship.scale * SHIP_SCALE
             const seconds = orbiter.slots[i] ?? 0
             const number = CONFIG.rack.size - i
-            const state = seconds > 0 ? roughTime(seconds) : 'Ready'
+            const state = seconds > 0 ? roughTime(seconds) : t('orbiter.ready')
             return (
               <div
                 key={i}
@@ -283,14 +284,14 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
 
       <div className="panel orbiter-head">
         <div>
-          <div className="title">Orbiter</div>
+          <div className="title">{t('orbiter.name')}</div>
           <div className="orbiter-held" title={t('common.telemetry')}>
             <img className="res-icon" src={orbiter.icon} alt="" />
             {fmt(orbiter.telemetry)} {t('common.telemetry')}
           </div>
         </div>
         <button onClick={() => game?.toggleOrbiter(false)}>
-          Close<span className="key"> (Esc)</span>
+          {t('common.close')}<span className="key"> (Esc)</span>
         </button>
       </div>
 
@@ -298,37 +299,37 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
         {pick?.level ? (
           <>
             <div>
-              <div className="title">{pick.def.name} {pick.n + 1}</div>
-              <div>{pick.level.effect}</div>
-              {pick.spoke === 'laser' && <div className="dim">Each shot uses {price(CONFIG.orbiter.laser.energy)} energy.</div>}
+              <div className="title">{spokeName(pick.spoke)} {pick.n + 1}</div>
+              <div>{upgradeEffect(pick.spoke, pick.n)}</div>
+              {pick.spoke === 'laser' && <div className="dim">{t('orbiter.laser.uses', { energy: price(CONFIG.orbiter.laser.energy) })}</div>}
             </div>
             {pick.owned ? (
-              <div className="orbiter-have">Fitted</div>
+              <div className="orbiter-have">{t('orbiter.fitted')}</div>
             ) : !pick.next ? (
-              <div className="dim">{pick.level.cost} {t('common.telemetry')}. Needs {pick.def.name} {pick.n} first.</div>
+              <div className="dim">{t('orbiter.needs', { cost: pick.level.cost, telemetry: t('common.telemetry'), upgrade: `${spokeName(pick.spoke)} ${pick.n}` })}</div>
             ) : (
               <>
-                {pick.paid > 0 && <div style={{ color: look.paidColor }}>{pick.paid} of {pick.level.cost} {t('common.telemetry')} invested</div>}
+                {pick.paid > 0 && <div style={{ color: look.paidColor }}>{t('orbiter.invested', { paid: pick.paid, cost: pick.level.cost, telemetry: t('common.telemetry') })}</div>}
                 <div className="orbiter-pay">
                   <button disabled={!orbiter.canBuy || orbiter.telemetry < pick.left} onClick={() => game?.investUpgrade(pick.spoke, pick.left)}>
-                    Fit for <img className="res-icon" src={orbiter.icon} alt="" />{pick.left}
+                    {rich('orbiter.fit', { price: <><img className="res-icon" src={orbiter.icon} alt="" />{pick.left}</> })}
                   </button>
                   {/* Can't pay the rest at once: put in everything held. */}
                   {orbiter.canBuy && orbiter.telemetry > 0 && orbiter.telemetry < pick.left && (
                     <button onClick={() => game?.investUpgrade(pick.spoke, orbiter.telemetry)}>
-                      Invest all <img className="res-icon" src={orbiter.icon} alt="" />{orbiter.telemetry}
+                      {rich('orbiter.investAll', { price: <><img className="res-icon" src={orbiter.icon} alt="" />{orbiter.telemetry}</> })}
                     </button>
                   )}
                 </div>
-                {orbiter.canBuy && orbiter.telemetry > 0 && <div className="dim">{holding ? "Let go to stop. What's invested stays." : "Or press and hold the upgrade to invest bit by bit. It can't be taken back."}</div>}
-                {!orbiter.canBuy && <div className="dim">Upgrades are fitted between expeditions.</div>}
+                {orbiter.canBuy && orbiter.telemetry > 0 && <div className="dim">{t(holding ? 'orbiter.holding' : 'orbiter.hold')}</div>}
+                {!orbiter.canBuy && <div className="dim">{t('orbiter.between')}</div>}
               </>
             )}
           </>
         ) : (
           <div>
-            Upgrades are kept for good, on every planet. Each expedition pays {t('common.telemetry')} when it ends.
-            {orbiter.earning !== null && <div className="dim">This expedition so far: +{orbiter.earning}. Upgrades are fitted between expeditions.</div>}
+            {t('orbiter.about', { telemetry: t('common.telemetry') })}
+            {orbiter.earning !== null && <div className="dim">{t('orbiter.soFar', { amount: orbiter.earning })}</div>}
           </div>
         )}
       </div>

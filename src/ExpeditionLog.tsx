@@ -4,20 +4,21 @@
 import type { Game, Hud } from './game/Game'
 import type { ExpeditionRecord } from './game/expeditionLog'
 import { clock, fmt } from './format'
+import { t } from './lang/text'
 
-/** The number columns: what they show and how to write the value. */
-const COLUMNS: { label: string; title: string; value: (r: ExpeditionRecord) => number; text: (v: number) => string }[] = [
-  { label: 'Time', title: 'How long the expedition was played', value: (r) => r.time, text: (v) => clock(Math.floor(v)) },
-  { label: 'Built', title: 'Buildings placed', value: (r) => r.built, text: (v) => String(v) },
-  { label: 'Lost', title: 'Buildings destroyed by slime', value: (r) => r.lost, text: (v) => String(v) },
-  { label: 'Top tier', title: 'Highest tier any building reached', value: (r) => r.highestTier, text: (v) => String(v) },
-  { label: 'Peak /s', title: 'Highest output per second, all resources together', value: (r) => r.peakRate, text: (v) => fmt(round(v)) },
-  { label: 'Gathered', title: 'All resources made, added together', value: (r) => r.gathered, text: (v) => fmt(Math.floor(v)) },
-  { label: 'Chips', title: 'Chips the lab made', value: (r) => r.chips, text: (v) => String(v) },
+/** The number columns: what they show and how to write the value. (Their headings: log.time.label and so on.) */
+const COLUMNS: { id: 'time' | 'built' | 'lost' | 'tier' | 'peak' | 'gathered' | 'chips'; value: (r: ExpeditionRecord) => number; text: (v: number) => string }[] = [
+  { id: 'time', value: (r) => r.time, text: (v) => clock(Math.floor(v)) },
+  { id: 'built', value: (r) => r.built, text: (v) => String(v) },
+  { id: 'lost', value: (r) => r.lost, text: (v) => String(v) },
+  { id: 'tier', value: (r) => r.highestTier, text: (v) => String(v) },
+  { id: 'peak', value: (r) => r.peakRate, text: (v) => fmt(round(v)) },
+  { id: 'gathered', value: (r) => r.gathered, text: (v) => fmt(Math.floor(v)) },
+  { id: 'chips', value: (r) => r.chips, text: (v) => String(v) },
 ]
 
-/** How an expedition ended, as shown in the table. */
-const HOW: Record<ExpeditionRecord['how'], string> = { overrun: 'Overrun', ended: 'Ended', update: 'New version', lost: 'Command Center lost' }
+/** The ways an expedition can end that have words (anything else, from an old log: just "ended"). */
+const HOW: ExpeditionRecord['how'][] = ['overrun', 'ended', 'update', 'lost']
 
 export function ExpeditionLog({ log, game }: { log: Hud['expeditionLog']; game: Game | null }) {
   const best = COLUMNS.map((c) => Math.max(0, ...log.expeditions.map(c.value)))
@@ -26,27 +27,26 @@ export function ExpeditionLog({ log, game }: { log: Hud['expeditionLog']; game: 
   return (
     <div className="panel expedition-log">
       <div className="lab-head">
-        <span className="title expedition-log-title">Expedition log</span>
-        <button onClick={() => game?.closeExpeditionLog()}>{ended ? 'Start new expedition' : 'Close (Esc)'}</button>
+        <span className="title expedition-log-title">{t('log.title')}</span>
+        <button onClick={() => game?.closeExpeditionLog()}>{ended ? t('log.startNew') : `${t('common.close')} (Esc)`}</button>
       </div>
       {/* (Only a new version that needs a new planet opens this by itself; other expeditions end with the console.) */}
       {ended && (
         <div className="dim">
-          This new version of the game makes a different kind of planet, so your expedition has ended (it's recorded
-          below). A new one is ready; the old game is kept as a backup.
+          {t('log.newVersion')}
         </div>
       )}
       {log.expeditions.length === 0 ? (
-        <div className="dim">No finished expeditions yet. One ends when the Command Center is lost, or with Options, End expedition.</div>
+        <div className="dim">{t('log.none')}</div>
       ) : (
         <div className="expedition-log-scroll">
           <table>
             <thead>
               <tr>
-                <th>Ended</th>
-                <th>How</th>
+                <th>{t('log.when')}</th>
+                <th>{t('log.how')}</th>
                 {COLUMNS.map((c) => (
-                  <th key={c.label} title={c.title}>{c.label}</th>
+                  <th key={c.id} title={t(`log.${c.id}.about`)}>{t(`log.${c.id}.label`)}</th>
                 ))}
               </tr>
             </thead>
@@ -56,13 +56,13 @@ export function ExpeditionLog({ log, game }: { log: Hud['expeditionLog']; game: 
                   <td className="ended">
                     <span className="dim">{r.version}</span> · {date(r.endedAt)}
                   </td>
-                  <td className={r.how === 'overrun' ? 'overrun' : 'dim'}>{HOW[r.how] ?? 'Ended'}</td>
+                  <td className={r.how === 'overrun' ? 'overrun' : 'dim'}>{t(`log.ended.${HOW.includes(r.how) ? r.how : 'ended'}`)}</td>
                   {COLUMNS.map((c, i) => {
                     const v = c.value(r)
                     const isBest = best[i] > 0 && v === best[i]
                     const pct = best[i] > 0 ? (100 * v) / best[i] : 0
                     return (
-                      <td key={c.label} className={isBest ? 'cell best' : 'cell'}>
+                      <td key={c.id} className={isBest ? 'cell best' : 'cell'}>
                         {/* The bar: as wide as this value compared with the column's best. */}
                         <span className="cell-bar" style={{ width: `${pct}%` }} />
                         <span className="cell-text">{c.text(v)}</span>

@@ -30,7 +30,6 @@ export interface Orbiter {
 export interface SpokeLevel {
   cost: number;
   value: number;
-  effect: string;
 }
 
 export function newOrbiter(): Orbiter {

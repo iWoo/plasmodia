@@ -8,7 +8,7 @@ import texts from '../lang/en.json';
 import { HINTS } from './hints';
 
 /** Where the names of a list's things are (src/lang/en.json; without its notes, see vite.config.ts). */
-const NAMES: Record<string, string> = { buildings: 'building', techs: 'tech', chips: 'chip', 'salvage.wrecks': 'wreck' };
+const NAMES: Record<string, string> = { buildings: 'building', techs: 'tech', chips: 'chip', 'salvage.wrecks': 'wreck', 'orbiter.spokes': 'orbiter', 'orbiter.firsts': 'first' };
 const words = texts as unknown as Record<string, string>;
 const titles = (path: string) => {
   const [, list, id] = /^(.+)\.(\w+)$/.exec(path) ?? [];

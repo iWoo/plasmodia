@@ -1448,11 +1448,11 @@ export const CONFIG = {
     },
     /** Paid on top, once ever, by the expedition that first does it. */
     firsts: {
-      chip: { name: 'First chip made', pays: 1 },
-      tech: { name: 'First technology researched', pays: 1 },
-      tier5: { name: 'First tier 5 building', pays: 2 },
-      tier10: { name: 'First tier 10 building', pays: 4 },
-      hour: { name: 'First expedition of an hour', pays: 3 },
+      chip: { pays: 1 },
+      tech: { pays: 1 },
+      tier5: { pays: 2 },
+      tier10: { pays: 4 },
+      hour: { pays: 3 },
     },
     /** Repairs: buildings within this many tiles of the Command Center (itself too) mend faster. */
     repairRange: 6,
@@ -1474,132 +1474,117 @@ export const CONFIG = {
     /**
      * The spokes of the wheel, clockwise from the top at equal angles (add one and they all move
      * over). Each level: its price, `value` (what the spoke does once it's bought, not on top of
-     * the level before) and its words.
+     * the level before). Their words: names.ts.
      */
     spokes: {
       // value: hit points added to the Command Center.
       hull: {
-        name: 'Hull',
         icon: 'icon.orbiter.hull',
         levels: [
-          { cost: 3, value: 100, effect: 'Command Centers have 200 hit points' },
-          { cost: 8, value: 250, effect: 'Command Centers have 350 hit points' },
-          { cost: 20, value: 400, effect: 'Command Centers have 500 hit points' },
-          { cost: 45, value: 600, effect: 'Command Centers have 700 hit points' },
-          { cost: 90, value: 900, effect: 'Command Centers have 1,000 hit points' },
+          { cost: 3, value: 100 },
+          { cost: 8, value: 250 },
+          { cost: 20, value: 400 },
+          { cost: 45, value: 600 },
+          { cost: 90, value: 900 },
         ],
       },
       // value: how many times faster things mend (within repairRange).
       repair: {
-        name: 'Repair',
         icon: 'icon.orbiter.repair',
         levels: [
-          { cost: 2, value: 1.5, effect: 'Buildings within 6 tiles of the Command Center mend 50% faster' },
-          { cost: 6, value: 2, effect: 'Buildings within 6 tiles of the Command Center mend twice as fast' },
-          { cost: 15, value: 3, effect: 'Buildings within 6 tiles of the Command Center mend 3 times as fast' },
-          { cost: 35, value: 4, effect: 'Buildings within 6 tiles of the Command Center mend 4 times as fast' },
+          { cost: 2, value: 1.5 },
+          { cost: 6, value: 2 },
+          { cost: 15, value: 3 },
+          { cost: 35, value: 4 },
         ],
       },
       // value: how fast switched-off buildings decay, as a share of upkeep.decayPerSecond.
       standby: {
-        name: 'Standby',
         icon: 'icon.orbiter.standby',
         levels: [
-          { cost: 6, value: 0.5, effect: "Buildings switched off because their upkeep can't be paid decay half as fast" },
-          { cost: 18, value: 0, effect: "Buildings switched off because their upkeep can't be paid don't decay" },
+          { cost: 6, value: 0.5 },
+          { cost: 18, value: 0 },
         ],
       },
       // value: tiles added to how far from the Command Center you can build, and to its light.
       reach: {
-        name: 'Reach',
         icon: 'icon.orbiter.reach',
         levels: [2, 3, 5, 8, 13, 21, 34].map((cost, i) => ({
           cost,
           value: i + 1,
-          effect: `Build up to ${i + 4} tiles from the Command Center, and its light reaches ${i + 1} tile${i ? 's' : ''} further`,
         })),
       },
       // value: tiles added to how far from every other building you can build (buildRange.radius).
       relay: {
-        name: 'Relay',
         icon: 'icon.orbiter.relay',
         levels: [5, 12, 28, 60].map((cost, i) => ({
           cost,
           value: i + 1,
-          effect: `Build ${i + 1} tile${i ? 's' : ''} further from every building except the Command Center`,
         })),
       },
       // value: seconds between shots.
       laser: {
-        name: 'Laser',
         icon: 'icon.orbiter.laser',
         levels: [
-          { cost: 5, value: 15, effect: 'The Command Center burns away a slime tile within 5 tiles every 15 seconds' },
-          { cost: 14, value: 10, effect: 'The laser fires every 10 seconds' },
-          { cost: 32, value: 7, effect: 'The laser fires every 7 seconds' },
-          { cost: 70, value: 5, effect: 'The laser fires every 5 seconds' },
+          { cost: 5, value: 15 },
+          { cost: 14, value: 10 },
+          { cost: 32, value: 7 },
+          { cost: 70, value: 5 },
         ],
       },
       // value: more starting resources, as a share of what the field station can hold.
       cargo: {
-        name: 'Cargo',
         icon: 'icon.orbiter.cargo',
         levels: [
-          { cost: 2, value: 0.1, effect: 'Command Centers land with 10% of storage more of every resource' },
-          { cost: 6, value: 0.2, effect: 'Command Centers land with 20% of storage more of every resource' },
-          { cost: 15, value: 0.3, effect: 'Command Centers land with 30% of storage more of every resource' },
-          { cost: 35, value: 0.4, effect: 'Command Centers land with 40% of storage more of every resource' },
+          { cost: 2, value: 0.1 },
+          { cost: 6, value: 0.2 },
+          { cost: 15, value: 0.3 },
+          { cost: 35, value: 0.4 },
         ],
       },
       // value: how much less prices grow (0.1 = 10% less of what's above 1 in buildCostGrowth, costGrowth and
       // upgradeCostGrowth). Keep upgradeCostGrowth above outputGrowth: at 0.25, 2.2 becomes 1.9.
       economy: {
-        name: 'Economy',
         icon: 'icon.orbiter.economy',
         levels: [4, 10, 24, 50, 95].map((cost, i) => ({
           cost,
           value: 0.05 * (i + 1),
-          effect: `Prices rise ${5 * (i + 1)}% less with each further building and each upgrade`,
         })),
       },
       // value: the energy it makes (see orbiter.biopower).
       biopower: {
-        name: 'Biopower',
         icon: 'icon.orbiter.biopower',
         levels: [
-          { cost: 5, value: 8, effect: 'Bioreactors from tier 3 also turn some of their biomass and a little water into energy' },
-          { cost: 14, value: 14, effect: 'Bioreactors from tier 3 make 75% more energy from the same biomass' },
-          { cost: 32, value: 20, effect: 'Bioreactors from tier 3 make 2.5 times the first energy from the same biomass' },
+          { cost: 5, value: 8 },
+          { cost: 14, value: 14 },
+          { cost: 32, value: 20 },
         ],
       },
       // value: its load, as a share of a Salvager drone's.
       drone: {
-        name: 'Salvage drone',
         icon: 'icon.orbiter.drone',
         levels: [
-          { cost: 4, value: 0.5, effect: "The Command Center has one salvage drone: it strips wrecks within 10 tiles, carrying half a Salvager drone's load" },
-          { cost: 12, value: 0.75, effect: "The Command Center's drone carries 50% more" },
-          { cost: 30, value: 1, effect: "The Command Center's drone carries a full load" },
+          { cost: 4, value: 0.5 },
+          { cost: 12, value: 0.75 },
+          { cost: 30, value: 1 },
         ],
       },
       // value: how long printing takes, as a share of rack.printSeconds. (Any level: it goes on while the game is closed.)
       fabrication: {
-        name: 'Fabrication',
         icon: 'icon.orbiter.fabrication',
         levels: [
-          { cost: 3, value: 1, effect: 'The orbiter keeps printing Command Centers while the game is closed' },
-          { cost: 9, value: 0.5, effect: 'A Command Center prints in 20 minutes' },
-          { cost: 25, value: 0.25, effect: 'A Command Center prints in 10 minutes' },
+          { cost: 3, value: 1 },
+          { cost: 9, value: 0.5 },
+          { cost: 25, value: 0.25 },
         ],
       },
       // value: how many landing sites there are to choose from.
       survey: {
-        name: 'Survey',
         icon: 'icon.orbiter.survey',
         levels: [
-          { cost: 2, value: 1, effect: 'Slime is reported from 6 tiles further away, and dangerous weather a minute sooner' },
-          { cost: 10, value: 2, effect: 'Choose between 2 landing sites' },
-          { cost: 28, value: 3, effect: 'Choose between 3 landing sites' },
+          { cost: 2, value: 1 },
+          { cost: 10, value: 2 },
+          { cost: 28, value: 3 },
         ],
       },
     },

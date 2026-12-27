@@ -3,7 +3,7 @@
 // Drag them (they can slide past each other), or hold the button; let go while they're white and they
 // snap into one, the size of the planet in far orbit, which then appears in it. Letting go is also what
 // lets the browser play sound. Then the planet's name leaves the words at the top, and grows into a title
-// across the screen as the planet appears. Its look: CONFIG.ui.welcome. Tried out in previews/welcome-rings/.
+// above the planet, which fades while the startup log runs. Its look: CONFIG.ui.welcome. Tried out in previews/welcome-rings/.
 
 import { useEffect, useRef } from 'react'
 import { CONFIG, PLANET_NAME } from './game/config'
@@ -19,10 +19,8 @@ const SNAP_SECONDS = 0.12
 const OPEN_SECONDS = 0.9
 /** The planet starts loading in this long before the white ring fades (it's black at first: globe.reveal.blackSeconds). */
 const HEAD_START = 0.3
-/** Connected: how long the words and clocks take to fade, before the name reaches the middle (seconds). */
+/** Connected: how long the words and clocks take to fade, as the name leaves (seconds). */
 const WORDS_FADE = 0.3
-/** How big the name is when it reaches the middle (1 = its full size). It keeps growing slowly while it stays and fades. */
-const ARRIVES = 0.92
 
 const steady = (n: number) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453
@@ -62,9 +60,11 @@ interface Props {
   density: () => number
   /** Every frame: how well the rings line up while they're held (0 to 1), or null. */
   modem: (aligned: number | null) => void
+  /** After connecting: the planet is loading in, has loaded in, or the player has left the globe. */
+  boot: 'loading' | 'loaded' | 'left'
   /** Connected: the game can start. */
   onConnect: () => void
-  /** It has faded away. */
+  /** It has faded away, and the planet's name too. */
   onGone: () => void
 }
 
@@ -110,7 +110,14 @@ export function WelcomeScreen(props: Props) {
     let buzzed = false
     let time = 0
     let titleFor = -1 // seconds since the name began to become the title (-1: not yet)
-    let titleFrom = { x: 0, y: 0, scale: 1 }
+    let titleFrom = { x: 0, y: 0, size: 1 } // where it was among the words, and its letters' size there
+    let titleFits = '' // the screen its size was worked out for
+    let titleSize = 1
+    let titleY = 0 // the height it ends up at (its middle)
+    let titleShown = 1
+    let titleEnds = Infinity // when it must be gone, in seconds since the planet began to load in
+    let startedAt = -1 // when that was
+    let sawLoading = false
     let starsAt = 0 // when the stars were last drawn
     const radius = () => Math.min(root.clientWidth, root.clientHeight) * CONFIG.globe.radius * CONFIG.globe.far.scale
     const rest = () => radius() * look.apart
@@ -129,28 +136,41 @@ export function WelcomeScreen(props: Props) {
       if (aligned > 0) return `Signal slipping: ${percent}. Hold to recover`
       return 'Ansible signal: out of phase'
     }
-    /** The name's flight, from its place in the words to the middle: drawn at full size and shrunk, so it stays sharp. */
-    const drawTitle = (w: number, h: number, dt: number) => {
+    /** The name's flight, from its place in the words to just above the planet: drawn at full size and shrunk, so it stays sharp. */
+    const drawTitle = (w: number, h: number, ms: number, dt: number) => {
       if (titleFor < 0) {
-        titleFor = 0
-        title.style.fontSize = '100px'
-        const size = (100 * look.nameWidth * Math.min(w, h)) / title.offsetWidth
-        title.style.fontSize = `${size}px`
         const at = name.getBoundingClientRect()
-        titleFrom = { x: at.left + at.width / 2, y: at.top + at.height / 2, scale: parseFloat(getComputedStyle(name).fontSize) / size }
+        titleFrom = { x: at.left + at.width / 2, y: at.top + at.height / 2, size: parseFloat(getComputedStyle(name).fontSize) }
         title.style.visibility = 'visible'
         name.style.visibility = 'hidden'
+        titleFor = 0
       } else titleFor += dt
+      // (Its size and place: when it sets off, and again if the screen changes.)
+      if (titleFits !== `${w} ${h}`) {
+        titleFits = `${w} ${h}`
+        title.style.fontSize = '100px'
+        titleSize = (100 * look.nameWidth * Math.min(w, h)) / title.offsetWidth
+        title.style.fontSize = `${titleSize}px`
+        titleY = h / 2 - radius() * (1 + look.nameGap) - titleSize / 2
+        // (On narrow screens, the startup log keeps above it: .boot-console in index.css.)
+        document.documentElement.style.setProperty('--title-top', `${titleY - titleSize / 2}px`)
+      }
       const t = titleFor - look.nameDelay
       const way = smooth(clamp01(t / look.nameSeconds))
-      const after = clamp01((t - look.nameSeconds) / (look.nameHold + look.nameFade))
-      const scale = titleFrom.scale + (ARRIVES - titleFrom.scale) * way + (1 - ARRIVES) * after
-      const x = titleFrom.x + (w / 2 - titleFrom.x) * way
-      const y = titleFrom.y + (h / 2 - titleFrom.y) * way
-      title.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`
-      title.style.opacity = String(1 - clamp01((t - look.nameSeconds - look.nameHold) / Math.max(0.01, look.nameFade)))
+      const scale = titleFrom.size / titleSize + (1 - titleFrom.size / titleSize) * way
+      title.style.transform = `translate(${titleFrom.x + (w / 2 - titleFrom.x) * way}px, ${titleFrom.y + (titleY - titleFrom.y) * way}px) translate(-50%, -50%) scale(${scale})`
+      if (startedAt < 0 || t < look.nameSeconds + look.nameHold) return
+      // Then it fades evenly while the startup log runs, and is gone when the log starts to fold: that's
+      // bootConsole.hold after the planet has loaded in. Sooner if the player leaves the globe.
+      const { blackSeconds, paintSeconds, clearSeconds } = CONFIG.globe.reveal
+      const at = (ms - startedAt) / 1000
+      const boot = now.current.boot
+      if (boot === 'loading') sawLoading = true
+      else if (sawLoading) titleEnds = Math.min(titleEnds, at + (boot === 'left' ? 0.4 : CONFIG.bootConsole.hold))
+      const left = Math.min(titleEnds, blackSeconds + paintSeconds + clearSeconds + CONFIG.bootConsole.hold) - at
+      titleShown -= titleShown * Math.min(1, dt / Math.max(0.001, left))
+      title.style.opacity = String(titleShown)
     }
-    const titleDone = () => titleFor >= look.nameDelay + look.nameSeconds + look.nameHold + look.nameFade
 
     const search = createSearch(find('.welcome-search'), [...hail.children, signal] as HTMLElement[], (what) => now.current.sound(what), () => {
       searching = false
@@ -168,7 +188,16 @@ export function WelcomeScreen(props: Props) {
       before = ms
       const w = root.clientWidth
       const h = root.clientHeight
-      if (!w || !h || gone) return
+      if (!w || !h) return
+      if (gone) {
+        // (Only the name is left.)
+        drawTitle(w, h, ms, dt)
+        if (titleShown < 0.004) {
+          cancelAnimationFrame(id)
+          now.current.onGone()
+        }
+        return
+      }
       root.classList.toggle('welcome-small', Math.min(w, h) < 500)
       root.classList.toggle('welcome-short', h < 450)
       // (The stars twinkle slowly: a few times a second is enough. Still ones are only drawn again when the screen changes size.)
@@ -242,7 +271,7 @@ export function WelcomeScreen(props: Props) {
       }
       // Connected (and sound awake: no tap to wait for): the name leaves, the words above and the clocks fade.
       // (The line below says it's connected: it stays to be read, and fades with the ring.)
-      if (titleFor >= 0 || (since >= 0 && !waiting && (tapped || started || now.current.soundAwake()))) drawTitle(w, h, dt)
+      if (titleFor >= 0 || (since >= 0 && !waiting && (tapped || started || now.current.soundAwake()))) drawTitle(w, h, ms, dt)
       const words = 1 - clamp01(titleFor / WORDS_FADE)
       hail.style.opacity = String(words)
       times.style.opacity = String(clamp01(open * 2 - 1) * words)
@@ -262,7 +291,7 @@ export function WelcomeScreen(props: Props) {
       hail.style.bottom = `${h / 2 + gap}px`
       foot.style.top = `${h / 2 + gap}px`
       signal.textContent = signalLine(aligned)
-      button.textContent = waiting ? 'Tap to connect' : near() ? 'Release to connect' : 'Hold to synchronize signal'
+      button.textContent = waiting ? 'Tap to start' : near() ? 'Release to connect' : 'Hold to synchronize signal'
       button.className = waiting ? 'ready' : since >= 0 ? 'gone' : near() ? 'ready' : ''
       button.style.setProperty('--held', `${aligned * 100}%`)
       pad.hidden = since >= 0 && !waiting
@@ -273,12 +302,15 @@ export function WelcomeScreen(props: Props) {
       if (since < 0) return
       if (!started && !waiting && since >= look.holdSeconds - HEAD_START) {
         started = true
+        startedAt = ms
         now.current.onConnect()
       }
       root.style.opacity = String(1 - clamp01((since - look.holdSeconds) / Math.max(0.01, look.fadeSeconds)))
-      if (since > look.holdSeconds + look.fadeSeconds && titleDone()) {
+      if (since > look.holdSeconds + look.fadeSeconds) {
         gone = true
-        now.current.onGone()
+        root.style.visibility = 'hidden'
+        // (Their memory is free again while the planet loads in.)
+        for (const c of [stars, canvas]) c.width = c.height = 0
       }
     }
     id = requestAnimationFrame(frame)
@@ -347,6 +379,7 @@ export function WelcomeScreen(props: Props) {
       cancelAnimationFrame(id)
       search.stop()
       now.current.modem(null)
+      document.documentElement.style.removeProperty('--title-top')
       window.removeEventListener('blur', cancel)
     }
   }, [])
@@ -378,7 +411,7 @@ export function WelcomeScreen(props: Props) {
       {/* (Filled by welcomeSearch.ts.) */}
       <div className="welcome-search" />
     </div>
-    {/* (Beside it, not in it: it stays a moment longer, over the planet.) */}
+    {/* (Beside it, not in it: it stays longer, above the planet.) */}
     <div className="welcome-title" ref={titleRef} aria-hidden="true">{PLANET_NAME}</div>
     </>
   )

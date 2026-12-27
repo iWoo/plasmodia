@@ -29,7 +29,7 @@ const FALSE = [
   'Old beacon. Its sender is long gone.',
   'Lightning in the upper atmosphere.',
   'Background radiation. Keep listening.',
-  'Wreck transponder. No one aboard.',
+  '... Ship warranty? A spam beacon.',
 ]
 
 const steady = (n: number) => {

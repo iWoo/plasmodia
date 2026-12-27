@@ -408,7 +408,8 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
     top: calc(5.5rem + env(safe-area-inset-top));
     transform: translateX(-50%);
     width: 92vw;
-    max-height: min(calc(var(--boot-lines) * 1.35em), 28vh);
+    /* (Above the planet's name while that shows: --title-top, WelcomeScreen.tsx. At least three lines.) */
+    max-height: min(calc(var(--boot-lines) * 1.35em), 28vh, max(4.05em, calc(var(--title-top, 100vh) - 6rem - env(safe-area-inset-top))));
     font-size: 0.6875rem;
   }
   .boot-console.folded { max-height: 2.7em; }
@@ -646,8 +647,8 @@ body.ui-hidden .slot-tip, body.ui-hidden .drag-ghost { visibility: hidden; }
 .welcome-press button:focus-visible { outline: none; box-shadow: 0 0 12px rgba(60, 230, 255, 0.45); }
 .welcome-press button.ready { color: #fff; border-color: #fff; background: #1c2a30; }
 .welcome-press button.gone { visibility: hidden; }
-/* The planet's name on its way to the middle (font size and place: WelcomeScreen.tsx). The padding evens out the last letter's spacing. */
-.welcome-title { position: fixed; left: 0; top: 0; z-index: 41; visibility: hidden; pointer-events: none; will-change: transform, opacity; white-space: nowrap; padding-left: 0.08em; font-family: ui-monospace, Consolas, monospace; line-height: normal; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 0 0.12em rgba(60, 230, 255, 0.45); }
+/* The planet's name on its way to above the planet (font size and place: WelcomeScreen.tsx). The padding evens out the last letter's spacing. */
+.welcome-title { position: fixed; left: 0; top: 0; z-index: 41; visibility: hidden; pointer-events: none; will-change: transform, opacity; white-space: nowrap; padding-left: 0.08em; font-family: ui-monospace, Consolas, monospace; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 0 0.12em rgba(60, 230, 255, 0.45); }
 /* The search for the signal, in front of the rings (welcomeSearch.ts). */
 .welcome.searching .welcome-rings, .welcome.searching .welcome-times, .welcome.searching .welcome-press { visibility: hidden; }
 .welcome-search { position: absolute; inset: 0; overflow: hidden; cursor: crosshair; }

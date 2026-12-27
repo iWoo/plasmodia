@@ -57,7 +57,7 @@ const ranges: SliderHints['ranges'] = {
   'ui.welcome.nameDelay': { min: 0, max: 1, step: 0.1 },
   'ui.welcome.nameSeconds': { min: 0.3, max: 3, step: 0.1 },
   'ui.welcome.nameHold': { min: 0, max: 3, step: 0.1 },
-  'ui.welcome.nameFade': { min: 0.1, max: 3, step: 0.1 },
+  'ui.welcome.nameGap': { min: 0, max: 0.5, step: 0.01 },
   'ui.welcome.snap': { min: 2, max: 20, step: 1 },
   'ui.welcome.jitter': { min: 0, max: 2, step: 0.1 },
   'ui.welcome.peaks': { min: 6, max: 36, step: 1 },

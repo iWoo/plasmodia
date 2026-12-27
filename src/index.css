@@ -465,7 +465,8 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 .slot-tip {
   position: fixed;
   transform: translate(-50%, calc(-100% - 0.375rem));
-  max-width: 16rem;
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 1rem));
   padding: 0.375rem 0.5rem;
   background: #10141cf0;
   border: 1px solid #3a4656;

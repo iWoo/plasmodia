@@ -8,6 +8,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **New chip pictures:** each chip is now a molecule on a black card, coloured by what it's for. Prefer Icons or Curves? Choose in Options → Chip pictures.
 - **Chips of the same kind now add up.** Fit two Cluster, Learning or Armoured chips to a building type and both count. All its chips together can save 75% of its upkeep at most.
 - **Heat Shield and Insulated chips are now Thermophile and Cryophile chips.** They no longer protect against the weather: they profit from it. Thermophile gives +30% output in heat over 50°, Cryophile +60% in the cold below 0°. Only a Climate Regulator keeps buildings safe. Chips you already have change over.
+- On phones, the tooltip of a chip slot no longer runs off the edge of the screen.
 
 ## v317 (2026-12-27)
 

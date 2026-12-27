@@ -202,7 +202,7 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
       {tip &&
         tipText &&
         createPortal(
-          <div className="slot-tip" style={{ left: tip.x, top: tip.y }}>
+          <div key={tip.key} ref={keepOnScreen} className="slot-tip" style={{ left: tip.x, top: tip.y }}>
             <div className="title">{tipText.title}</div>
             <div>{tipText.text}</div>
           </div>,
@@ -220,6 +220,16 @@ export function ChipsWindow({ chips, game }: { chips: ChipsHud; game: Game | nul
         )}
     </div>
   )
+}
+
+/** Moves a tooltip sideways if it would run off the screen's edge. */
+function keepOnScreen(tip: HTMLElement | null) {
+  if (!tip) return
+  tip.style.marginLeft = ''
+  const { left, right } = tip.getBoundingClientRect()
+  const gap = 8
+  const move = Math.max(gap - left, Math.min(0, document.documentElement.clientWidth - gap - right))
+  if (move) tip.style.marginLeft = `${move}px`
 }
 
 /** What a chip does where it is. */

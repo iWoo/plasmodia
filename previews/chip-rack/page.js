@@ -1,4 +1,4 @@
-// The Cortex: every building type has a board of chip slots on one side of a column aboard the orbiter; a jog wheel turns it.
+// The Cortex: every building type has a board of chip slots on one side of a column aboard the orbiter; a row of small buildings turns it.
 // (The first ideas, with a clothes rack and other motions, are kept in first/.)
 
 import { chipPicture, designPicture, slotPicture } from './art.js';
@@ -71,7 +71,7 @@ const addChips = (n) => {
 addChips(24);
 
 // (The user's choices, 2026-12-27: see docs/plans/cortex.md.)
-const look = { design: 'molecules', sides: 8, rows: 4, language: 'en', openAll: false, stack: 'all', seconds: 0.3, overshoot: 14, turn: 'glass', turnLoud: 0.75, snap: 'clunk', snapLoud: 0.5, fit: 'synapse', fitLoud: 0.8, remove: 'fade', removeLoud: 0.8, room: 'thinking', roomLoud: 0.3, music: 'pads', musicLoud: 0.6, walls: 'hull' };
+const look = { design: 'molecules', sides: 8, rows: 4, language: 'en', openAll: false, stack: 'all', seconds: 0.3, overshoot: 14, turn: 'glass', turnLoud: 0.75, snap: 'clunk', snapLoud: 0.1, fit: 'synapse', fitLoud: 0.8, remove: 'fade', removeLoud: 0.8, room: 'thinking', roomLoud: 0.3, music: 'pads', musicLoud: 0.6, walls: 'hull' };
 /** The page's first settings, to say which ones were changed. */
 const FIRST = { ...look };
 const names = (list) => Object.fromEntries(Object.entries(list).map(([id, s]) => [id, s.name]));
@@ -130,12 +130,12 @@ const leave = el('button', { type: 'button', onclick: () => goOutside() });
 const bay = el('canvas', { id: 'bay' });
 const column = el('div', { id: 'column' });
 const stage = el('div', { id: 'stage' }, bay, column, el('div', { id: 'dark' }));
-const jog = el('canvas', { id: 'jog', width: 148, height: 18, tabIndex: 0 });
-jog.setAttribute('role', 'slider');
-/** The buildings either side, sliding along as the column turns: five in view, and one waiting at each end. */
+/** The buildings either side, sliding along as the column turns: five in view, and one waiting at each end. Dragging or flicking them turns it. */
 const AROUND = [-3, -2, -1, 0, 1, 2, 3];
-const jumpRow = el('div', {}, ...AROUND.map((by) => el('button', { type: 'button', tabIndex: Math.abs(by) > 2 ? -1 : 0, onclick: () => by && turnBy(by) }, el('img', { alt: '' }))));
+const jumpRow = el('div', {}, ...AROUND.map((by) => el('button', { type: 'button', tabIndex: Math.abs(by) > 2 ? -1 : 0, onclick: () => by && !dropped && turnBy(by) }, el('img', { alt: '' }))));
 const jumps = el('div', { id: 'jumps' }, jumpRow, el('i'));
+jumps.setAttribute('role', 'group');
+jumps.setAttribute('aria-label', 'Buildings');
 const says = el('div', { id: 'says' });
 says.setAttribute('role', 'status');
 const storeName = el('div', { id: 'store-name' });
@@ -164,7 +164,7 @@ function showArrows() {
 strip.addEventListener('scroll', showArrows, { passive: true });
 const inner = el('div', { id: 'inside' },
   el('div', { id: 'top' }, space, el('div', { id: 'top-words' }, el('div', {}, shipName, roomName), leave)),
-  stage, storeName, storeRow, el('div', { id: 'wheel' }, arrow('◀', -1, 'Previous building'), jog, arrow('▶', 1, 'Next building')), says, jumps);
+  stage, storeName, storeRow, el('div', { id: 'wheel' }, arrow('◀', -1, 'Previous building'), jumps, arrow('▶', 1, 'Next building')), says);
 const sky = el('canvas', { id: 'sky' });
 const enter = el('button', { type: 'button', id: 'enter', onclick: () => goInside() });
 const ship = el('div', { id: 'ship' }, el('img', { src: './art/orbiter.png', alt: '', draggable: false }), el('i'));
@@ -404,7 +404,7 @@ function showJumps(anew) {
     });
   }
   const part = pos - Math.round(pos);
-  jumpRow.style.transform = `translateX(${-part * 44}px)`;
+  jumpRow.style.transform = `translateX(${-part * JUMP}px)`;
   AROUND.forEach((by, k) => (jumpRow.children[k].style.opacity = String(clamp01(1 - 0.32 * Math.abs(by - part)))));
 }
 
@@ -431,45 +431,11 @@ function place() {
     // Lit from the front: sides darken as they turn away.
     b.shade.style.opacity = String(Math.min(0.8, Math.abs(turned) / 75));
   });
-  drawJog();
   showJumps();
-  jog.setAttribute('aria-valuenow', front + 1);
-  jog.setAttribute('aria-valuemin', 1);
-  jog.setAttribute('aria-valuemax', COUNT);
-  jog.setAttribute('aria-valuetext', w(BUILDINGS[front].id));
 }
 
-/** One building is this much of the wheel (screen pixels): the ridges move exactly with the finger. */
-const WHEEL_STEP = 90;
-function drawJog() {
-  const g = jog.getContext('2d');
-  const [W, H] = [jog.width, jog.height];
-  const r = W / 2;
-  g.fillStyle = '#0a0e13';
-  g.fillRect(0, 0, W, H);
-  for (let x = 0; x < W; x++) {
-    const c = Math.sqrt(Math.max(0, 1 - ((x + 0.5 - r) / r) ** 2));
-    g.fillStyle = `rgb(${20 + 34 * c}, ${26 + 42 * c}, ${34 + 52 * c})`;
-    g.fillRect(x, 2, 1, H - 4);
-  }
-  const per = 6;
-  const turned = (pos * WHEEL_STEP) / 2 / r;
-  const between = WHEEL_STEP / 2 / r / per;
-  const first = Math.ceil((turned - Math.PI / 2) / between);
-  for (let k = first; k * between - turned < Math.PI / 2; k++) {
-    const a = k * between - turned;
-    const x = Math.floor(r + Math.sin(a) * r);
-    const whole = k % per === 0;
-    g.fillStyle = `rgba(0, 0, 0, ${0.75 * Math.cos(a)})`;
-    g.fillRect(x, 2, whole ? 2 : 1, H - 4);
-    g.fillStyle = whole ? `rgba(255, 176, 80, ${Math.cos(a)})` : `rgba(160, 190, 210, ${0.5 * Math.cos(a)})`;
-    g.fillRect(x + 1, 2, 1, H - 4);
-  }
-  // The mark the chosen building's ridge stops at.
-  g.fillStyle = '#40e8ff';
-  g.fillRect(r - 1, 0, 3, 2);
-  g.fillRect(r - 1, H - 2, 3, 2);
-}
+/** How wide each small building is (screen pixels; as in styles.css): they move exactly with the finger. */
+const JUMP = 44;
 
 let frame = 0;
 /** Turns to a side like a heavy thing on a spring: a little too far, then back into place. `speed`: sides a millisecond it already has. */
@@ -514,7 +480,7 @@ const turnBy = (n) => {
   if (!picked) say();
 };
 
-/** A finger or the mouse turning it, on the wheel or on the board itself. */
+/** A finger or the mouse turning it, on the small buildings or on the board itself. */
 function turnable(target, perBuilding, tapped) {
   target.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || drag) return;
@@ -553,16 +519,13 @@ function turnable(target, perBuilding, tapped) {
   });
 }
 turnable(stage, 240);
-turnable(jog, WHEEL_STEP, (e) => {
-  const r = jog.getBoundingClientRect();
-  turnBy(e.clientX < r.left + r.width / 2 ? -1 : 1);
-});
-jog.addEventListener('keydown', (e) => {
+turnable(jumps, JUMP);
+jumps.addEventListener('keydown', (e) => {
   const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
   if (by) { e.preventDefault(); turnBy(by); }
 });
 // (The mouse's wheel turns it too: one building at a time.)
-jog.addEventListener('wheel', (e) => {
+jumps.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (!moving) turnBy(Math.sign(e.deltaY || e.deltaX));
 }, { passive: false });

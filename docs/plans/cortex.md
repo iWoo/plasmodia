@@ -6,7 +6,7 @@ The orbiter's column for fitting chips, to replace the Chips window. Design: `pr
 - Chip design: **Molecules**. All slots grey; only the chips are coloured.
 - Eight sides, 4 rows (about 20 slots a building). Turning takes 0.3 s, overshoot 14% of a side.
 - The same chip twice: **adds up**.
-- Sounds: side going past, Glass bead 0.75; snapping into place, Clunk and latch 0.5; fitting, Synapse 0.8; removing, Synapse, fading 0.8. Background: Thinking 0.3. Music: heard Through the hull (the page's pads were a stand-in: the game plays its own track, muffled). Recipes: `previews/chip-rack/sounds.js`.
+- Sounds: side going past, Glass bead 0.75; snapping into place, Clunk and latch 0.1; fitting, Synapse 0.8; removing, Synapse, fading 0.8. Background: Thinking 0.3. Music: heard Through the hull (the page's pads were a stand-in: the game plays its own track, muffled). Recipes: `previews/chip-rack/sounds.js`.
 
 ## What "adds up" does to today's numbers
 Today each kind counts once (`bestChip`, `learner` in `world.ts`).

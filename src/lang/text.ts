@@ -17,12 +17,16 @@ const ENGLISH = source as unknown as Messages
 const SETTING = 'language'
 
 /**
- * The other languages, each loaded only when it's chosen. On the dev server only, until French is finished.
- * en-XA is a made-up test language: longer, accented English, to find what doesn't fit or hasn't been moved here.
+ * The other languages, each loaded only when it's chosen.
+ * en-XA (on the dev server only) is a made-up test language: longer, accented English, to find what doesn't fit or hasn't been moved here.
  */
-const OTHERS: Record<string, () => Promise<{ default: unknown }>> = import.meta.env.DEV
-  ? { fr: () => import('./fr.json'), 'en-XA': () => import('virtual:test-language') }
-  : {}
+const OTHERS: Record<string, () => Promise<{ default: unknown }>> = {
+  fr: () => import('./fr.json'),
+  ...(import.meta.env.DEV && { 'en-XA': () => import('virtual:test-language') }),
+}
+
+/** For a player who hasn't chosen: the first language their browser asks for that the game has. */
+const browserLanguage = () => navigator.languages.map((l) => l.split('-')[0]).find((l) => l === 'en' || l in OTHERS) ?? 'en'
 
 const make = (locale: string, messages: Messages): IntlShape<string> =>
   createIntl(
@@ -30,7 +34,7 @@ const make = (locale: string, messages: Messages): IntlShape<string> =>
       locale,
       defaultLocale: 'en',
       messages,
-      // (A text missing from a language shows in English: that isn't a mistake while French is unfinished.)
+      // (A text missing from a language shows in English: that isn't a mistake, a new one may not be translated yet.)
       onError: (e) => {
         if (e.code !== 'MISSING_TRANSLATION') console.error(e)
       },
@@ -43,9 +47,9 @@ let intl = make('en', ENGLISH)
 /** The language in use. */
 export const language = () => intl.locale
 
-/** Loads the language chosen before (English if none, or if it can't be loaded). Finish this before showing anything. */
+/** Loads the language chosen before (the browser's if none; English if it can't be loaded). Finish this before showing anything. */
 export async function loadLanguage() {
-  const chosen = loadSetting(SETTING) ?? 'en'
+  const chosen = loadSetting(SETTING) ?? browserLanguage()
   if (!Object.keys(OTHERS).includes(chosen)) return
   try {
     intl = make(chosen, (await OTHERS[chosen]()).default as Messages)

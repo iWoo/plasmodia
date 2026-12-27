@@ -118,7 +118,7 @@ export function OptionsPanel({
           <Controls keys={keys()} touch={touch()} />
           <Backups backups={save.backups} minutes={CONFIG.save.backupEveryMinutes} restore={(n) => game?.restoreBackup(n)} />
           <MoveSave name={FILE_GAME} make={() => game?.exportGame() ?? null} read={(text) => readGame(text, game)} />
-          {import.meta.env.DEV && <LanguageChoice save={() => game?.save()} />}
+          <LanguageChoice save={() => game?.save()} />
           {import.meta.env.DEV && <StageJump save={() => game?.save()} />}
           <OptionsSection title={t('options.startOver')}>
             <DangerButton

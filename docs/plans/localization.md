@@ -1,6 +1,6 @@
 # Other languages (French first)
 
-**Status (2026-12-26):** steps 1 to 5 are built (540 texts). Next: step 6, French, once the wording has settled. Decided by the user: FormatJS, moved over in steps.
+**Status (2026-12-26):** steps 1 to 5 are built, and step 6's first French draft is in (542 texts). Next: see it on a phone and a computer, then a native speaker checks it. Decided by the user: FormatJS, moved over in steps.
 
 **Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
 then means adding a file, not changing code. The English wording is still changing, so the system comes first and
@@ -95,7 +95,8 @@ Each step works by itself and can be published. English players should notice no
    Dates follow the game's language, written as the player's device does if it's the same one (British or American English).
    Not yet looked at in French on a screen.
    Must follow the game's language, not the device's: dates now follow the device.
-6. **French.** Once the wording has settled: Claude drafts, the user edits in the table, a native speaker checks. Then the language choice appears in Options.
+6. **French.** Drafted by Claude (2026-12-27): all of it. The language choice is in Options for everyone, and a first visit follows the browser's language.
+   Still to do: look at it on both screens, the user's edits in the table, a native speaker's check.
 
 ## The table page
 The localization page, `localization.html`, made by `src/lang/table/` (`table.ts` the page, `message.ts` how a text becomes boxes and back). Edits stay in the browser until
@@ -126,9 +127,15 @@ The planet's name, the tuning page, preview pages, FPS meter, Jump to stage, the
   function (Direction de mission, Coordination). Never a noun with two spellings, and never pairs like *Commandant(e)*. Those starting with a
   vowel sound are the easiest: *l'Écologue* hides the article too. Avoid adjectives and participles that would still agree with the person (*prêt(e)*).
 
-## To decide, before step 6
-- **First visit:** follow the browser's language, or start in English? Suggestion: follow the browser, once French is complete.
-- **Game words** still open: Restoration Program, Deploy, Command Center.
+## French decided (2026-12-27)
+- Deploy: *Déployer*. Command Center: *Centre de contrôle* (CC in the startup log). First visit: the browser's language.
+- *Restauration* alone also means the restaurant trade, so the program needs another word with it, or another name.
+
+## Chosen in the draft, to confirm
+- Restoration Program: *Programme Renouveau* (as long as the English). Slime: *le blob*, the popular French name for slime moulds.
+- Salvager: *Récupérateur*. Water Generator: *Condenseur d'eau*. Upkeep: *entretien*. Tier: *niveau* (N3 on the upgrade button). HP: *PV*.
+- To avoid *du / de la / de l'* before a name put in by the game: "Démontage : {wreck}", "À l'arrêt : {building}".
+- A non-breaking space goes before : ? ! ; and %.
 
 ## Risks
 - **Room on phones.** French often runs 15 to 30% longer. Tightest: build buttons, resource bar, the landing hint (three short lines), statistics.

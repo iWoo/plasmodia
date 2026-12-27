@@ -13,6 +13,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - An upgrade that lowers upkeep now shows the saving in green, not red.
 - In the Research Laboratory on a computer, the third column of technologies is no longer cut off.
 - Between expeditions, the Telemetry line above the orbiter is easier to read over the planet's ice.
+- **The game is now in French too** (a first version, still being checked). It follows your browser's language the first time you play; change it any time in Options → Language.
 
 ## v274 (2026-12-26)
 

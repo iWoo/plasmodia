@@ -1851,6 +1851,14 @@
     "defaultMessage": "Save now (it also saves by itself)",
     "description": "Options menu. Tooltip."
   },
+  "options.language": {
+    "defaultMessage": "Language",
+    "description": "Options menu. Heading, above a button for each language."
+  },
+  "options.languageNote": {
+    "defaultMessage": "Saves the game and reloads the page.",
+    "description": "Options menu. Note under the heading Language."
+  },
   "options.expeditions": {
     "defaultMessage": "Expeditions",
     "description": "Options menu. Heading."

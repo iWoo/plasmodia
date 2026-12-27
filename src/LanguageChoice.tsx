@@ -1,20 +1,18 @@
-// Options -> Language. Only on the dev server until French is finished (docs/plans/localization.md, step 6).
+// Options -> Language. (How the languages work: docs/plans/localization.md.)
 
 import { OptionsSection } from './kit/options'
-import { changeLanguage, language } from './lang/text'
+import { changeLanguage, language, t } from './lang/text'
 
 const LANGUAGES = [
   ['en', 'English'],
-  ['fr', 'Français (unfinished)'],
-  ['en-XA', 'Test language'],
+  ['fr', 'Français'],
+  // (Longer, accented English: anything still in plain English hasn't been moved to the language files.)
+  ...(import.meta.env.DEV ? [['en-XA', 'Test language']] : []),
 ]
 
 export function LanguageChoice({ save }: { save: () => void }) {
   return (
-    <OptionsSection
-      title="Language (testing only)"
-      note="Saves the game and reloads the page. The test language is longer, accented English: anything still in plain English hasn't been moved to the language files yet."
-    >
+    <OptionsSection title={t('options.language')} note={t('options.languageNote')}>
       <div className="save-line">
         {LANGUAGES.map(([id, name]) => (
           <button

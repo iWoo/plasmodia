@@ -3,7 +3,7 @@
 //
 // Turning it: slide, flick or tap the small buildings under it, swipe the column itself, or use the arrows (cortexTurn.ts).
 // Fitting chips works with a mouse or a finger:
-//   drag a chip from the store up onto a slot (or from a slot to another slot, or off the board to take it out)
+//   drag a chip from the store onto a slot (or from a slot to another slot, or off the board to take it out)
 //   or tap a chip in the store, then tap a slot
 //   double-tap (or double-click) a fitted chip to take it out
 // The line at the bottom says what's in a slot, or how a dark slot opens.
@@ -29,6 +29,9 @@ interface Drag {
 }
 /** What the line at the bottom is about. */
 type About = { slot: number } | { chip: number } | null
+
+/** Whether the store is a column (phones held sideways: index.css) instead of a row. */
+const isColumn = (strip: HTMLElement) => getComputedStyle(strip).flexDirection === 'column'
 
 /** How far (screen points) a press must move to become a drag. */
 const DRAG_DISTANCE = 8
@@ -138,16 +141,20 @@ export function Cortex({ chips, game }: { chips: ChipsHud; game: Game | null }) 
     const move = (m: PointerEvent) => {
       if (m.pointerId !== id) return
       if (scrolling !== null) {
-        strip.current!.scrollLeft = scrolling - (m.clientX - start.x)
+        if (isColumn(strip.current!)) strip.current!.scrollTop = scrolling - (m.clientY - start.y)
+        else strip.current!.scrollLeft = scrolling - (m.clientX - start.x)
         return
       }
       if (!moving) {
         const [dx, dy] = [Math.abs(m.clientX - start.x), Math.abs(m.clientY - start.y)]
         if (Math.hypot(dx, dy) < DRAG_DISTANCE) return
-        // The mouse, sideways along the store, scrolls it. (Fingers do that by themselves: touch-action.)
-        if (!from && dx > dy * 1.5) {
-          scrolling = strip.current!.scrollLeft
-          return
+        // The mouse, moving along the store, scrolls it. (Fingers do that by themselves: touch-action.)
+        if (!from) {
+          const column = isColumn(strip.current!)
+          if (column ? dy > dx * 1.5 : dx > dy * 1.5) {
+            scrolling = column ? strip.current!.scrollTop : strip.current!.scrollLeft
+            return
+          }
         }
         moving = true
         setPicked(null)
@@ -216,7 +223,7 @@ export function Cortex({ chips, game }: { chips: ChipsHud; game: Game | null }) 
         </div>
       </div>
 
-      <div className="cortex-stage" style={{ height: `calc(var(--px) * ${HEAD + rowsOf(side) * PITCH + ABOVE * 2})` }} onPointerDown={(e) => grab(e, column.current!.children[front].clientWidth * 0.75)}>
+      <div className="cortex-stage" style={{ '--tall': HEAD + rowsOf(side) * PITCH + ABOVE * 2 } as React.CSSProperties} onPointerDown={(e) => grab(e, column.current!.children[front].clientWidth * 0.75)}>
         <Drawing draw={drawBay} />
         <div className="cortex-column" ref={column}>
           {sides.map((s, i) => (
@@ -371,22 +378,26 @@ function Board({ side, front, still, fitting, over, onTap, onPoint, onDrag }: {
   )
 }
 
-/** The chips that aren't fitted: one row, however many. An arrow shows at each end while there's more that way. */
+/** The chips that aren't fitted: one row (or column), however many. An arrow shows at each end while there's more that way. */
 function Store({ store, picked, strip, onTap, onDrag }: { store: ChipView[]; picked: number | null; strip: React.RefObject<HTMLDivElement | null>; onTap: (chip: ChipView) => void; onDrag: (e: React.PointerEvent, chip: ChipView) => void }) {
-  const [more, setMore] = useState({ left: false, right: false })
+  const [more, setMore] = useState({ before: false, after: false })
   const look = useCallback(() => {
     const el = strip.current
     if (!el) return
-    const left = el.scrollLeft > 2
-    const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 2
-    setMore((was) => (was.left === left && was.right === right ? was : { left, right }))
+    const [at, end] = isColumn(el) ? [el.scrollTop, el.scrollHeight - el.clientHeight] : [el.scrollLeft, el.scrollWidth - el.clientWidth]
+    const before = at > 2
+    const after = at < end - 2
+    setMore((was) => (was.before === before && was.after === after ? was : { before, after }))
   }, [strip])
   useLayoutEffect(look, [look, store.length])
   useEffect(() => {
     window.addEventListener('resize', look)
     return () => window.removeEventListener('resize', look)
   }, [look])
-  const scroll = (way: number) => strip.current?.scrollBy({ left: way * strip.current.clientWidth * 0.7, behavior: 'smooth' })
+  const scroll = (way: number) => {
+    const el = strip.current
+    if (el) el.scrollBy({ [isColumn(el) ? 'top' : 'left']: way * (isColumn(el) ? el.clientHeight : el.clientWidth) * 0.7, behavior: 'smooth' })
+  }
   return (
     <>
       <div className="cortex-store-name dim">{t('cortex.store', { count: store.length })}</div>
@@ -396,10 +407,10 @@ function Store({ store, picked, strip, onTap, onDrag }: { store: ChipView[]; pic
         ) : (
           <div
             ref={strip}
-            className={`cortex-strip${more.left ? ' more-left' : ''}${more.right ? ' more-right' : ''}`}
+            className={`cortex-strip${more.before ? ' more-before' : ''}${more.after ? ' more-after' : ''}`}
             onScroll={look}
             onWheel={(e) => {
-              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
+              if (!isColumn(e.currentTarget) && Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
             }}
           >
             {store.map((c) => (
@@ -409,8 +420,8 @@ function Store({ store, picked, strip, onTap, onDrag }: { store: ChipView[]; pic
             ))}
           </div>
         )}
-        {more.left && <button className="left" aria-label={t('cortex.earlier')} onClick={() => scroll(-1)}>‹</button>}
-        {more.right && <button className="right" aria-label={t('cortex.more')} onClick={() => scroll(1)}>›</button>}
+        {more.before && <button className="before" aria-label={t('cortex.earlier')} onClick={() => scroll(-1)}><span>‹</span></button>}
+        {more.after && <button className="after" aria-label={t('cortex.more')} onClick={() => scroll(1)}><span>›</span></button>}
       </div>
     </>
   )

@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **The Cortex replaces the Chips window:** a column inside the orbiter, with a side for each kind of building. Slide or tap the small buildings to turn it, and see what all of a building's chips add up to. It has its own sounds, and the music is muffled while you're in there. It opens from the same places as before.
+- **The Cortex replaces the Chips window:** a column inside the orbiter, with a side for each kind of building. Slide or tap the small buildings to turn it, and see what all of a building's chips add up to. It has its own sounds, and the music is muffled while you're in there. On a phone held sideways, your spare chips stand in a column right beside the slots. It opens from the same places as before.
 - Cryophile chips are now a pale ice blue, easier to tell from Thermophile.
 - New sounds on the welcome screen and in the startup log: a switch as you take hold of the rings, a radio sweep as you connect, and small, quiet pings as checks pass and numbers come clear.
 

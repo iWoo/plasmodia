@@ -1,0 +1,117 @@
+# Other languages (French first)
+
+**Status (2026-12-26):** planned, nothing built or installed yet. Decided by the user: FormatJS, moved over in steps.
+
+**Goal:** every text a player can read comes from one file per language, found by its name. Adding a language
+then means adding a file, not changing code. The English wording is still changing, so the system comes first and
+the real translation last.
+
+## Decided
+- **Library:** `@formatjs/intl` in the game (free, MIT; about 13 KB more to download, compressed; the game's code is
+  about 228 KB). Not `react-intl`: changing language reloads the page, which is safe because the game saves first.
+- **Tool:** `@formatjs/cli`, only for building and checking. Players never download it.
+- **A table page** to read and edit the texts, which shows the files and is not a second copy of them.
+- Tried on 2026-12-26 with sample texts, outside the project: plurals (0 is singular in French), French numbers
+  (`1 234,5` and `45 %`), the test language, and the check for missing or mismatched French lines all work.
+
+## How it will look
+
+`src/lang/en.json`: each text with its name, the English, and a note for the translator.
+
+```json
+"welcome.hold": {
+  "defaultMessage": "Hold to synchronize signal",
+  "description": "Button on the welcome screen. Keep it short: it must fit on a phone."
+},
+"scan.structures": {
+  "defaultMessage": "Surface scan: {count, plural, one {# structure} other {# structures}} online",
+  "description": "Startup log. count: buildings standing."
+}
+```
+
+`src/lang/fr.json`: only names and French.
+
+```json
+"welcome.hold": "Maintenir pour synchroniser"
+```
+
+In the code: `t('welcome.hold')`, `t('scan.structures', { count: 3 })`. TypeScript knows every name, so a mistyped
+one stops the build.
+
+**Names** say where a text is used, then what it is: `welcome.hold`, `building.mine.name`, `tech.climate.about`,
+`warning.slime`. A name never changes when its wording does.
+
+**Whole sentences only.** Never glue pieces together (`'Warning: ' + n + ' offline'`): French may need another order.
+Anything inserted has a name: `{count}`, `{building}`.
+
+## What the code must keep to
+- **Rules give names, not sentences.** `world.ts` and the other rule files return a name and its values; the interface
+  turns that into words. So the simulation never depends on the language.
+- **`config.ts` keeps all numbers; its names and descriptions move out** (about 64 names). They're found by the id that's already
+  there: `mine` -> `building.mine.name`. The tuning page takes its headings from `name` today, so it must look them up too.
+- **`src/kit/` and `src/engine/` never import the game's texts.** `kit/options.tsx` has about 30 of its own: the game hands them over,
+  as it already does for some. (The starter template shares these folders: copy the change over.)
+- **Look a text up when it changes, not on every frame**, for anything that's redrawn constantly (welcome screen, startup log).
+
+## Saves
+Checked on 2026-12-26 by reading `save.ts` and `expeditionLog.ts`: buildings, chips, research and how an expedition ended are stored
+as ids (`mine`, `lost`), never sentences. Nothing needs converting.
+- Keep it so: only ids and numbers are stored.
+- Step 1 adds a check that makes a late-game save and looks for English sentences in it.
+- The chosen language is a setting, like interface size: it's not part of a save, so a save opens in any language.
+
+## The test language
+A made-up language, made from the English by the tool (`en-XA`): "Surface scan" becomes "[Şŭŭřƒȧȧƈḗḗ şƈȧȧƞ]". It's longer, like French, so:
+- text that doesn't fit shows up before anything is translated;
+- anything still in plain English hasn't been moved yet;
+- a sentence with several pairs of brackets is still glued together from pieces.
+
+Chosen in Options on the dev server only, never in the published game.
+
+## Steps
+Each step works by itself and can be published. English players should notice nothing until step 6.
+
+1. **The system.** Install the two packages; `src/lang/` (files, `t`, the language setting); the test language; the checks below; the save check.
+   Add to CLAUDE.md: new text always goes in `en.json` with a note.
+   *Done when:* one text on the welcome screen comes from the file, and shows in the test language.
+2. **Trial: welcome screen and startup log** (`WelcomeScreen.tsx`, `welcomeSearch.ts`, `BootConsole.tsx`, `SignalConsole.tsx`, `bootText.ts`): about 110 texts.
+   They have every hard case: plurals, percentages, random lines, a very narrow button.
+   *Done when:* English looks the same as before, and the test language fits on a computer and an iPhone 13.
+   **Stop here and look at it together before going on.**
+3. **The table page** (below).
+4. **The rest, one area at a time:** `config.ts` names and descriptions; warnings and hints (`Game.ts`, `world.ts`); main screen (`App.tsx`,
+   `Resources.tsx`, `Temperature.tsx`, `DayClock.tsx`); windows (lab, chips, orbiter, expedition log, statistics); Options, saves and the crash screen.
+   *Done when:* the test language shows no plain English anywhere.
+5. **Numbers, times and dates** (`format.ts`): decimal commas, and short amounts (English K, M, B; French k, M, Md).
+   Must follow the game's language, not the device's: dates now follow the device.
+6. **French.** Once the wording has settled: Claude drafts, the user edits in the table, a native speaker checks. Then the language choice appears in Options.
+
+## The table page
+Like the tuning page: on the dev server and online with `noindex` (so nothing private in it), and not linked from the game.
+- Columns: name, English, French, note, length compared with the English.
+- Search, and filters: missing, much longer than the English, and *English changed since it was translated* (a small file keeps which English each French line was made from).
+- Plurals show as separate boxes, so nobody has to edit `{count, plural, ...}` by hand.
+- English and French can both be edited. **Copy changes for Claude** copies name, old text and new text; Claude checks the old text still matches, then changes the files.
+- Later, only if a translator needs it: export and import as CSV.
+
+## Checks
+`npm run build` stops when:
+- the code asks for a name that doesn't exist;
+- a French line has lost an inserted value such as `{count}` (always), or is missing (only from step 6; until then the English shows);
+- a text can't be read, such as one with a missing bracket.
+
+## Not translated
+The planet's name, the tuning page, preview pages, FPS meter, Jump to stage, the changelog and Discord posts.
+
+## To decide, before step 6
+- **Buttons:** "Maintenir pour..." or "Appuyer et maintenir pour..."? The first is much shorter. Ask a native speaker.
+- **Tu, vous or neither?** Suggestion: infinitives on buttons, *vous* in the console's messages.
+- **"Commander"** is *Commandant* or *Commandante*: avoid it in French, or pick one?
+- **First visit:** follow the browser's language, or start in English? Suggestion: follow the browser, once French is complete.
+- **Game words** (field station, expedition, Restoration Program, Telemetry, Deploy): agree on the French for these first, so they're the same everywhere.
+
+## Risks
+- **Room on phones.** French often runs 15 to 30% longer. Tightest: build buttons, resource bar, the landing hint (three short lines), statistics.
+- **Forgotten text.** Tooltips and labels for screen readers are easy to miss: search for `title=` and `aria-label=` in each area.
+- **Changed by accident.** English wording must not change while it's being moved; wording changes go in separate commits.
+- **Download size.** If it matters: preparing the texts during the build brings the library from about 13 KB to 6 KB.

@@ -129,10 +129,16 @@ The planet's name, the tuning page, preview pages, FPS meter, Jump to stage, the
 
 ## French decided (2026-12-27)
 - Deploy: *Déployer*. Command Center: *Centre de contrôle* (CC in the startup log). First visit: the browser's language.
-- *Restauration* alone also means the restaurant trade, so the program needs another word with it, or another name.
+- Restoration Program: *Programme Renouveau* (as long as the English).
+- *Restauration* is the work done, *rétablissement* the world's return to health (restoration and recovery). *Restauration* alone is fine
+  in context; not *renaturalisation* (the OQLF advises against it). For the Recovery Index, not on screen yet: *Indice de rétablissement*
+  or *Indice d'intégrité écologique*, to choose.
+- **Vocabulary reference**, for the native speaker too: Parks Canada's principles and guidelines for ecological restoration, in French:
+  https://parcs.canada.ca/nature/science/conservation/ie-ei/re-er/pag-pel (the dev container can't open it; only search summaries
+  of it were used so far). Also the OQLF: https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/8360637/restauration-ecologique
 
 ## Chosen in the draft, to confirm
-- Restoration Program: *Programme Renouveau* (as long as the English). Slime: *le blob*, the popular French name for slime moulds.
+- Slime: *le blob*, the popular French name for slime moulds.
 - Salvager: *Récupérateur*. Water Generator: *Condenseur d'eau*. Upkeep: *entretien*. Tier: *niveau* (N3 on the upgrade button). HP: *PV*.
 - To avoid *du / de la / de l'* before a name put in by the game: "Démontage : {wreck}", "À l'arrêt : {building}".
 - A non-breaking space goes before : ? ! ; and %.

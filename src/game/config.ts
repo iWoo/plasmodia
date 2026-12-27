@@ -1333,7 +1333,7 @@ export const CONFIG = {
   startChipSlots: 1,
   /**
    * More chip slots for a building type (kept when a Command Center is lost, like chips):
-   * shown: how many slots each type shows in the chips window (those not open yet are dark).
+   * shown: how many slots each type shows in the Cortex (those not open yet are dark).
    * tierFor2nd: the 2nd opens the first time one of that type is upgraded to this tier.
    * resourcesFor3rd: the 3rd opens once that type has made this many resources in all (any kind
    * together, on this planet; not what's lost to full storage). The rest have no way to open yet.
@@ -1724,6 +1724,27 @@ export const CONFIG = {
     announcements: { seconds: 20, most: 3, color: '#4ad0e0' },
     /** The clock over a chip that's charging up, and over a locked chip slot that's on its way to opening: its colour, and how solid it is (0 to 1). */
     chipClock: { color: '#40e8ff', opacity: 0.35 },
+    /**
+     * The Cortex, the column where chips are fitted (Cortex.tsx; tried out in previews/chip-rack/). It has as many sides as
+     * there are building types that take chips.
+     * - turnSeconds: about how long it takes to turn to the next side; overshoot: how far it goes past first (share of a side).
+     * - its colours: lineColor, litColor: circuit lines, and those from a fitted chip; solderColor, socketColor: the points where
+     *   they start, and what the building sits in; sparkColor: the sparks along them.
+     * - volume: of a side going past, snapping into place, fitting and removing a chip, and the background (0 to 1).
+     * - hull: the music in there, as if through the ship's hull: only tones up to `high` (hertz) come through, `level`: how
+     *   loud, `echo`: how much a large room rings with it (0 to 1).
+     */
+    cortex: {
+      turnSeconds: 0.3,
+      overshoot: 0.14,
+      lineColor: '#24443a',
+      litColor: '#2aa0b0',
+      solderColor: '#3d6a56',
+      socketColor: '#0a1412',
+      sparkColor: '#8af4ff',
+      volume: { turn: 0.75, snap: 0.1, fit: 0.8, remove: 0.8, background: 0.3 },
+      hull: { high: 280, level: 0.9, echo: 0.25 },
+    },
     /** Resource amounts roll up to a higher number like an odometer, over this many seconds (going down is instant). */
     odometer: { seconds: 0.6 },
     /**

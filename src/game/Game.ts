@@ -14,7 +14,7 @@ import { PixelRenderer } from '../engine/renderer';
 import { Sounds, type SoundKind, type SoundLevel } from '../engine/sound';
 import { loadSetting, saveSetting } from '../engine/settings';
 import { type Modem, type ModemNotes, createModem, makeModemNotes } from './modem';
-import { SIGNALS, SOUNDS, investPitch, type Signal } from './sounds';
+import { CORTEX_LOOP, SIGNALS, SOUNDS, investPitch, type CortexSound, type Signal } from './sounds';
 import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ChipPictures, type ClimateMode, type Resource,
 } from './config';
@@ -34,7 +34,7 @@ import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
-  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
+  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
@@ -113,13 +113,16 @@ export interface OrbiterHud {
   slots: number[];
 }
 
-/** What the chips window shows: chips in store, and each building type's slots (open or not). */
+/** What the Cortex shows: chips in store, and each building type's slots (open or not). */
 export interface ChipsHud {
   open: boolean;
+  /** How many times it has been opened, and the building type to show first. */
+  opened: number;
+  at: BuildingType;
   /** Chips made and not in a slot. */
   store: ChipView[];
   /** Each slot: the chip in it (null: empty), or why it isn't open yet (null when it's open) and how far it is toward opening (0 to 1). made: the resources the type has made, once that counts (names.ts lockText). */
-  slots: { type: BuildingType; icon: string; slots: { chip: ChipView | null; locked: SlotLock | null; made: string; progress: number }[] }[];
+  slots: { type: BuildingType; icon: string; totals: ChipTotals; slots: { chip: ChipView | null; locked: SlotLock | null; made: string; progress: number }[] }[];
 }
 
 /** What the React screen shows. */
@@ -410,6 +413,9 @@ export class Game {
   private shiftHeld = false;
   private labOpen = false;
   private chipsOpen = false;
+  private chipsOpened = 0;
+  /** The building type whose side of the Cortex was in front last. */
+  chipsAt: BuildingType = CHIP_TYPES[0];
   /** Which set of pictures the chips have (Options; remembered in this browser, not in the save). */
   chipPictures: ChipPictures = CONFIG.chipPictures.find((s) => s === loadSetting('chipPictures')) ?? CONFIG.chipPictures[0];
   private orbiterOpen = false;
@@ -585,12 +591,22 @@ export class Game {
     if (this.labOpen) this.chipsOpen = this.orbiterOpen = false;
   }
 
-  /** Open or close the chips window (fitting chips into building types' slots). */
+  /** Open or close the Cortex (fitting chips into building types' slots). It opens at the chosen building's side, or where it was left. */
   toggleChips(open = !this.chipsOpen) {
     if (this.stage) return;
     this.hudAt = 0;
     this.chipsOpen = open;
-    if (open) this.labOpen = this.orbiterOpen = false;
+    if (!open) return;
+    this.labOpen = this.orbiterOpen = false;
+    this.chipsOpened++;
+    if (this.selected && CHIP_TYPES.includes(this.selected.type)) this.chipsAt = this.selected.type;
+    // (Its background is a long sound: only made once it's needed.)
+    if (this.chipsOpened === 1) void this.sounds.make({ 'loop.cortex': CORTEX_LOOP });
+  }
+
+  /** A sound of the Cortex. */
+  cortexSound(what: CortexSound) {
+    this.sounds.play(`sfx.cortex.${what}`, { volume: CONFIG.ui.cortex.volume[what] });
   }
 
   /** Open or close the orbiter's window (clicking the ship in far orbit). */
@@ -721,16 +737,19 @@ export class Game {
     tryResearchTech(this.world, kind);
   }
 
-  /** Put a chip from the store into a slot (swapping out what's there). */
-  socket(chipId: number, type: BuildingType, slot: number) {
+  /** Put a chip into a slot (swapping out what's there): from the store, or from another slot. */
+  fitChip(chipId: number, from: { type: BuildingType; slot: number } | null, type: BuildingType, slot: number): boolean {
     this.hudAt = 0;
-    socketChip(this.world, chipId, type, slot);
+    if (from) unsocketChip(this.world, from.type, from.slot);
+    const done = socketChip(this.world, chipId, type, slot);
+    if (done) this.cortexSound('fit');
+    return done;
   }
 
   /** Take a chip out of a slot, back into the store. */
   unsocket(type: BuildingType, slot: number) {
     this.hudAt = 0;
-    unsocketChip(this.world, type, slot);
+    if (unsocketChip(this.world, type, slot)) this.cortexSound('remove');
   }
 
   // ---------- Saving ----------
@@ -1128,6 +1147,11 @@ export class Game {
   private update(dt: number) {
     // Between expeditions (and before the first) the orbit's music; from the drop on, the expedition's.
     this.sounds.setStream(this.stage && this.stage !== 'dropping' ? 'music.orbit' : 'music.expedition');
+    // In the Cortex, its own background, and the music through the orbiter's hull.
+    const { volume, hull } = CONFIG.ui.cortex;
+    const inside = this.chipsOpen && !this.stage;
+    this.sounds.setLoop('loop.cortex', inside ? volume.background : 0, 1, 0.4);
+    this.sounds.muffleMusic(inside ? hull : null);
     if (this.stage) return this.updateLanding(dt);
     if (this.welcome) {
       this.clicks.length = 0;
@@ -1387,7 +1411,7 @@ export class Game {
         this.zoomWant = null;
         this.flyTo((tile.tx + 0.5) * CONFIG.map.tileSize, (tile.ty + 0.5) * CONFIG.map.tileSize, this.zoomForTilePx(CONFIG.camera.selectTilePx));
       }
-      // Clicking the lab opens its window; the Command Center, the chips window.
+      // Clicking the lab opens its window; the Command Center, the Cortex.
       if (this.selected?.type === 'lab') this.toggleLab(true);
       if (this.selected?.type === CONFIG.startBuilding) this.toggleChips(true);
     }
@@ -2612,15 +2636,25 @@ export class Game {
     };
   }
 
+  /** (In whole percents, so the screen isn't told of every tiny change.) */
+  private chipTotalsOf(type: BuildingType): ChipTotals {
+    const totals = chipTotals(this.world, type);
+    for (const k of CHIP_TOTALS) totals[k] = Math.round(totals[k] * 100) / 100;
+    return totals;
+  }
+
   private chipsHud(): ChipsHud {
     const w = this.world;
     const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, kind: c.kind, icon: this.chipPicture(c.kind), strength: c.strength, ...(fitted && { learned: wholePct(c.learned ?? 0) }), charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
     return {
       open: this.chipsOpen,
+      opened: this.chipsOpened,
+      at: this.chipsAt,
       store: w.chips.map((c) => view(c)),
       slots: CHIP_TYPES.map((type) => ({
         type,
         icon: this.fileFor(defOf(type).sprite),
+        totals: this.chipTotalsOf(type),
         slots: Array.from({ length: CONFIG.chipSlots.shown }, (_, i) => {
           const c = w.sockets[type]?.[i];
           const chip = c ? view(c, true) : null;

@@ -3,7 +3,7 @@ import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, type BuildingType, PLANET_NAME } from './game/config'
 import { clock, fmt, roughTime } from './format'
 import { LabWindow } from './LabWindow'
-import { ChipsWindow } from './ChipsWindow'
+import { Cortex } from './Cortex'
 import { OrbiterWindow } from './OrbiterWindow'
 import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
@@ -541,7 +541,7 @@ export default function App() {
       {hud?.expeditionLog.open && <ExpeditionLog log={hud.expeditionLog} game={game.current} />}
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
-      {hud?.chips.open && <ChipsWindow chips={hud.chips} game={game.current} />}
+      {hud?.chips.open && <Cortex key={hud.chips.opened} chips={hud.chips} game={game.current} />}
       {lookTab ? (
         <LookDrawer open={lookOpen} setOpen={setLookOpen} title="Look settings">
           <LookPanel look={LOOK} onChange={lookChanged} extras={lookExtras} />

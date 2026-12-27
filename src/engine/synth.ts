@@ -55,6 +55,19 @@ export interface Recipe {
   reverb?: Reverb;
   /** How loud it comes out (its loudest tenth of a second): every recipe with the same number sounds about as loud. */
   loudness?: number;
+  /** Goes round and round after this many seconds: what rings on after that is laid over its start, so there's no seam. */
+  loop?: number;
+}
+
+/** A sound that rings on after `seconds`, as a loop of exactly that long. */
+export function seamless(raw: AudioBuffer, seconds: number): AudioBuffer {
+  const length = Math.round(seconds * raw.sampleRate);
+  const out = new AudioBuffer({ numberOfChannels: raw.numberOfChannels, length, sampleRate: raw.sampleRate });
+  for (let c = 0; c < raw.numberOfChannels; c++) {
+    const to = out.getChannelData(c);
+    raw.getChannelData(c).forEach((v, i) => (to[i % length] += v));
+  }
+  return out;
 }
 
 const RATE = 44100;

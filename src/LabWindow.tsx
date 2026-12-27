@@ -1,5 +1,5 @@
 // The Research Lab's window: make chips (Chip Fabrication) and research technologies. Chips
-// are fitted in the chips window (its button here, or select the Command Center).
+// are fitted in the Cortex (its button here, or select the Command Center).
 
 import type { Game, LabHud } from './game/Game'
 import { clock } from './format'

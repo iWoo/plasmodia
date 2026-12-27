@@ -1,6 +1,6 @@
 # The Cortex: plan
 
-The orbiter's column for fitting chips, to replace the Chips window. Design: `previews/chip-rack/`. Each step waits for the user's go-ahead.
+The orbiter's column for fitting chips, which replaced the Chips window. Design: `previews/chip-rack/`. Each step waits for the user's go-ahead.
 
 ## Chosen by the user (2026-12-27)
 - Chip design: **Molecules**, with Icons and Curves to choose from in Options. All slots grey; only the chips are coloured.
@@ -20,7 +20,7 @@ Built in step 2 (`chipSum`, `upkeepSaved`, `chipOutput` in `world.ts`), with bot
 ## Steps
 1. **Chip pictures. Done (2026-12-27).** Image files in `public/assets/chips/`: Molecules, or Icons or Curves (Options → Chip pictures). No rules changed.
 2. **Adding up. Done (2026-12-27).** With the 75% limit on upkeep saved, and penalties that multiply.
-3. **The Cortex replaces the Chips window,** with the six buildings that take chips today and the slots there are today (5 each). `ChipsWindow.tsx` becomes the Cortex; sounds in `src/game/sounds.ts`; the music filter in the engine's sound; look and sound numbers in `CONFIG.ui`. Opens from the same places as now (C, the lab, the Command Center, announcements). Measured on an iPhone 13 size before it's kept.
+3. **The Cortex replaces the Chips window. Built (2026-12-27),** with the six buildings that take chips today and their 5 slots each. Tried on a stand-in page with made-up data (computer, iPhone 13 upright and sideways); not yet in the game itself, nor its speed measured. On a phone held sideways, the store is beside the slots, so a sideways finger scrolls it: tap a chip, then a slot, instead of dragging.
 4. **Eight sides and about 20 slots.** Needs the decisions below.
 
 ## To decide before step 4

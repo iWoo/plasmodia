@@ -194,6 +194,51 @@ export const SIGNALS: Record<Signal, { sound: string; volume: number }> = {
   welcome: { sound: 'sfx.orbiter', volume: 0.1 * 0.7 },
 };
 
+// ---------- The Cortex (picked on previews/chip-rack/; how loud: CONFIG.ui.cortex.volume) ----------
+
+/** A dry click: a very short burst of noise. */
+const click = (at: number, gain: number, from: number, to: number, decay: number): Voice => ({ wave: 'noise', at, attack: 0.0008, decay, gain, band: { from, to, q: 1.6 } });
+const tone = (at: number, gain: number, freq: number, decay: number, more: Partial<Voice> = {}): Voice => ({ wave: 'sine', at, attack: 0.002, decay, gain, freq, ...more });
+
+export type CortexSound = 'turn' | 'snap' | 'fit' | 'remove';
+const CORTEX: Record<`sfx.cortex.${CortexSound}`, Recipe> = {
+  /** Glass bead: a side going past. */
+  'sfx.cortex.turn': { voices: [tone(0, 0.8, 1568, 0.09), tone(0, 0.2, 3140, 0.04)], room: { mix: 0.12, seconds: 0.5 }, loudness: 0.056 },
+  /** Clunk and latch: snapping into place. */
+  'sfx.cortex.snap': { voices: [tone(0, 1, 260, 0.2, { to: 110, glide: 0.12 }), click(0, 0.9, 1100, 800, 0.05), click(0.055, 0.6, 3200, 2600, 0.03)], room: { mix: 0.08, seconds: 0.5 }, loudness: 0.16 },
+  /** Synapse: fitting a chip. */
+  'sfx.cortex.fit': {
+    voices: [click(0, 0.5, 2200, 1500, 0.02), tone(0.02, 0.7, 587, 0.22, { to: 880, glide: 0.07 }), tone(0.08, 0.5, 1175, 0.35, { pan: 0.3 }), tone(0.12, 0.25, 1760, 0.4, { pan: -0.3 })],
+    echo: { time: 0.13, feedback: 0.35, mix: 0.22 },
+    room: { mix: 0.16, seconds: 1 },
+    loudness: 0.128,
+  },
+  /** Synapse, fading: taking one out. */
+  'sfx.cortex.remove': {
+    voices: [click(0, 0.4, 2000, 1500, 0.02), tone(0.01, 0.7, 880, 0.26, { to: 440, glide: 0.14 }), tone(0.1, 0.35, 587, 0.3, { to: 392, glide: 0.12, pan: -0.3 })],
+    echo: { time: 0.13, feedback: 0.3, mix: 0.2 },
+    room: { mix: 0.16, seconds: 0.9 },
+    loudness: 0.112,
+  },
+};
+
+const LOOP = 16;
+const hum = (gain: number, freq: number, more: Partial<Voice> = {}): Voice => ({ wave: 'sine', freq, at: 0, attack: 2, hold: LOOP - 2, decay: 4, gain, ...more });
+/** Thinking: the Cortex's background. A low hum and air, with small, far tones here and there. */
+export const CORTEX_LOOP: Recipe = {
+  voices: [
+    hum(0.4, 110),
+    hum(0.2, 220, { throb: { rate: 0.125, depth: 0.8 } }),
+    // (Two noises half a loop apart, so one covers the other's join.)
+    ...[0, LOOP / 2].map((at): Voice => ({ wave: 'noise', at, attack: 3, hold: LOOP / 2 - 3, decay: 6, gain: 0.35, band: { from: 300, to: 300, q: 0.8 }, pan: at ? -0.4 : 0.4 })),
+    ...[[0.9, 1175, -0.6], [1.1, 1568, -0.4], [3.7, 880, 0.5], [6.2, 1319, 0.1], [6.35, 1760, 0.3], [6.5, 1175, 0.5], [9.4, 784, -0.5], [12.1, 1568, 0.6], [12.3, 1047, 0.4], [14.2, 1319, -0.2]].map(([at, freq, pan]) => tone(at, 0.13, freq, 0.5, { attack: 0.01, pan })),
+  ],
+  echo: { time: 0.31, feedback: 0.45, mix: 0.4 },
+  room: { mix: 0.2, seconds: 2 },
+  loudness: 0.07,
+  loop: LOOP,
+};
+
 // (Made one after another, in this order: the welcome screen's first.)
 export const SOUNDS: Record<string, Recipe> = {
   'sfx.buzzer': tuned(BUZZER, { pitch: 24, length: 1.1, soften: 20, bright: 0.3, noise: 0, reverb: 0.6, volume: 0.75 }),
@@ -211,4 +256,5 @@ export const SOUNDS: Record<string, Recipe> = {
   'sfx.upgrade': tuned(tune(SIGNAL, 0.85, [[0, 0, 0.8, 1], [4, 0.09, 0.8, 1], [7, 0.18, 0.8, 1], [12, 0.27, 1, 1.4]]), { pitch: 23, length: 0.3, bright: 0.95, noise: 0.95, room: 1.7, volume: 0.55 }),
   'sfx.research': tuned(tune(GLASS, 1, [[0, 0, 0.8, 1], [7, 0.17, 0.8, 1], [14, 0.34, 0.8, 1], [16, 0.55, 0.7, 1.6]]), { pitch: -7, length: 1.3, soften: 120, bright: 2.35, noise: 0, room: 0, volume: 0.6 }),
   'sfx.weather': tuned(tune(WARM, 1, [[-3, 0, 0.9, 1.2], [4, 0, 0.6, 1.2], [-3, 0.6, 0.9, 1.4], [4, 0.6, 0.6, 1.4]]), { pitch: 24, length: 0.3, soften: 120, bright: 0.3, rough: 1.75, throb: 1, volume: 0.5 }),
+  ...CORTEX,
 };

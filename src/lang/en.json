@@ -801,7 +801,7 @@
   },
   "lab.install": {
     "defaultMessage": "Install or modify chips",
-    "description": "Lab window. Button that opens the chips window."
+    "description": "Lab window. Button that opens the Cortex."
   },
   "lab.techs": {
     "defaultMessage": "Technologies",
@@ -812,60 +812,48 @@
     "description": "Lab window. Under the heading Technologies."
   },
   "chips.title": {
-    "defaultMessage": "Chips",
-    "description": "Chips window. Its title."
-  },
-  "chips.store": {
-    "defaultMessage": "Chips in store",
-    "description": "Chips window. Heading: chips that are made but not fitted."
+    "defaultMessage": "Cortex",
+    "description": "The Cortex, the column where chips are fitted. Its title: the same word in every language if possible."
   },
   "chips.none": {
     "defaultMessage": "None yet. Make chips in the Research Lab.",
-    "description": "Chips window. When there are none in store."
-  },
-  "chips.slots": {
-    "defaultMessage": "Building chip slots",
-    "description": "Chips window. Heading: the slots of each type of building."
+    "description": "The Cortex, the column where chips are fitted. When there are none in store."
   },
   "chips.howTo": {
-    "defaultMessage": "Drag a chip onto a slot, or tap a chip and then a slot. Double-tap a fitted chip (or drag it back to the store) to take it out.",
-    "description": "Chips window. How it works."
+    "defaultMessage": "Slide the small buildings to turn the Cortex. Drag a chip onto a slot, or tap a chip and then a slot. Double-tap a fitted chip to take it out.",
+    "description": "The line under the Cortex. How it works."
   },
   "chips.tapSlot": {
     "defaultMessage": "Tap a slot to fit the {chip}. It affects every building of that type.",
-    "description": "Chips window. A chip is picked. chip: its name, without an article."
+    "description": "The line under the Cortex. A chip is picked. chip: its name, without an article."
   },
   "chips.empty": {
     "defaultMessage": "Empty slot",
-    "description": "Chips window. A slot's tooltip: title."
+    "description": "The line under the Cortex. A slot: its title."
   },
   "chips.emptyHint": {
     "defaultMessage": "Drag a chip here, or tap a chip and then this slot",
-    "description": "Chips window. An empty slot's tooltip."
-  },
-  "chips.tapToFit": {
-    "defaultMessage": "Tap to fit the {chip}",
-    "description": "Chips window. An empty slot's tooltip while a chip is picked. chip: its name, without an article."
+    "description": "The line under the Cortex. An empty slot."
   },
   "chips.locked": {
     "defaultMessage": "Locked slot",
-    "description": "Chips window. A slot's tooltip: title."
+    "description": "The line under the Cortex. A slot: its title."
   },
   "chips.lock.tier": {
     "defaultMessage": "Opens the first time a {building} is upgraded to tier {tier}",
-    "description": "Chips window. A locked slot's tooltip: how it opens. building: its name, without an article. tier: a number."
+    "description": "The line under the Cortex. A locked slot: how it opens. building: its name, without an article. tier: a number."
   },
   "chips.lock.made": {
     "defaultMessage": "Opens once {buildings} have made {needed} resources ({made} so far)",
-    "description": "Chips window. A locked slot's tooltip: how it opens. buildings: their name, more than one of them. needed, made: short amounts such as 48.2K."
+    "description": "The line under the Cortex. A locked slot: how it opens. buildings: their name, more than one of them. needed, made: short amounts such as 48.2K."
   },
   "chips.lock.earned": {
     "defaultMessage": "Earned: opens as soon as the 2nd slot does",
-    "description": "Chips window. A locked slot's tooltip: how it opens. This is the 3rd slot."
+    "description": "The line under the Cortex. A locked slot: how it opens. This is the 3rd slot."
   },
   "chips.lock.later": {
     "defaultMessage": "Not open yet: a way to open it is still to come",
-    "description": "Chips window. A locked slot's tooltip: how it opens. The game has no way to open it yet."
+    "description": "The line under the Cortex. A locked slot: how it opens. The game has no way to open it yet."
   },
   "chips.clusterNote": {
     "defaultMessage": "+{share, number, percent}: Cluster chip, {count, plural, one {# neighbour} other {# neighbours}}",
@@ -886,6 +874,66 @@
   "chips.buildingSlots": {
     "defaultMessage": "{building} chip slots",
     "description": "On the card of a selected building. What an upgrade changes: a number from 1 to 2 follows it. building: its name, without an article."
+  },
+  "cortex.ship": {
+    "defaultMessage": "Orbiter",
+    "description": "The Cortex, the column where chips are fitted. Small, over its title: where you are."
+  },
+  "cortex.store": {
+    "defaultMessage": "Chips in store: {count}",
+    "description": "The Cortex, the column where chips are fitted. Over the row of chips that are made but not fitted."
+  },
+  "cortex.earlier": {
+    "defaultMessage": "Earlier chips",
+    "description": "The Cortex, the column where chips are fitted. Read aloud: an arrow that scrolls the row of chips back."
+  },
+  "cortex.more": {
+    "defaultMessage": "More chips",
+    "description": "The Cortex, the column where chips are fitted. Read aloud: an arrow that scrolls the row of chips on."
+  },
+  "cortex.buildings": {
+    "defaultMessage": "Buildings",
+    "description": "The Cortex, the column where chips are fitted. Read aloud: the row of small buildings that turns it."
+  },
+  "cortex.previous": {
+    "defaultMessage": "Previous building",
+    "description": "The Cortex, the column where chips are fitted. Read aloud: an arrow that turns it."
+  },
+  "cortex.next": {
+    "defaultMessage": "Next building",
+    "description": "The Cortex, the column where chips are fitted. Read aloud: an arrow that turns it."
+  },
+  "cortex.total.title": {
+    "defaultMessage": "All chips together",
+    "description": "The Cortex, the column where chips are fitted. Over what a building's chips add up to."
+  },
+  "cortex.total.none": {
+    "defaultMessage": "No chips fitted",
+    "description": "The Cortex, the column where chips are fitted. In place of what a building's chips add up to."
+  },
+  "cortex.total.output": {
+    "defaultMessage": "Output",
+    "description": "The Cortex, the column where chips are fitted. What the chips change, before a number such as +30%. At most about 12 letters."
+  },
+  "cortex.total.neighbour": {
+    "defaultMessage": "Per neighbour",
+    "description": "The Cortex, the column where chips are fitted. More output for each building of the same type touching it; before a number such as +8%. At most about 13 letters."
+  },
+  "cortex.total.heat": {
+    "defaultMessage": "In the heat",
+    "description": "The Cortex, the column where chips are fitted. More output while it's hot; before a number such as +30%. At most about 13 letters."
+  },
+  "cortex.total.cold": {
+    "defaultMessage": "In the cold",
+    "description": "The Cortex, the column where chips are fitted. More output while it's cold; before a number such as +60%. At most about 13 letters."
+  },
+  "cortex.total.hp": {
+    "defaultMessage": "Hit points",
+    "description": "The Cortex, the column where chips are fitted. Before a number such as +100%. At most about 12 letters."
+  },
+  "cortex.total.upkeep": {
+    "defaultMessage": "Upkeep",
+    "description": "The Cortex, the column where chips are fitted. What it uses to keep running; before a number such as -30%. At most about 12 letters."
   },
   "notice.slot.title": {
     "defaultMessage": "Chip slot unlocked",

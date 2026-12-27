@@ -5,7 +5,7 @@
 
 import { GAME_ID } from './settings';
 import { StreamLoop } from './stream';
-import { type Recipe, render } from './synth';
+import { type Recipe, render, seamless } from './synth';
 
 /** One entry in the manifest's "sounds" section. Only `file` is required. */
 interface SoundEntry {
@@ -67,6 +67,15 @@ export interface SoundLevel {
   volume: number;
 }
 
+/** A wall between the listener and the music: the highest tones that get through (hertz), how loud it is, and how much a large room echoes with it (0 to 1). */
+export interface Muffle {
+  high: number;
+  level: number;
+  echo: number;
+}
+/** A filter at this many hertz lets everything through. */
+const OPEN = 20000;
+
 /** A kind's level as remembered from the last visit. */
 function savedLevel(kind: SoundKind): SoundLevel {
   try {
@@ -84,7 +93,7 @@ export class Sounds {
   private master: GainNode | null = null;
   private sounds = new Map<string, LoadedSound>();
   /** Looping sounds playing now (engine hum...), by name: see setLoop. */
-  private loops = new Map<string, { source: AudioBufferSourceNode; gain: GainNode }>();
+  private loops = new Map<string, { source: AudioBufferSourceNode; gain: GainNode; level: number; pitch: number }>();
   private masterVolume = 1;
   /** Long tracks, by name, and the one that should play now. */
   private streams = new Map<string, StreamLoop>();
@@ -93,6 +102,9 @@ export class Sounds {
   readonly levels: Record<SoundKind, SoundLevel> = { effects: savedLevel('effects'), music: savedLevel('music') };
   /** Each kind's own volume, on its way to `master`. */
   private outputs: Record<SoundKind, GainNode> | null = null;
+  /** What the music goes through once it has been muffled (see muffleMusic), and the wall it's behind now. */
+  private muffler: { filters: BiquadFilterNode[]; direct: GainNode; wet: GainNode; echo: ConvolverNode } | null = null;
+  private wall: Muffle | null = null;
   /** Human-readable list of anything that failed to load. Shown on screen. */
   problems: string[] = [];
 
@@ -161,7 +173,8 @@ export class Sounds {
     for (const [name, recipe] of Object.entries(recipes)) {
       if (this.sounds.has(name)) continue;
       try {
-        const buffer = await render(recipe);
+        const raw = await render(recipe);
+        const buffer = recipe.loop ? seamless(raw, recipe.loop) : raw;
         // (No random pitch: they're tuned to each other.)
         this.sounds.set(name, { buffer, volume: 1, pitchVariation: 0, maxVoices: 3, minGap: 0.08, playing: 0, lastStart: -Infinity });
       } catch (e) {
@@ -304,8 +317,9 @@ export class Sounds {
    * A looping sound (an engine hum...): call it every step with how loud it
    * should be now (0–1, times its manifest volume) and its pitch. It fades
    * smoothly to the new level; at 0 it fades out and stops. Muting (M) silences it too.
+   * `fade`: about how slowly (seconds).
    */
-  setLoop(name: string, level: number, pitch = 1) {
+  setLoop(name: string, level: number, pitch = 1, fade = 0.07) {
     const ctx = this.ctx;
     const s = this.sounds.get(name);
     if (!ctx || !this.master || !s) return;
@@ -314,8 +328,8 @@ export class Sounds {
     if (level <= 0.001) {
       if (!loop) return;
       // Fade out, then stop.
-      loop.gain.gain.setTargetAtTime(0, now, 0.06);
-      loop.source.stop(now + 0.4);
+      loop.gain.gain.setTargetAtTime(0, now, fade);
+      loop.source.stop(now + fade * 6);
       this.loops.delete(name);
       return;
     }
@@ -329,11 +343,45 @@ export class Sounds {
       source.connect(gain).connect(this.outputs!.effects);
       // Start somewhere in the loop, so it doesn't always begin the same way.
       source.start(now, Math.random() * s.buffer.duration);
-      loop = { source, gain };
+      loop = { source, gain, level: 0, pitch: 1 };
       this.loops.set(name, loop);
     }
-    loop.gain.gain.setTargetAtTime(s.volume * level, now, 0.08);
-    loop.source.playbackRate.setTargetAtTime(pitch, now, 0.15);
+    // (Only when something changed: every request is kept by the browser.)
+    if (level !== loop.level) loop.gain.gain.setTargetAtTime(s.volume * level, now, fade);
+    if (pitch !== loop.pitch) loop.source.playbackRate.setTargetAtTime(pitch, now, 0.15);
+    loop.level = level;
+    loop.pitch = pitch;
+  }
+
+  /** The music as if it came through a wall (null: as it is). Call it every step, like setLoop: it only does something when that changes. */
+  muffleMusic(wall: Muffle | null) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.outputs || wall === this.wall) return;
+    this.wall = wall;
+    if (!this.muffler) {
+      // Two filters one after the other (one alone lets too much through), and beside them the echo of a large room.
+      const filters = [0, 1].map(() => new BiquadFilterNode(ctx, { type: 'lowpass', frequency: OPEN, Q: 0.5 }));
+      const direct = new GainNode(ctx);
+      const wet = new GainNode(ctx, { gain: 0 });
+      const answer = ctx.createBuffer(2, ctx.sampleRate * 2.5, ctx.sampleRate);
+      for (const c of [0, 1]) {
+        const data = answer.getChannelData(c);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp((-6.9 * i) / data.length);
+      }
+      const echo = new ConvolverNode(ctx, { buffer: answer });
+      this.outputs.music.disconnect();
+      this.outputs.music.connect(filters[0]).connect(filters[1]).connect(direct).connect(this.master);
+      echo.connect(wet).connect(this.master);
+      this.muffler = { filters, direct, wet, echo };
+    }
+    const { filters, direct, wet, echo } = this.muffler;
+    const to = (param: AudioParam, v: number) => param.setTargetAtTime(v, ctx.currentTime, 0.25);
+    for (const f of filters) to(f.frequency, wall?.high ?? OPEN);
+    to(direct.gain, wall ? wall.level * (1 - wall.echo * 0.5) : 1);
+    to(wet.gain, wall?.echo ?? 0);
+    // (The echo is the heavy part: it's only fed while it's heard.)
+    if (wall) filters[1].connect(echo);
+    else setTimeout(() => !this.wall && filters[1].disconnect(echo), 2000);
   }
 
   /** Whether sound can play now (or is switched off, so there's nothing to wait for). */

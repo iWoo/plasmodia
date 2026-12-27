@@ -2035,15 +2035,37 @@ export function weatherBonus(w: World, b: Building, kind: (typeof WEATHER_CHIPS)
   return degrees > above && degrees < below ? sum : 0;
 }
 
-/** What a building's chips multiply its output by: what they add is added up, what they cost is multiplied (so it never reaches nothing). */
+/** What the output of a building type is multiplied by for its chips that cost output (multiplied together, so it never reaches nothing). */
+function outputLeft(w: World, type: BuildingType): number {
+  let k = 1;
+  for (const kind of ['armoured', 'efficient'] as const) k *= (1 - (chipDef(kind).lessOutput ?? 0)) ** chipsOf(w, type, kind).length;
+  return k;
+}
+const learnedBy = (w: World, type: BuildingType) => chipsOf(w, type, 'learning').reduce((sum, c) => sum + (c.learned ?? 0), 0);
+
+/** What a building's chips multiply its output by: what they add is added up, then what they cost comes off. */
 export function chipOutput(w: World, b: Building): number {
   if (!w.sockets[b.type]?.some((c) => c)) return 1;
   const cluster = chipSum(w, b.type, 'cluster');
-  let k = 1 + (cluster ? cluster * clusterOf(w, b) : 0);
-  for (const c of chipsOf(w, b.type, 'learning')) k += c.learned ?? 0;
+  let k = 1 + (cluster ? cluster * clusterOf(w, b) : 0) + learnedBy(w, b.type);
   for (const kind of WEATHER_CHIPS) k += weatherBonus(w, b, kind);
-  for (const kind of ['armoured', 'efficient'] as const) k *= (1 - (chipDef(kind).lessOutput ?? 0)) ** chipsOf(w, b.type, kind).length;
-  return k;
+  return k * outputLeft(w, b.type);
+}
+
+/** What a building type's chips add up to, for the Cortex, in the order it's shown. (neighbour: for each one touching; heat, cold: only while it is.) */
+export const CHIP_TOTALS = ['output', 'neighbour', 'heat', 'cold', 'hp', 'upkeep'] as const;
+export type ChipTotals = Record<(typeof CHIP_TOTALS)[number], number>;
+/** As shares of what it does without chips (0.3 = 30% more), so those on output can simply be added together. */
+export function chipTotals(w: World, type: BuildingType): ChipTotals {
+  const k = outputLeft(w, type);
+  return {
+    output: (1 + learnedBy(w, type)) * k - 1,
+    neighbour: chipSum(w, type, 'cluster') * k,
+    heat: chipSum(w, type, 'heatshield') * k,
+    cold: chipSum(w, type, 'insulated') * k,
+    hp: chipSum(w, type, 'armoured'),
+    upkeep: -upkeepSaved(w, type),
+  };
 }
 
 /**

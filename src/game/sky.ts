@@ -155,23 +155,26 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
 }
 
 /**
- * Only the stars of the nearest `balls` balls, see-through and still (no twinkling), for a picture
- * drawn once: the welcome screen. One pixel of `ctx` is one sky pixel. No star touches the circle of
+ * Only the stars of the nearest `balls` balls, see-through, for the welcome screen: they stay in place
+ * and twinkle `twinkle` times as much as in orbit (0 = still). Clears `ctx` first; one pixel of it is
+ * one sky pixel. No star touches the circle of
  * radius `clear` in the middle (the planet's place). It looks toward the sky's pole, so it's another
  * region of space than the one behind the planet.
  */
-export function drawStillStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, balls: number, clear: number) {
+export function drawFixedStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, balls: number, clear: number, twinkle: number) {
+  const now = performance.now() / 1000;
   const n = CONFIG.sky.layers.length;
+  ctx.clearRect(0, 0, fw, fh);
   ctx.save();
-  for (let i = Math.max(0, n - balls); i < n; i++) drawStars(ctx, fw, fh, focalLength(fw, fh), 1, i, { yaw: 0, pitch: Math.PI / 2 }, 1, null, clear);
+  for (let i = Math.max(0, n - balls); i < n; i++) drawStars(ctx, fw, fh, focalLength(fw, fh), 1, i, { yaw: 0, pitch: Math.PI / 2 }, 1, now, { clear, twinkle });
   ctx.restore();
 }
 
-/** The stars of ball i. `now`: seconds, for the twinkling; null = still, each held to the picture's pixels. `clear`: no stars this near the middle. */
-function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, i: number, { yaw, pitch }: { yaw: number; pitch: number }, alpha: number, now: number | null, clear = 0) {
+/** The stars of ball i. `now`: seconds, for the twinkling. `fixed`: they don't move, so each is held to the picture's pixels; `clear`: no stars this near the middle; `twinkle`: times the usual. */
+function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, i: number, { yaw, pitch }: { yaw: number; pitch: number }, alpha: number, now: number, fixed: { clear: number; twinkle: number } | null = null) {
   makeStars();
   const s = stars!.layers[i];
-  const tw = CONFIG.sky.layers[i].twinkle;
+  const tw = Math.min(1, CONFIG.sky.layers[i].twinkle * (fixed ? fixed.twinkle : 1));
   const cx = fw / 2;
   const cy = fh / 2;
   const cyw = Math.cos(yaw);
@@ -192,13 +195,13 @@ function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: num
     const sy = cy - (f * y) / z;
     if (sx < -3 * P || sy < -3 * P || sx > fw + 3 * P || sy > fh + 3 * P) continue;
     // (3 more: the biggest star reaches that far from its middle.)
-    if (clear > 0 && Math.hypot(sx - cx, sy - cy) < clear + 3 * P) continue;
-    const twinkle = 1 - tw + tw * (now === null ? 0.5 : 0.5 + 0.5 * Math.sin(now * s[j + 5] + s[j + 6]));
+    if (fixed && Math.hypot(sx - cx, sy - cy) < fixed.clear + 3 * P) continue;
+    const twinkle = 1 - tw + tw * (0.5 + 0.5 * Math.sin(now * s[j + 5] + s[j + 6]));
     ctx.globalAlpha = alpha * s[j + 3] * twinkle;
     ctx.fillStyle = TINTS[s[j + 7]];
     const left = sx - P / 2;
     const top = sy - P / 2;
-    drawStar(ctx, now === null ? Math.round(left) : left, now === null ? Math.round(top) : top, s[j + 4], P);
+    drawStar(ctx, fixed ? Math.round(left) : left, fixed ? Math.round(top) : top, s[j + 4], P);
   }
 }
 

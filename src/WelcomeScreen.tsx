@@ -6,7 +6,7 @@
 
 import { useEffect, useRef } from 'react'
 import { CONFIG, PLANET_NAME } from './game/config'
-import { drawStillStars, skyPixel } from './game/sky'
+import { drawFixedStars, skyPixel } from './game/sky'
 import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
 
@@ -103,6 +103,7 @@ export function WelcomeScreen(props: Props) {
     let opening = -1 // seconds since the found signal began to open into the rings (-1: it isn't)
     let buzzed = false
     let time = 0
+    let starsAt = 0 // when the stars were last drawn
     const radius = () => Math.min(root.clientWidth, root.clientHeight) * CONFIG.globe.radius * CONFIG.globe.far.scale
     const rest = () => radius() * look.apart
     /** The rings can be moved. */
@@ -128,14 +129,18 @@ export function WelcomeScreen(props: Props) {
       if (!w || !h || gone) return
       root.classList.toggle('welcome-small', Math.min(w, h) < 500)
       root.classList.toggle('welcome-short', h < 450)
-      // (The stars don't move: drawn once, and again only when the screen changes size.)
+      // (The stars twinkle slowly: a few times a second is enough. Still ones are only drawn again when the screen changes size.)
       // (As big as in orbit: skyPixel() pixels of the game's picture, not this screen's own PIXEL.)
       const star = skyPixel() / now.current.density()
       const [sw, sh] = [Math.ceil(w / star), Math.ceil(h / star)]
-      if (stars.width !== sw || stars.height !== sh) {
+      const resized = stars.width !== sw || stars.height !== sh
+      if (resized) {
         Object.assign(stars, { width: sw, height: sh })
         Object.assign(stars.style, { width: `${sw * star}px`, height: `${sh * star}px` })
-        drawStillStars(stars.getContext('2d')!, sw, sh, look.starBalls, radius() / star)
+      }
+      if (resized || (look.starTwinkle > 0 && ms - starsAt >= 1000 / look.starFps)) {
+        starsAt = ms
+        drawFixedStars(stars.getContext('2d')!, sw, sh, look.starBalls, radius() / star, look.starTwinkle)
       }
       const R = radius()
       if (opening >= 0) {

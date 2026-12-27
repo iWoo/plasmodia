@@ -44,6 +44,8 @@ const ranges: SliderHints['ranges'] = {
   'ui.announcements.most': { min: 1, max: 6, step: 1 },
   'ui.landing.gap': { min: 0, max: 100, step: 1 },
   'ui.welcome.starBalls': { min: 0, max: 3, step: 1 },
+  'ui.welcome.starTwinkle': { min: 0, max: 3, step: 0.1 },
+  'ui.welcome.starFps': { min: 2, max: 30, step: 1 },
   'ui.welcome.signals': { min: 1, max: 9, step: 1 },
   'ui.welcome.standsOut': { min: 0.1, max: 1, step: 0.1 },
   'ui.welcome.modemVolume': { min: 0, max: 1, step: 0.1 },

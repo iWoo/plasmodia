@@ -1,0 +1,29 @@
+# The Cortex: plan
+
+The orbiter's column for fitting chips, to replace the Chips window. Design: `previews/chip-rack/`. **Nothing here is in the game yet.** Each step waits for the user's go-ahead.
+
+## Chosen by the user (2026-12-27)
+- Chip design: **Molecules**. All slots grey; only the chips are coloured.
+- Eight sides, 4 rows (about 20 slots a building). Turning takes 0.3 s, overshoot 14% of a side.
+- The same chip twice: **adds up**.
+- Sounds: side going past, Glass bead 0.75; snapping into place, Clunk and latch 0.5; fitting, Synapse 0.8; removing, Synapse, fading 0.8. Background: Thinking 0.3. Music: heard Through the hull (the page's pads were a stand-in: the game plays its own track, muffled). Recipes: `previews/chip-rack/sounds.js`.
+
+## What "adds up" does to today's numbers
+Today each kind counts once (`bestChip`, `learner` in `world.ts`).
+- **Upkeep goes below zero.** Efficient is −30%, so four make −120%: buildings would be paid to run. It needs a floor. Suggested: chips can take off 75% at most.
+- **Output penalties** (Armoured −20%, Efficient −10%): suggested to multiply (two Armoured: 0.8 × 0.8 = 64%), so output never reaches zero.
+- **Output:** today's best is ×1.72 (one Cluster with 4 neighbours, one fully learned Learning). Adding up, with the 3 slots that can open today: ×2.2 (three Learning). With 20 slots: up to ×9 (20 Learning), worth more than 4 building tiers (×1.6 each).
+- **The brake that's already there:** each further chip of a kind costs 1.5 times the last (`researchCostGrowth`), counted over all buildings. From 800, the 5th costs about 4,000, the 10th 31,000, the 20th 1.8 million.
+- **Learning:** every Learning chip would learn at the same time, each on its own.
+- **Insulated and Heat Shield:** a second protects no more; only its −10% upkeep adds up. Journal note 10 is due with this step: these two chips make Climate Regulators unnecessary.
+
+## Steps
+1. **Chip pictures.** Molecules as image files in `public/assets/chips/` (same names, so only the pictures change). No rules change.
+2. **Adding up.** `world.ts`, `config.ts` (new: the upkeep floor), the words that say a second adds nothing (`en.json`, `fr.json`), `docs/design.md`.
+3. **The Cortex replaces the Chips window,** with the six buildings that take chips today and the slots there are today (5 each). `ChipsWindow.tsx` becomes the Cortex; sounds in `src/game/sounds.ts`; the music filter in the engine's sound; look and sound numbers in `CONFIG.ui`. Opens from the same places as now (C, the lab, the Command Center, announcements). Measured on an iPhone 13 size before it's kept.
+4. **Eight sides and about 20 slots.** Needs the decisions below.
+
+## To decide before step 4
+- **The two new buildings.** On the page they're the Research Laboratory and the Climate Regulator. Neither makes resources, so "output" must mean something else there: faster research, and less energy for the regulator.
+- **How the other slots open.** Today the 2nd opens at tier 5 and the 3rd at 100,000 resources made; nothing opens the 4th and 5th. The special shapes open with achievements.
+- **The special chips** (Fusion Core, Field Lens, Overclock Crystal, Twin Processor): names, effects, and how they're found.

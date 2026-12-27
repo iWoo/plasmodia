@@ -70,7 +70,8 @@ const addChips = (n) => {
 };
 addChips(24);
 
-const look = { design: 'icons', sides: 6, rows: 4, language: 'en', openAll: false, stack: 'once', seconds: 0.5, overshoot: 14, turn: 'ratchet', turnLoud: 0.6, snap: 'clunk', snapLoud: 0.8, fit: 'synapse', fitLoud: 0.8, remove: 'fade', removeLoud: 0.8, room: 'hull', roomLoud: 0.6, music: 'pads', musicLoud: 0.6, walls: 'deep' };
+// (The user's choices, 2026-12-27: see docs/plans/cortex.md.)
+const look = { design: 'molecules', sides: 8, rows: 4, language: 'en', openAll: false, stack: 'all', seconds: 0.3, overshoot: 14, turn: 'glass', turnLoud: 0.75, snap: 'clunk', snapLoud: 0.5, fit: 'synapse', fitLoud: 0.8, remove: 'fade', removeLoud: 0.8, room: 'thinking', roomLoud: 0.3, music: 'pads', musicLoud: 0.6, walls: 'hull' };
 /** The page's first settings, to say which ones were changed. */
 const FIRST = { ...look };
 const names = (list) => Object.fromEntries(Object.entries(list).map(([id, s]) => [id, s.name]));

@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v324 (2026-12-27)
 
 - **New chip pictures:** each chip is now a molecule on a black card, coloured by what it's for. Prefer Icons or Curves? Choose in Options → Chip pictures.
 - **Chips of the same kind now add up.** Fit two Cluster, Learning or Armoured chips to a building type and both count. All its chips together can save 75% of its upkeep at most.

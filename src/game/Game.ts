@@ -20,7 +20,7 @@ import {
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { PROTOCOL_STEPS, SCANS, scanShare, stepCount, type ProtocolStep, type Scan } from './protocol';
-import { START_PHASE, noonX, timeAt } from './sun';
+import { START_PHASE, noonX, spinAt, timeAt } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetCells } from './farCells';
 import { iceLookChanged } from './iceRender';
@@ -165,6 +165,8 @@ export interface Hud {
   alertArrows: { key: string; x: number; y: number; angle: number; fading: boolean }[];
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
+  /** The day of this expedition (0 = the one it landed on), and the time at the Command Center in hundredths of a day from midnight (50 = noon). Null without one. */
+  spin: { day: number; time: number } | null;
   /** The restoration protocol's checklist (protocol.ts), while the flat map shows and there's a field station. */
   protocol: { steps: { id: ProtocolStep; count: number; most: number; done: boolean }[]; scans: { id: Scan; share: number }[] } | null;
   /** The welcome screen is up (null: the player has connected): whether they're new, and the time of day at the field station, or where the next one would be (0 noon, 0.5 midnight). */
@@ -2030,6 +2032,15 @@ export class Game {
   }
 
   /** The time at the Command Center, in steps small enough to look smooth (so the screen isn't told of every tiny change). */
+  private spinReading(): Hud['spin'] {
+    const w = this.world;
+    const command = commandOf(w);
+    if (!command || this.stage) return null;
+    const x = command.tx + defOf(command.type).tilesWide / 2;
+    // (Rounded down, so it never says 100.0.)
+    return { day: spinAt(w.dayPhase, x, w.time - w.stats.startedAt), time: Math.floor(((timeAt(w.dayPhase, x) + 0.5) % 1) * 1000) / 10 };
+  }
+
   private clockReading(): Hud['clock'] {
     const w = this.world;
     const command = commandOf(w);
@@ -2630,6 +2641,7 @@ export class Game {
             scans: SCANS.map((id) => ({ id, share: scanShare(w, id) })),
           },
       temperature: this.temperatureReading(),
+      spin: this.spinReading(),
       clock: this.clockReading(),
       lab: this.labHud(price),
       room: this.room,

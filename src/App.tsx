@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, type BuildingType, PLANET_NAME } from './game/config'
-import { clock, fmt, roughTime } from './format'
+import { clock, fmt, roughTime, spinText } from './format'
 import { LabWindow } from './LabWindow'
 import { CommandPanel } from './CommandPanel'
 import { Protocol } from './Protocol'
@@ -392,7 +392,7 @@ export default function App() {
       {hud && (
         <div className="sky-corner">
           <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />
-          {hud.clock && <DayClock clock={hud.clock} />}
+          {hud.clock && <DayClock clock={hud.clock} spin={hud.spin} />}
         </div>
       )}
       {announcements}
@@ -467,6 +467,7 @@ export default function App() {
           <div className="selected-info">
           <div className="title">{sel.name} {t('card.tier', { tier: sel.tier })}<span className="dim">/{sel.maxTier}</span></div>
           <div>{rich('card.hp', { hp: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span>, most: sel.maxHp })}</div>
+          {sel.isCommand && hud?.spin && <div className="dim">{spinText(hud.spin)}</div>}
           {sel.buildLeft > 0 && <div className="dim">{t('card.building', { time: clock(sel.buildLeft) })}</div>}
           {sel.status === 'overgrown' && (
             <div className="problem">{t('card.overgrown', { time: clock(sel.statusLeft) })}</div>

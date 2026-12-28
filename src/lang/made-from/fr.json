@@ -401,6 +401,7 @@
   "temperature.local": "While it's on, hover over the planet to see the local temperature (the average of the {tiles} tiles around the cursor).",
   "temperature.ice": "Ice grows below 0° and melts above it.",
   "clock.name": "Time of day at the Command Center",
+  "spin.now": "Spin {spin} · {time}",
   "clock.tip": "Time of day at the Command Center.",
   "clock.dayLength": "A full day here lasts {minutes} minutes.",
   "interface.name": "Interface",

@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef } from 'react'
 import type { Hud } from './game/Game'
 import { CONFIG } from './game/config'
 import { shiftRgb } from './game/skySun'
-import { plain } from './format'
+import { plain, spinText } from './format'
 import { t } from './lang/text'
 import { useTip } from './useTip'
 
@@ -67,7 +67,7 @@ function drawSky(g: CanvasRenderingContext2D, time: number) {
   g.putImageData(image, 0, 0)
 }
 
-export function DayClock({ clock }: { clock: NonNullable<Hud['clock']> }) {
+export function DayClock({ clock, spin }: { clock: NonNullable<Hud['clock']>; spin: Hud['spin'] }) {
   const [tip, tipEvents] = useTip()
   const canvas = useRef<HTMLCanvasElement>(null)
   const { time, icon } = clock
@@ -86,6 +86,7 @@ export function DayClock({ clock }: { clock: NonNullable<Hud['clock']> }) {
       </div>
       {tip && (
         <div className="temp-tip clock-tip">
+          {spin && <div className="title">{spinText(spin)}</div>}
           <div>{t('clock.tip')}</div>
           <div>{t('clock.dayLength', { minutes: plain(Math.round((CONFIG.day.length / 60) * 10) / 10) })}</div>
         </div>

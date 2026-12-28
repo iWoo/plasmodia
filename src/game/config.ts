@@ -1037,15 +1037,16 @@ export const CONFIG = {
 
   /**
    * Early pressure (pressure.ts, easy to remove): each of a planet's first Command Centers gets
-   * one extra slime vent close by, so early expeditions end soon and each lasts longer.
+   * one extra slime vent close by, so early expeditions end soon.
    * - enabled: false switches it off.
    * - distances: tiles from the Command Center (as the slime has to go), first expedition first.
    * Simulated with nothing built (30 to 46 tries each; half end sooner, half later): 7 tiles 4:50,
    * 9 6:40, 12 7:40, 16 10:10, 19 13:40, 21 15:10. So the distances
-   * below should give about 5:45 for the first and 9:30 for the sixth, about 10% longer each time (estimated, not simulated).
+   * below should give about 7:40 for the first, then 6:40 for the second to 9:30 for the sixth (estimated, not simulated).
+   * The first is further than the second so that the biological scan (protocol.ts) can introduce the slime before it's near.
    * It varies a lot: daylight stops the slime spreading, and each landing has its own time of day.
    */
-  pressure: { enabled: true, distances: [8, 9, 11, 12, 14, 15] },
+  pressure: { enabled: true, distances: [12, 9, 11, 12, 14, 15] },
 
   slime: {
     /** Slime vents on the map at the start. */

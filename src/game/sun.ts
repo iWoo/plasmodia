@@ -29,6 +29,17 @@ export function timeAt(dayPhase: number, x: number): number {
 }
 
 /**
+ * Which day (spin) of an expedition it is at tile column x: 0 = the day it landed, and one more at each midnight there.
+ * `seconds`: how long ago it landed.
+ */
+export function spinAt(dayPhase: number, x: number, seconds: number): number {
+  const sinceMidnight = wrapX(timeAt(dayPhase, x) + 0.5, 1);
+  const days = seconds / CONFIG.day.length;
+  // (The time of day it landed at, plus the days since, less the time of day now: whole days. The tiny bit extra: landing exactly at midnight is the start of a day, whatever the rounding.)
+  return Math.max(0, Math.round(wrapX(sinceMidnight - days + 1e-6, 1) + days - sinceMidnight));
+}
+
+/**
  * Daylight on a tile column, from the sun's height: 1 = full day, 0 = full night, in
  * between across the dusk band.
  */

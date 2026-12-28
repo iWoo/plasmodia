@@ -1607,6 +1607,10 @@
     "defaultMessage": "Time of day at the Command Center",
     "description": "For screen readers: the clock."
   },
+  "spin.now": {
+    "defaultMessage": "Spin {spin} · {time}",
+    "description": "The Command Center's card and the clock's tooltip. The day of this expedition (a day on this planet is a Spin; 0 is the day it landed) and the time in hundredths of a day (50.0 is noon): Spin 12 · 46.2. In French, the same word as 'Spin' on the welcome screen."
+  },
   "clock.tip": {
     "defaultMessage": "Time of day at the Command Center.",
     "description": "Clock's tooltip."

@@ -401,6 +401,7 @@
   "temperature.local": "Quand elle est affichée, survoler la planète donne la température locale (la moyenne des {tiles} cases autour du curseur).",
   "temperature.ice": "La glace s'étend sous 0° et fond au-dessus.",
   "clock.name": "Heure au Centre de contrôle",
+  "spin.now": "Rotation {spin} · {time}",
   "clock.tip": "Heure au Centre de contrôle.",
   "clock.dayLength": "Ici, un jour complet dure {minutes} minutes.",
   "interface.name": "Interface",

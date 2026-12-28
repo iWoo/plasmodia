@@ -1,5 +1,5 @@
 // Early pressure: for a planet's first few Command Centers, one extra slime vent starts close by,
-// so early expeditions end soon and each lasts a little longer than the one before (CONFIG.pressure).
+// so early expeditions end soon (CONFIG.pressure).
 // It's a stand-in until enemy waves and other hazards do that job.
 //
 // To switch it off: CONFIG.pressure.enabled = false. To remove it: delete this file,

@@ -33,6 +33,9 @@ function styled(): Style {
 /** A number as it is, with the language's decimal point: 8.5. (No separators between thousands.) */
 export const plain = (n: number | string) => String(n).replace('.', styled().point)
 
+/** The expedition's day and the time, in one line: Spin 12 · 46.2. */
+export const spinText = ({ day, time }: { day: number; time: number }) => t('spin.now', { spin: day, time: plain(time.toFixed(1)) })
+
 /** A share as whole percents, already multiplied by 100: 45%. */
 export const percent = (n: number) => styled().percent.join(String(n))
 

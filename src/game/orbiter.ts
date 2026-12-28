@@ -5,6 +5,7 @@
 // Upgrades are bought between expeditions (see buyUpgrade in world.ts, and OrbiterWindow.tsx).
 
 import { CONFIG } from './config';
+import { PROTOCOL_STEPS, type ProtocolStep } from './protocol';
 import type { World } from './world';
 
 /** The kinds of upgrade: each is a spoke of the wheel, in the order they go round it (clockwise from the top). */
@@ -24,6 +25,8 @@ export interface Orbiter {
   paid: Record<Spoke, number>;
   /** The firsts already paid for. */
   firsts: First[];
+  /** Steps of the restoration protocol done (protocol.ts). */
+  protocol: ProtocolStep[];
 }
 
 /** One level of a spoke. `value`: what the spoke does at this level (see each spoke in CONFIG.orbiter). */
@@ -34,7 +37,7 @@ export interface SpokeLevel {
 
 export function newOrbiter(): Orbiter {
   const none = () => Object.fromEntries(SPOKES.map((s) => [s, 0])) as Record<Spoke, number>;
-  return { telemetry: 0, levels: none(), paid: none(), firsts: [] };
+  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [] };
 }
 
 export const levelsOf = (spoke: Spoke): readonly SpokeLevel[] => CONFIG.orbiter.spokes[spoke].levels;
@@ -94,7 +97,7 @@ export function payAward(w: World): Award {
  */
 export function readOrbiter(saved: unknown, techs: unknown[]): Orbiter {
   const o = newOrbiter();
-  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown };
+  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown };
   const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
   o.telemetry = count(s.telemetry);
   const old: Partial<Record<Spoke, string[]>> = { hull: ['hull1', 'hull2', 'hull3'], fabrication: ['offlinePrint', 'offlinePrint2', 'offlinePrint3'] };
@@ -105,5 +108,6 @@ export function readOrbiter(saved: unknown, techs: unknown[]): Orbiter {
     o.paid[spoke] = Math.max(0, Math.min((nextLevel(o, spoke)?.cost ?? 0) - 1, count(s.paid?.[spoke])));
   }
   if (Array.isArray(s.firsts)) o.firsts = FIRSTS.filter((f) => (s.firsts as unknown[]).includes(f));
+  if (Array.isArray(s.protocol)) o.protocol = PROTOCOL_STEPS.filter((p) => (s.protocol as unknown[]).includes(p));
   return o;
 }

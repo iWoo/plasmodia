@@ -16,7 +16,8 @@ const TIPS = [
 /** The tip to show the next time. */
 let next = 0
 
-export function CommandPanel({ game }: { game: Game | null }) {
+/** `openProtocol`: shows the restoration protocol's checklist (none: it's open already). */
+export function CommandPanel({ game, openProtocol }: { game: Game | null; openProtocol?: () => void }) {
   const [tip, setTip] = useState(next)
   useEffect(() => {
     next = (tip + 1) % TIPS.length
@@ -30,6 +31,7 @@ export function CommandPanel({ game }: { game: Game | null }) {
             {t(`ship.room.${r}`)}{r === 'cortex' && <span className="key"> (C)</span>}
           </button>
         ))}
+        {openProtocol && <button className="command-protocol" onClick={openProtocol}>{t('command.protocol')}</button>}
       </div>
       <div className="command-tip">
         <span>{t('tip.line', { tip: TIPS[tip]() })}</span>

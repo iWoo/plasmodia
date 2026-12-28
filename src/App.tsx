@@ -4,6 +4,7 @@ import { CONFIG, type BuildingType, PLANET_NAME } from './game/config'
 import { clock, fmt, roughTime } from './format'
 import { LabWindow } from './LabWindow'
 import { CommandPanel } from './CommandPanel'
+import { Protocol } from './Protocol'
 import { ShipRooms } from './ShipRooms'
 import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
@@ -173,6 +174,7 @@ export default function App() {
     frameCapNow.current = frameCap
     game.current?.setFrameCap(frameCap)
   }, [frameCap])
+  const [protocolOpen, setProtocolOpen] = useSavedSwitch('protocol', true)
   const [showFps, setShowFps] = useSavedSwitch('showFps', false)
   // The CRT screen effect (Options): off unless the player switched it on. (Saved as 'crt2':
   // the old 'crt' was saved for everyone when it started on, so the new default reaches them all.)
@@ -406,6 +408,13 @@ export default function App() {
         </div>
       )}
 
+      {/* Top left: the FPS meter (if switched on), the fast-forward note (testing only), and the restoration protocol. (Under the warnings, which can cover it.) */}
+      <div className="top-left">
+        {showFps && <FpsMeter game={game.current} cap={frameCap} />}
+        {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
+        {hud?.protocol && <Protocol protocol={hud.protocol} open={protocolOpen} setOpen={setProtocolOpen} />}
+      </div>
+
       {/* The field station's sensors: harmful weather, slime growing near a building, and upkeep that can't be paid. Click one to go there. */}
       {!booting && (hud?.weatherAlert || hud?.slimeAlert || hud?.upkeepAlert) && (
         <div className={`alerts ${hud.orbit ? 'far' : ''}`} role="status">
@@ -496,7 +505,7 @@ export default function App() {
           {sel.weather === 'rain' && <div className="dim">{t('card.rain')}</div>}
           {sel.weather === 'cold' && <div className="problem">{t('card.cold', { pace: CONFIG.weather.harm.coldPace })}</div>}
           </div>
-          {sel.isCommand && <CommandPanel game={game.current} />}
+          {sel.isCommand && <CommandPanel game={game.current} openProtocol={protocolOpen ? undefined : () => setProtocolOpen(true)} />}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">
               <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>
@@ -531,12 +540,6 @@ export default function App() {
           </div>
         </div>
       )}
-      </div>
-
-      {/* Top left: the FPS meter (if switched on), and the fast-forward note (testing only) */}
-      <div className="top-left">
-        {showFps && <FpsMeter game={game.current} cap={frameCap} />}
-        {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
       </div>
 
       {hud?.expeditionLog.open && <ExpeditionLog log={hud.expeditionLog} game={game.current} />}

@@ -7,6 +7,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 - **The orbiter has rooms:** Telemetry and the Cortex are now both aboard the ship. Switch between them with the buttons along the top, and hear the airlock door settle behind you. Installing chips takes you up to the orbiter, and closing brings you back to where you were.
 - **The Command Center has a panel:** select it for buttons to the orbiter's rooms, and tips about the game.
+- **Restoration protocol:** a new checklist suggests your first buildings, while four scans assess the planet's life, air, land and water. The findings aren't cheerful.
 - **Arrive before sunrise:** a new planet's first Command Center now lands as the night ends, so your first base gets a whole day of sunlight.
 - **Clearer clock on the welcome screen:** it shows Nadir time, straight below the ship, until you have a base. After that it shows the base's local time, on hold until you connect.
 - **Chips between expeditions:** the Cortex is open while you wait to deploy too, so you can rearrange chips before landing.

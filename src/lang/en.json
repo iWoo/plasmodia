@@ -1443,6 +1443,10 @@
     "defaultMessage": "Aboard the orbiter",
     "description": "The Command Center's card. Over the buttons to the orbiter's rooms."
   },
+  "command.protocol": {
+    "defaultMessage": "Protocol",
+    "description": "The Command Center's card. A button that shows the restoration protocol's checklist again. Short: it shares a line with two others."
+  },
   "tip.line": {
     "defaultMessage": "Tip: {tip}",
     "description": "The Command Center's card. tip: one of the tips, a whole sentence."
@@ -1474,6 +1478,78 @@
   "tip.slime": {
     "defaultMessage": "Daylight stops the slime from spreading.",
     "description": "A tip for the player."
+  },
+  "protocol.title": {
+    "defaultMessage": "Restoration protocol",
+    "description": "Title of the checklist at the top left, and a button in the Command Center's card."
+  },
+  "protocol.step.solar": {
+    "defaultMessage": "Build two Solar Panels",
+    "description": "A step in the checklist. Short."
+  },
+  "protocol.step.salvager": {
+    "defaultMessage": "Build a Salvager",
+    "description": "A step in the checklist. Short."
+  },
+  "protocol.step.depot": {
+    "defaultMessage": "Build a Metal Depot",
+    "description": "A step in the checklist. Short."
+  },
+  "protocol.why.solar": {
+    "defaultMessage": "Power first: almost everything runs on energy.",
+    "description": "Under the step to build Solar Panels."
+  },
+  "protocol.why.salvager": {
+    "defaultMessage": "Place it near a wreck: its drones bring back metal.",
+    "description": "Under the step to build a Salvager."
+  },
+  "protocol.why.depot": {
+    "defaultMessage": "More room for metal, so none of it is lost.",
+    "description": "Under the step to build a Metal Depot."
+  },
+  "protocol.scans": {
+    "defaultMessage": "Planetary assessment",
+    "description": "In the checklist, above four scans that run by themselves."
+  },
+  "protocol.scan.bio": {
+    "defaultMessage": "Biological",
+    "description": "A scan of the planet: living things. Very short."
+  },
+  "protocol.scan.air": {
+    "defaultMessage": "Air",
+    "description": "A scan of the planet. Very short."
+  },
+  "protocol.scan.land": {
+    "defaultMessage": "Land",
+    "description": "A scan of the planet: soils. Very short."
+  },
+  "protocol.scan.water": {
+    "defaultMessage": "Water",
+    "description": "A scan of the planet. Very short."
+  },
+  "protocol.flagged": {
+    "defaultMessage": "Flagged",
+    "description": "Beside the finished biological scan: it found something to watch. Very short."
+  },
+  "protocol.poor": {
+    "defaultMessage": "Poor",
+    "description": "Beside a finished scan: the state of the air, land or water. Very short."
+  },
+  "protocol.result.bio": {
+    "defaultMessage": "Unicellular lifeform of extra-terrestrial origin. It infests much of the planet, mostly underground. Its interlaced tubes also grow on the surface.",
+    "description": "What the biological scan found: the slime. Cold, scientific tone."
+  },
+  "protocol.result.air": {
+    "defaultMessage": "Unbreathable. Industrial residue at every altitude, long settled in.",
+    "description": "What the air scan found. Cold, scientific tone. Never says who did it."
+  },
+  "protocol.result.land": {
+    "defaultMessage": "Soils stripped and barren. Traces of processing on a global scale. Operator: unidentified.",
+    "description": "What the land scan found. Cold, scientific tone. Never says who did it."
+  },
+  "protocol.result.water": {
+    "defaultMessage": "Contaminated at every depth sampled. Recovery possible, but slow.",
+    "description": "What the water scan found. Cold, scientific tone, with a little hope."
   },
   "orbiter.name": {
     "defaultMessage": "Orbiter",

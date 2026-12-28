@@ -116,6 +116,26 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
   .alerts:not(.far) { top: calc(var(--top-bar) + 3rem); }
   .announcements { top: calc(var(--top-bar) + 9.375rem); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 6rem); }
 }
+/* The restoration protocol's checklist, top left (Protocol.tsx): folded, only its title. */
+.protocol { padding: 0; max-width: min(17rem, calc(100vw - 0.75rem)); font-size: 0.8125rem; line-height: 1.35; background: #10141cf2; }
+.protocol button { width: 100%; padding: 0.375rem 0.625rem; font-size: inherit; background: none; border: 0; }
+.protocol-head { display: flex; justify-content: space-between; gap: 0.75rem; font-weight: bold; color: #4ad0e0; }
+.protocol-head .dim { font-weight: normal; }
+.protocol-list { width: 17rem; max-width: 100%; box-sizing: border-box; padding: 0 0.625rem 0.5rem; max-height: calc(100dvh - var(--top-bar) - var(--build-clear, 5rem) - 3.5rem); overflow-y: auto; }
+.protocol-line { display: flex; align-items: center; gap: 0.375rem; min-height: 1.5rem; }
+.protocol-line > span:nth-child(2) { flex: 1; }
+.protocol button.protocol-line { padding: 0; }
+.protocol-line i { flex: none; width: 0.875rem; height: 0.875rem; box-sizing: border-box; border: 1px solid #5a6878; border-radius: 2px; font-style: normal; font-size: 0.6875rem; line-height: 0.75rem; text-align: center; color: #7dff8a; }
+.protocol-done { color: #8a96a2; }
+.protocol-note { padding: 0 0 0.25rem 1.25rem; font-size: 0.75rem; color: #aab6c6; white-space: normal; }
+.protocol-scans { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid #3a4656; color: #8a96a2; }
+.protocol-bar { flex: none; width: 5.5rem; height: 0.375rem; border-radius: 2px; overflow: hidden; background: #202a36; }
+.protocol-bar span { display: block; height: 100%; background: #4ad0e0; transition: width 0.3s linear; }
+.protocol-flag { color: #d8f070; }
+/* On narrow screens the warnings move to above the build bar while it's open, so its first lines can be read (unless a card is there). */
+@media (max-width: 700px) {
+  body:has(.protocol-list):not(:has(.selected)) .alerts:not(.far) { top: auto; bottom: calc(var(--build-clear, 5rem) + 0.5rem); }
+}
 /* Testing only: shows while time is fast-forwarded (F). */
 .fast-forward {
   font-size: 0.8125rem;

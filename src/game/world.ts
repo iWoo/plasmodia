@@ -11,6 +11,7 @@ import { cloudAt, forClouds } from './rain';
 import { newWeather, updateWeather, type Weather } from './weather';
 import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
+import { updateProtocol } from './protocol';
 import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
@@ -207,6 +208,8 @@ export interface World {
   sites: { tx: number; ty: number }[];
   /** The orbiter's upgrades: the player's, carried over to every new planet (orbiter.ts). */
   orbiter: Orbiter;
+  /** Seconds this planet has been scanned for (protocol.ts). Kept when a Command Center is lost. */
+  scanned: number;
   /** Each resource's income cycle. */
   income: Record<Resource, IncomeCycle>;
   /**
@@ -312,6 +315,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     landing: null,
     sites: [],
     orbiter,
+    scanned: 0,
     income: newIncome(),
     cache: newCache(START_PHASE, []),
     changed: [],
@@ -461,6 +465,7 @@ export function updateWorld(w: World, dt: number) {
     countMade(w, SLOW_STEP);
     openChipSlots(w);
     updateLearning(w, SLOW_STEP);
+    updateProtocol(w, SLOW_STEP);
     updateDecay(w, SLOW_STEP);
     updateHeat(w, SLOW_STEP);
     updateWeather(w, SLOW_STEP);

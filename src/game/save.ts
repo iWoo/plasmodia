@@ -5,6 +5,7 @@
 // A planet's land (its terrain, heights and cold pattern) never changes, so it's stored once, apart
 // (in two copies), and the saves and backups on that planet only name it (landId).
 
+import { PROTOCOL_STEPS } from './protocol';
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
 import { isRuns, packRuns, unpackRuns } from '../engine/pack';
@@ -125,6 +126,8 @@ interface SaveData {
     sites?: { tx: number; ty: number }[];
     /** The orbiter's upgrades (older saves: none, but for the ones that used to be research). */
     orbiter?: World['orbiter'];
+    /** Seconds this planet has been scanned for (older saves: none, so the scans start). */
+    scanned?: number;
     /** How big a unit of resource is (older saves: 1; since amounts were made whole numbers, RESOURCE_UNITS). */
     units?: number;
     /** Each resource's income cycle. Older saves don't have it. */
@@ -203,6 +206,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       landing: w.landing,
       sites: w.sites,
       orbiter: w.orbiter,
+      scanned: w.scanned,
       units: RESOURCE_UNITS,
       income: w.income,
     },
@@ -407,6 +411,9 @@ export function fromSaveText(text: string): Loaded | null {
     w.techs = (Array.isArray(s.techs) ? s.techs : []).filter((k): k is TechKind => TECH_KINDS.includes(k as TechKind));
     // (Research under way on one of the kinds that moved to the orbiter counts as done: it was paid for.)
     w.orbiter = readOrbiter(s.orbiter, [...(Array.isArray(s.techs) ? s.techs : []), s.research?.kind]);
+    // (Older saves: a player past the first ten minutes doesn't need the protocol's first steps.)
+    if (!Array.isArray(s.orbiter?.protocol) && (w.time > 600 || w.expeditionCount > 1)) w.orbiter.protocol = [...PROTOCOL_STEPS];
+    w.scanned = Math.max(0, num(s.scanned, 0));
     w.sites = w.landing && Array.isArray(s.sites) ? s.sites.map((p) => ({ tx: num(p?.tx, -1), ty: num(p?.ty, -1) })).filter((p) => tileIndex(p.tx, p.ty) >= 0) : [];
     // (A building may have had more hit points when it was saved than its type has now.)
     for (const b of w.buildings) b.hp = Math.min(b.hp, maxHp(w, b));

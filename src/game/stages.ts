@@ -12,6 +12,7 @@ import { settleIce } from './ice';
 import { newTerrain } from './jobs';
 import { recordExpedition } from './expeditionLog';
 import { FIRSTS, SPOKES, levelsOf, newOrbiter, payAward } from './orbiter';
+import { PROTOCOL_STEPS } from './protocol';
 import { saves, toSaveText } from './save';
 import { timeAt } from './sun';
 import type { PlanetTerrain } from './terrain';
@@ -68,6 +69,8 @@ export function makeStage({ stage, conditions }: TestGame, terrain: PlanetTerrai
   const w = createWorld(terrain, orbiter);
   w.rack.fill(1);
   w.time = s.minutes * 60;
+  w.scanned = w.time;
+  if (stage !== 'early') w.orbiter.protocol = [...PROTOCOL_STEPS];
 
   // Research, in the lab's order (what one needs comes first).
   const known = Math.round(TECH_KINDS.length * s.research);

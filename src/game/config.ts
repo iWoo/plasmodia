@@ -1437,6 +1437,15 @@ export const CONFIG = {
   signalConsole: { lineSeconds: 0.9, uploadSeconds: 3, pauseSeconds: 1.8, holdSeconds: 2.2 },
 
   /**
+   * The restoration protocol, a checklist (protocol.ts, Protocol.tsx). steps: how many of each building to put up, in the
+   * order they're recommended (none is required). scans: seconds each takes on a new planet, all at the same time.
+   */
+  protocol: {
+    steps: { solar: 2, salvager: 1, depot: 1 },
+    scans: { bio: 60, air: 120, land: 180, water: 240 },
+  },
+
+  /**
    * The ship's Command Centers: how many it holds, and how long it takes to print a new one (one
    * at a time) before any upgrades (orbiter.spokes.fabrication: down to 10 minutes). A lost Command Center
    * can only be replaced by one that's ready.

@@ -19,6 +19,7 @@ import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ChipPictures, type ClimateMode, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
+import { PROTOCOL_STEPS, SCANS, scanShare, stepCount, type ProtocolStep, type Scan } from './protocol';
 import { START_PHASE, noonX, timeAt } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetCells } from './farCells';
@@ -164,6 +165,8 @@ export interface Hud {
   alertArrows: { key: string; x: number; y: number; angle: number; fading: boolean }[];
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
+  /** The restoration protocol's checklist (protocol.ts), while the flat map shows and there's a field station. */
+  protocol: { steps: { id: ProtocolStep; count: number; most: number; done: boolean }[]; scans: { id: Scan; share: number }[] } | null;
   /** The welcome screen is up (null: the player has connected): whether they're new, and the time of day at the field station, or where the next one would be (0 noon, 0.5 midnight). */
   /** `base`: a base is down there (it waits, so its clock stands still); without one, the time is the one straight below the ship, and runs. */
   welcome: { first: boolean; time: number; base: boolean } | null;
@@ -2620,6 +2623,12 @@ export class Game {
         : null,
       boot: this.globe && revealPlaying(),
       welcome: this.welcome && { first: this.welcome.first, base: !this.stage, time: Math.round(timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx) * 1000) / 1000 },
+      protocol: this.globe || this.stage
+        ? null
+        : {
+            steps: PROTOCOL_STEPS.map((id) => ({ id, count: stepCount(w, id), most: CONFIG.protocol.steps[id], done: w.orbiter.protocol.includes(id) })),
+            scans: SCANS.map((id) => ({ id, share: scanShare(w, id) })),
+          },
       temperature: this.temperatureReading(),
       clock: this.clockReading(),
       lab: this.labHud(price),

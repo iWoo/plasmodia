@@ -533,10 +533,20 @@
     "typedTokens": 2296
   },
   "2026-12-28": {
-    "commits": 18,
-    "added": 867,
-    "removed": 326,
+    "commits": 22,
+    "added": 1500,
+    "removed": 466,
     "versions": [
+      {
+        "name": "v357",
+        "date": "2026-12-28",
+        "titles": [
+          "Resonance",
+          "Targeting",
+          "Sealing slime vents",
+          "Two new chips, for Salvagers"
+        ]
+      },
       {
         "name": "v353",
         "date": "2026-12-28",
@@ -574,13 +584,13 @@
         "previewsOnly": true
       }
     ],
-    "changes": 14,
-    "messages": 25,
-    "words": 1096,
-    "letters": 6319,
-    "claudeTokens": 288851,
-    "activeMinutes": 141,
-    "lines": 31616,
-    "typedTokens": 1580
+    "changes": 18,
+    "messages": 30,
+    "words": 1490,
+    "letters": 8628,
+    "claudeTokens": 372866,
+    "activeMinutes": 183,
+    "lines": 32109,
+    "typedTokens": 2157
   }
 }

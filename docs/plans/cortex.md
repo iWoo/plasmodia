@@ -21,7 +21,7 @@ Built in step 2 (`chipSum`, `upkeepSaved`, `chipOutput` in `world.ts`), with bot
 1. **Chip pictures. Done (2026-12-27).** Image files in `public/assets/chips/`: Molecules, or Icons or Curves (Options → Chip pictures). No rules changed.
 2. **Adding up. Done (2026-12-27).** With the 75% limit on upkeep saved, and penalties that multiply.
 3. **The Cortex replaces the Chips window. Built (2026-12-27),** with the six buildings that take chips today and their 5 slots each. Tested in the game (computer, iPhone 13 size upright and sideways): fitting, sounds, muffled music and the save. Its speed on a real iPhone isn't measured yet. On a phone held sideways, the store is one column right beside the slots: up and down scrolls it, pulling toward the slots drags a chip (the user's idea).
-4. **Eight sides and about 20 slots.** Needs the decisions below.
+4. **Eight sides and about 20 slots.** After the orbiter's rooms (the user, 2026-12-28). Slots show **a row at a time**: the row being worked on, plus the next one dimmed, up to 4 rows. Needs the decisions below.
 
 ## To decide before step 4
 - **The two new buildings.** On the page they're the Research Laboratory and the Climate Regulator. Neither makes resources, so "output" must mean something else there: faster research, and less energy for the regulator.

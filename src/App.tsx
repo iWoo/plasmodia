@@ -5,6 +5,7 @@ import { clock, fmt, roughTime, spinText } from './format'
 import { LabWindow } from './LabWindow'
 import { CommandPanel } from './CommandPanel'
 import { Protocol } from './Protocol'
+import { Warning } from './Warning'
 import { ShipRooms } from './ShipRooms'
 import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
@@ -256,8 +257,7 @@ export default function App() {
         <button key={a.id} className="panel announcement" title={a.hint} onClick={() => game.current?.goToAnnouncement(a.id)} onWheel={wheelOver}>
           {a.icon && <img src={a.icon} alt="" draggable={false} />}
           <span>
-            <span className="announcement-title">{a.title}</span>
-            <span>{a.text}</span>
+            <span className="announcement-title">{a.title}</span> · {a.text}
           </span>
         </button>
       ))}
@@ -395,6 +395,12 @@ export default function App() {
           {hud.clock && <DayClock clock={hud.clock} spin={hud.spin} />}
         </div>
       )}
+      {/* Top left: the FPS meter (if switched on), the fast-forward note (testing only), and the restoration protocol. (Under the announcements and warnings, which can cover it.) */}
+      <div className="top-left">
+        {showFps && <FpsMeter game={game.current} cap={frameCap} />}
+        {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
+        {hud?.protocol && <Protocol protocol={hud.protocol} open={protocolOpen} setOpen={setProtocolOpen} />}
+      </div>
       {announcements}
 
       {/* In Thermal View: the temperature around the mouse, beside it. */}
@@ -408,34 +414,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Top left: the FPS meter (if switched on), the fast-forward note (testing only), and the restoration protocol. (Under the warnings, which can cover it.) */}
-      <div className="top-left">
-        {showFps && <FpsMeter game={game.current} cap={frameCap} />}
-        {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
-        {hud?.protocol && <Protocol protocol={hud.protocol} open={protocolOpen} setOpen={setProtocolOpen} />}
-      </div>
-
       {/* The field station's sensors: harmful weather, slime growing near a building, and upkeep that can't be paid. Click one to go there. */}
       {!booting && (hud?.weatherAlert || hud?.slimeAlert || hud?.upkeepAlert) && (
         <div className={`alerts ${hud.orbit ? 'far' : ''}`} role="status">
-          {hud.weatherAlert && (
-            <button className={`panel slime-alert ${hud.weatherAlert.kind}`} title={t('alert.goThere')} onClick={() => game.current?.goToAlert('weather')} onWheel={wheelOver}>
-              <div className="slime-alert-title">{hud.weatherAlert.kind === 'rain' ? '' : '⚠ '}{hud.weatherAlert.title}</div>
-              <div>{hud.weatherAlert.text}</div>
-            </button>
-          )}
-          {hud.upkeepAlert && (
-            <button className="panel slime-alert upkeep-alert" title={t('alert.goThere')} onClick={() => game.current?.goToAlert('upkeep')} onWheel={wheelOver}>
-              <div className="slime-alert-title">⚠ {hud.upkeepAlert.title}</div>
-              <div>{hud.upkeepAlert.text}</div>
-            </button>
-          )}
-          {hud.slimeAlert && (
-            <button className="panel slime-alert" title={t('alert.goThere')} onClick={() => game.current?.goToAlert('slime')} onWheel={wheelOver}>
-              <div className="slime-alert-title">⚠ {t('alert.slime.title')}</div>
-              <div>{hud.slimeAlert}</div>
-            </button>
-          )}
+          {hud.weatherAlert && <Warning {...hud.weatherAlert} calm={hud.weatherAlert.kind === 'rain'} onClick={() => game.current?.goToAlert('weather')} onWheel={wheelOver} />}
+          {hud.upkeepAlert && <Warning kind="upkeep" {...hud.upkeepAlert} onClick={() => game.current?.goToAlert('upkeep')} onWheel={wheelOver} />}
+          {hud.slimeAlert && <Warning kind="slime" title={t('alert.slime.title')} {...hud.slimeAlert} onClick={() => game.current?.goToAlert('slime')} onWheel={wheelOver} />}
         </div>
       )}
 

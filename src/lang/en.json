@@ -936,12 +936,12 @@
     "description": "The Cortex, the column where chips are fitted. What it uses to keep running; before a number such as -30%. At most about 12 letters."
   },
   "notice.slot.title": {
-    "defaultMessage": "Chip slot unlocked",
-    "description": "Announcement at the edge of the screen."
+    "defaultMessage": "New chip slot",
+    "description": "Announcement, in one short line: New chip slot · Solar Panel. Very short."
   },
   "notice.slot.text": {
-    "defaultMessage": "{building}: slot {number}",
-    "description": "Announcement at the edge of the screen. number: 2 or 3. building: its name, without an article."
+    "defaultMessage": "{building}",
+    "description": "Announcement, after its title: the kind of building that got the slot."
   },
   "notice.slot.hint": {
     "defaultMessage": "Click to fit a chip",
@@ -1004,7 +1004,7 @@
     "description": "Joins two resources, such as: metal or water."
   },
   "common.tiles": {
-    "defaultMessage": "{number} tiles",
+    "defaultMessage": "{number} sectors",
     "description": "A distance in map tiles. number can have a decimal or a plus sign, such as +0.5."
   },
   "price.overCap": {
@@ -1032,12 +1032,12 @@
     "description": "Tooltip on every warning."
   },
   "alert.slime.title": {
-    "defaultMessage": "Slime advancement detected",
-    "description": "Warning title. Keep it short: it must fit beside others on a phone."
+    "defaultMessage": "Slime",
+    "description": "A warning's title, in one short line: Slime · 5 sectors. Very short."
   },
   "alert.slime.text": {
-    "defaultMessage": "{tiles, plural, one {# tile} other {# tiles}} {way} of the {building}",
-    "description": "Warning: where the slime is growing. way: one of the compass texts. building: its name, without an article."
+    "defaultMessage": "{sectors, plural, one {# sector} other {# sectors}}",
+    "description": "A warning, after its title: how far the slime is from the nearest building. A triangle beside it points the way. Very short."
   },
   "alert.heat.title": {
     "defaultMessage": "Heatwave",
@@ -1064,23 +1064,23 @@
     "description": "Warning."
   },
   "alert.unprotected": {
-    "defaultMessage": "{count, plural, one {# building} other {# buildings}} not protected",
+    "defaultMessage": "{count, plural, one {# building} other {# buildings}} exposed",
     "description": "Warning, under a coming heatwave or cold snap."
   },
   "alert.rain.title": {
-    "defaultMessage": "Rainstorm",
+    "defaultMessage": "Rain",
     "description": "Notice title (good news)."
   },
   "alert.rain.text": {
-    "defaultMessage": "More water; slime washing away",
+    "defaultMessage": "washing slime away",
     "description": "Notice."
   },
   "alert.upkeep.offOne": {
-    "defaultMessage": "{building} switched off",
+    "defaultMessage": "{building} off",
     "description": "Warning title. building: its name, without an article."
   },
   "alert.upkeep.offMany": {
-    "defaultMessage": "{count, plural, one {# building} other {# buildings}} switched off",
+    "defaultMessage": "{count, plural, one {# building} other {# buildings}} off",
     "description": "Warning title. Used from 2 up."
   },
   "alert.upkeep.short": {
@@ -1088,44 +1088,12 @@
     "description": "Warning. resources: such as \"metal\" or \"metal or water\" (the inText names)."
   },
   "alert.upkeep.runsOut": {
-    "defaultMessage": "{resource} runs out in {seconds}s",
+    "defaultMessage": "{resource} out in {seconds}s",
     "description": "Warning title. resource: its name, with a capital."
   },
   "alert.upkeep.first": {
-    "defaultMessage": "{building} switches off first",
+    "defaultMessage": "{building} off first",
     "description": "Warning. building: its name, without an article."
-  },
-  "compass.east": {
-    "defaultMessage": "east",
-    "description": "A direction, in alert.slime.text. Include any small word it needs there."
-  },
-  "compass.southEast": {
-    "defaultMessage": "south-east",
-    "description": "A direction, in alert.slime.text. Include any small word it needs there."
-  },
-  "compass.south": {
-    "defaultMessage": "south",
-    "description": "A direction, in alert.slime.text. Include any small word it needs there."
-  },
-  "compass.southWest": {
-    "defaultMessage": "south-west",
-    "description": "A direction, in alert.slime.text. Include any small word it needs there."
-  },
-  "compass.west": {
-    "defaultMessage": "west",
-    "description": "A direction, in alert.slime.text. Include any small word it needs there."
-  },
-  "compass.northWest": {
-    "defaultMessage": "north-west",
-    "description": "A direction, in alert.slime.text. Include any small word it needs there."
-  },
-  "compass.north": {
-    "defaultMessage": "north",
-    "description": "A direction, in alert.slime.text. Include any small word it needs there."
-  },
-  "compass.northEast": {
-    "defaultMessage": "north-east",
-    "description": "A direction, in alert.slime.text. Include any small word it needs there."
   },
   "place.slime": {
     "defaultMessage": "Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.",
@@ -1156,7 +1124,7 @@
     "description": "Tip while placing a Climate Regulator; follows place.here."
   },
   "ground.mountains": {
-    "defaultMessage": "{change}: {count, plural, one {# mountain tile} other {# mountain tiles}} next to it",
+    "defaultMessage": "{change}: {count, plural, one {# mountain sector} other {# mountain sectors}} next to it",
     "description": "What the ground does to a building. change: such as +15%."
   },
   "ground.height": {
@@ -1180,15 +1148,15 @@
     "description": "Build button's tooltip."
   },
   "build.hint.salvager": {
-    "defaultMessage": "Its drones strip metal from wrecks and ruins within {tiles} tiles (nearer is faster)",
+    "defaultMessage": "Its drones strip metal from wrecks and ruins within {tiles} sectors (nearer is faster)",
     "description": "Build button's tooltip."
   },
   "build.hint.climate": {
-    "defaultMessage": "Shelters everything within {tiles} tiles from heat and cold, and melts ice there. Every {seconds}s it uses {energy} energy for each degree the land is away from {target}°, so more during a heatwave or cold snap",
+    "defaultMessage": "Shelters everything within {tiles} sectors from heat and cold, and melts ice there. Every {seconds}s it uses {energy} energy for each degree the land is away from {target}°, so more during a heatwave or cold snap",
     "description": "Build button's tooltip."
   },
   "site.wreck": {
-    "defaultMessage": "{wreck}: {tiles, plural, one {# tile} other {# tiles}} away",
+    "defaultMessage": "{wreck}: {tiles, plural, one {# sector} other {# sectors}} away",
     "description": "Choosing a landing site: the nearest wreck. wreck: its name."
   },
   "site.noWrecks": {
@@ -1196,7 +1164,7 @@
     "description": "Choosing a landing site."
   },
   "site.vent": {
-    "defaultMessage": "Geothermal vent: {tiles, plural, one {# tile} other {# tiles}} away",
+    "defaultMessage": "Geothermal vent: {tiles, plural, one {# sector} other {# sectors}} away",
     "description": "Choosing a landing site."
   },
   "site.noVents": {
@@ -1272,7 +1240,7 @@
     "description": "Card of the chosen building."
   },
   "card.climate.on": {
-    "defaultMessage": "Keeps everything within {tiles} tiles at {target}°, safe from heat and cold. Outside it's {now}°.",
+    "defaultMessage": "Keeps everything within {tiles} sectors at {target}°, safe from heat and cold. Outside it's {now}°.",
     "description": "Climate Regulator's card, switched on."
   },
   "card.climate.off": {
@@ -1308,7 +1276,7 @@
     "description": "Salvager's card."
   },
   "card.noWrecks": {
-    "defaultMessage": "No wreck or ruin within {tiles} tiles",
+    "defaultMessage": "No wreck or ruin within {tiles} sectors",
     "description": "Salvager's card."
   },
   "upgrade.button": {
@@ -1596,7 +1564,7 @@
     "description": "Thermometer's tooltip."
   },
   "temperature.local": {
-    "defaultMessage": "While it's on, hover over the planet to see the local temperature (the average of the {tiles} tiles around the cursor).",
+    "defaultMessage": "While it's on, hover over the planet to see the local temperature (the average of the {tiles} sectors around the cursor).",
     "description": "Thermometer's tooltip, on computers. \"It\" is Thermal View."
   },
   "temperature.ice": {
@@ -1784,15 +1752,15 @@
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.repair.faster": {
-    "defaultMessage": "Buildings within {tiles} tiles of the Command Center mend {share, number, percent} faster",
+    "defaultMessage": "Buildings within {tiles} sectors of the Command Center mend {share, number, percent} faster",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.repair.twice": {
-    "defaultMessage": "Buildings within {tiles} tiles of the Command Center mend twice as fast",
+    "defaultMessage": "Buildings within {tiles} sectors of the Command Center mend twice as fast",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.repair.times": {
-    "defaultMessage": "Buildings within {tiles} tiles of the Command Center mend {times} times as fast",
+    "defaultMessage": "Buildings within {tiles} sectors of the Command Center mend {times} times as fast",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.standby.half": {
@@ -1804,15 +1772,15 @@
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.reach.effect": {
-    "defaultMessage": "Build up to {tiles} tiles from the Command Center, and its light reaches {more, plural, one {# tile} other {# tiles}} further",
+    "defaultMessage": "Build up to {tiles} sectors from the Command Center, and its light reaches {more, plural, one {# sector} other {# sectors}} further",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.relay.effect": {
-    "defaultMessage": "Build {more, plural, one {# tile} other {# tiles}} further from every building except the Command Center",
+    "defaultMessage": "Build {more, plural, one {# sector} other {# sectors}} further from every building except the Command Center",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.laser.first": {
-    "defaultMessage": "The Command Center burns away a slime tile within {tiles} tiles every {seconds} seconds",
+    "defaultMessage": "The Command Center burns away a slime sector within {tiles} sectors every {seconds} seconds",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.laser.faster": {
@@ -1844,7 +1812,7 @@
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.drone.first": {
-    "defaultMessage": "The Command Center has one salvage drone: it strips wrecks within {tiles} tiles, carrying half a Salvager drone's load",
+    "defaultMessage": "The Command Center has one salvage drone: it strips wrecks within {tiles} sectors, carrying half a Salvager drone's load",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.drone.more": {
@@ -1864,7 +1832,7 @@
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.survey.warnings": {
-    "defaultMessage": "Slime is reported from {tiles} tiles further away, and dangerous weather a minute sooner",
+    "defaultMessage": "Slime is reported from {tiles} sectors further away, and dangerous weather a minute sooner",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.survey.sites": {

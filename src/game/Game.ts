@@ -279,14 +279,14 @@ export interface Hud {
    * more storage first). Null when it can be afforded (or nothing is being placed).
    */
   placeShort: { x: number; y: number; lines: ShortLine[] } | null;
-  /** The field station's sensors saw slime grow near a building: where ('' otherwise). */
-  slimeAlert: string;
+  /** The field station's sensors saw slime grow near a building: how near (null otherwise). `toward`, in each warning: from the middle of the screen to its spot. */
+  slimeAlert: { text: string; toward: { x: number; y: number } } | null;
   /** Things finished or earned, newest first (see Game.goToAnnouncement). */
   announcements: { id: number; title: string; text: string; icon: string; hint: string }[];
   /** A heatwave or cold snap about to harm the field station, or harming it now (null: neither). */
-  weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain' } | null;
+  weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain'; toward?: { x: number; y: number } } | null;
   /** Buildings switched off for want of upkeep, or about to be (null: neither). */
-  upkeepAlert: { title: string; text: string } | null;
+  upkeepAlert: { title: string; text: string; toward?: { x: number; y: number } } | null;
   lab: LabHud;
   /** The room of the orbiter the player is in (null: not aboard). */
   room: Room | null;
@@ -406,7 +406,7 @@ export class Game {
   private fastForward = false;
   /** Slime tiles of each vent's patch already checked for the warning, and the warning shown (until, in ms). */
   private alertSeen: number[] = [];
-  private alert = { text: '', until: 0, tx: 0, ty: 0 };
+  private alert = { key: '', tiles: 0, until: 0, tx: 0, ty: 0 };
   /** The weather warning's spot, and which warning it's for (as last seen, in ms). */
   private weatherSpot: { key: string; tx: number; ty: number; seenAt: number } | null = null;
   /** Warnings' spots to point at, until when (ms): by what raised them (one per slime patch, one for the weather). */
@@ -941,6 +941,7 @@ export class Game {
     this.slimeHeard = -Infinity;
     this.weatherSpot = null;
     this.alertSpots.clear();
+    this.warned.clear();
     this.shutdowns = [];
     this.upkeepShown = this.upkeepSpot = null;
     this.upkeepHeard = -Infinity;
@@ -1963,7 +1964,7 @@ export class Game {
     this.announced = this.announced.filter((a) => now < a.until).slice(0, Math.max(1, most));
     return this.announced.map(({ id, notice: n }) => {
       if (n.kind === 'slot')
-        return { id, title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(n.type), number: n.slot + 1 }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
+        return { id, title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(n.type) }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
       if (n.kind === 'tech')
         return { id, title: t('notice.tech.title'), text: techName(n.tech), icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
       return { id, title: t('notice.chip.title'), text: chipName(n.chip), icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
@@ -2106,46 +2107,60 @@ export class Game {
 
   /**
    * The warning when slime grows within CONFIG.slime.alert.range tiles of a building: looks at
-   * the tiles each patch grew since last time, and keeps the latest warning up for a while.
+   * the tiles each patch grew since last time (threatNear decides whether it's worth another warning).
    */
-  private slimeAlert(): string {
+  private slimeAlert(): Hud['slimeAlert'] {
     const w = this.world;
-    const { seconds } = CONFIG.slime.alert;
     const range = this.alertRange();
-    const now = performance.now();
     w.vents.forEach((v, n) => {
-      let from = this.alertSeen[n] ?? v.patch.length;
-      if (from > v.patch.length) from = v.patch.length;
-      for (; from < v.patch.length; from++) {
-        const i = v.patch[from];
-        const tx = i % MAP_W;
-        const ty = Math.floor(i / MAP_W);
-        let near: (typeof w.buildings)[number] | null = null;
-        let best = range;
+      const from = Math.min(this.alertSeen[n] ?? v.patch.length, v.patch.length);
+      this.alertSeen[n] = v.patch.length;
+      // Of the tiles it has grown since, the one nearest to a building.
+      let best = Infinity;
+      let at = -1;
+      for (const i of v.patch.slice(from))
         for (const b of w.buildings) {
-          const d = distance(b.tx, b.ty, tx, ty);
-          if (d <= best) {
-            best = d;
-            near = b;
-          }
+          const d = distance(b.tx, b.ty, i % MAP_W, Math.floor(i / MAP_W));
+          if (d <= range && d < best) [best, at] = [d, i];
         }
-        if (!near) continue;
-        const dx = deltaX(near.tx, tx);
-        const dy = ty - near.ty;
-        const way = (['east', 'southEast', 'south', 'southWest', 'west', 'northWest', 'north', 'northEast'] as const)[(Math.round((Math.atan2(dy, dx) / (Math.PI * 2)) * 8) + 8) % 8];
-        const tiles = Math.max(1, Math.round(best));
-        this.alert = { text: t('alert.slime.text', { tiles, way: t(`compass.${way}`), building: buildingName(near.type) }), until: now + seconds * 1000, tx, ty };
-        this.pointAt(`slime ${n}`, tx, ty);
-        // (Steady growth keeps the warning up; its sound comes back only now and then.)
-        if (now >= this.slimeHeard + CONFIG.slime.alert.soundEvery * 1000) {
-          this.slimeHeard = now;
-          this.sounds.play('sfx.slime');
-        }
-      }
-      this.alertSeen[n] = from;
+      if (at >= 0) this.threatNear(`slime ${n}`, Math.max(1, Math.round(best)), at % MAP_W, Math.floor(at / MAP_W));
     });
     this.alertSeen.length = w.vents.length;
-    return now < this.alert.until ? this.alert.text : '';
+    if (performance.now() >= this.alert.until) return null;
+    return { text: t('alert.slime.text', { sectors: this.alert.tiles }), toward: this.toward(this.alert) };
+  }
+
+  /** How near each threat was when it was last warned about, and when (performance.now()). */
+  private warned = new Map<string, { tiles: number; at: number }>();
+
+  /**
+   * Something dangerous is `tiles` from a building (`key`: which one, such as a slime patch; enemies later). It's only
+   * warned about again once it's clearly closer, or after a while (CONFIG.ui.alerts).
+   */
+  private threatNear(key: string, tiles: number, tx: number, ty: number) {
+    const { seconds, closer, remindSeconds } = CONFIG.ui.alerts;
+    const now = performance.now();
+    const last = this.warned.get(key);
+    const again = !last || tiles <= last.tiles - closer || (tiles === 1 && last.tiles > 1) || now >= last.at + remindSeconds * 1000;
+    if (!again) {
+      // (Its warning is still up: it says how near it is now, for no longer.)
+      if (this.alert.key === key && now < this.alert.until && tiles < this.alert.tiles) Object.assign(this.alert, { tiles, tx, ty });
+      return;
+    }
+    this.warned.set(key, { tiles, at: now });
+    this.alert = { key, tiles, until: now + seconds * 1000, tx, ty };
+    this.pointAt(key, tx, ty);
+    if (now >= this.slimeHeard + CONFIG.slime.alert.soundEvery * 1000) {
+      this.slimeHeard = now;
+      this.sounds.play('sfx.slime');
+    }
+  }
+
+  /** From the middle of the screen to a tile, the short way round (screen points), for the triangle in its warning. On the globe: only which way. */
+  private toward({ tx, ty }: { tx: number; ty: number }): { x: number; y: number } {
+    const ts = CONFIG.map.tileSize;
+    const k = this.globe ? 0.001 : this.worldPerCssPixel();
+    return { x: Math.round(deltaX(this.camX, (tx + 0.5) * ts, MAP_PX_W) / k), y: Math.round(((ty + 0.5) * ts - this.camY) / k) };
   }
 
   /**
@@ -2232,8 +2247,8 @@ export class Game {
     const off = this.shutdowns;
     if (off.length) {
       this.upkeepSpot = off[0].building;
-      const title = off.length === 1 ? t('alert.upkeep.offOne', { building: buildingName(off[0].building.type) }) : t('alert.upkeep.offMany', { count: off.length });
-      this.upkeepShown = { title, text: t('alert.upkeep.short', { resources: anyOf([...new Set(off.map((s) => s.resource))]) }) };
+      const which = off.length === 1 ? t('alert.upkeep.offOne', { building: buildingName(off[0].building.type) }) : t('alert.upkeep.offMany', { count: off.length });
+      this.upkeepShown = { title: t('alert.upkeep.short', { resources: anyOf([...new Set(off.map((s) => s.resource))]) }), text: which };
     } else {
       const next = nextShortage(w);
       if (!next || next.seconds > c.warnSeconds) return null;
@@ -2261,6 +2276,11 @@ export class Game {
     return this.day.flow;
   }
   private day: { until: number; version: number; world: World; flow: ReturnType<typeof dayAhead> } | null = null;
+
+  /** A warning with where its spot is just now. */
+  private pointing<A extends object>(alert: A | null, spot: { tx: number; ty: number } | null) {
+    return alert && { ...alert, ...(spot && { toward: this.toward(spot) }) };
+  }
 
   /** How close to a building slime is reported (tiles). */
   private alertRange() {
@@ -2620,8 +2640,8 @@ export class Game {
       placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
       slimeAlert: this.slimeAlert(),
       announcements: this.announcements(),
-      weatherAlert: this.weatherAlert(),
-      upkeepAlert: this.upkeepAlert(),
+      weatherAlert: this.pointing(this.weatherAlert(), this.weatherSpot),
+      upkeepAlert: this.pointing(this.upkeepAlert(), this.upkeepSpot),
       commandPointer: this.commandPointer(),
       alertArrows: this.alertArrows(),
       commandIcon: this.commandIcon(),

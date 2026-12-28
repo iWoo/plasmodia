@@ -11,7 +11,7 @@ export const GROUPS = {
 };
 
 export const PAGES = [
-  { id: 'how-it-was-made', group: 'story', title: 'How it was made', href: '../previews/how-it-was-made/index.html', added: '2026-12-28', about: 'Twelve parts of the game, step by step: what each version looked like and what was wrong with it. Save them as pictures or GIFs.' },
+  { id: 'how-it-was-made', group: 'story', title: 'How it was made', href: '../previews/how-it-was-made/index.html', added: '2026-12-28', about: 'Thirteen parts of the game, step by step: what each version looked like and what was wrong with it. Save them as pictures or GIFs.' },
   { id: 'localization', group: 'edit', title: 'Localization', href: '../localization.html', added: '2026-12-26', about: "The game's text, English and French side by side, with notes, warnings and a length check." },
   { id: 'tuning', group: 'edit', title: 'Tuning', href: '../tuning.html', added: '2026-12-21', about: 'Every number and colour in the game, with sliders: costs, timers, weather, looks.' },
   { id: 'orbiter-rooms', group: 'compare', title: 'Rooms of the orbiter', href: '../previews/orbiter-rooms/index.html', added: '2026-12-27', about: 'Six ways to move between Telemetry and the Cortex, how to choose a room, and the trip up from the Command Center.', },

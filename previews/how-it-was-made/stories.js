@@ -120,6 +120,16 @@ export const STORIES = [
     ],
   },
   {
+    id: 'alerts',
+    title: 'The warnings',
+    challenge: 'Say that something is wrong, and where, without covering the base that needs saving.',
+    steps: [
+      ['No warning', 'Dec 21', 'The slime grew in the dark, and the game said nothing.', 'The only way to notice it was to go and look.'],
+      ['Two lines each', 'Dec 26', 'What is wrong, how far away it is, in which direction, and from which building.', 'Three at once filled the top of a phone, and the slime\'s kept coming back.'],
+      ['One line', 'Dec 28', 'A turning triangle replaces the words for the direction. The slime\'s only comes back once it is clearly closer.', ''],
+    ],
+  },
+  {
     id: 'welcome',
     title: 'The welcome screen',
     challenge: 'Browsers only allow sound after a tap, so the first tap should be part of the story.',

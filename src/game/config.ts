@@ -1155,10 +1155,10 @@ export const CONFIG = {
     surge: { speed: 1.1, every: 30, length: 6, bulge: 0.7, strength: 0.55, color: '#f6fab8', minWidth: 0.06, fps: 15 },
     /**
      * The on-screen warning when slime grows within `range` tiles of a building (the field station's
-     * sensors): shown for `seconds` after the last time it was seen. Its sound plays at most once every
+     * sensors); how long it shows, and how often it comes back: ui.alerts. Its sound plays at most once every
      * `soundEvery` seconds.
      */
-    alert: { range: 8, seconds: 8, soundEvery: 60 },
+    alert: { range: 8, soundEvery: 60 },
     /**
      * Slime senses heat and grows toward it (world.ts):
      * - reach: tiles out from a steaming geothermal vent that its heat can be sensed (around
@@ -1732,6 +1732,11 @@ export const CONFIG = {
      * in from the edge it is, its size (pixels), and its colour.
      */
     alertArrows: { seconds: 10, fadeSeconds: 1, inset: 22, size: 24, color: '#ff4a3a' },
+    /**
+     * Warnings about something dangerous coming near (slime; enemies later): each stays for `seconds`. The same patch is only
+     * warned about again once it's `closer` tiles nearer than last time (or right next to a building), or after remindSeconds.
+     */
+    alerts: { seconds: 8, closer: 2, remindSeconds: 120 },
     /**
      * Announcements (a chip or technology finished, a chip slot opened), apart from the warnings:
      * how long each stays (seconds), how many show at most (the oldest go first), and their colour.

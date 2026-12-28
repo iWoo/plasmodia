@@ -32,10 +32,10 @@ import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
 import { resonanceLevel, shotAt } from './resonance';
 import { ADVICE, declineAdvice, shotShare } from './stalemate';
-import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Orbiter, type Spoke, type Waits } from './orbiter';
+import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World,
@@ -484,13 +484,13 @@ export class Game {
     // A save from an older version of the game (e.g. before a new kind of terrain): its expedition is ended
     // (recorded in the expedition log, and kept as a backup), and a new one starts.
     let ended: ExpeditionRecord | null = null;
-    let orbiter: Orbiter | undefined;
+    let before: World | undefined;
     if (loaded && loaded.planetVersion !== PLANET_VERSION) {
       ended = recordExpedition(loaded.world, 'update');
       saves.backupStored(loaded.from);
-      // (The orbiter's upgrades are kept, and the expedition pays its Telemetry unless it already had.)
+      // (The orbiter's upgrades, research and chips are kept, and the expedition pays its Telemetry unless it already had.)
       if (!loaded.world.landing) payAward(loaded.world);
-      orbiter = loaded.world.orbiter;
+      before = loaded.world;
       loaded = null;
     }
     // No save yet: the new planet's terrain is made in the background while the art loads.
@@ -498,7 +498,7 @@ export class Game {
     void sounds.make(SOUNDS);
     // All the art in one picture: faster to draw and lighter on memory.
     assets.packAtlas();
-    const game = new Game(canvas, assets, sounds, onHud, loaded, terrain, orbiter);
+    const game = new Game(canvas, assets, sounds, onHud, loaded, terrain, before);
     // (Without them, the modem only lacks its last part.)
     void makeModemNotes().then((notes) => (game.modemNotes = notes)).catch(() => {});
     if (TEST_GAME) game.skipWelcome();
@@ -509,12 +509,12 @@ export class Game {
     return game;
   }
 
-  private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void, loaded: Loaded, terrain: PlanetTerrain | null, orbiter?: Orbiter) {
+  private constructor(canvas: HTMLCanvasElement, assets: Assets, sounds: Sounds, onHud: (hud: Hud) => void, loaded: Loaded, terrain: PlanetTerrain | null, before?: World) {
     this.canvas = canvas;
     this.assets = assets;
     this.sounds = sounds;
     this.onHud = onHud;
-    this.world = this.loadOnStart(loaded, terrain, orbiter);
+    this.world = this.loadOnStart(loaded, terrain, before);
     this.input = new Input(canvas);
     this.input.pinchStep = CONFIG.camera.pinchStep;
     this.renderer = new PixelRenderer(canvas);
@@ -861,12 +861,13 @@ export class Game {
   // ---------- Saving ----------
 
   /** The saved game if there is one (or the newest working backup), otherwise a new one. */
-  private loadOnStart(loaded: Loaded, terrain: PlanetTerrain | null, orbiter?: Orbiter): World {
+  private loadOnStart(loaded: Loaded, terrain: PlanetTerrain | null, before?: World): World {
     if (!loaded) {
-      const w = createWorld(terrain ?? undefined, orbiter);
+      const w = createWorld(terrain ?? undefined, before?.orbiter);
       // A new player starts in far orbit: the first Command Center is still on the ship, until they deploy it.
-      // (With an orbiter, it's an older save's: its expedition was just ended by an update.)
-      if (!orbiter) {
+      // (With a world from before, it's an older save's: its expedition was just ended by an update.)
+      if (before) keepLearned(w, before);
+      else {
         w.rack.fill(1);
         w.landing = { ...w.home };
       }
@@ -948,11 +949,12 @@ export class Game {
     // (After the backup: going back to it and ending the expedition again mustn't pay twice.)
     this.award = payAward(this.world);
     this.beginLanding('ended');
-    const { orbiter } = this.world;
+    const before = this.world;
     const ship = { ...this.world.home };
     void newTerrain().then((terrain) => {
       if (this.stage !== 'signal' && this.stage !== 'leaving') return;
-      const w = createWorld(terrain, orbiter);
+      const w = createWorld(terrain, before.orbiter);
+      keepLearned(w, before);
       // (Its first Command Center is still on the ship, until the player sends it down.)
       w.rack.fill(1);
       w.landing = ship;

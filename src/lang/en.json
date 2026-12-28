@@ -1620,7 +1620,7 @@
     "description": "A tip for the player: a minute of play is an hour in the story."
   },
   "tip.kept": {
-    "defaultMessage": "Chips and opened slots are kept when a Command Center is lost.",
+    "defaultMessage": "Research, chips and opened slots are kept aboard the orbiter, however an expedition ends.",
     "description": "A tip for the player."
   },
   "tip.climate": {
@@ -1656,8 +1656,8 @@
     "description": "The Command Center's card. foe: foe.slime. The Command Center speaks."
   },
   "advice.ending": {
-    "defaultMessage": "Our data is worth {telemetry} Telemetry, and {ready} Command Centers will be ready aboard the orbiter. Research and chips made here stay behind.",
-    "description": "The Command Center's card: what ending the expedition brings, and what it costs. ready: always more than one."
+    "defaultMessage": "Our data is worth {telemetry} Telemetry, and {ready} Command Centers will be ready. Our research and chips are safe aboard the orbiter.",
+    "description": "The Command Center's card: what ending the expedition brings, and what's kept. ready: always more than one."
   },
   "advice.stubborn": {
     "defaultMessage": "Good thing we're more stubborn than {foe}.",
@@ -2264,7 +2264,7 @@
     "description": "Options menu. Button: keep it short. log.none mentions it by name."
   },
   "options.endQuestion": {
-    "defaultMessage": "End this expedition? It will be recorded in the expedition log, and the next one will deploy to a new region of {planet} with a new map. (This game is kept as the newest backup.)",
+    "defaultMessage": "End this expedition? It will be recorded in the expedition log, and the next one will deploy to a new region of {planet} with a new map. Research and chips are kept. (This game is kept as the newest backup.)",
     "description": "Options menu. Question with OK and Cancel."
   },
   "options.size": {

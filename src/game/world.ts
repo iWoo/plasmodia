@@ -144,6 +144,8 @@ export interface ExpeditionTally {
   gathered: number;
   /** Slime tiles burned away by the Command Center's laser. */
   cleared: number;
+  /** Chips the lab made. */
+  chips: number;
   /** What the slime taking the Command Center taught (resonance.ts). */
   taught: number;
   /** World.time when this expedition began. */
@@ -207,7 +209,7 @@ export interface World {
   wakesToday: number;
   /** How many of each kind the lab has made (each makes the next one pricier). */
   researched: Record<ChipKind, number>;
-  /** Resources each building type has made in all on this planet (opens chip slots: CONFIG.chipSlots). Kept when a Command Center is lost. */
+  /** Resources each building type has made in all expeditions (opens chip slots: CONFIG.chipSlots). */
   madeBy: Partial<Record<BuildingType, number>>;
   nextChipId: number;
   /** Numbers about this expedition, for the expedition log. */
@@ -433,7 +435,7 @@ export function takeFromRack(w: World): number {
 }
 
 export function newStats(startedAt = 0): ExpeditionTally {
-  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, taught: 0, startedAt, advice: 0, advisedAt: 0 };
+  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, chips: 0, taught: 0, startedAt, advice: 0, advisedAt: 0 };
 }
 
 function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
@@ -2210,6 +2212,19 @@ export function newExpedition(w: World) {
   land(w);
 }
 
+/**
+ * A new planet, after an expedition on another: what was learned is aboard the orbiter, so it's kept (as when a Command
+ * Center is lost): technologies, chips and their slots, and how far the next slots are.
+ */
+export function keepLearned(w: World, before: World) {
+  w.techs = before.techs;
+  w.chips = before.chips;
+  w.sockets = before.sockets;
+  w.researched = before.researched;
+  w.madeBy = before.madeBy;
+  w.nextChipId = before.nextChipId;
+}
+
 /** Takes every building off the map, and starts the slime and the geothermal vents again. */
 function clearGround(w: World) {
   for (const b of w.buildings) forTiles(b, (i) => (w.tiles[i] = undefined));
@@ -2508,6 +2523,7 @@ function updateResearch(w: World, dt: number) {
   } else {
     w.chips.push({ id: w.nextChipId++, kind: r.kind, strength: chipDef(r.kind).strength });
     w.researched[r.kind]++;
+    w.stats.chips++;
     w.notices.push({ kind: 'chip', chip: r.kind });
     w.sounds.push('sfx.chip');
   }

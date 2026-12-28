@@ -2,7 +2,6 @@
 
 import { GAME_ID } from '../engine/settings';
 import { storage } from '../engine/storage';
-import { CHIP_KINDS } from './config';
 import { awardFor, expeditionSeconds } from './orbiter';
 import type { World } from './world';
 
@@ -108,7 +107,7 @@ export function expeditionStats(w: World) {
     highestTier: s.highestTier,
     peakRate: s.peakRate,
     gathered: s.gathered,
-    chips: CHIP_KINDS.reduce((n, k) => n + w.researched[k], 0),
+    chips: s.chips,
   };
 }
 export type ExpeditionStats = ReturnType<typeof expeditionStats>;

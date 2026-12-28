@@ -7,6 +7,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 - **Pause the laser:** the Command Center's card has a switch for its laser. Pause it to save up energy, then switch it back on.
 - **The Command Center notices a stalemate:** when the slime takes most of the energy and nothing new gets built, it says so and suggests a way out. If nothing changes, it recommends ending the expedition. That's always the player's choice.
+- **Research and chips are kept when you end an expedition,** opened chip slots too. They're stored aboard the orbiter, just as when a Command Center is lost.
 
 ## v360 (2026-12-28)
 

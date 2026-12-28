@@ -431,6 +431,8 @@ export function fromSaveText(text: string): Loaded | null {
       peakRate: num(st?.peakRate, 0) * units,
       gathered: num(st?.gathered, 0) * units,
       cleared: num(st?.cleared, 0),
+      // (Older saves only counted all of them.)
+      chips: num(st?.chips, CHIP_KINDS.reduce((n, k) => n + w.researched[k], 0)),
       taught: num(st?.taught, 0),
       startedAt: Math.min(w.time, num(st?.startedAt, 0)),
       advice: num(st?.advice, 0),

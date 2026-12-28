@@ -28,8 +28,6 @@ Built in step 2 (`chipSum`, `upkeepSaved`, `chipOutput` in `world.ts`), with bot
 - **How the other slots open.** Today the 2nd opens at tier 5 and the 3rd at 100,000 resources made; nothing opens the 4th and 5th. The special shapes open with achievements.
 - **The special chips** (Fusion Core, Field Lens, Overclock Crystal, Twin Processor): names, effects, and how they're found.
 
-## The orbiter's rooms (before step 4; not built yet)
-The Cortex is a place aboard the orbiter, so it should be reached there, not as a window over the planet. First the preview page `previews/orbiter-rooms/`: the user picks how moving between rooms looks and sounds.
-- **Wanted by the user (2026-12-27):** switch between Telemetry (the upgrades) and the Cortex like rooms of the ship. "Install or modify chips" is a shortcut up to far orbit and in. Tapping the Command Center selects it and opens a panel with a button for each room, then tips, and maybe statistics later. The Research Lab still makes the chips.
-- **Suggested, not confirmed yet:** closing goes back to where the shortcut was used; the Cortex can also be used between expeditions; C and a new slot's announcement go up as well.
+## The orbiter's rooms. Built (2026-12-28)
+What's built: `docs/design.md`. Chosen by the user: slide past a wall, 0.4 s; a door that sounds like a vent opening and a heavy airlock door settling; closing goes back to where the shortcut was used; the Cortex is open between expeditions too.
 - **Later:** an engine room (journal note 15).

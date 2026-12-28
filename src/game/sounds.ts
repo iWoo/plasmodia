@@ -222,6 +222,21 @@ const CORTEX: Record<`sfx.cortex.${CortexSound}`, Recipe> = {
   },
 };
 
+/** Vent and clunk: between the orbiter's rooms. A vent lets out its air, and a heavy airlock door settles into place as the move ends. */
+const DOOR: Recipe = {
+  voices: [
+    { wave: 'noise', at: 0, attack: 0.07, hold: 0.06, decay: 0.3, gain: 0.95, band: { from: 1500, to: 520, q: 0.7 } },
+    { wave: 'noise', at: 0.02, attack: 0.1, decay: 0.3, gain: 0.45, band: { from: 480, to: 300, q: 0.8 }, pan: 0.2 },
+    // (The low thump, and a higher one that small speakers can play too.)
+    tone(0.34, 1, 105, 0.3, { to: 46, glide: 0.1 }),
+    tone(0.34, 0.55, 190, 0.14, { to: 92, glide: 0.07 }),
+    { wave: 'noise', at: 0.34, attack: 0.001, decay: 0.05, gain: 0.45, band: { from: 420, to: 240, q: 1 } },
+    tone(0.43, 0.3, 82, 0.14, { to: 52, glide: 0.06 }),
+  ],
+  room: { mix: 0.18, seconds: 1.1 },
+  loudness: 0.12,
+};
+
 const LOOP = 16;
 const hum = (gain: number, freq: number, more: Partial<Voice> = {}): Voice => ({ wave: 'sine', freq, at: 0, attack: 2, hold: LOOP - 2, decay: 4, gain, ...more });
 /** Thinking: the Cortex's background. A low hum and air, with small, far tones here and there. */
@@ -256,5 +271,6 @@ export const SOUNDS: Record<string, Recipe> = {
   'sfx.upgrade': tuned(tune(SIGNAL, 0.85, [[0, 0, 0.8, 1], [4, 0.09, 0.8, 1], [7, 0.18, 0.8, 1], [12, 0.27, 1, 1.4]]), { pitch: 23, length: 0.3, bright: 0.95, noise: 0.95, room: 1.7, volume: 0.55 }),
   'sfx.research': tuned(tune(GLASS, 1, [[0, 0, 0.8, 1], [7, 0.17, 0.8, 1], [14, 0.34, 0.8, 1], [16, 0.55, 0.7, 1.6]]), { pitch: -7, length: 1.3, soften: 120, bright: 2.35, noise: 0, room: 0, volume: 0.6 }),
   'sfx.weather': tuned(tune(WARM, 1, [[-3, 0, 0.9, 1.2], [4, 0, 0.6, 1.2], [-3, 0.6, 0.9, 1.4], [4, 0.6, 0.6, 1.4]]), { pitch: 24, length: 0.3, soften: 120, bright: 0.3, rough: 1.75, throb: 1, volume: 0.5 }),
+  'sfx.door': DOOR,
   ...CORTEX,
 };

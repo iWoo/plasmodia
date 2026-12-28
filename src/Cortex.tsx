@@ -1,5 +1,5 @@
-// The Cortex: the orbiter's column for fitting chips (opened by selecting the Command Center, the lab's "Install or
-// modify chips" button, an announcement, or C). It has a side for every building type that takes chips.
+// The Cortex, a room of the orbiter (ShipRooms.tsx): its column for fitting chips (also reached from the Command Center's
+// card, the lab's "Install or modify chips" button, an announcement, or C). It has a side for every building type that takes chips.
 //
 // Turning it: slide, flick or tap the small buildings under it, swipe the column itself, or use the arrows (cortexTurn.ts).
 // Fitting chips works with a mouse or a finger:
@@ -12,8 +12,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ACROSS, CELL, PITCH, drawBay, drawLines, drawSparks, drawWindow, linesSize } from './cortexArt'
+import { ACROSS, CELL, PITCH, drawBay, drawLines, drawSparks, linesSize } from './cortexArt'
 import { Turner } from './cortexTurn'
+import { Drawing } from './Drawing'
 import { percent } from './format'
 import type { ChipView, ChipsHud, Game } from './game/Game'
 import type { BuildingType } from './game/config'
@@ -58,7 +59,7 @@ export function Cortex({ chips, game }: { chips: ChipsHud; game: Game | null }) 
   const turner = useRef<Turner | null>(null)
   const column = useRef<HTMLDivElement>(null)
   const small = useRef<HTMLDivElement>(null)
-  // (Where it stands when the window opens; later the turner knows.)
+  // (Where it stands when the room opens; later the turner knows.)
   const [opening] = useState(front)
   useLayoutEffect(() => {
     const step = 360 / count
@@ -210,19 +211,6 @@ export function Cortex({ chips, game }: { chips: ChipsHud; game: Game | null }) 
 
   return (
     <div className="panel lab cortex">
-      <div className="cortex-top">
-        <Drawing draw={drawWindow} every={250} />
-        <div className="cortex-words">
-          <div>
-            <b>{t('cortex.ship')}</b>
-            <span className="title">{t('chips.title')}</span>
-          </div>
-          <button onClick={() => game?.toggleChips(false)}>
-            {t('common.close')}<span className="key"> (C)</span>
-          </button>
-        </div>
-      </div>
-
       <div className="cortex-stage" style={{ '--tall': HEAD + rowsOf(side) * PITCH + ABOVE * 2 } as React.CSSProperties} onPointerDown={(e) => grab(e, column.current!.children[front].clientWidth * 0.75)}>
         <Drawing draw={drawBay} />
         <div className="cortex-column" ref={column}>
@@ -440,27 +428,6 @@ function Says({ about, side, store, picked }: { about: About; side: Side; store:
     if (s) return say(t('chips.empty'), t('chips.emptyHint'))
   }
   return picked ? t('chips.tapSlot', { chip: chipName(picked.kind) }) : t('chips.howTo')
-}
-
-/** A canvas as big as what it's in (two screen points a pixel), drawn again when that changes, or every so often (milliseconds). */
-function Drawing({ draw, every }: { draw: (canvas: HTMLCanvasElement, seconds: number) => void; every?: number }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const canvas = ref.current!
-    const again = () => draw(canvas, performance.now() / 1000)
-    const size = new ResizeObserver(() => {
-      canvas.width = Math.ceil(canvas.clientWidth / 2)
-      canvas.height = Math.ceil(canvas.clientHeight / 2)
-      again()
-    })
-    size.observe(canvas)
-    const id = every ? setInterval(again, every) : 0
-    return () => {
-      size.disconnect()
-      clearInterval(id)
-    }
-  }, [draw, every])
-  return <canvas ref={ref} />
 }
 
 /** A pie that fills clockwise from the top (nothing at 0). */

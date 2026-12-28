@@ -3,6 +3,12 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **The orbiter has rooms:** Telemetry and the Cortex are now both aboard the ship. Switch between them with the buttons along the top, and hear the airlock door settle behind you. Installing chips takes you up to the orbiter, and closing brings you back to where you were.
+- **The Command Center has a panel:** select it for buttons to the orbiter's rooms, and tips about the game.
+- **Chips between expeditions:** the Cortex is open while you wait to deploy too, so you can rearrange chips before landing.
+
 ## v338 (2026-12-28)
 
 - No changes to the game itself. The How it was made page has a new story about the temperature, and its clips are now GIFs. Two are new: a planet going from deep freeze to extreme heat, and a zoom from far orbit down to a base on a lake shore.

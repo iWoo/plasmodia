@@ -353,6 +353,9 @@ export class Sounds {
     loop.pitch = pitch;
   }
 
+  /** Waiting to stop feeding the echo, once it has faded. */
+  private echoOff = 0;
+
   /** The music as if it came through a wall (null: as it is). Call it every step, like setLoop: it only does something when that changes. */
   muffleMusic(wall: Muffle | null) {
     const ctx = this.ctx;
@@ -380,8 +383,10 @@ export class Sounds {
     to(direct.gain, wall ? wall.level * (1 - wall.echo * 0.5) : 1);
     to(wet.gain, wall?.echo ?? 0);
     // (The echo is the heavy part: it's only fed while it's heard.)
+    // (One wait at a time: going in and out quickly would cut it off twice.)
+    clearTimeout(this.echoOff);
     if (wall) filters[1].connect(echo);
-    else setTimeout(() => !this.wall && filters[1].disconnect(echo), 2000);
+    else this.echoOff = window.setTimeout(() => filters[1].disconnect(echo), 2000);
   }
 
   /** Whether sound can play now (or is switched off, so there's nothing to wait for). */

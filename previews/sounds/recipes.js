@@ -474,6 +474,17 @@ SOUND_EVENTS.push(
       { wave: 'sine', freq: 740, at: 0.1, attack: 0.006, hold: 0.02, decay: 0.12, gain: 0.7 },
     ], room: { mix: 0.14, seconds: 0.9 } },
   ] },
+  { id: 'shipDoor', chosen: 'shipDoor:0', name: 'Orbiter: between the rooms', when: 'Going from Telemetry to the Cortex or back. The move takes 0.4 seconds, and the door settles as it ends.', level: 1.2, sounds: [
+    { name: 'Vent and clunk', about: 'A vent opens softly, and a heavy airlock door settles into place', voices: [
+      { wave: 'noise', at: 0, attack: 0.07, hold: 0.06, decay: 0.3, gain: 0.95, band: { from: 1500, to: 520, q: 0.7 } },
+      { wave: 'noise', at: 0.02, attack: 0.1, decay: 0.3, gain: 0.45, band: { from: 480, to: 300, q: 0.8 }, pan: 0.2 },
+      tone(0.34, 1, 105, 46, 0.1, 0.3), tone(0.34, 0.55, 190, 92, 0.07, 0.14),
+      { wave: 'noise', at: 0.34, attack: 0.001, decay: 0.05, gain: 0.45, band: { from: 420, to: 240, q: 1 } },
+      tone(0.43, 0.3, 82, 52, 0.06, 0.14),
+    ], room: { mix: 0.18, seconds: 1.1 } },
+    { name: 'Sliding panel', about: 'A quiet motor, and a soft stop', voices: [{ wave: 'sawtooth', freq: 210, to: 330, glide: 0.25, at: 0, attack: 0.06, hold: 0.12, decay: 0.12, gain: 0.3, lowpass: { from: 500, to: 1100 } }, { wave: 'noise', at: 0, attack: 0.08, decay: 0.3, gain: 0.35, band: { from: 900, to: 1500, q: 1 } }, tone(0.3, 0.9, 300, 150, 0.06, 0.14), { wave: 'noise', at: 0.3, attack: 0.001, decay: 0.03, gain: 0.5, band: { from: 1500, to: 900, q: 1 } }], room: { mix: 0.12, seconds: 0.7 } },
+    { name: 'Airlock', about: 'A burst of air, then the door', voices: [{ wave: 'noise', at: 0, attack: 0.01, decay: 0.4, gain: 1, band: { from: 3200, to: 1100, q: 1 } }, tone(0.28, 1, 250, 105, 0.12, 0.25), { wave: 'noise', at: 0.28, attack: 0.001, decay: 0.05, gain: 0.7, band: { from: 1000, to: 600, q: 1 } }, { wave: 'noise', at: 0.36, attack: 0.02, decay: 0.3, gain: 0.3, band: { from: 2400, to: 900, q: 1 } }], room: { mix: 0.18, seconds: 1 } },
+  ] },
   { id: 'cortexTurn', chosen: 'cortexTurn:2', name: 'Cortex: a side going past', when: 'While the column turns, once for each side. Played at full volume here: how loud it is in the game is set on the Cortex page.', level: 0.56, sounds: [
     { name: 'Ratchet', about: 'One dry tick', voices: [click(0, 1, 2600, 2000, 0.02)] },
     { name: 'Gear tooth', about: 'A tooth dropping into place', voices: [click(0, 0.8, 1300, 800, 0.03), tone(0, 0.5, 420, 300, 0.02, 0.05)] },

@@ -1745,15 +1745,19 @@ export const CONFIG = {
       volume: { turn: 0.75, snap: 0.1, fit: 0.8, remove: 0.8, background: 0.3 },
       hull: { high: 280, level: 0.9, echo: 0.25 },
     },
+    /**
+     * Going from one room of the orbiter to another (ShipRooms.tsx; picked on previews/orbiter-rooms/): how long it takes,
+     * how far it goes past before it settles (a share of the way), and how loud the door is (0 to 1).
+     */
+    ship: { moveSeconds: 0.4, overshoot: 0.03, doorVolume: 0.7 },
     /** Resource amounts roll up to a higher number like an odometer, over this many seconds (going down is instant). */
     odometer: { seconds: 0.6 },
     /**
-     * The orbiter's window: the size of each upgrade on the wheel, and from one to the next along
-     * a spoke; the colours of the spokes, of upgrades you have, and of ones you can buy; and how
-     * dark the view behind it gets (0 to 1). holdSeconds: how long to press and hold an upgrade to buy it;
+     * Telemetry, in the orbiter: the size of each upgrade on the wheel, and from one to the next along
+     * a spoke; and the colours of the spokes, of upgrades you have, and of ones you can buy. holdSeconds: how long to press and hold an upgrade to buy it;
      * on touch screens a ring round it shows the time left too, clear of the finger: ring (its size across) and ringWidth.
      */
-    orbiter: { holdSeconds: 5, ring: 104, ringWidth: 8, node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', paidColor: '#4ad0e0', dim: 0.8 },
+    orbiter: { holdSeconds: 5, ring: 104, ringWidth: 8, node: 32, step: 38, spokeColor: '#4a5a6c', ownedColor: '#ffb050', buyColor: '#7dff8a', paidColor: '#4ad0e0' },
     /**
      * Between expeditions, round the ship: the space (screen pixels, at every interface size) from its
      * hull to the Telemetry line above it, and to the Deploy button (or the landing sites) below it.

@@ -3,8 +3,8 @@ import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, type BuildingType, PLANET_NAME } from './game/config'
 import { clock, fmt, roughTime } from './format'
 import { LabWindow } from './LabWindow'
-import { Cortex } from './Cortex'
-import { OrbiterWindow } from './OrbiterWindow'
+import { CommandPanel } from './CommandPanel'
+import { ShipRooms } from './ShipRooms'
 import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
 import { rich } from './lang/rich'
@@ -133,7 +133,7 @@ export default function App() {
   // the globe always brings it back.
   const onGlobe = !!hud?.globeCamera
   const [uiOff, setUiOff] = useState(false)
-  const idle = useIdleUi(onGlobe && !booting && !uiOff && !landing && !hud?.orbiter.open, () => CONFIG.ui.idleHide.seconds)
+  const idle = useIdleUi(onGlobe && !booting && !uiOff && !landing && !hud?.room, () => CONFIG.ui.idleHide.seconds)
   useEffect(() => {
     // (Also between expeditions: there's something to read and a button to press.)
     if (!onGlobe || landing) setUiOff(false)
@@ -306,7 +306,7 @@ export default function App() {
           className="ship-button"
           onWheel={(e) => game.current?.wheelOver(e.deltaY, e.clientX, e.clientY, e.ctrlKey)}
           style={{ left: hud.orbiter.ship.x, top: hud.orbiter.ship.y, width: hud.orbiter.ship.w, height: hud.orbiter.ship.h }}
-          onClick={() => game.current?.toggleOrbiter(true)}
+          onClick={() => game.current?.openShip('telemetry')}
           title={t('orbiter.open')}
           aria-label={t('orbiter.name')}
         />
@@ -325,9 +325,9 @@ export default function App() {
           )}
         </div>
       )}
-      {hud?.orbiter.open && <OrbiterWindow orbiter={hud.orbiter} game={game.current} />}
+      {hud?.room && <ShipRooms room={hud.room} hud={hud} game={game.current} />}
       {/* Far orbit: the expeditions' statistics round the planet. */}
-      {hud?.orbit && !booting && !hud.orbiter.open && !(landing?.sites.length && window.innerWidth <= 700) && (
+      {hud?.orbit && !booting && !hud.room && !(landing?.sites.length && window.innerWidth <= 700) && (
         <OrbitStats
           orbit={hud.orbit}
           uiScale={uiScale}
@@ -479,7 +479,7 @@ export default function App() {
               </button>
             </>
           )}
-          {!sel.isLab && !sel.climate && sel.stores.length === 0 && <div>
+          {!sel.isLab && !sel.isCommand && !sel.climate && sel.stores.length === 0 && <div>
             {sel.status !== 'ok'
               ? t('card.makesNothingOff')
               : sel.output.length
@@ -496,6 +496,7 @@ export default function App() {
           {sel.weather === 'rain' && <div className="dim">{t('card.rain')}</div>}
           {sel.weather === 'cold' && <div className="problem">{t('card.cold', { pace: CONFIG.weather.harm.coldPace })}</div>}
           </div>
+          {sel.isCommand && <CommandPanel game={game.current} />}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">
               <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>
@@ -541,7 +542,6 @@ export default function App() {
       {hud?.expeditionLog.open && <ExpeditionLog log={hud.expeditionLog} game={game.current} />}
 
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
-      {hud?.chips.open && <Cortex key={hud.chips.opened} chips={hud.chips} game={game.current} />}
       {lookTab ? (
         <LookDrawer open={lookOpen} setOpen={setLookOpen} title="Look settings">
           <LookPanel look={LOOK} onChange={lookChanged} extras={lookExtras} />

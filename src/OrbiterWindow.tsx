@@ -1,5 +1,5 @@
-// The orbiter's window (click the ship in far orbit): the ship twice as large in the middle of
-// the screen, each of its Command Centers' state beside it, and its upgrades round it like a
+// Telemetry, a room of the orbiter (ShipRooms.tsx; click the ship in far orbit): the ship twice as large in
+// the middle of the screen, each of its Command Centers' state beside it, and its upgrades round it like a
 // wheel: each kind is a spoke, its upgrades strung along it. Rules: game/orbiter.ts. Numbers:
 // CONFIG.orbiter. Words: names.ts. Looks: CONFIG.ui.orbiter. Drag anywhere (mouse or finger) to
 // move the wheel around, or use the mouse wheel.
@@ -179,7 +179,6 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
     <div
       className="orbiter"
       style={{
-        '--orbiter-dim': look.dim,
         '--orbiter-node': `${node}rem`,
         '--orbiter-ring': `${look.ring / 16}rem`,
         '--orbiter-spoke': look.spokeColor,
@@ -283,16 +282,10 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
       </div>
 
       <div className="panel orbiter-head">
-        <div>
-          <div className="title">{t('orbiter.name')}</div>
-          <div className="orbiter-held" title={t('common.telemetry')}>
-            <img className="res-icon" src={orbiter.icon} alt="" />
-            {fmt(orbiter.telemetry)} {t('common.telemetry')}
-          </div>
+        <div className="orbiter-held" title={t('common.telemetry')}>
+          <img className="res-icon" src={orbiter.icon} alt="" />
+          {fmt(orbiter.telemetry)} {t('common.telemetry')}
         </div>
-        <button onClick={() => game?.toggleOrbiter(false)}>
-          {t('common.close')}<span className="key"> (Esc)</span>
-        </button>
       </div>
 
       <div className="panel orbiter-detail">

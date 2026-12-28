@@ -811,10 +811,6 @@
     "defaultMessage": "Researched once, to unlock something new.",
     "description": "Lab window. Under the heading Technologies."
   },
-  "chips.title": {
-    "defaultMessage": "Cortex",
-    "description": "The Cortex, the column where chips are fitted. Its title: the same word in every language if possible."
-  },
   "chips.none": {
     "defaultMessage": "None yet. Make chips in the Research Lab.",
     "description": "The Cortex, the column where chips are fitted. When there are none in store."
@@ -874,10 +870,6 @@
   "chips.buildingSlots": {
     "defaultMessage": "{building} chip slots",
     "description": "On the card of a selected building. What an upgrade changes: a number from 1 to 2 follows it. building: its name, without an article."
-  },
-  "cortex.ship": {
-    "defaultMessage": "Orbiter",
-    "description": "The Cortex, the column where chips are fitted. Small, over its title: where you are."
   },
   "cortex.store": {
     "defaultMessage": "Chips in store: {count}",
@@ -945,7 +937,7 @@
   },
   "notice.slot.hint": {
     "defaultMessage": "Click to fit a chip",
-    "description": "Announcement at the edge of the screen."
+    "description": "Announcement at the edge of the screen. It goes up to the orbiter."
   },
   "notice.tech.title": {
     "defaultMessage": "Research complete",
@@ -1431,9 +1423,53 @@
     "defaultMessage": "Command Center (click to go there)",
     "description": "Tooltip on the arrow toward it."
   },
+  "ship.room.telemetry": {
+    "defaultMessage": "Telemetry",
+    "description": "A room of the orbiter, on a button: the orbiter's upgrades, bought with Telemetry. Keep it short."
+  },
+  "ship.room.cortex": {
+    "defaultMessage": "Cortex",
+    "description": "A room of the orbiter, on a button: where chips are fitted. The same word as the Cortex's title."
+  },
+  "command.aboard": {
+    "defaultMessage": "Aboard the orbiter",
+    "description": "The Command Center's card. Over the buttons to the orbiter's rooms."
+  },
+  "tip.line": {
+    "defaultMessage": "Tip: {tip}",
+    "description": "The Command Center's card. tip: one of the tips, a whole sentence."
+  },
+  "tip.next": {
+    "defaultMessage": "Next tip",
+    "description": "The Command Center's card. A small button."
+  },
+  "tip.dawn": {
+    "defaultMessage": "Deploy in the morning: the planet keeps turning, and Solar Panels make little in the dark.",
+    "description": "A tip for the player."
+  },
+  "tip.hour": {
+    "defaultMessage": "1 minute = 1 Earth hour.",
+    "description": "A tip for the player: a minute of play is an hour in the story."
+  },
+  "tip.kept": {
+    "defaultMessage": "Chips and opened slots are kept when a Command Center is lost.",
+    "description": "A tip for the player."
+  },
+  "tip.climate": {
+    "defaultMessage": "Only a Climate Regulator protects buildings from heatwaves and cold snaps.",
+    "description": "A tip for the player."
+  },
+  "tip.slot": {
+    "defaultMessage": "The first time a building reaches tier {tier}, a second chip slot opens for every building of its type.",
+    "description": "A tip for the player. tier: a number."
+  },
+  "tip.slime": {
+    "defaultMessage": "Daylight stops the slime from spreading.",
+    "description": "A tip for the player."
+  },
   "orbiter.name": {
     "defaultMessage": "Orbiter",
-    "description": "The ship in orbit, for screen readers."
+    "description": "The ship in orbit: over the buttons to its rooms, and for screen readers."
   },
   "orbiter.open": {
     "defaultMessage": "Orbiter (click for its upgrades and Command Centers)",

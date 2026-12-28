@@ -97,7 +97,6 @@ export interface LabHud {
 export interface OrbiterHud {
   /** Where the ship is on screen, to click it (CSS pixels: its middle and size). Null when it can't be. */
   ship: { x: number; y: number; w: number; h: number } | null;
-  open: boolean;
   telemetry: number;
   /** Between expeditions, waiting for the player: upgrades can be bought. */
   canBuy: boolean;
@@ -113,11 +112,13 @@ export interface OrbiterHud {
   slots: number[];
 }
 
+/** The orbiter's rooms, from left to right. */
+export const ROOMS = ['telemetry', 'cortex'] as const;
+export type Room = (typeof ROOMS)[number];
+
 /** What the Cortex shows: chips in store, and each building type's slots (open or not). */
 export interface ChipsHud {
-  open: boolean;
-  /** How many times it has been opened, and the building type to show first. */
-  opened: number;
+  /** The building type to show first. */
   at: BuildingType;
   /** Chips made and not in a slot. */
   store: ChipView[];
@@ -225,6 +226,7 @@ export interface Hud {
     key: string;
     name: string;
     isLab: boolean;
+    isCommand: boolean;
     tier: number;
     maxTier: number;
     hp: number;
@@ -280,6 +282,8 @@ export interface Hud {
   /** Buildings switched off for want of upkeep, or about to be (null: neither). */
   upkeepAlert: { title: string; text: string } | null;
   lab: LabHud;
+  /** The room of the orbiter the player is in (null: not aboard). */
+  room: Room | null;
   chips: ChipsHud;
   save: {
     /** Whole seconds since the last save, or null before the first. */
@@ -412,13 +416,14 @@ export class Game {
   private buildTab: 'make' | 'store' = 'make';
   private shiftHeld = false;
   private labOpen = false;
-  private chipsOpen = false;
-  private chipsOpened = 0;
+  /** The room of the orbiter the player is in (null: not aboard), or on the way up to; and where the view was before (null: in far orbit). */
+  private room: Room | null = null;
+  private climbing: Room | null = null;
+  private shipFrom: { selected: Building | null; camX: number; camY: number; zoomIndex: number; globeTilt: number } | null = null;
   /** The building type whose side of the Cortex was in front last. */
   chipsAt: BuildingType = CHIP_TYPES[0];
   /** Which set of pictures the chips have (Options; remembered in this browser, not in the save). */
   chipPictures: ChipPictures = CONFIG.chipPictures.find((s) => s === loadSetting('chipPictures')) ?? CONFIG.chipPictures[0];
-  private orbiterOpen = false;
   /** The Telemetry the expedition that just ended paid. */
   private award: Award | null = null;
   /** The landing sites as shown, and which ones they were worked out for. */
@@ -587,34 +592,74 @@ export class Game {
   toggleLab(open = !this.labOpen) {
     if (this.stage) return;
     this.hudAt = 0;
-    this.labOpen = open && !!labOf(this.world);
-    if (this.labOpen) this.chipsOpen = this.orbiterOpen = false;
+    this.labOpen = open && !this.room && !this.climbing && !!labOf(this.world);
   }
 
-  /** Open or close the Cortex (fitting chips into building types' slots). It opens at the chosen building's side, or where it was left. */
-  toggleChips(open = !this.chipsOpen) {
-    if (this.stage) return;
+  /**
+   * Goes to a room of the orbiter: from another one straight away, from far orbit too, and from anywhere
+   * else by flying up first. leaveShip comes back to where the view was. `side`: the building type the Cortex opens at.
+   */
+  openShip(room: Room, side = this.selected?.type) {
+    if (room === this.room || this.climbing || (this.stage && this.stage !== 'waiting')) return;
+    // (Not over the welcome screen, nor while the planet loads in.)
+    if (this.welcome || (this.globe && revealPlaying()) || (this.stage && this.animating)) return;
     this.hudAt = 0;
-    this.chipsOpen = open;
-    if (!open) return;
-    this.labOpen = this.orbiterOpen = false;
-    this.chipsOpened++;
-    if (this.selected && CHIP_TYPES.includes(this.selected.type)) this.chipsAt = this.selected.type;
-    // (Its background is a long sound: only made once it's needed.)
-    if (this.chipsOpened === 1) void this.sounds.make({ 'loop.cortex': CORTEX_LOOP });
+    if (side && CHIP_TYPES.includes(side)) this.chipsAt = side;
+    if (this.room) {
+      this.sounds.play('sfx.door', { volume: CONFIG.ui.ship.doorVolume });
+      this.room = room;
+      return;
+    }
+    const { selected, camX, camY, zoomIndex, globeTilt, far } = this;
+    this.closePanels();
+    this.shipFrom = far ? null : { selected, camX, camY, zoomIndex, globeTilt };
+    this.climbing = room;
+    if (!far) this.zoomWant = -1;
+    this.climb();
+  }
+
+  /** On the way up to the orbiter: goes aboard once the view is out there. (Zooming somewhere else calls it off.) */
+  private climb() {
+    if (!this.climbing) return;
+    if (!this.far) {
+      if (this.zoomWant !== -1) this.climbing = this.shipFrom = null;
+      return;
+    }
+    if (this.animating) return;
+    this.room = this.climbing;
+    this.climbing = null;
+    this.hudAt = 0;
+  }
+
+  /** Leaves the orbiter: back to where the view was when it was opened (or stays in far orbit, if it was there). */
+  leaveShip() {
+    if (!this.room) return;
+    this.hudAt = 0;
+    this.room = null;
+    const from = this.shipFrom;
+    this.shipFrom = null;
+    if (!from || this.stage) return;
+    this.camX = from.camX;
+    if (from.zoomIndex === 0) {
+      this.globeTilt = from.globeTilt;
+      this.far = false;
+      return;
+    }
+    this.fromGlobe(from.camX, from.camY, () => {
+      if (from.selected && this.world.buildings.includes(from.selected)) this.selected = from.selected;
+      if (from.zoomIndex > 1) this.flyTo(from.camX, from.camY, from.zoomIndex);
+    });
+  }
+
+  /** C: up to the Cortex, or out of it. */
+  private toggleCortex() {
+    if (this.room === 'cortex') this.leaveShip();
+    else this.openShip('cortex');
   }
 
   /** A sound of the Cortex. */
   cortexSound(what: CortexSound) {
     this.sounds.play(`sfx.cortex.${what}`, { volume: CONFIG.ui.cortex.volume[what] });
-  }
-
-  /** Open or close the orbiter's window (clicking the ship in far orbit). */
-  toggleOrbiter(open = !this.orbiterOpen) {
-    if (open && (!this.globe || !this.far || (this.stage && this.stage !== 'waiting'))) return;
-    this.hudAt = 0;
-    if (open) this.closePanels();
-    this.orbiterOpen = open;
   }
 
   /** Invest Telemetry in a spoke's next upgrade for the orbiter; it's fitted once it's all paid (only between expeditions). */
@@ -899,8 +944,7 @@ export class Game {
     this.selectedSalvage = null;
     this.placing = null;
     this.labOpen = false;
-    this.chipsOpen = false;
-    this.orbiterOpen = false;
+    this.room = this.climbing = this.shipFrom = null;
   }
 
   /** The console has had its say: pull out to far orbit. */
@@ -942,7 +986,7 @@ export class Game {
     this.world.sites = [];
     // (Loaded now: cargo upgrades may have been bought since the spot was chosen.)
     loadCargo(this.world);
-    this.orbiterOpen = false;
+    this.room = null;
     this.stage = 'dropping';
     this.hudAt = 0;
     this.save();
@@ -956,8 +1000,9 @@ export class Game {
     if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
     if (i.wasPressed('Escape')) {
       if (this.expeditionLogOpen) this.closeExpeditionLog();
-      else this.toggleOrbiter(false);
+      else this.leaveShip();
     }
+    if (i.wasPressed('KeyC')) this.toggleCortex();
     i.clearPresses();
     const passed = this.expeditionLogOpen ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1);
     if (this.stage !== 'signal') turnWhileWaiting(this.world, passed);
@@ -1053,13 +1098,11 @@ export class Game {
 
   private orbiterHud(): OrbiterHud {
     const w = this.world;
-    if (!this.globe || !this.far) this.orbiterOpen = false;
     return {
       ship: this.shipButton(),
-      open: this.orbiterOpen,
       telemetry: w.orbiter.telemetry,
       canBuy: this.stage === 'waiting',
-      earning: this.stage || !this.orbiterOpen ? null : awardFor(w).total,
+      earning: this.stage || !this.room ? null : awardFor(w).total,
       levels: { ...w.orbiter.levels },
       paid: { ...w.orbiter.paid },
       icons: Object.fromEntries(SPOKES.map((s) => [s, this.fileFor(CONFIG.orbiter.spokes[s].icon)])) as Record<Spoke, string>,
@@ -1144,12 +1187,20 @@ export class Game {
 
   // ---------- Each game step ----------
 
+  /** Whether the Cortex's background has been made. */
+  private loopMade = false;
+
   private update(dt: number) {
     // Between expeditions (and before the first) the orbit's music; from the drop on, the expedition's.
     this.sounds.setStream(this.stage && this.stage !== 'dropping' ? 'music.orbit' : 'music.expedition');
     // In the Cortex, its own background, and the music through the orbiter's hull.
     const { volume, hull } = CONFIG.ui.cortex;
-    const inside = this.chipsOpen && !this.stage;
+    const inside = this.room === 'cortex';
+    // (That background is a long sound: only made once it's needed.)
+    if (inside && !this.loopMade) {
+      this.loopMade = true;
+      void this.sounds.make({ 'loop.cortex': CORTEX_LOOP });
+    }
     this.sounds.setLoop('loop.cortex', inside ? volume.background : 0, 1, 0.4);
     this.sounds.muffleMusic(inside ? hull : null);
     if (this.stage) return this.updateLanding(dt);
@@ -1169,15 +1220,14 @@ export class Game {
       this.hudAt = 0;
     }
     this.shownBuildList().forEach((type, n) => {
-      if (i.wasPressed(`Digit${n + 1}`) && unlocked(this.world, type)) this.choose(type);
+      if (i.wasPressed(`Digit${n + 1}`) && !this.room && unlocked(this.world, type)) this.choose(type);
     });
     if (i.wasPressed('KeyL')) this.toggleLab();
-    if (i.wasPressed('KeyC')) this.toggleChips();
+    if (i.wasPressed('KeyC')) this.toggleCortex();
     if (i.wasPressed('Escape')) {
       if (this.expeditionLogOpen) this.closeExpeditionLog();
-      else if (this.orbiterOpen) this.orbiterOpen = false;
       else if (this.labOpen) this.labOpen = false;
-      else if (this.chipsOpen) this.chipsOpen = false;
+      else if (this.room) this.leaveShip();
       else if (this.placing) this.placing = null;
       else this.selected = null;
     }
@@ -1411,9 +1461,8 @@ export class Game {
         this.zoomWant = null;
         this.flyTo((tile.tx + 0.5) * CONFIG.map.tileSize, (tile.ty + 0.5) * CONFIG.map.tileSize, this.zoomForTilePx(CONFIG.camera.selectTilePx));
       }
-      // Clicking the lab opens its window; the Command Center, the Cortex.
+      // Clicking the lab opens its window. (The Command Center's card has the way to the orbiter's rooms.)
       if (this.selected?.type === 'lab') this.toggleLab(true);
-      if (this.selected?.type === CONFIG.startBuilding) this.toggleChips(true);
     }
   }
 
@@ -1643,6 +1692,7 @@ export class Game {
       } else this.renderer.setZoom(zoom, true, true);
     }
     this.followZoomList();
+    this.climb();
     if (this.resizingGlobe) {
       const step = dt / Math.max(0.01, CONFIG.globe.far.seconds);
       this.farT = clamp(this.farT + (this.far ? step : -step), 0, 1);
@@ -1912,7 +1962,7 @@ export class Game {
     });
   }
 
-  /** Clicking an announcement: goes to its building and opens the window for what's next (the lab, or the chips for a new slot). */
+  /** Clicking an announcement: goes to the lab and opens it, or up to the Cortex for a new slot. */
   goToAnnouncement(id: number) {
     const found = this.announced.find((a) => a.id === id);
     if (!found || this.stage) return;
@@ -1920,15 +1970,15 @@ export class Game {
     this.announced = this.announced.filter((a) => a !== found);
     const { notice: n } = found;
     const w = this.world;
-    const b = n.kind !== 'slot' ? labOf(w) : ((n.at && w.buildings.find((x) => x.type === n.type && x.tx === n.at!.tx && x.ty === n.at!.ty)) ?? w.buildings.find((x) => x.type === n.type));
+    const b = labOf(w);
+    if (n.kind === 'slot') return this.openShip('cortex', n.type);
     this.placing = null;
     this.selectedSalvage = null;
     if (b) {
       this.selected = b;
       this.goTo(b.tx, b.ty);
     }
-    if (n.kind === 'slot') this.toggleChips(true);
-    else this.toggleLab(true);
+    this.toggleLab(true);
   }
 
   /** Moves the camera to a tile. Zoomed far out, it also zooms in. */
@@ -2443,7 +2493,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.fly ? this.flyZoom : 0, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.chipsOpen, this.orbiterOpen, this.expeditionLogOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.fly ? this.flyZoom : 0, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.room, this.expeditionLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -2506,6 +2556,7 @@ export class Game {
         key: `${s.tx},${s.ty}`,
         name: buildingName(s.type),
         isLab: s.type === 'lab',
+        isCommand: s.type === CONFIG.startBuilding,
         tier: s.tier,
         maxTier: defOf(s.type).maxTier,
         hp: Math.ceil(s.hp),
@@ -2569,6 +2620,7 @@ export class Game {
       temperature: this.temperatureReading(),
       clock: this.clockReading(),
       lab: this.labHud(price),
+      room: this.room,
       chips: this.chipsHud(),
       save: {
         savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),
@@ -2645,10 +2697,8 @@ export class Game {
 
   private chipsHud(): ChipsHud {
     const w = this.world;
-    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, kind: c.kind, icon: this.chipPicture(c.kind), strength: c.strength, ...(fitted && { learned: wholePct(c.learned ?? 0) }), charge: fitted && this.chipsOpen ? clockStep(chipCharge(c)) : null });
+    const view = (c: Chip, fitted = false): ChipView => ({ id: c.id, kind: c.kind, icon: this.chipPicture(c.kind), strength: c.strength, ...(fitted && { learned: wholePct(c.learned ?? 0) }), charge: fitted && this.room ? clockStep(chipCharge(c)) : null });
     return {
-      open: this.chipsOpen,
-      opened: this.chipsOpened,
       at: this.chipsAt,
       store: w.chips.map((c) => view(c)),
       slots: CHIP_TYPES.map((type) => ({
@@ -2660,7 +2710,7 @@ export class Game {
           const chip = c ? view(c, true) : null;
           const locked = slotLock(w, type, i);
           // (made: short, so the screen isn't told of every tiny change.)
-          return { chip, locked, made: locked === 'made' ? fmt(w.madeBy[type] ?? 0) : '', progress: locked && this.chipsOpen ? clockStep(slotProgress(w, type, i)) : 0 };
+          return { chip, locked, made: locked === 'made' ? fmt(w.madeBy[type] ?? 0) : '', progress: locked && this.room ? clockStep(slotProgress(w, type, i)) : 0 };
         }),
       })),
     };

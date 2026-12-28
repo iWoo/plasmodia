@@ -40,6 +40,12 @@
 .selected { position: static; display: flex; gap: 0.25rem 1.5rem; line-height: 1.5; background: #10141cc0; pointer-events: auto; }
 .selected-info { max-width: 22rem; }
 .selected .hurt { color: #ffa030; }
+/* The Command Center's card: to the orbiter's rooms, and a tip (CommandPanel.tsx; room for three lines on computers, so the card keeps its size). */
+.command-panel { max-width: 24rem; }
+.command-rooms { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.125rem 0 0.5rem; }
+.command-tip { display: flex; gap: 0.5rem; align-items: center; min-height: 3.75rem; padding-top: 0.375rem; border-top: 1px solid #3a4656; font-size: 0.8125rem; line-height: 1.125rem; color: #aab6c6; white-space: normal; }
+.command-tip span { flex: 1; }
+.command-tip button { font-size: 0.75rem; }
 .upkeep-lines > span { margin-right: 0.5em; }
 /* What the next tier changes, under the upgrade button: one stat per line. */
 .upgrade-changes { margin-top: 0.375rem; font-size: 0.8125rem; }
@@ -491,8 +497,24 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 .ship-button { position: fixed; transform: translate(-50%, -50%); box-sizing: content-box; padding: 0.25rem; background: none; border: 1px solid transparent; border-radius: 0.375rem; }
 .ship-button:hover:not(:disabled), .ship-button:focus-visible { background: none; border-color: #ffb050; }
 
-/* The orbiter's window: the ship in the middle, its upgrades on spokes round it (OrbiterWindow.tsx). */
-.orbiter { position: fixed; inset: 0; z-index: 6; background: rgb(5 7 12 / var(--orbiter-dim, 0.8)); animation: zoom-list-in 0.3s ease-out; }
+/* Aboard the orbiter (ShipRooms.tsx): its rooms over the whole screen, on the hull's wall, under a bar that is a window onto space. */
+.ship { --bar: calc(3.75rem + env(safe-area-inset-top)); position: fixed; inset: 0; z-index: 6; overflow: hidden; animation: zoom-list-in 0.3s ease-out; }
+.ship, .ship-room { background: radial-gradient(circle at 6px 6px, #2a3644 1.5px, transparent 2px) 0 0 / 160px 160px, linear-gradient(90deg, #04070b 2px, #1a232e 2px 3px, transparent 3px) 0 0 / 160px 160px, linear-gradient(#04070b 2px, #1a232e 2px 3px, transparent 3px) 0 0 / 160px 160px, #0d131b; }
+.ship-rooms { position: absolute; inset: var(--bar) 0 0; overflow: hidden; }
+.ship-room { position: absolute; inset: 0; }
+.ship-rooms.moving { pointer-events: none; }
+.ship-rooms.moving > * { will-change: transform; }
+.ship-wall { position: absolute; top: 0; bottom: 0; left: 0; width: 36px; background: linear-gradient(90deg, #05080c, #33414f 20%, #222d38 45%, #4a5a6a 50%, #222d38 55%, #33414f 80%, #05080c); }
+.ship-wall::after { content: ''; position: absolute; left: 15px; top: calc(50% - 1.5rem); width: 6px; height: 3rem; background: #ffb050; }
+.ship-bar { position: absolute; inset: 0 0 auto; height: var(--bar); box-sizing: border-box; border-bottom: 2px solid #3a4656; background: #020308; }
+.ship-bar canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.ship-words { position: absolute; inset: env(safe-area-inset-top) calc(0.625rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: center; }
+.ship-words b { display: block; font-size: 0.75rem; line-height: 1.125rem; font-weight: normal; color: #a0f0ff; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.ship-tabs { display: flex; gap: 0.25rem; }
+.ship-tabs button { padding: 0.25rem 0.625rem; }
+.ship-tabs button[aria-pressed=true] { color: #0a1018; background: #4ad0e0; border-color: #4ad0e0; }
+/* Telemetry: the ship in the middle, its upgrades on spokes round it (OrbiterWindow.tsx). */
+.orbiter { position: absolute; inset: 0; }
 /* Dragging moves the wheel (not the browser's own scrolling: a mouse can't drag that). */
 .orbiter-area { position: absolute; inset: 0; overflow: clip; touch-action: none; cursor: grab; }
 .orbiter-area:active { cursor: grabbing; }
@@ -523,7 +545,7 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 /* (In pixels, like the ship: they have to fit over its slots at every interface size.) */
 .orbiter-slot { position: absolute; font-size: 11px; line-height: 1.2; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .orbiter-slot.printing { color: #ffb050; }
-.orbiter-head { position: absolute; left: calc(0.75rem + env(safe-area-inset-left)); top: calc(0.625rem + env(safe-area-inset-top)); display: flex; gap: 1rem; align-items: center; background: #10141ce0; }
+.orbiter-head { position: absolute; left: calc(0.75rem + env(safe-area-inset-left)); top: 0.625rem; background: #10141ce0; }
 .orbiter-held { color: #ffb050; font-size: 0.875rem; }
 .orbiter-detail { position: absolute; left: 50%; bottom: calc(0.625rem + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(26rem, calc(100vw - 1rem)); min-height: 5.75rem; display: flex; flex-direction: column; gap: 0.375rem; align-items: flex-start; font-size: 0.8125rem; background: #10141ce0; }
 .orbiter-have { color: var(--orbiter-owned); }
@@ -653,11 +675,7 @@ body.booting .top-left, body.booting .build, body.booting .above-bar, body.booti
 /* ---------- The Cortex (Cortex.tsx) ---------- */
 /* --px: a point of its design. It follows the interface size, but the column always fits a narrow screen. */
 .cortex { --px: min(0.0625rem, calc((100vw - 1.25rem) / 328)); width: min(44rem, calc(100vw - 1rem)); box-sizing: border-box; padding: 0 0 0.5rem; background: #0c1118; overflow-x: hidden; }
-/* The orbiter's window along the top: space going by, and where you are. */
-.cortex-top { position: relative; height: 3.5rem; border-bottom: 2px solid #3a4656; }
-.cortex-top canvas, .cortex-stage > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.cortex-words { position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 0.625rem 0 0.75rem; text-shadow: 0 0 4px #000, 0 0 4px #000; }
-.cortex-words b { display: block; font-size: 0.75rem; line-height: 1rem; font-weight: normal; color: #a0f0ff; }
+.cortex-stage > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 /* The column stands in the bay in 3D. Swiping it turns it; up and down still scrolls the window. */
 .cortex-stage { position: relative; height: calc(var(--px) * var(--tall)); overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .cortex-column { position: absolute; inset: 0; perspective: calc(var(--px) * 1000); }
@@ -712,11 +730,12 @@ body.booting .top-left, body.booting .build, body.booting .above-bar, body.booti
 .cortex-says { min-height: 5rem; margin: 0.5rem 0.75rem 0; font-size: 0.8125rem; line-height: 1.25rem; text-align: center; color: #aab6c6; }
 .cortex-says b { color: #a0f0ff; }
 .cortex-ghost { left: 0; top: 0; transform: translate(-50%, -70%); }
-/* Small screens: it covers the build bar, so all of it fits. Held sideways, the column stands beside the rest. */
-@media (max-width: 700px), (max-height: 500px) {
-  .cortex { z-index: 2; max-height: calc(100dvh - var(--top-bar) - 0.75rem - env(safe-area-inset-bottom)); }
-}
+/* In its room, whatever the other windows do. */
+.ship .cortex { position: absolute; top: 0.375rem; max-height: calc(100% - 0.75rem - env(safe-area-inset-bottom)); }
+/* A phone held sideways: the column stands beside the rest. */
 @media (max-height: 500px) and (min-width: 600px) {
+  .ship { --bar: 3rem; }
+  .ship-words b { display: none; }
   .cortex { display: grid; grid-template-columns: calc(var(--px) * 336) 3.75rem minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; height: calc(var(--px) * 315); padding-bottom: 0; }
   .cortex > * { grid-column: 3; }
   .cortex > .cortex-stage { grid-area: 1 / 1 / 5 / 2; height: auto; min-height: calc(var(--px) * (var(--tall) - 38)); }

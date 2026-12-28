@@ -1,5 +1,5 @@
 // The Research Lab's window: make chips (Chip Fabrication) and research technologies. Chips
-// are fitted in the Cortex (its button here, or select the Command Center).
+// are fitted in the Cortex (its button here goes up to it).
 
 import type { Game, LabHud } from './game/Game'
 import { clock } from './format'
@@ -53,7 +53,7 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
           </button>
         ))}
       </div>
-      <button className="chips-link" onClick={() => game?.toggleChips(true)}>
+      <button className="chips-link" onClick={() => game?.openShip('cortex')}>
         {t('lab.install')}<span className="key"> (C)</span>
       </button>
 

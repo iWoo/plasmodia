@@ -2,6 +2,7 @@
 
 import { besideCut, findCutOff, maySplit } from './wither';
 import { countBurned, learnFromLoss, shotAt } from './resonance';
+import { progressed, updateStalemate } from './stalemate';
 import { canSeal, fitted, leftToPay, newOrbiter, waitsFor, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
@@ -36,6 +37,8 @@ export interface Building {
   mode?: ClimateMode;
   /** A Salvager: whether it's switched to defending (only counts with a Sentinel chip: see defending). */
   defend?: boolean;
+  /** The Command Center: whether the player has paused its laser. */
+  laserOff?: boolean;
   /** Metal spent building and upgrading it (its ruin holds a share of this). */
   spent: number;
   /** A Salvager's drones (made when first needed; see updateDrones). */
@@ -145,6 +148,9 @@ export interface ExpeditionTally {
   taught: number;
   /** World.time when this expedition began. */
   startedAt: number;
+  /** What the Command Center has said about a stalemate (ADVICE in stalemate.ts), and when (World.time). */
+  advice: number;
+  advisedAt: number;
 }
 
 export interface World {
@@ -255,6 +261,8 @@ export interface World {
     /** Metal storage is full: Salvagers wait (stripping nothing) until there's room. */
     salvageFull: boolean;
     /** The Command Center's laser: seconds until it can fire again, how many times it has fired, and its last shot (the tiles, and World.time). */
+    /** For noticing a stalemate (stalemate.ts): energy shot in this step; shot and made lately; seconds since anything new. */
+    stalemate: { shots: number; spent: number; made: number; still: number };
     laser: { wait: number; fired: number; shot: { spots: { tx: number; ty: number }[]; at: number } | null };
     /** Seconds until the ice next grows or melts a step (CONFIG.ice.seconds). */
     icePart: number;
@@ -282,8 +290,8 @@ export interface World {
   shutdowns: { building: Building; resource: Resource }[];
 }
 
-/** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, a slime vent sealed, slime seen withering for the first time, or buildings the slime let go of. */
-export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } };
+/** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, a slime vent sealed, slime seen withering for the first time, buildings the slime let go of, or a stalemate (step: see ADVICE). */
+export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -425,7 +433,7 @@ export function takeFromRack(w: World): number {
 }
 
 export function newStats(startedAt = 0): ExpeditionTally {
-  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, taught: 0, startedAt };
+  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, taught: 0, startedAt, advice: 0, advisedAt: 0 };
 }
 
 function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
@@ -443,6 +451,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     defending: new Map(),
     salvageFull: false,
     laser: { wait: 0, fired: 0, shot: null },
+    stalemate: { shots: 0, spent: 0, made: 0, still: 0 },
     icePart: 0,
     wither: { check: true, cut: new Set(), pieces: [], wounds: new Set(), next: 0 },
     washIn: 1,
@@ -485,6 +494,7 @@ export function updateWorld(w: World, dt: number) {
     updateSlime(w, SLOW_STEP);
     updateWither(w, SLOW_STEP);
     updateLaser(w, SLOW_STEP);
+    watchStalemate(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
     updateSalvage(w);
     updateDefending(w);
@@ -879,6 +889,7 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
   const b = place(w, type, tx, ty, true);
   b.spent = cost.metal ?? 0;
   w.stats.built++;
+  progressed(w);
   w.sounds.push('sfx.place');
   return true;
 }
@@ -895,6 +906,7 @@ export function tryUpgrade(w: World, b: Building) {
   b.hp += maxHp(w, b) - before;
   buildingChanged(w, b);
   w.stats.highestTier = Math.max(w.stats.highestTier, b.tier);
+  progressed(w);
   w.sounds.push('sfx.upgrade');
   return true;
 }
@@ -1253,12 +1265,31 @@ function updateLaser(w: World, dt: number) {
   const laser = w.cache.laser;
   laser.wait = Math.max(0, laser.wait - dt);
   const command = commandOf(w);
-  if (laser.wait > 0 || !command || !working(command)) return;
+  if (laser.wait > 0 || !command || !working(command) || command.laserOff) return;
   const range = fitted(w, 'targeting', CONFIG.orbiter.laser.range);
   const spots = shoot(w, () => laserTarget(w, command, range));
   if (!spots) return;
   laser.shot = { spots, at: w.time };
   laser.wait = every;
+}
+
+/** Pauses the Command Center's laser, or starts it again. */
+export function switchLaser(w: World) {
+  const command = commandOf(w);
+  if (command) command.laserOff = command.laserOff ? undefined : true;
+}
+
+/** Whether the station has a laser, and it's paused. */
+export const laserPaused = (w: World) => !!fitted(w, 'laser') && !!commandOf(w)?.laserOff;
+
+/** Keeps an eye on what the slime costs (stalemate.ts), once there's anything to shoot it with. */
+function watchStalemate(w: World, dt: number) {
+  if (!fitted(w, 'laser')) return;
+  // (Paused: the player is doing something about it.)
+  if (laserPaused(w)) w.cache.stalemate.still = 0;
+  let made = 0;
+  for (const b of w.buildings) if (working(b)) made += (outputOf(w, b).energy ?? 0) * dt;
+  updateStalemate(w, dt, made, capsOf(w).energy);
 }
 
 /** What the laser aims at: the nearest slime; or, once vents can be sealed, one in range, unless slime is close by (drones.defend.sealBefore). */
@@ -1304,6 +1335,7 @@ function shoot(w: World, aim: () => number): { tx: number; ty: number }[] | null
   if (!hit.length) return null;
   w.cache.laser.fired++;
   w.resources.energy -= energy;
+  w.cache.stalemate.shots += energy;
   if (burned) countBurned(w, 'slime', burned);
   return hit.map(tileOf);
 }

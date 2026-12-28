@@ -277,6 +277,7 @@ export function fromSaveText(text: string): Loaded | null {
         // (In older saves it could warm or cool: both are on.)
         mode: def.climate ? (b.mode === 'off' ? 'off' : 'on') : undefined,
         defend: def.salvageRange && b.defend ? true : undefined,
+        laserOff: b.type === CONFIG.startBuilding && b.laserOff ? true : undefined,
         // A Salvager's drones mid-trip (older saves: none, so they start at home).
         drones: (def.salvageRange || b.type === CONFIG.startBuilding) && Array.isArray(b.drones) ? b.drones.filter(isDrone).map((d) => ({ ...d, target: d.target ? { tx: num(d.target.tx, 0), ty: num(d.target.ty, 0) } : null, shots: d.shots === undefined ? undefined : Math.max(0, num(d.shots, 0)), beam: undefined })) : undefined,
       };
@@ -432,6 +433,8 @@ export function fromSaveText(text: string): Loaded | null {
       cleared: num(st?.cleared, 0),
       taught: num(st?.taught, 0),
       startedAt: Math.min(w.time, num(st?.startedAt, 0)),
+      advice: num(st?.advice, 0),
+      advisedAt: Math.min(w.time, num(st?.advisedAt, 0)),
     };
 
     for (const r of RESOURCES) {

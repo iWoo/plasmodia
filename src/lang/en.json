@@ -1023,6 +1023,18 @@
     "defaultMessage": "The slime let go: {building}{more, plural, =0 {} other { and # more}}",
     "description": "Announcement. building: a building's name; more: how many others besides it."
   },
+  "notice.stalemate.title": {
+    "defaultMessage": "Stalemate",
+    "description": "Title of the Command Center's announcement and advice: neither the station nor the slime gains ground."
+  },
+  "notice.stalemate.observed": {
+    "defaultMessage": "The slime takes {share}% of our energy",
+    "description": "Announcement, after its title (Observation logged): the share of the energy that goes into shots at the slime. Very short. The space before % in French is a fixed one."
+  },
+  "notice.stalemate.text": {
+    "defaultMessage": "The Command Center has a recommendation",
+    "description": "Announcement, after its title: Stalemate."
+  },
   "notice.tech.title": {
     "defaultMessage": "Research complete",
     "description": "Announcement at the edge of the screen. The technology's name follows it."
@@ -1114,6 +1126,10 @@
   "alert.slime.text": {
     "defaultMessage": "{sectors, plural, one {# sector} other {# sectors}}",
     "description": "A warning, after its title: how far the slime is from the nearest building. A triangle beside it points the way. Very short."
+  },
+  "alert.slime.paused": {
+    "defaultMessage": "{sectors, plural, one {# sector} other {# sectors}}, laser paused",
+    "description": "A warning, after its title: like alert.slime.text, while the player has paused the laser. Very short."
   },
   "alert.heat.title": {
     "defaultMessage": "Heatwave",
@@ -1266,6 +1282,26 @@
   "card.resonance.full": {
     "defaultMessage": "Slime resonance {level} · {burned} · {energy} energy a shot",
     "description": "The Command Center's card, at the last level: like card.resonance, without a next level."
+  },
+  "card.laser.control": {
+    "defaultMessage": "Laser: {mode}",
+    "description": "Button on the Command Center's card. mode: card.laser.on or paused."
+  },
+  "card.laser.on": {
+    "defaultMessage": "on",
+    "description": "Whether the Command Center's laser fires, on its button."
+  },
+  "card.laser.paused": {
+    "defaultMessage": "paused",
+    "description": "Whether the Command Center's laser fires, on its button."
+  },
+  "card.laser.pause": {
+    "defaultMessage": "Pause it to save energy: the slime can then come closer",
+    "description": "Tooltip on the laser's button."
+  },
+  "card.laser.resume": {
+    "defaultMessage": "Switch it back on: it burns slime that comes near, for energy",
+    "description": "Tooltip on the laser's button."
   },
   "card.building": {
     "defaultMessage": "Under construction: ready in {time}",
@@ -1602,6 +1638,46 @@
   "tip.wither": {
     "defaultMessage": "Slime lives through its network: cut off from every vent, it withers.",
     "description": "A tip for the player, shown once they've seen it happen."
+  },
+  "foe.slime": {
+    "defaultMessage": "the slime",
+    "description": "What a planet's main opponent is called inside a sentence, with its article. It goes into advice.stubborn and advice.stalemate."
+  },
+  "advice.observed": {
+    "defaultMessage": "Shots at the slime take {share}% of our energy, and nothing new has been built for a while.",
+    "description": "The Command Center's card: what it has noticed. A calm scientific observation."
+  },
+  "advice.wayOut": {
+    "defaultMessage": "Solar Panels cost only metal. The laser can also be paused while we save up.",
+    "description": "The Command Center's card, after advice.observed: two ways out."
+  },
+  "advice.stalemate": {
+    "defaultMessage": "Neither we nor {foe} can gain ground here. I recommend ending this expedition.",
+    "description": "The Command Center's card. foe: foe.slime. The Command Center speaks."
+  },
+  "advice.ending": {
+    "defaultMessage": "Our data is worth {telemetry} Telemetry, and {ready} Command Centers will be ready aboard the orbiter. Research and chips made here stay behind.",
+    "description": "The Command Center's card: what ending the expedition brings, and what it costs. ready: always more than one."
+  },
+  "advice.stubborn": {
+    "defaultMessage": "Good thing we're more stubborn than {foe}.",
+    "description": "The Command Center's last line, one of four, a little dry humour. foe: foe.slime."
+  },
+  "advice.farAway": {
+    "defaultMessage": "We didn't come all this way expecting an easy task.",
+    "description": "The Command Center's last line, one of four."
+  },
+  "advice.data": {
+    "defaultMessage": "Everything we measured here will improve our next expedition.",
+    "description": "The Command Center's last line, one of four."
+  },
+  "advice.learned": {
+    "defaultMessage": "A site can be given up. What it taught us can't be taken away.",
+    "description": "The Command Center's last line, one of four."
+  },
+  "advice.keepGoing": {
+    "defaultMessage": "Keep going",
+    "description": "Button beside End expedition. The Command Center won't bring it up again in this expedition."
   },
   "protocol.title": {
     "defaultMessage": "Restoration protocol",

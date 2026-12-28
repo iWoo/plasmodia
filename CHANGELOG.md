@@ -3,6 +3,11 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Pause the laser:** the Command Center's card has a switch for its laser. Pause it to save up energy, then switch it back on.
+- **The Command Center notices a stalemate:** when the slime takes most of the energy and nothing new gets built, it says so and suggests a way out. If nothing changes, it recommends ending the expedition. That's always the player's choice.
+
 ## v360 (2026-12-28)
 
 - **Cut-off slime withers:** slime is one living network. Any part with no way back to a vent now stops growing, does no more harm and slowly dies. Sealing a vent kills everything that grew from it.

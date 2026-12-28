@@ -31,10 +31,11 @@ import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
 import { resonanceLevel, shotAt } from './resonance';
+import { ADVICE, declineAdvice, shotShare } from './stalemate';
 import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Orbiter, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World,
@@ -167,6 +168,13 @@ export interface BootReport {
 /** What the flat map's zoom levels are called, by pixels per tile (one without a name shows its pixels). */
 const ZOOM_NAMES: Record<number, TextName | undefined> = { 4: 'zoom.continent', 8: 'zoom.region', 16: 'zoom.area', 32: 'zoom.station', 48: 'zoom.close', 64: 'zoom.closer', 96: 'zoom.detail' };
 
+/** The Command Center's words about a stalemate. ends: it recommends ending the expedition (the player chooses). */
+export interface Advice {
+  ends: boolean;
+  title: string;
+  lines: string[];
+}
+
 export interface Hud {
   /** The arrow toward the Command Center when it's off screen (see Game.commandPointer). */
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
@@ -244,6 +252,9 @@ export interface Hud {
     isCommand: boolean;
     /** The Command Center: what its laser knows about the slime (null: it has no laser, and nothing's been learned). next: sectors for the next milestone (null: it knows everything). energy: what a shot uses. */
     resonance: { level: number; burned: number; next: number | null; energy: number } | null;
+    /** The Command Center: whether its laser is on (null: it has none), and what it says about a stalemate (null: nothing). */
+    laser: { on: boolean } | null;
+    advice: Advice | null;
     tier: number;
     maxTier: number;
     hp: number;
@@ -606,6 +617,18 @@ export class Game {
   switchClimate() {
     this.hudAt = 0;
     if (this.selected) switchClimate(this.world, this.selected);
+  }
+
+  /** Pauses the Command Center's laser, or starts it again. */
+  switchLaser() {
+    this.hudAt = 0;
+    switchLaser(this.world);
+  }
+
+  /** The player keeps going, whatever the Command Center recommends. */
+  declineAdvice() {
+    this.hudAt = 0;
+    declineAdvice(this.world);
   }
 
   /** Switches the selected Salvager between salvaging and defending. */
@@ -2003,7 +2026,9 @@ export class Game {
       for (const a of this.announced) a.until = now + seconds * 1000;
       return [];
     }
-    this.announced = this.announced.filter((a) => now < a.until).slice(0, Math.max(1, most));
+    // (The Command Center's advice stays until its card is opened, or it's out of date.)
+    const reading = this.selected?.type === CONFIG.startBuilding;
+    this.announced = this.announced.filter((a) => (a.notice.kind === 'stalemate' ? !reading && a.notice.step === this.world.stats.advice : now < a.until)).slice(0, Math.max(1, most));
     return this.announced.map(({ id, notice: n }) => {
       if (n.kind === 'slot')
         return { id, title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(n.type) }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
@@ -2011,6 +2036,14 @@ export class Game {
         const { energy, doubleEvery } = CONFIG.resonance.levels[n.level];
         const text = t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { energy: price(energy), every: doubleEvery });
         return { id, title: t('notice.resonance.title', { level: n.level }), text, icon: this.fileFor(CONFIG.orbiter.spokes.laser.icon), hint: t('notice.resonance.hint') };
+      }
+      if (n.kind === 'stalemate') {
+        const first = n.step === ADVICE.observed;
+        return {
+          id, title: t(first ? 'notice.wither.title' : 'notice.stalemate.title'),
+          text: first ? t('notice.stalemate.observed', { share: Math.round(n.share * 100) }) : t('notice.stalemate.text'),
+          icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.resonance.hint'),
+        };
       }
       if (n.kind === 'wither') return { id, title: t('notice.wither.title'), text: t('notice.wither.text'), icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
       if (n.kind === 'rescued') return { id, title: t('notice.rescued.title', { count: n.count }), text: t('notice.rescued.text', { building: buildingName(n.type), more: n.count - 1 }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
@@ -2031,7 +2064,8 @@ export class Game {
     const { notice: n } = found;
     const w = this.world;
     if (n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
-    const b = n.kind === 'resonance' ? commandOf(w) : labOf(w);
+    const command = n.kind === 'resonance' || n.kind === 'stalemate';
+    const b = command ? commandOf(w) : labOf(w);
     if (n.kind === 'slot') return this.openShip('cortex', n.type);
     this.placing = null;
     this.selectedSalvage = null;
@@ -2039,7 +2073,7 @@ export class Game {
       this.selected = b;
       this.goTo(b.tx, b.ty);
     }
-    if (n.kind !== 'resonance') this.toggleLab(true);
+    if (!command) this.toggleLab(true);
   }
 
   /** Moves the camera to a tile. Zoomed far out, it also zooms in. */
@@ -2186,7 +2220,7 @@ export class Game {
       if (at >= 0) this.threatNear(`slime ${n}`, Math.max(1, Math.round(best)), at % MAP_W, Math.floor(at / MAP_W));
     });
     if (performance.now() >= this.alert.until) return null;
-    return { text: t('alert.slime.text', { sectors: this.alert.tiles }), toward: this.toward(this.alert) };
+    return { text: t(laserPaused(w) ? 'alert.slime.paused' : 'alert.slime.text', { sectors: this.alert.tiles }), toward: this.toward(this.alert) };
   }
 
   /** How near each threat was when it was last warned about, and when (performance.now()). */
@@ -2654,6 +2688,8 @@ export class Game {
         isLab: s.type === 'lab',
         isCommand: s.type === CONFIG.startBuilding,
         resonance: s.type === CONFIG.startBuilding ? this.resonanceReading() : null,
+        laser: s.type === CONFIG.startBuilding && fitted(w, 'laser') ? { on: !s.laserOff } : null,
+        advice: s.type === CONFIG.startBuilding ? this.adviceView() : null,
         tier: s.tier,
         maxTier: defOf(s.type).maxTier,
         hp: Math.ceil(s.hp),
@@ -2769,6 +2805,19 @@ export class Game {
   /** Upkeep per income cycle, as icons and amounts (`k`: seconds, when `up` is per second). */
   private upkeepLines(up: Amounts, k = 1): UpkeepLine[] {
     return RESOURCES.filter((r) => up[r]).map((r) => ({ resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), amount: tenths(up[r]! * k) }));
+  }
+
+  /** What the Command Center has to say about a stalemate (stalemate.ts), in words. */
+  private adviceView(): Advice | null {
+    const w = this.world;
+    const { advice } = w.stats;
+    if (advice === ADVICE.observed) return { ends: false, title: t('notice.wither.title'), lines: [t('advice.observed', { share: Math.round(shotShare(w) * 100) }), t('advice.wayOut')] };
+    if (advice !== ADVICE.recommended) return null;
+    const foe = t('foe.slime');
+    // (Another thought each expedition.)
+    const thoughts = [() => t('advice.stubborn', { foe }), () => t('advice.farAway'), () => t('advice.data'), () => t('advice.learned')];
+    const thought = thoughts[(w.orbiter.expeditions + w.expeditionCount - 1) % thoughts.length]();
+    return { ends: true, title: t('notice.stalemate.title'), lines: [t('advice.stalemate', { foe }), t('advice.ending', { telemetry: awardFor(w).total, ready: CONFIG.rack.size }), thought] };
   }
 
   private defendView(b: Building): NonNullable<Hud['selected']>['defend'] {

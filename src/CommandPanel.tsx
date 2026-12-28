@@ -1,8 +1,10 @@
 // In the Command Center's card: a button to each room of the orbiter, and a tip. Each time it's opened, the next tip.
+// In a stalemate its advice takes the tip's place (game/stalemate.ts).
 
 import { useEffect, useState } from 'react'
-import { CONFIG } from './game/config'
-import { ROOMS, type Game } from './game/Game'
+import { CONFIG, PLANET_NAME } from './game/config'
+import { ROOMS, type Advice, type Game } from './game/Game'
+import { DangerButton } from './kit/options'
 import { t } from './lang/text'
 
 const TIPS = [
@@ -17,7 +19,7 @@ const TIPS = [
 let next = 0
 
 /** `openProtocol`: shows the restoration protocol's checklist (none: it's in view already). */
-export function CommandPanel({ game, openProtocol }: { game: Game | null; openProtocol?: () => void }) {
+export function CommandPanel({ game, advice, openProtocol }: { game: Game | null; advice: Advice | null; openProtocol?: () => void }) {
   // (This one only once it's been seen happening.)
   const tips = game?.sawWither ? [...TIPS, () => t('tip.wither')] : TIPS
   const [at, setTip] = useState(next)
@@ -36,10 +38,23 @@ export function CommandPanel({ game, openProtocol }: { game: Game | null; openPr
         ))}
         {openProtocol && <button className="command-protocol" onClick={openProtocol}>{t('command.protocol')}</button>}
       </div>
-      <div className="command-tip">
-        <span>{t('tip.line', { tip: tips[tip]() })}</span>
-        <button onClick={() => setTip(tip + 1)}>{t('tip.next')}</button>
-      </div>
+      {advice ? (
+        <div className="command-advice">
+          <div className="announcement-title">{advice.title}</div>
+          {advice.lines.map((line) => <p key={line}>{line}</p>)}
+          {advice.ends && (
+            <div className="command-rooms">
+              <DangerButton question={t('options.endQuestion', { planet: PLANET_NAME })} onSure={() => game?.endExpedition()}>{t('options.endExpedition')}</DangerButton>
+              <button onClick={() => game?.declineAdvice()}>{t('advice.keepGoing')}</button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="command-tip">
+          <span>{t('tip.line', { tip: tips[tip]() })}</span>
+          <button onClick={() => setTip(tip + 1)}>{t('tip.next')}</button>
+        </div>
+      )}
     </div>
   )
 }

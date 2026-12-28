@@ -1520,6 +1520,14 @@ export const CONFIG = {
   },
 
   /**
+   * When the Command Center says that the expedition is getting nowhere (stalemate.ts):
+   * - stillSeconds: nothing was built, upgraded or researched for this long; and shots took at least shotShare of the
+   *   energy made over about the last overSeconds; and less than energyBelow of what can be stored is there.
+   * - againSeconds: if that's still so this much later, it recommends ending the expedition.
+   */
+  stalemate: { stillSeconds: 360, shotShare: 0.5, overSeconds: 300, energyBelow: 0.5, againSeconds: 300 },
+
+  /**
    * The orbiter's upgrades (orbiter.ts; the wheel in OrbiterWindow.tsx), bought between expeditions with
    * Telemetry and kept for good, on every planet.
    */

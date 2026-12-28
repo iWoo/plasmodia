@@ -155,7 +155,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - Time doesn't pass while the game is closed.
 
 - **Expeditions and the expedition log:**
-  - An expedition ends when the Command Center is lost, or with Options → End expedition.
+  - An expedition ends when the Command Center is lost, or with Options → End expedition. The Command Center itself can recommend ending it, in a stalemate (`stalemate.ts`, `docs/plans/slime-defense.md`). Ending it by choice starts a new map, without this one's research and chips; losing the Command Center keeps them.
   - **Erase Data** (the last thing in Options, asks first): deletes the save, backups, orbiter upgrades, Telemetry and expedition log, and starts as a new player. Display and sound settings stay.
   - The expedition is recorded (build version, end time, how it ended, play time, built, lost, top tier, peak output/s, gathered, chips, Telemetry paid) and a new one starts. The old game is kept as a backup.
   - The expedition log shows each value with a red bar compared with its column's best, and the best in yellow.

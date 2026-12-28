@@ -449,7 +449,7 @@ export default function App() {
       </div>
 
       {sel && (
-        <div className="panel selected" ref={cardRef}>
+        <div className={`panel selected${sel.advice ? ' advising' : ''}`} ref={cardRef}>
           <div className="selected-info">
           <div className="title">{sel.name} {t('card.tier', { tier: sel.tier })}<span className="dim">/{sel.maxTier}</span></div>
           <div>{rich('card.hp', { hp: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span>, most: sel.maxHp })}</div>
@@ -460,6 +460,11 @@ export default function App() {
                 ? t('card.resonance.full', { level: sel.resonance.level, burned: fmt(sel.resonance.burned), energy: price(sel.resonance.energy) })
                 : t('card.resonance', { level: sel.resonance.level, burned: fmt(sel.resonance.burned), next: price(sel.resonance.next), energy: price(sel.resonance.energy) })}
             </div>
+          )}
+          {sel.laser && (
+            <button className={`climate-mode ${sel.laser.on ? 'on' : 'off'}`} title={t(sel.laser.on ? 'card.laser.pause' : 'card.laser.resume')} onClick={() => game.current?.switchLaser()}>
+              {rich('card.laser.control', { mode: <span>{t(sel.laser.on ? 'card.laser.on' : 'card.laser.paused')}</span> })}
+            </button>
           )}
           {sel.buildLeft > 0 && <div className="dim">{t('card.building', { time: clock(sel.buildLeft) })}</div>}
           {sel.status === 'overgrown' && (
@@ -507,7 +512,7 @@ export default function App() {
           {sel.weather === 'rain' && <div className="dim">{t('card.rain')}</div>}
           {sel.weather === 'cold' && <div className="problem">{t('card.cold', { pace: CONFIG.weather.harm.coldPace })}</div>}
           </div>
-          {sel.isCommand && <CommandPanel game={game.current} openProtocol={protocolOpen && !phone ? undefined : () => { setProtocolOpen(true); if (phone) game.current?.closeCard() }} />}
+          {sel.isCommand && <CommandPanel game={game.current} advice={sel.advice} openProtocol={protocolOpen && !phone ? undefined : () => { setProtocolOpen(true); if (phone) game.current?.closeCard() }} />}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">
               <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>

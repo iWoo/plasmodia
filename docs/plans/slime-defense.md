@@ -46,6 +46,15 @@ Built (2026-12-28; the user's idea, in place of a Wide Beam chip and a Cortex si
 - **The polar slime** is left out: most of it never had a vent.
 - **Idea for the polar region** (the user's, for when it can be unlocked): vents at logical source points under the polar slime, perhaps several to a patch, as if it had grown where there was less ice in the past. Then it could wither too, and be sealed. (Ten growing patches start there today: `cold.polarVents`.)
 
+## Stalemates and the laser's switch
+Built (2026-12-28; the user's idea, in place of changing the balance). `stalemate.ts`, `CONFIG.stalemate`, `Building.laserOff`.
+- **Why:** in simulated play a longer reach (Targeting) made the laser fire almost all the time, about half of all energy or more in the first 20 minutes. Saving up for anything dearer than a shot was hardly possible. Building Solar Panels (only metal) gets out of it.
+- **Switch:** pauses the laser, on the Command Center's card. It's the first building switch a player meets, before Sentinel's. The slime warning says when it's paused; a new Command Center starts with it on.
+- **Advice:** nothing built, upgraded or researched for 6 minutes, shots at half the energy or more, and storage under half full: an observation, with two ways out. Still so 5 minutes later: it recommends ending the expedition, with what that brings and costs. Progress takes it back; "Keep going" ends it for this expedition; pausing the laser starts the 6 minutes again.
+- Simulated: players who were stuck got it after 10 to 14 minutes, those who kept building never did.
+- An automatic energy reserve was simulated too: it hardly changed anything, since slime in the laser's reach is nearly always close to a building.
+- Its last line changes from one expedition to the next (`advice.*`), and names the planet's main opponent (`foe.slime`).
+
 ## Chips
 - Built (2026-12-28): Sentinel and Capacitor. They fit only Salvagers.
 - **Sentinel** (the Salvagers' own, one at most): each Salvager gets a switch on its card, Salvage or Defend.

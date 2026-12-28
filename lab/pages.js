@@ -1,15 +1,17 @@
 // Every page in the Plasmodia Research Lab. Add new ones here, then make their pictures: npm run lab-thumbs
 // (The build stops if a folder in previews/ isn't listed, or a picture is missing.)
 //
-// id: also the picture's name, thumbs/<id>.webp.  group: 'edit' (changes the game) or 'compare' (designs to try).
+// id: also the picture's name, thumbs/<id>.webp.  group: 'edit' (changes the game), 'compare' (designs to try) or 'story' (to look at).
 // added: the day it was made, for sorting by newest.
 
 export const GROUPS = {
-  edit: { title: 'Edit the game', about: 'Change something, press the copy button, and paste the result into the chat with Claude.' },
-  compare: { title: 'Compare designs', about: 'Variations to try and choose from. All are kept, the chosen ones marked.' },
+  story: { title: 'See how it was made', tag: 'Look and share', about: 'The game through its versions, in pictures.' },
+  edit: { title: 'Edit the game', tag: 'Copies changes for Claude', about: 'Change something, press the copy button, and paste the result into the chat with Claude.' },
+  compare: { title: 'Compare designs', tag: 'Try and compare', about: 'Variations to try and choose from. All are kept, the chosen ones marked.' },
 };
 
 export const PAGES = [
+  { id: 'how-it-was-made', group: 'story', title: 'How it was made', href: '../previews/how-it-was-made/index.html', added: '2026-12-28', about: 'Eleven parts of the game, step by step: what each version looked like and what was wrong with it. Save any of them as one picture.' },
   { id: 'localization', group: 'edit', title: 'Localization', href: '../localization.html', added: '2026-12-26', about: "The game's text, English and French side by side, with notes, warnings and a length check." },
   { id: 'tuning', group: 'edit', title: 'Tuning', href: '../tuning.html', added: '2026-12-21', about: 'Every number and colour in the game, with sliders: costs, timers, weather, looks.' },
   { id: 'orbiter-rooms', group: 'compare', title: 'Rooms of the orbiter', href: '../previews/orbiter-rooms/index.html', added: '2026-12-27', about: 'Six ways to move between Telemetry and the Cortex, how to choose a room, and the trip up from the Command Center.', },

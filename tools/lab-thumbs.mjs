@@ -18,6 +18,7 @@ const SHOW = {
     },
     at: ['table', 0.255, 0.07, 0.5],
   },
+  'how-it-was-made': { at: ['#slime .big', 0.08, 0, 0.84], first: async (page) => { await page.locator('#slime .steps button').nth(7).click(); await page.waitForTimeout(600); } },
   tuning: { at: ['table', 0.5, 0.07, 0.36] },
   'chip-rack': { at: ['#stage', 0.13, 0.05, 0.74], first: async (page) => { await page.locator('#enter').click(); await page.waitForTimeout(1200); } },
   'orbiter-rooms': { at: ['#view', 0.1, 0, 0.88], first: async (page) => { await page.locator('.cards button', { hasText: 'Step back' }).click(); await page.waitForTimeout(550); } },

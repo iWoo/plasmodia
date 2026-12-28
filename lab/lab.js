@@ -18,7 +18,7 @@ const card = (page) =>
     'a',
     { className: `card ${page.group}`, href: page.href },
     el('img', { src: `./thumbs/${page.id}.webp`, alt: '', width: 480, height: 300 }),
-    el('div', {}, el('h3', { textContent: page.title }), el('p', { textContent: page.about }), el('div', { className: 'tag', textContent: `${page.group === 'edit' ? 'Copies changes for Claude' : 'Try and compare'} · ${day(page.added)}` })),
+    el('div', {}, el('h3', { textContent: page.title }), el('p', { textContent: page.about }), el('div', { className: 'tag', textContent: `${GROUPS[page.group].tag} · ${day(page.added)}` })),
   );
 const list = (title, about, pages) => el('section', {}, el('h2', { textContent: title }), ...(about ? [el('p', { textContent: about })] : []), el('div', { className: 'cards' }, ...pages.map(card)));
 

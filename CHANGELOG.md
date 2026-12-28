@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- No changes to the game itself. A new page in the online lab, How it was made, shows eleven parts of the game step by step, from the first version to today.
+
 ## v334 (2026-12-27)
 
 - No changes to the game itself. A new page in the online lab tries out ways to move between the orbiter's rooms.

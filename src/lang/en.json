@@ -727,6 +727,22 @@
     "defaultMessage": "+{share, number, percent} output in the heat (over {degrees}°). Doesn't protect against it",
     "description": "What this chip does."
   },
+  "chip.capacitor.name": {
+    "defaultMessage": "Capacitor Chip",
+    "description": "A chip that stores energy, for drones. Keep it short."
+  },
+  "chip.sentinel.name": {
+    "defaultMessage": "Sentinel Chip",
+    "description": "A chip that lets Salvagers' drones defend against the slime. Keep it short."
+  },
+  "chip.capacitor.effect": {
+    "defaultMessage": "Salvagers only: drones fly {faster, number, percent} faster, and get +{shots} {shots, plural, one {shot} other {shots}} a flight when defending",
+    "description": "What a chip does. shots: usually 1."
+  },
+  "chip.sentinel.effect": {
+    "defaultMessage": "Salvagers only, one at most: each Salvager can switch its drones to defending against the slime",
+    "description": "What a chip does."
+  },
   "wreck.ship.name": {
     "defaultMessage": "Crashed Ship",
     "description": "Name of a wreck lying on the planet, stripped for metal."
@@ -863,6 +879,10 @@
     "defaultMessage": "Not open yet: a way to open it is still to come",
     "description": "The line under the Cortex. A locked slot: how it opens. The game has no way to open it yet."
   },
+  "chips.needs": {
+    "defaultMessage": "Needs {ofBurned} slime sectors burned ({burned}) and {ofExpeditions} expeditions of at least a spin ({expeditions})",
+    "description": "Lab window: what it takes before a chip can be made. In brackets: how many so far. A spin: a day on the planet."
+  },
   "chips.clusterNote": {
     "defaultMessage": "+{share, number, percent}: Cluster chip, {count, plural, one {# neighbour} other {# neighbours}}",
     "description": "On the card of a selected building. More output, and why. count: buildings of the same type touching it."
@@ -939,6 +959,14 @@
     "defaultMessage": "Upkeep",
     "description": "The Cortex, the column where chips are fitted. What it uses to keep running; before a number such as -30%. At most about 12 letters."
   },
+  "cortex.total.flight": {
+    "defaultMessage": "Drone speed",
+    "description": "Cortex, what a building type's chips add up to: how much faster its drones fly. Very short."
+  },
+  "cortex.total.shots": {
+    "defaultMessage": "Shots a flight",
+    "description": "Cortex, what a building type's chips add up to: more shots for each defending drone. Very short."
+  },
   "notice.slot.title": {
     "defaultMessage": "New chip slot",
     "description": "Announcement, in one short line: New chip slot · Solar Panel. Very short."
@@ -966,6 +994,18 @@
   "notice.resonance.hint": {
     "defaultMessage": "Click to see the Command Center",
     "description": "Announcement at the edge of the screen."
+  },
+  "notice.sealed.title": {
+    "defaultMessage": "Slime vent sealed",
+    "description": "Announcement title."
+  },
+  "notice.sealed.text": {
+    "defaultMessage": "The ground collapsed over it",
+    "description": "Announcement: the lasers' resonance made the ground fall in over a slime vent."
+  },
+  "notice.sealed.hint": {
+    "defaultMessage": "Click to see where",
+    "description": "Tooltip on the announcement."
   },
   "notice.tech.title": {
     "defaultMessage": "Research complete",
@@ -1294,6 +1334,38 @@
   "card.climate.switchOff": {
     "defaultMessage": "Switch it off",
     "description": "Tooltip on the Climate Regulator's button."
+  },
+  "card.defend.control": {
+    "defaultMessage": "Drones: {mode}",
+    "description": "Button on a Salvager's card. mode: card.defend.salvage or defend."
+  },
+  "card.defend.salvage": {
+    "defaultMessage": "salvage",
+    "description": "What a Salvager's drones do, on its button: fetch metal from wrecks."
+  },
+  "card.defend.defend": {
+    "defaultMessage": "defend",
+    "description": "What a Salvager's drones do, on its button: burn slime near buildings."
+  },
+  "card.defend.toDefend": {
+    "defaultMessage": "Switch to defending: they burn slime near buildings, and bring no metal",
+    "description": "Tooltip on a Salvager's button."
+  },
+  "card.defend.toSalvage": {
+    "defaultMessage": "Switch to salvaging: they bring metal from wrecks",
+    "description": "Tooltip on a Salvager's button."
+  },
+  "card.defend.does": {
+    "defaultMessage": "Burning the slime nearest your buildings: {shots, plural, one {# shot} other {# shots}} a flight, {energy} energy each",
+    "description": "Salvager's card, while it defends."
+  },
+  "card.defend.waiting": {
+    "defaultMessage": "On watch: no slime within {tiles} sectors",
+    "description": "Salvager's card, while it defends."
+  },
+  "card.defend.noEnergy": {
+    "defaultMessage": "Waiting for energy: a shot takes {energy}",
+    "description": "Salvager's card, while it defends."
   },
   "card.stripping": {
     "defaultMessage": "Stripping: {wreck} (about {metal} metal per cycle)",
@@ -1855,6 +1927,18 @@
     "defaultMessage": "Each shot uses {energy} energy.",
     "description": "Orbiter window, under what the laser does."
   },
+  "orbiter.targeting.name": {
+    "defaultMessage": "Targeting",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2): how far the laser reaches. Keep it short."
+  },
+  "orbiter.targeting.effect": {
+    "defaultMessage": "The laser reaches {tiles} sectors",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.targeting.seals": {
+    "defaultMessage": "Resonates the ground until it collapses: {shots} shots on a slime vent, from the laser or drones, seal it for good",
+    "description": "Orbiter window: what an upgrade does."
+  },
   "orbiter.cargo.effect": {
     "defaultMessage": "Command Centers land with {share, number, percent} of storage more of every resource",
     "description": "Orbiter window: what an upgrade does."
@@ -1914,6 +1998,14 @@
   "orbiter.needs": {
     "defaultMessage": "{cost} {telemetry}. Needs {upgrade} first.",
     "description": "Orbiter window. upgrade: such as Hull 1."
+  },
+  "orbiter.needsUpgrade": {
+    "defaultMessage": "Needs {upgrade} first",
+    "description": "Orbiter window: an upgrade that must come first, such as Laser 1."
+  },
+  "orbiter.needsBurned": {
+    "defaultMessage": "Needs {needed} slime sectors burned in all ({burned} so far)",
+    "description": "Orbiter window: what an upgrade needs before it can be bought."
   },
   "orbiter.invested": {
     "defaultMessage": "{paid} of {cost} {telemetry} invested",

@@ -1,11 +1,13 @@
 // Salvage drones, drawn where the game's rules have them (world.ts updateDrones; art fx.drone):
 // lifting off, flying a gently curved path (speeding up and slowing down), landing, cutting with
-// showers of sparks that arc, bounce, dim and fade, then flying home. The sparks are only looks:
+// showers of sparks that arc, bounce, dim and fade, then flying home. Defending ones hover near slime and fire at it. The sparks are only looks:
 // nothing here changes the game. CONFIG.drones has the numbers.
 
 import type { Assets } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
+import { MAP_PX_W, deltaX } from './grid';
+import { drawBeam } from './laserRender';
 import type { Building, Drone, World } from './world';
 
 /** A spark: where it is (z: height above the ground), how it moves, when it started and how long it lasts. */
@@ -43,7 +45,9 @@ const smooth = (u: number) => u * u * (3 - 2 * u);
 /** Where a drone is now, from its Salvager's middle (hx, hy; game pixels; z its height), or null while it's home. */
 function where(d: Drone, t: number, hx: number, hy: number): { x: number; y: number; z: number } | null {
   if (d.phase === 'home') return null;
-  if (d.phase === 'work') return { x: hx + d.toX, y: hy + d.toY, z: 0 };
+  // (On a defending sortie it doesn't land there: it hovers.)
+  const hovers = d.shots !== undefined;
+  if (d.phase === 'work') return { x: hx + d.toX, y: hy + d.toY, z: hovers ? CONFIG.drones.height : 0 };
   const u = Math.min(1, Math.max(0, (t - d.start) / d.dur));
   // Along the path: slow to start, quick in the middle, slow to land.
   const e = smooth(u);
@@ -58,7 +62,9 @@ function where(d: Drone, t: number, hx: number, hy: number): { x: number; y: num
   const b = 2 * (1 - e) * e;
   const c = e * e;
   // Lifts off over the first fifth, lands over the last.
-  const z = CONFIG.drones.height * smooth(Math.min(1, u / 0.2)) * smooth(Math.min(1, (1 - u) / 0.2));
+  const rise = hovers && !out ? 1 : smooth(Math.min(1, u / 0.2));
+  const land = hovers && out ? 1 : smooth(Math.min(1, (1 - u) / 0.2));
+  const z = CONFIG.drones.height * rise * land;
   return { x: hx + a * x0 + b * cx + c * x1, y: hy + a * y0 + b * cy + c * y1, z };
 }
 
@@ -95,7 +101,7 @@ export function drawDrones(r: PixelRenderer, assets: Assets, w: World, copies: n
 
     b.drones.forEach((d, i) => {
       // Sparks while it cuts: sporadic bursts, about perSecond a second.
-      if (d.phase === 'work') {
+      if (d.phase === 'work' && d.shots === undefined) {
         if (fleet.nextBurst[i] < 0 || fleet.nextBurst[i] < t - 1) fleet.nextBurst[i] = t + Math.random() * 0.4;
         while (fleet.nextBurst[i] <= t) {
           const count = Math.round(between(sc.count));
@@ -137,12 +143,15 @@ export function drawDrones(r: PixelRenderer, assets: Assets, w: World, copies: n
     for (const d of b.drones) {
       const p = where(d, t, hx, hy);
       if (!p) continue;
+      const { beamSeconds } = CONFIG.orbiter.laser;
+      const fired = d.beam && t >= d.beam.at && t - d.beam.at < beamSeconds ? d.beam : null;
       for (const off of offs) {
         const x = p.x + off;
         if (x < v.x - 16 || x > v.x + v.w + 16 || p.y < v.y - 16 || p.y > v.y + v.h + 16) continue;
         // Its shadow on the ground, smaller and fainter the higher it flies.
         const k = 1 - Math.min(0.5, p.z / (cfg.height * 2));
         r.fillRect(Math.round(x - 3 * k), Math.round(p.y - 1), Math.max(2, Math.round(6 * k)), 2, '#000000', 0.35 * k);
+        for (const s of fired?.spots ?? []) drawBeam(r, x, p.y - p.z, deltaX(p.x, (s.tx + 0.5) * ts, MAP_PX_W), (s.ty + 0.5) * ts - p.y + p.z, 1 - (t - fired!.at) / beamSeconds, fired!.at);
         r.drawSprite(drone, Math.round(x), Math.round(p.y - p.z), 0, t);
       }
       shown = true;

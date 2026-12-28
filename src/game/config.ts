@@ -137,7 +137,9 @@ export interface TechDef {
 
 /** What Resonance is kept for, each on its own (enemies later). */
 export type Lifeform = 'slime';
-export type ChipKind = 'cluster' | 'learning' | 'armoured' | 'efficient' | 'insulated' | 'heatshield';
+
+/** (The two that saves call something else than players do: see ChipDef.strength.) */
+export type ChipKind = 'cluster' | 'learning' | 'armoured' | 'efficient' | 'insulated' | 'heatshield' | 'capacitor' | 'sentinel';
 
 /** The sets of pictures the chips can have. */
 export type ChipPictures = 'molecules' | 'icons' | 'curves';
@@ -161,6 +163,13 @@ export interface ChipDef {
   most?: number;
   /** learning: more output for each minute it's been fitted, while one of its buildings works (0.01 = 1%). */
   perMinute?: number;
+  /** capacitor: how much faster its drones fly (0.15 = 15% faster; its strength is shots added to each sortie). */
+  flight?: number;
+  /** The only building types it fits (none: all of them), and how many one type can have. */
+  only?: BuildingType[];
+  limit?: number;
+  /** What it takes before the lab can make it: slime sectors burned in all, and expeditions finished that lasted at least a spin. */
+  needs?: { burned: number; expeditions: number };
   /** Price of the first one. Each further one of this kind costs more (researchCostGrowth). */
   researchCost: Amounts;
   /** Seconds the lab takes to make one. */
@@ -762,6 +771,15 @@ export const CONFIG = {
     curve: 0.25,
     height: 10,
     minTilePx: 8,
+    /**
+     * Defending (a Salvager switched to it; it takes a Sentinel chip): each drone flies to the slime nearest any
+     * building in its range, fires, and flies home to recharge. A shot costs and does what the laser's does (resonance).
+     * - shots: how many on one charge (each Capacitor chip adds one). aimSeconds: before each shot.
+     * - reach: further shots of a charge hit slime within this many tiles of the last one.
+     * - standOff: how far from its target it hovers (tiles).
+     * - sealBefore (the laser too): once vents can be sealed, one in range comes first, unless slime is this near a building (tiles).
+     */
+    defend: { shots: 1, aimSeconds: 1.2, reach: 3, standOff: 1.2, sealBefore: 3 },
     sparks: {
       perSecond: 1.2,
       count: [4, 10] as [number, number],
@@ -1232,6 +1250,23 @@ export const CONFIG = {
       researchCost: { metal: 700, water: 500 },
       researchTime: 60,
     },
+    // (For anything that flies or works by itself: only the Salvagers' drones so far.)
+    capacitor: {
+      strength: 1,
+      flight: 0.15,
+      only: ['salvager'],
+      researchCost: { energy: 900, metal: 800 },
+      researchTime: 60,
+    },
+    // (Lets each Salvager switch its drones to defending: drones.defend.)
+    sentinel: {
+      strength: 1,
+      only: ['salvager'],
+      limit: 1,
+      needs: { burned: 300, expeditions: 3 },
+      researchCost: { energy: 2500, metal: 2000 },
+      researchTime: 120,
+    },
   } satisfies Record<ChipKind, ChipDef>,
   /** One-off research in the lab that unlocks things. */
   techs: {
@@ -1462,6 +1497,8 @@ export const CONFIG = {
    * - losses: a Command Center lost to it counts as this many burned, the first `most` times.
    */
   resonance: {
+    /** Shots it takes to seal a slime vent, once that's possible (the last of orbiter.spokes.targeting). They stay counted on the vent. */
+    sealShots: 10,
     levels: [
       { from: 0, energy: 1000, doubleEvery: 0 },
       { from: 25, energy: 800, doubleEvery: 0 },
@@ -1502,7 +1539,7 @@ export const CONFIG = {
     repairRange: 6,
     /** The Command Center's own salvage drone: how far it reaches (tiles). */
     droneRange: 10,
-    /** The laser: how far it reaches (tiles), and its beam: how long it shows (seconds) and its colours, middle first. */
+    /** The laser: how far it reaches (tiles) without Targeting, and its beam: how long it shows (seconds) and its colours, middle first. */
     laser: { range: 5, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
     /** Orbital survey: from its first level, slime is reported from this many tiles further away (slime.alert.range). */
     surveyAlert: 6,
@@ -1574,6 +1611,19 @@ export const CONFIG = {
           { cost: 14, value: 10 },
           { cost: 32, value: 7 },
           { cost: 70, value: 5 },
+        ],
+      },
+      // value: how far the laser reaches (tiles). needs: another spoke's upgrades that must come first. seals: shots
+      // can seal slime vents from then on, the drones' too (resonance.sealShots). burned: slime sectors burned in all it takes first.
+      targeting: {
+        icon: 'icon.orbiter.targeting',
+        needs: { spoke: 'laser', level: 1 },
+        levels: [
+          { cost: 6, value: 6 },
+          { cost: 16, value: 7 },
+          { cost: 36, value: 8 },
+          { cost: 75, value: 9 },
+          { cost: 120, value: 9, seals: true, burned: 800 },
         ],
       },
       // value: more starting resources, as a share of what the field station can hold.
@@ -2090,6 +2140,7 @@ export interface WreckDef {
 export const WRECK_KINDS = Object.keys(CONFIG.salvage.wrecks) as WreckKind[];
 /** Building types that have chip slots, in the order the lab window shows them. */
 export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'geo'];
-/** Chips the lab can research, in the order it shows them. */
+/** What Resonance is kept for. */
 export const LIFEFORMS: Lifeform[] = ['slime'];
-export const CHIP_KINDS: ChipKind[] = ['cluster', 'learning', 'armoured', 'efficient', 'insulated', 'heatshield'];
+/** Chips the lab can research, in the order it shows them. */
+export const CHIP_KINDS: ChipKind[] = ['cluster', 'learning', 'armoured', 'efficient', 'insulated', 'heatshield', 'capacitor', 'sentinel'];

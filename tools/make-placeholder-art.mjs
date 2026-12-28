@@ -1661,6 +1661,25 @@ icon('icons/orbiter-laser.png', [
   '.odddddddo......',
   '.ooooooooo......',
 ], { o: '#20242c', m: '#b8c4d0', l: '#eef2f8', d: '#7a8696', r: '#ff6a2a', w: '#fff4d8' });
+// Targeting: a sight on a far-off spot.
+icon('icons/orbiter-targeting.png', [
+  '.......mm.......',
+  '.......mm.......',
+  '....oommmmoo....',
+  '...ommommommo...',
+  '..omo..oo..omo..',
+  '..mo........om..',
+  '..mo...rr...om..',
+  'mmmmo.rwwr.ommmm',
+  'mmmmo.rwwr.ommmm',
+  '..mo...rr...om..',
+  '..mo........om..',
+  '..omo..oo..omo..',
+  '...ommommommo...',
+  '....oommmmoo....',
+  '.......mm.......',
+  '.......mm.......',
+], { o: '#4a5664', m: '#b8c4d0', r: '#ff6a2a', w: '#fff4d8' });
 // Cargo: a crate.
 icon('icons/orbiter-cargo.png', [
   '................',

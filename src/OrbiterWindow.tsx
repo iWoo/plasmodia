@@ -15,7 +15,7 @@ import { SPOKES, levelsOf, type Spoke } from './game/orbiter'
 import { roughTime, fmt, price } from './format'
 import { rich } from './lang/rich'
 import { t } from './lang/text'
-import { spokeName, upgradeEffect } from './names'
+import { spokeName, upgradeEffect, waitText } from './names'
 
 /** How many times its size in orbit the ship is shown. */
 const SHIP_SCALE = 2
@@ -171,6 +171,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
     level: levelsOf(picked.spoke)[picked.n],
     owned: picked.n < orbiter.levels[picked.spoke],
     next: picked.n === orbiter.levels[picked.spoke],
+    waits: orbiter.waits[picked.spoke],
     paid: orbiter.paid[picked.spoke],
     left: (levelsOf(picked.spoke)[picked.n]?.cost ?? 0) - orbiter.paid[picked.spoke],
   }
@@ -212,7 +213,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
               />
               {levelsOf(s.spoke).map((level, n) => {
                 const have = orbiter.levels[s.spoke]
-                const state = n < have ? 'owned' : n > have ? 'locked' : orbiter.telemetry >= level.cost - orbiter.paid[s.spoke] ? 'buy' : 'next'
+                const state = n < have ? 'owned' : n > have || orbiter.waits[s.spoke] ? 'locked' : orbiter.telemetry >= level.cost - orbiter.paid[s.spoke] ? 'buy' : 'next'
                 const paid = n === have ? (orbiter.paid[s.spoke] / level.cost) * 100 : 0
                 const isHeld = holding?.spoke === s.spoke && holding.n === n
                 const isPicked = picked?.spoke === s.spoke && picked.n === n
@@ -223,7 +224,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
                     style={{ ...at(s, step * n), '--paid': paid } as React.CSSProperties}
                     aria-label={`${spokeName(s.spoke)} ${n + 1}: ${upgradeEffect(s.spoke, n)}`}
                     onPointerEnter={(e) => e.pointerType === 'mouse' && !drag.current && setPointed({ spoke: s.spoke, n })}
-                    onPointerDown={(e) => press(e, { spoke: s.spoke, n }, orbiter.canBuy && n === have && orbiter.telemetry > 0)}
+                    onPointerDown={(e) => press(e, { spoke: s.spoke, n }, orbiter.canBuy && n === have && !orbiter.waits[s.spoke] && orbiter.telemetry > 0)}
                     onClick={(e) => {
                       e.stopPropagation()
                       setChosen({ spoke: s.spoke, n })
@@ -300,6 +301,8 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
               <div className="orbiter-have">{t('orbiter.fitted')}</div>
             ) : !pick.next ? (
               <div className="dim">{t('orbiter.needs', { cost: pick.level.cost, telemetry: t('common.telemetry'), upgrade: `${spokeName(pick.spoke)} ${pick.n}` })}</div>
+            ) : pick.waits ? (
+              <div className="dim">{pick.level.cost} {t('common.telemetry')} · {waitText(pick.waits)}</div>
             ) : (
               <>
                 {pick.paid > 0 && <div style={{ color: look.paidColor }}>{t('orbiter.invested', { paid: pick.paid, cost: pick.level.cost, telemetry: t('common.telemetry') })}</div>}

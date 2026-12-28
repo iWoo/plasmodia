@@ -206,6 +206,12 @@
     "chip.molecules.heatshield": {
       "file": "chips/molecules/heatshield.png"
     },
+    "chip.molecules.capacitor": {
+      "file": "chips/molecules/capacitor.png"
+    },
+    "chip.molecules.sentinel": {
+      "file": "chips/molecules/sentinel.png"
+    },
     "chip.icons.cluster": {
       "file": "chips/icons/cluster.png"
     },
@@ -224,6 +230,12 @@
     "chip.icons.heatshield": {
       "file": "chips/icons/heatshield.png"
     },
+    "chip.icons.capacitor": {
+      "file": "chips/icons/capacitor.png"
+    },
+    "chip.icons.sentinel": {
+      "file": "chips/icons/sentinel.png"
+    },
     "chip.curves.cluster": {
       "file": "chips/curves/cluster.png"
     },
@@ -241,6 +253,12 @@
     },
     "chip.curves.heatshield": {
       "file": "chips/curves/heatshield.png"
+    },
+    "chip.curves.capacitor": {
+      "file": "chips/curves/capacitor.png"
+    },
+    "chip.curves.sentinel": {
+      "file": "chips/curves/sentinel.png"
     },
     "icon.camera.geostationary": {
       "file": "icons/camera-geostationary.png"
@@ -292,6 +310,9 @@
     },
     "icon.orbiter.laser": {
       "file": "icons/orbiter-laser.png"
+    },
+    "icon.orbiter.targeting": {
+      "file": "icons/orbiter-targeting.png"
     },
     "icon.orbiter.cargo": {
       "file": "icons/orbiter-cargo.png"

@@ -1,9 +1,9 @@
 // What things are called, by their id in game/config.ts: the words themselves are in src/lang/en.json.
 // (A new building, chip, technology or wreck without its texts there stops the build.)
 
-import { percent, plain, price } from './format'
+import { fmt, percent, plain, price } from './format'
 import { CONFIG, type BuildingType, type ChipKind, type Resource, type TechKind } from './game/config'
-import { levelsOf, type Spoke } from './game/orbiter'
+import { levelsOf, type Spoke, type Waits } from './game/orbiter'
 import { defOf, type GroundNote, type Salvage, type SlotLock } from './game/world'
 import { t, type TextName } from './lang/text'
 
@@ -42,6 +42,8 @@ export function chipEffect(kind: ChipKind, share: number, learned?: number): str
     case 'efficient': return t('chip.efficient.effect', { share, less: chips.efficient.lessOutput, most: upkeep.mostSaved })
     case 'insulated': return t('chip.insulated.effect', { share, degrees: chips.insulated.below })
     case 'heatshield': return t('chip.heatshield.effect', { share, degrees: chips.heatshield.above })
+    case 'capacitor': return t('chip.capacitor.effect', { shots: share, faster: chips.capacitor.flight })
+    case 'sentinel': return t('chip.sentinel.effect')
   }
 }
 
@@ -66,6 +68,7 @@ export function upgradeEffect(spoke: Spoke, n: number): string {
     case 'reach': return t('orbiter.reach.effect', { tiles: (command.buildRange ?? 0) + value, more: value })
     case 'relay': return t('orbiter.relay.effect', { more: value })
     case 'laser': return n ? t('orbiter.laser.faster', { seconds: plain(value) }) : t('orbiter.laser.first', { tiles: orbiter.laser.range, seconds: plain(value) })
+    case 'targeting': return levels[n].seals ? t('orbiter.targeting.seals', { shots: CONFIG.resonance.sealShots }) : t('orbiter.targeting.effect', { tiles: value })
     case 'cargo': return t('orbiter.cargo.effect', { share: value })
     case 'economy': return t('orbiter.economy.effect', { share: value })
     case 'biopower': {
@@ -80,6 +83,10 @@ export function upgradeEffect(spoke: Spoke, n: number): string {
     case 'survey': return n ? t('orbiter.survey.sites', { count: value }) : t('orbiter.survey.warnings', { tiles: orbiter.surveyAlert })
   }
 }
+
+/** What an upgrade waits for, besides Telemetry and the ones before it on its spoke. */
+export const waitText = (w: Waits) =>
+  'spoke' in w ? t('orbiter.needsUpgrade', { upgrade: `${spokeName(w.spoke)} ${w.level}` }) : t('orbiter.needsBurned', { needed: price(w.of), burned: fmt(w.burned) })
 
 /** Why a building type's chip slot isn't open yet. `made`: the resources that type has made so far, short. */
 export function lockText(why: SlotLock, type: BuildingType, made: string): string {

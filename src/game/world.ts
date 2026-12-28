@@ -1,7 +1,7 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
 import { countBurned, learnFromLoss, shotAt } from './resonance';
-import { fitted, leftToPay, newOrbiter, type Orbiter, type Spoke } from './orbiter';
+import { canSeal, fitted, leftToPay, newOrbiter, waitsFor, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode, type Lifeform,
@@ -33,6 +33,8 @@ export interface Building {
   unpaid: boolean;
   /** A Climate Regulator: whether it's switched on (none: on). */
   mode?: ClimateMode;
+  /** A Salvager: whether it's switched to defending (only counts with a Sentinel chip: see defending). */
+  defend?: boolean;
   /** Metal spent building and upgrading it (its ruin holds a share of this). */
   spent: number;
   /** A Salvager's drones (made when first needed; see updateDrones). */
@@ -43,7 +45,8 @@ export interface Building {
  * A Salvager's drone. phase: resting at home, flying out, cutting at the wreck, flying back.
  * start/dur: when this phase began (w.time) and how long it lasts. toX/toY: where it lands on
  * the wreck, in game pixels from the Salvager's middle (the short way round the map). target:
- * the wreck's top-left tile. bend: how its path bows. load: metal it's carrying.
+ * the wreck's top-left tile. bend: how its path bows. load: metal it's carrying. A defending one flies to
+ * slime instead, hovers there (`work`) and fires: see shots.
  */
 export interface Drone {
   phase: 'home' | 'out' | 'work' | 'back';
@@ -54,6 +57,10 @@ export interface Drone {
   target: { tx: number; ty: number } | null;
   bend: number;
   load: number;
+  /** On a defending sortie: shots left (none: it's salvaging). `target` is then the slime it aims at. */
+  shots?: number;
+  /** Its last shot (the tiles it hit, and World.time), for drawing. */
+  beam?: { spots: { tx: number; ty: number }[]; at: number };
 }
 
 /** One resource's income cycle: what's been made so far this cycle is paid out at its end. */
@@ -74,6 +81,8 @@ export interface Vent {
   growIn: number;
   /** Geothermal vents its patch has covered (each makes it grow faster), by tile index, in the order reached. */
   food: number[];
+  /** Shots that have hit the vent itself, toward sealing it (CONFIG.resonance.sealShots). */
+  hits: number;
 }
 
 /** A geothermal vent: a hot spring. Awake ones steam (and draw the slime); dormant ones may wake. */
@@ -238,6 +247,8 @@ export interface World {
     salvageAt: Map<number, Salvage>;
     /** What each working Salvager is stripping just now (worked out with the slow systems). */
     salvaging: Map<Building, Salvage>;
+    /** Each defending Salvager's next target (a tile index; -1: none just now), and whether there was slime in range when it last looked. */
+    defending: Map<Building, { next: number; any: boolean }>;
     /** Metal storage is full: Salvagers wait (stripping nothing) until there's room. */
     salvageFull: boolean;
     /** The Command Center's laser: seconds until it can fire again, how many times it has fired, and its last shot (the tiles, and World.time). */
@@ -263,8 +274,8 @@ export interface World {
   shutdowns: { building: Building; resource: Resource }[];
 }
 
-/** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), or a Resonance milestone. */
-export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number };
+/** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, or a slime vent sealed. */
+export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -303,7 +314,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     chips: [],
     sockets: Object.fromEntries(CHIP_TYPES.map((t) => [t, new Array(CONFIG.startChipSlots).fill(null)])),
     research: null,
-    researched: { cluster: 0, learning: 0, armoured: 0, efficient: 0, insulated: 0, heatshield: 0 },
+    researched: { cluster: 0, learning: 0, armoured: 0, efficient: 0, insulated: 0, heatshield: 0, capacitor: 0, sentinel: 0 },
     madeBy: {},
     techs: [],
     heatVents: [],
@@ -421,6 +432,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     lastNoon: noonX(dayPhase),
     salvageAt: new Map(),
     salvaging: new Map(),
+    defending: new Map(),
     salvageFull: false,
     laser: { wait: 0, fired: 0, shot: null },
     icePart: 0,
@@ -465,6 +477,7 @@ export function updateWorld(w: World, dt: number) {
     updateLaser(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
     updateSalvage(w);
+    updateDefending(w);
     countMade(w, SLOW_STEP);
     openChipSlots(w);
     updateLearning(w, SLOW_STEP);
@@ -1106,7 +1119,7 @@ function addColdSlime(w: World) {
   for (let n = 0; n < CONFIG.cold.polarVents && cold.length; n++) {
     const i = cold.splice(Math.floor(Math.random() * cold.length), 1)[0];
     const { tx, ty } = tileOf(i);
-    w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
+    w.vents.push({ tx, ty, patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [], hits: 0 });
   }
 }
 
@@ -1147,39 +1160,85 @@ function updateLaser(w: World, dt: number) {
   const laser = w.cache.laser;
   laser.wait = Math.max(0, laser.wait - dt);
   const command = commandOf(w);
-  const { energy, doubleEvery } = shotAt(w.orbiter, 'slime');
-  if (laser.wait > 0 || !command || !working(command) || w.resources.energy < energy) return;
-  laser.fired++;
-  const most = doubleEvery && laser.fired % doubleEvery === 0 ? 2 : 1;
-  const hit: number[] = [];
-  while (hit.length < most) {
-    const at = laserTarget(w, command);
-    if (at < 0) break;
-    clearSlime(w, new Set([at]));
-    hit.push(at);
-  }
-  if (!hit.length) {
-    laser.fired--;
-    return;
-  }
-  w.resources.energy -= energy;
-  countBurned(w, 'slime', hit.length);
-  laser.shot = { spots: hit.map(tileOf), at: w.time };
+  if (laser.wait > 0 || !command || !working(command)) return;
+  const range = fitted(w, 'targeting', CONFIG.orbiter.laser.range);
+  const spots = shoot(w, () => laserTarget(w, command, range));
+  if (!spots) return;
+  laser.shot = { spots, at: w.time };
   laser.wait = every;
 }
 
-/** The nearest slime tile the laser can burn (-1: none in range). Not a vent itself (it goes too deep), or slime over a building. */
-function laserTarget(w: World, from: Building): number {
-  const { range } = CONFIG.orbiter.laser;
+/** What the laser aims at: the nearest slime; or, once vents can be sealed, one in range, unless slime is close by (drones.defend.sealBefore). */
+function laserTarget(w: World, command: Building, range: number): number {
+  const near = nearestSlime(w, command, range);
+  if (near < 0 || !canSeal(w.orbiter)) return near;
+  const { tx, ty } = tileOf(near);
+  if (distance(tx, ty, command.tx, command.ty) <= CONFIG.drones.defend.sealBefore) return near;
+  let best = near;
+  let bestD = range;
+  for (const v of w.vents) {
+    const d = distance(v.tx, v.ty, command.tx, command.ty);
+    if (d <= bestD) [best, bestD] = [tileIndex(v.tx, v.ty), d];
+  }
+  return best;
+}
+
+/**
+ * One shot, from the Command Center's laser or a drone: burns the slime tile `aim` gives (-1: none), and sometimes
+ * a second one (Resonance). Returns the tiles it hit, or null if there was nothing to hit or too little energy.
+ */
+function shoot(w: World, aim: () => number): { tx: number; ty: number }[] | null {
+  const { energy, doubleEvery } = shotAt(w.orbiter, 'slime');
+  if (w.resources.energy < energy) return null;
+  const most = doubleEvery && (w.cache.laser.fired + 1) % doubleEvery === 0 ? 2 : 1;
+  const hit: number[] = [];
+  let burned = 0;
+  while (hit.length < most) {
+    const at = aim();
+    if (at < 0) break;
+    hit.push(at);
+    const vent = ventOn(w, at);
+    if (vent) {
+      // (It goes too deep to burn: enough shots make the ground collapse over it.)
+      vent.hits++;
+      if (vent.hits >= CONFIG.resonance.sealShots) sealVent(w, vent);
+      continue;
+    }
+    clearSlime(w, new Set([at]));
+    burned++;
+  }
+  if (!hit.length) return null;
+  w.cache.laser.fired++;
+  w.resources.energy -= energy;
+  if (burned) countBurned(w, 'slime', burned);
+  return hit.map(tileOf);
+}
+
+const ventOn = (w: World, i: number) => w.vents.find((v) => v.ty * MAP_W + v.tx === i);
+
+/** A slime vent is closed for good. What had grown from it stays (and can be burned), but doesn't grow any more. */
+function sealVent(w: World, vent: Vent) {
+  const { patch } = vent;
+  w.vents = w.vents.filter((v) => v !== vent);
+  clearSlime(w, new Set([vent.ty * MAP_W + vent.tx]));
+  // (The rest looks different without it.)
+  for (const i of patch) touch(w, i);
+  w.cache.heatKey = '';
+  w.notices.push({ kind: 'sealed', at: { tx: vent.tx, ty: vent.ty } });
+  w.sounds.push('sfx.slot');
+}
+
+/** The nearest slime tile a shot can hit (-1: none in range). Not slime over a building, or (until vents can be sealed) a vent itself. */
+function nearestSlime(w: World, from: { tx: number; ty: number }, range: number, taken?: Set<number>): number {
+  const seals = canSeal(w.orbiter);
   let best = -1;
   let bestD = Infinity;
   for (let dy = -range; dy <= range; dy++)
     for (let dx = -range; dx <= range; dx++) {
       const d = Math.hypot(dx, dy);
       const i = tileIndex(from.tx + dx, from.ty + dy);
-      if (d > range || d >= bestD || i < 0 || !w.slime[i] || w.tiles[i]) continue;
-      const { tx, ty } = tileOf(i);
-      if (w.vents.some((v) => v.tx === tx && v.ty === ty)) continue;
+      if (d > range || d >= bestD || i < 0 || !w.slime[i] || w.tiles[i] || taken?.has(i)) continue;
+      if (!seals && ventOn(w, i)) continue;
       best = i;
       bestD = d;
     }
@@ -1223,7 +1282,7 @@ export function addVent(w: World) {
 export function startPatch(w: World, i: number) {
   w.slime[i] = 1;
   touch(w, i);
-  w.vents.push({ ...tileOf(i), patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [] });
+  w.vents.push({ ...tileOf(i), patch: [i], growIn: CONFIG.slime.secondsPerTile, food: [], hits: 0 });
 }
 
 /** Early pressure: an extra vent close to an early Command Center (pressure.ts). */
@@ -1648,6 +1707,116 @@ export function salvageInRange(w: World, tx: number, ty: number, range: number):
   return best;
 }
 
+/** Whether Salvagers can be switched to defending (they have a Sentinel chip). */
+export const canDefend = (w: World, type: BuildingType) => chipsOf(w, type, 'sentinel').length > 0;
+
+/** Whether a Salvager's drones defend the station instead of fetching metal. */
+export const defending = (w: World, b: Building) => !!b.defend && canDefend(w, b.type);
+
+/** Switches a Salvager between salvaging and defending. (Drones already out finish what they're doing.) */
+export function switchDefend(w: World, b: Building) {
+  if (canDefend(w, b.type)) b.defend = !b.defend;
+}
+
+/** Shots a drone has on one charge. */
+export const droneShots = (w: World, type: BuildingType) => CONFIG.drones.defend.shots + chipSum(w, type, 'capacitor');
+
+/** Slime drones are already on their way to. (Not vents: any number of drones can work on one.) */
+function aimedAt(w: World): Set<number> {
+  const out = new Set<number>();
+  for (const b of w.buildings) for (const d of b.drones ?? []) if (d.shots && d.target && (d.phase === 'out' || d.phase === 'work') && !w.vents.some((v) => v.tx === d.target!.tx && v.ty === d.target!.ty)) out.add(tileIndex(d.target.tx, d.target.ty));
+  return out;
+}
+
+/** The next target of each defending Salvager with a drone ready to go. */
+function updateDefending(w: World) {
+  const c = w.cache.defending;
+  for (const b of [...c.keys()]) if (!working(b) || !defending(w, b) || w.tiles[tileIndex(b.tx, b.ty)] !== b) c.delete(b);
+  let taken: Set<number> | null = null;
+  for (const b of w.buildings) {
+    if (!b.defend || !working(b) || !defending(w, b) || !b.drones?.some((d) => d.phase === 'home')) continue;
+    taken ??= aimedAt(w);
+    const found = defendTarget(w, b, taken);
+    c.set(b, found);
+    if (found.next >= 0) taken.add(found.next);
+  }
+}
+
+/** The slime nearest any building, within a Salvager's drone range; or a vent there, once those can be sealed. */
+function defendTarget(w: World, b: Building, taken: Set<number>): { next: number; any: boolean } {
+  const range = Math.floor(droneRange(w, b));
+  const seals = canSeal(w.orbiter);
+  const near = w.buildings.filter((o) => distance(o.tx, o.ty, b.tx, b.ty) <= range * 2);
+  let any = false;
+  let next = -1;
+  let nextD = Infinity;
+  let vent = -1;
+  let ventD = Infinity;
+  for (let dy = -range; dy <= range; dy++)
+    for (let dx = -range; dx <= range; dx++) {
+      const i = tileIndex(b.tx + dx, b.ty + dy);
+      if (i < 0 || !w.slime[i] || w.tiles[i]) continue;
+      const away = Math.hypot(dx, dy);
+      if (away > range) continue;
+      if (ventOn(w, i)) {
+        // (Any number of drones can work on the same vent.)
+        if (!seals) continue;
+        any = true;
+        if (away < ventD) [vent, ventD] = [i, away];
+        continue;
+      }
+      any = true;
+      if (taken.has(i)) continue;
+      const { tx, ty } = tileOf(i);
+      // (Equally near: the one nearest home, so trips are short.)
+      let d = away / 1000;
+      let nearest = Infinity;
+      for (const o of near) nearest = Math.min(nearest, distance(o.tx, o.ty, tx, ty));
+      d += nearest;
+      if (d < nextD) [next, nextD] = [i, d];
+    }
+  if (vent >= 0 && nextD > CONFIG.drones.defend.sealBefore) next = vent;
+  return { next, any };
+}
+
+/** Sends a drone out to fire at a tile: it hovers a little short of it. */
+function sortie(w: World, b: Building, d: Drone, at: number, start: number) {
+  const cfg = CONFIG.drones;
+  const ts = CONFIG.map.tileSize;
+  const { tx, ty } = tileOf(at);
+  const dx = deltaX((b.tx + 0.5) * ts, (tx + 0.5) * ts, MAP_PX_W);
+  const dy = (ty - b.ty) * ts;
+  const far = Math.hypot(dx, dy) || 1;
+  const k = Math.max(0.2, 1 - (cfg.defend.standOff * ts) / far);
+  d.toX = dx * k;
+  d.toY = dy * k;
+  d.target = { tx, ty };
+  d.shots = droneShots(w, b.type);
+  d.bend = cfg.curve * (0.4 + Math.random() * 0.6) * (Math.random() < 0.5 ? -1 : 1);
+  d.phase = 'out';
+  d.start = start;
+  d.dur = flightSeconds(w, Math.hypot(d.toX, d.toY), b.type);
+}
+
+/** A hovering drone fires. True: it has another shot, and something to aim it at. */
+function droneFires(w: World, d: Drone): boolean {
+  const { reach } = CONFIG.drones.defend;
+  const taken = aimedAt(w);
+  const from = d.target!;
+  const mine = tileIndex(from.tx, from.ty);
+  taken.delete(mine);
+  // (What it aimed at may be gone by now, burned by another: then what's nearest to it.)
+  const spots = shoot(w, () => nearestSlime(w, from, reach, taken));
+  if (!spots) return false;
+  d.beam = { spots, at: w.time };
+  d.shots!--;
+  if (!d.shots) return false;
+  const next = nearestSlime(w, from, reach, taken);
+  if (next < 0) return false;
+  d.target = tileOf(next);
+  return true;
+}
+
 /** What each working Salvager would send its drones to (for the panels and drawing). Metal full: they wait. */
 function updateSalvage(w: World) {
   const c = w.cache;
@@ -1655,7 +1824,7 @@ function updateSalvage(w: World) {
   c.salvageFull = w.resources.metal >= capsOf(w).metal;
   if (c.salvageFull) return;
   for (const b of w.buildings) {
-    if (!droneCount(w, b.type) || !working(b)) continue;
+    if (!droneCount(w, b.type) || !working(b) || defending(w, b)) continue;
     const s = salvageInRange(w, b.tx, b.ty, droneRange(w, b));
     if (s) c.salvaging.set(b, s);
   }
@@ -1685,8 +1854,8 @@ export function droneRange(w: World, b: Building | BuildingType) {
   return base * k;
 }
 /** Salvage drones' top speed (game pixels a second), with research. */
-export function droneSpeed(w: World) {
-  let k = 1;
+export function droneSpeed(w: World, type: BuildingType) {
+  let k = 1 + chipsOf(w, type, 'capacitor').length * (chipDef('capacitor').flight ?? 0);
   for (const t of w.techs) k += techDef(t).droneSpeed ?? 0;
   return CONFIG.drones.speed * k;
 }
@@ -1697,8 +1866,8 @@ export function droneCarry(w: World, b: Building) {
   return Math.round(CONFIG.drones.carry * k * (b.type === CONFIG.startBuilding ? fitted(w, 'drone') : chipOutput(w, b)));
 }
 /** Seconds a drone takes to fly this far (game pixels): eased, so its average speed is below its top speed, plus lifting off and landing. */
-export function flightSeconds(w: World, dist: number) {
-  return (dist / Math.max(1, droneSpeed(w))) * 1.5 + 0.6;
+export function flightSeconds(w: World, dist: number, type: BuildingType) {
+  return (dist / Math.max(1, droneSpeed(w, type))) * 1.5 + 0.6;
 }
 /** About how much metal a Salvager's drones bring in per second, stripping this wreck or ruin. */
 export function salvageRate(w: World, b: Building, s: Salvage) {
@@ -1706,7 +1875,7 @@ export function salvageRate(w: World, b: Building, s: Salvage) {
   const size = salvageSize(s);
   const dist = Math.hypot(deltaX((b.tx + 0.5) * ts, (s.tx + size.w / 2) * ts, MAP_PX_W), (s.ty + size.h / 2 - b.ty - 0.5) * ts);
   const cfg = CONFIG.drones;
-  const trip = 2 * flightSeconds(w, dist) + cfg.workSeconds + cfg.restSeconds;
+  const trip = 2 * flightSeconds(w, dist, b.type) + cfg.workSeconds + cfg.restSeconds;
   return (droneCount(w, b.type) * Math.round(droneCarry(w, b) * coldPace(b))) / trip;
 }
 
@@ -1795,6 +1964,15 @@ function updateDrones(w: World) {
         const end = d.start + d.dur;
         if (d.phase === 'home') {
           unload(w, b, d);
+          d.shots = undefined;
+          if (defending(w, b)) {
+            const plan = w.cache.defending.get(b);
+            // (One leaves at a time; and only with the energy for a shot.)
+            if (!plan || plan.next < 0 || !w.slime[plan.next] || !working(b) || w.resources.energy < shotAt(w.orbiter, 'slime').energy) break;
+            sortie(w, b, d, plan.next, Math.max(end, t - 0.1));
+            plan.next = -1;
+            continue;
+          }
           const s = w.cache.salvaging.get(b);
           if (d.load > 0 || !s || w.cache.salvageFull) break;
           // Out to a random spot on it (not right at its edge).
@@ -1807,14 +1985,19 @@ function updateDrones(w: World) {
           d.bend = cfg.curve * (0.4 + Math.random() * 0.6) * (Math.random() < 0.5 ? -1 : 1);
           d.phase = 'out';
           d.start = Math.max(end, t - 0.1);
-          d.dur = flightSeconds(w, Math.hypot(d.toX, d.toY));
+          d.dur = flightSeconds(w, Math.hypot(d.toX, d.toY), b.type);
         } else if (d.phase === 'out') {
           d.phase = 'work';
           d.start = end;
-          d.dur = cfg.workSeconds;
+          d.dur = d.shots ? cfg.defend.aimSeconds : cfg.workSeconds;
         } else if (d.phase === 'work') {
+          if (d.shots && d.target && droneFires(w, d)) {
+            d.start = end;
+            d.dur = cfg.defend.aimSeconds;
+            continue;
+          }
           // Takes what it can carry (the last of it, if that's less); an empty one is gone.
-          const s = d.target && salvageAt(w, d.target.tx, d.target.ty);
+          const s = d.shots === undefined && d.target && salvageAt(w, d.target.tx, d.target.ty);
           if (s && s.tx === d.target!.tx && s.ty === d.target!.ty && s.metal > 0) {
             d.load = Math.min(Math.round(droneCarry(w, b) * coldPace(b)), s.metal);
             s.metal -= d.load;
@@ -1825,7 +2008,7 @@ function updateDrones(w: World) {
           }
           d.phase = 'back';
           d.start = end;
-          d.dur = flightSeconds(w, Math.hypot(d.toX, d.toY));
+          d.dur = flightSeconds(w, Math.hypot(d.toX, d.toY), b.type);
           d.bend = -d.bend;
         } else {
           unload(w, b, d);
@@ -1968,7 +2151,7 @@ export function investUpgrade(w: World, spoke: Spoke, amount: number): 'nothing'
   const o = w.orbiter;
   const left = leftToPay(o, spoke);
   const pays = Math.floor(Math.min(amount, o.telemetry, left));
-  if (pays <= 0) return 'nothing';
+  if (pays <= 0 || waitsFor(o, spoke)) return 'nothing';
   o.telemetry -= pays;
   if (pays < left) {
     o.paid[spoke] += pays;
@@ -2071,8 +2254,8 @@ export function chipOutput(w: World, b: Building): number {
   return k * outputLeft(w, b.type);
 }
 
-/** What a building type's chips add up to, for the Cortex, in the order it's shown. (neighbour: for each one touching; heat, cold: only while it is.) */
-export const CHIP_TOTALS = ['output', 'neighbour', 'heat', 'cold', 'hp', 'upkeep'] as const;
+/** What a building type's chips add up to, for the Cortex, in the order it's shown. (neighbour: for each one touching; heat, cold: only while it is; shots: a number, not a share.) */
+export const CHIP_TOTALS = ['output', 'neighbour', 'heat', 'cold', 'hp', 'upkeep', 'flight', 'shots'] as const;
 export type ChipTotals = Record<(typeof CHIP_TOTALS)[number], number>;
 /** As shares of what it does without chips (0.3 = 30% more), so those on output can simply be added together. */
 export function chipTotals(w: World, type: BuildingType): ChipTotals {
@@ -2084,6 +2267,8 @@ export function chipTotals(w: World, type: BuildingType): ChipTotals {
     cold: chipSum(w, type, 'insulated') * k,
     hp: chipSum(w, type, 'armoured'),
     upkeep: -upkeepSaved(w, type),
+    flight: chipsOf(w, type, 'capacitor').length * (chipDef('capacitor').flight ?? 0),
+    shots: chipSum(w, type, 'capacitor'),
   };
 }
 
@@ -2108,6 +2293,28 @@ function updateLearning(w: World, dt: number) {
   }
 }
 
+/** What the lab still waits for before it can make this kind of chip: how far each need has come (null: nothing). */
+export function chipNeeds(w: World, kind: ChipKind) {
+  const { needs } = chipDef(kind);
+  const { expeditions, resonance } = w.orbiter;
+  if (!needs || (resonance.slime >= needs.burned && expeditions >= needs.expeditions)) return null;
+  return { burned: resonance.slime, ofBurned: needs.burned, expeditions, ofExpeditions: needs.expeditions };
+}
+
+/** Whether there are already as many chips of this kind as can ever be fitted. */
+export function enoughOf(w: World, kind: ChipKind) {
+  const { limit, only } = chipDef(kind);
+  if (!limit) return false;
+  const made = w.chips.filter((c) => c.kind === kind).length + CHIP_TYPES.reduce((n, type) => n + chipsOf(w, type, kind).length, 0);
+  return made >= limit * (only ?? CHIP_TYPES).length;
+}
+
+/** Whether a chip fits in a slot of a building type. `others`: the kinds of chips in that type's other slots. */
+export function chipFits(kind: ChipKind, type: BuildingType, others: ChipKind[]) {
+  const { limit = Infinity, only } = chipDef(kind);
+  return (!only || only.includes(type)) && others.filter((k) => k === kind).length < limit;
+}
+
 /** The price of researching the next chip of this kind. */
 export function researchCost(w: World, kind: ChipKind): Amounts {
   return scale(chipDef(kind).researchCost, CONFIG.researchCostGrowth ** w.researched[kind], true);
@@ -2116,6 +2323,7 @@ export function researchCost(w: World, kind: ChipKind): Amounts {
 /** Pays for and starts making a chip. Returns false if it can't (no working lab, already busy, or too expensive). */
 export function tryResearch(w: World, kind: ChipKind) {
   const cost = researchCost(w, kind);
+  if (chipNeeds(w, kind) || enoughOf(w, kind)) return false;
   if (!labWorks(w) || w.research || !canAfford(w, cost)) return false;
   pay(w, cost);
   w.research = { kind, left: chipDef(kind).researchTime };
@@ -2168,6 +2376,7 @@ export function socketChip(w: World, chipId: number, type: BuildingType, slot: n
   const slots = w.sockets[type];
   const i = w.chips.findIndex((c) => c.id === chipId);
   if (!slots || slot < 0 || slot >= slots.length || i < 0) return false;
+  if (!chipFits(w.chips[i].kind, type, slots.flatMap((c, n) => (c && n !== slot ? [c.kind] : [])))) return false;
   changeChips(w, type, () => {
     const [chip] = w.chips.splice(i, 1);
     const old = slots[slot];

@@ -490,6 +490,14 @@ export default function App() {
                 : t('card.makesNothing')}
           </div>}
           {sel.terrain.map((note) => <div key={note} className="dim">{note}</div>)}
+          {sel.defend && (
+            <>
+              <button className={`climate-mode ${sel.defend.on ? 'defend' : 'on'}`} title={t(sel.defend.on ? 'card.defend.toSalvage' : 'card.defend.toDefend')} onClick={() => game.current?.switchDefend()}>
+                {rich('card.defend.control', { mode: <span>{t(sel.defend.on ? 'card.defend.defend' : 'card.defend.salvage')}</span> })}
+              </button>
+              {sel.defend.does && <div className="dim">{sel.defend.does}</div>}
+            </>
+          )}
           {sel.salvaging && <div className="dim">{sel.salvaging}</div>}
           {sel.upkeep.length > 0 && <div className="dim">{rich('card.upkeep', { upkeep: <Upkeep lines={sel.upkeep} cycle={sel.cycle} /> })}</div>}
           {sel.unpaid && (

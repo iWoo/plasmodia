@@ -276,8 +276,9 @@ export function fromSaveText(text: string): Loaded | null {
         spent: b.spent === undefined ? def.cost.metal ?? 0 : Math.max(0, num(b.spent, 0) * units),
         // (In older saves it could warm or cool: both are on.)
         mode: def.climate ? (b.mode === 'off' ? 'off' : 'on') : undefined,
+        defend: def.salvageRange && b.defend ? true : undefined,
         // A Salvager's drones mid-trip (older saves: none, so they start at home).
-        drones: (def.salvageRange || b.type === CONFIG.startBuilding) && Array.isArray(b.drones) ? b.drones.filter(isDrone).map((d) => ({ ...d, target: d.target ? { tx: num(d.target.tx, 0), ty: num(d.target.ty, 0) } : null })) : undefined,
+        drones: (def.salvageRange || b.type === CONFIG.startBuilding) && Array.isArray(b.drones) ? b.drones.filter(isDrone).map((d) => ({ ...d, target: d.target ? { tx: num(d.target.tx, 0), ty: num(d.target.ty, 0) } : null, shots: d.shots === undefined ? undefined : Math.max(0, num(d.shots, 0)), beam: undefined })) : undefined,
       };
       w.buildings.push(building);
       for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) w.tiles[tileIndex(x, y)] = building;
@@ -321,7 +322,7 @@ export function fromSaveText(text: string): Loaded | null {
       const ty = num(v.ty, 0) + (sameMap ? 0 : moveY);
       // (Older saves: no geothermal vents reached yet.)
       const food = (Array.isArray(v.food) ? v.food : []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
-      if (patch.length && tileIndex(tx, ty) >= 0) w.vents.push({ tx: tx % MAP_W, ty, patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile), food });
+      if (patch.length && tileIndex(tx, ty) >= 0) w.vents.push({ tx: tx % MAP_W, ty, patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile), food, hits: Math.max(0, num(v.hits, 0)) });
     }
     w.nextVentIn = num(s.nextVentIn, CONFIG.slime.newVentEvery);
 
@@ -410,7 +411,7 @@ export function fromSaveText(text: string): Loaded | null {
     w.research = s.research && known(s.research.kind) ? { kind: s.research.kind, left: num(s.research.left, 0) } : null;
     w.techs = (Array.isArray(s.techs) ? s.techs : []).filter((k): k is TechKind => TECH_KINDS.includes(k as TechKind));
     // (Research under way on one of the kinds that moved to the orbiter counts as done: it was paid for.)
-    w.orbiter = readOrbiter(s.orbiter, [...(Array.isArray(s.techs) ? s.techs : []), s.research?.kind]);
+    w.orbiter = readOrbiter(s.orbiter, [...(Array.isArray(s.techs) ? s.techs : []), s.research?.kind], w.expeditionCount - 1);
     // (Older saves: a player past the first ten minutes doesn't need the protocol's first steps.)
     if (!Array.isArray(s.orbiter?.protocol) && (w.time > 600 || w.expeditionCount > 1)) w.orbiter.protocol = [...PROTOCOL_STEPS];
     w.scanned = Math.max(0, num(s.scanned, 0));

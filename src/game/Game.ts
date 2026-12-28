@@ -31,13 +31,13 @@ import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
 import { resonanceLevel, shotAt } from './resonance';
-import { awardFor, payAward, SPOKES, fitted, type Award, type Orbiter, type Spoke } from './orbiter';
+import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Orbiter, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
-  type Building, type Chip, type Notice, type Salvage, type World,
+  type Building, type Chip, type Notice, type Salvage, type Vent, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
@@ -90,7 +90,8 @@ export interface LabHud {
   works: boolean;
   /** The chip or technology being made, if any. */
   research: { kind: ChipKind | TechKind; icon: string; left: number; total: number } | null;
-  options: { kind: ChipKind; icon: string; strength: number; time: number; price: PriceLine[]; affordable: boolean }[];
+  /** needs: what it still waits for before it can be made (null: nothing). */
+  options: { kind: ChipKind; icon: string; strength: number; time: number; price: PriceLine[]; affordable: boolean; needs: ReturnType<typeof chipNeeds> }[];
   /** Technologies not researched yet. */
   techs: { kind: TechKind; icon: string; time: number; price: PriceLine[]; affordable: boolean }[];
 }
@@ -110,6 +111,8 @@ export interface OrbiterHud {
   icons: Record<Spoke, string>;
   /** The energy a laser shot uses now (it falls with Resonance). */
   shotEnergy: number;
+  /** What each spoke's next upgrade waits for, besides Telemetry (null: nothing). */
+  waits: Record<Spoke, Waits | null>;
   /** Telemetry's picture. */
   icon: string;
   /** Whole seconds until each Command Center on the rack is ready (0 = it is; whole minutes above a minute, so it changes less often). */
@@ -260,6 +263,8 @@ export interface Hud {
     terrain: string[];
     /** A Climate Regulator: whether it's switched on, and what it does, in words. */
     climate: { mode: ClimateMode; does: string } | null;
+    /** A Salvager that can defend: whether it does now, and what its drones do then (null: it can't). */
+    defend: { on: boolean; does: string } | null;
     /** A Salvager: what it's stripping, in words ('' for other buildings). */
     salvaging: string;
     /** What it uses up while it works (empty: nothing). */
@@ -413,7 +418,7 @@ export class Game {
   /** Time running devFastForward times faster (F, only while developing). */
   private fastForward = false;
   /** Slime tiles of each vent's patch already checked for the warning, and the warning shown (until, in ms). */
-  private alertSeen: number[] = [];
+  private alertSeen = new WeakMap<Vent, number>();
   private alert = { key: '', tiles: 0, until: 0, tx: 0, ty: 0 };
   /** The weather warning's spot, and which warning it's for (as last seen, in ms). */
   private weatherSpot: { key: string; tx: number; ty: number; seenAt: number } | null = null;
@@ -601,6 +606,12 @@ export class Game {
   switchClimate() {
     this.hudAt = 0;
     if (this.selected) switchClimate(this.world, this.selected);
+  }
+
+  /** Switches the selected Salvager between salvaging and defending. */
+  switchDefend() {
+    this.hudAt = 0;
+    if (this.selected) switchDefend(this.world, this.selected);
   }
 
   upgradeSelected() {
@@ -807,6 +818,11 @@ export class Game {
   /** Put a chip into a slot (swapping out what's there): from the store, or from another slot. */
   fitChip(chipId: number, from: { type: BuildingType; slot: number } | null, type: BuildingType, slot: number): boolean {
     this.hudAt = 0;
+    // (Before it's taken out of anywhere: a chip that doesn't fit here stays where it is.)
+    const w = this.world;
+    const chip = from ? w.sockets[from.type]?.[from.slot] : w.chips.find((c) => c.id === chipId);
+    const others = (w.sockets[type] ?? []).flatMap((c, n) => (c && n !== slot && c !== chip ? [c.kind] : []));
+    if (!chip || !chipFits(chip.kind, type, others)) return false;
     if (from) unsocketChip(this.world, from.type, from.slot);
     const done = socketChip(this.world, chipId, type, slot);
     if (done) this.cortexSound('fit');
@@ -1129,6 +1145,7 @@ export class Game {
       levels: { ...w.orbiter.levels },
       paid: { ...w.orbiter.paid },
       shotEnergy: shotAt(w.orbiter, 'slime').energy,
+      waits: Object.fromEntries(SPOKES.map((s) => [s, waitsFor(w.orbiter, s)])) as Record<Spoke, Waits | null>,
       icons: Object.fromEntries(SPOKES.map((s) => [s, this.fileFor(CONFIG.orbiter.spokes[s].icon)])) as Record<Spoke, string>,
       icon: this.fileFor('icon.telemetry'),
       slots: readyIn(w).map((s) => (s > 60 ? Math.ceil(s / 60) * 60 : Math.ceil(s))),
@@ -1995,13 +2012,15 @@ export class Game {
         const text = t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { energy: price(energy), every: doubleEvery });
         return { id, title: t('notice.resonance.title', { level: n.level }), text, icon: this.fileFor(CONFIG.orbiter.spokes.laser.icon), hint: t('notice.resonance.hint') };
       }
+      if (n.kind === 'sealed')
+        return { id, title: t('notice.sealed.title'), text: t('notice.sealed.text'), icon: this.fileFor(CONFIG.orbiter.spokes.targeting.icon), hint: t('notice.sealed.hint') };
       if (n.kind === 'tech')
         return { id, title: t('notice.tech.title'), text: techName(n.tech), icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
       return { id, title: t('notice.chip.title'), text: chipName(n.chip), icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
     });
   }
 
-  /** Clicking an announcement: goes to the lab and opens it, up to the Cortex for a new slot, or to the Command Center for Resonance. */
+  /** Clicking an announcement: goes to the lab and opens it, up to the Cortex for a new slot, to the Command Center for Resonance, or to where a vent was sealed. */
   goToAnnouncement(id: number) {
     const found = this.announced.find((a) => a.id === id);
     if (!found || this.stage) return;
@@ -2009,6 +2028,7 @@ export class Game {
     this.announced = this.announced.filter((a) => a !== found);
     const { notice: n } = found;
     const w = this.world;
+    if (n.kind === 'sealed') return this.goTo(n.at.tx, n.at.ty);
     const b = n.kind === 'resonance' ? commandOf(w) : labOf(w);
     if (n.kind === 'slot') return this.openShip('cortex', n.type);
     this.placing = null;
@@ -2151,8 +2171,8 @@ export class Game {
     const w = this.world;
     const range = this.alertRange();
     w.vents.forEach((v, n) => {
-      const from = Math.min(this.alertSeen[n] ?? v.patch.length, v.patch.length);
-      this.alertSeen[n] = v.patch.length;
+      const from = Math.min(this.alertSeen.get(v) ?? v.patch.length, v.patch.length);
+      this.alertSeen.set(v, v.patch.length);
       // Of the tiles it has grown since, the one nearest to a building.
       let best = Infinity;
       let at = -1;
@@ -2163,7 +2183,6 @@ export class Game {
         }
       if (at >= 0) this.threatNear(`slime ${n}`, Math.max(1, Math.round(best)), at % MAP_W, Math.floor(at / MAP_W));
     });
-    this.alertSeen.length = w.vents.length;
     if (performance.now() >= this.alert.until) return null;
     return { text: t('alert.slime.text', { sectors: this.alert.tiles }), toward: this.toward(this.alert) };
   }
@@ -2648,8 +2667,9 @@ export class Game {
         unpaid: s.unpaid,
         decays: fitted(w, 'standby', 1) > 0,
         climate: climateView(s),
+        defend: this.defendView(s),
         weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : harmTo(s) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
-        salvaging: !droneCount(w, s.type)
+        salvaging: !droneCount(w, s.type) || defending(w, s)
           ? ''
           : w.cache.salvaging.get(s)
             ? t('card.stripping', { wreck: salvageName(w.cache.salvaging.get(s)!), metal: Math.round(salvageRate(w, s, w.cache.salvaging.get(s)!) * cycle) })
@@ -2744,6 +2764,16 @@ export class Game {
     return RESOURCES.filter((r) => up[r]).map((r) => ({ resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), amount: tenths(up[r]! * k) }));
   }
 
+  private defendView(b: Building): NonNullable<Hud['selected']>['defend'] {
+    const w = this.world;
+    if (!canDefend(w, b.type)) return null;
+    if (!defending(w, b)) return { on: false, does: '' };
+    const { energy } = shotAt(w.orbiter, 'slime');
+    if (working(b) && w.resources.energy < energy) return { on: true, does: t('card.defend.noEnergy', { energy: price(energy) }) };
+    if (working(b) && w.cache.defending.get(b)?.any === false) return { on: true, does: t('card.defend.waiting', { tiles: Math.floor(droneRange(w, b)) }) };
+    return { on: true, does: t('card.defend.does', { shots: droneShots(w, b.type), energy: price(energy) }) };
+  }
+
   private labHud(price: (cost: Amounts) => PriceLine[]): LabHud {
     const w = this.world;
     const icon = (kind: ChipKind) => this.chipPicture(kind);
@@ -2763,10 +2793,10 @@ export class Game {
         const def = techDef(kind);
         return { kind, icon: techIcon(kind), time: def.researchTime, price: price(def.researchCost), affordable: this.affords(def.researchCost) };
       }),
-      options: CHIP_KINDS.map((kind) => {
+      options: CHIP_KINDS.filter((kind) => !enoughOf(w, kind)).map((kind) => {
         const cost = researchCost(w, kind);
         const def = chipDef(kind);
-        return { kind, icon: icon(kind), strength: def.strength, time: def.researchTime, price: price(cost), affordable: this.affords(cost) };
+        return { kind, icon: icon(kind), strength: def.strength, time: def.researchTime, price: price(cost), affordable: this.affords(cost), needs: chipNeeds(w, kind) };
       }),
     };
   }

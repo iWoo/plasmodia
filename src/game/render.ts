@@ -129,6 +129,18 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   if (!small) drawFadingWires(r, copies);
   const vent = assets.get('slime.vent');
   for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
+  // One being sealed: how far along it is.
+  if (!small)
+    for (const vt of w.vents) {
+      if (!vt.hits) continue;
+      const long = Math.round(ts * 0.75);
+      const done = Math.max(1, Math.round((long * vt.hits) / CONFIG.resonance.sealShots));
+      for (const off of copies) {
+        const x = Math.round(vt.tx * ts + (ts - long) / 2 + off);
+        r.fillRect(x - 1, vt.ty * ts + ts, long + 2, 4, '#10141c', 0.8);
+        r.fillRect(x, vt.ty * ts + ts + 1, done, 2, CONFIG.orbiter.laser.colors[1]);
+      }
+    }
   // Geothermal vents (a building on one covers it; slime over one shows it faintly), and what steams.
   const geoAwake = assets.get('geo.vent');
   const geoDormant = assets.get('geo.vent.dormant');

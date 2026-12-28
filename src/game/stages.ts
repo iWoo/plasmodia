@@ -18,7 +18,7 @@ import { timeAt } from './sun';
 import type { PlanetTerrain } from './terrain';
 import type { Condition, StageName, TestGame } from './testGame';
 import {
-  SLOW_STEP, addVent, atLimit, bestSpotFor, capsOf, chipDef, clearSlime, climateOf, commandOf, createWorld, defOf, grow, inBuildRange, maxHp, socketChip, startPatch, techDef, tryBuild, tryUpgrade, unlocked, updateWorld,
+  SLOW_STEP, addVent, atLimit, bestSpotFor, capsOf, chipDef, chipNeeds, clearSlime, climateOf, commandOf, createWorld, defOf, grow, inBuildRange, maxHp, socketChip, startPatch, techDef, tryBuild, tryUpgrade, unlocked, updateWorld,
   type World,
 } from './world';
 
@@ -67,6 +67,7 @@ export function makeStage({ stage, conditions }: TestGame, terrain: PlanetTerrai
   for (const spoke of SPOKES) orbiter.levels[spoke] = Math.round(levelsOf(spoke).length * s.orbiter);
   orbiter.telemetry = s.telemetry;
   orbiter.resonance.slime = s.resonance;
+  orbiter.expeditions = s.slots > 2 ? 8 : s.slots;
   if (s.research >= 1) orbiter.firsts = [...FIRSTS];
   const w = createWorld(terrain, orbiter);
   w.rack.fill(1);
@@ -179,7 +180,10 @@ function fitChips(w: World, s: Stage) {
     if (s.slots > 2) w.madeBy[type] = CONFIG.chipSlots.resourcesFor3rd * 2;
     while (slots.length < s.slots) slots.push(null);
     for (let n = 0; n < s.slots; n++) {
-      const kind = CHIP_KINDS[(t + n) % CHIP_KINDS.length];
+      // (A type's own chips first, once they can be made; then every kind in turn.)
+      const own = CHIP_KINDS.filter((k) => chipDef(k).only?.includes(type) && !chipNeeds(w, k)).reverse();
+      const turns = CHIP_KINDS.filter((k) => !chipDef(k).only);
+      const kind = own[n] ?? turns[(t + n) % turns.length];
       const id = w.nextChipId++;
       w.chips.push({ id, kind, strength: chipDef(kind).strength });
       w.researched[kind]++;

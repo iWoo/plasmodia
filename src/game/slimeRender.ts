@@ -57,18 +57,22 @@ interface Seg {
  * that patch (the order it grew in); when tiles were seen growing (World.time), and those still
  * filling in (young), or done but maybe not in the pictures yet (settling).
  */
-let owners: { burned: number; terrain: Uint8Array; owner: Int16Array; rank: Int32Array; seen: number[]; grown: Float32Array; young: number[]; settling: { i: number; at: number }[]; lastSeen: number } | null = null;
+let owners: { burned: number; vents: World['vents']; terrain: Uint8Array; owner: Int16Array; rank: Int32Array; seen: number[]; grown: Float32Array; young: number[]; settling: { i: number; at: number }[]; lastSeen: number } | null = null;
 
 function ownersOf(w: World) {
+  // (A vent was sealed: the others have moved up in the list.)
+  if (owners?.vents.some((v, n) => w.vents[n] !== v)) forgetSlime();
   if (!owners || owners.terrain !== w.terrain) {
     const size = MAP_W * MAP_H;
-    owners = { burned: w.burned, terrain: w.terrain, owner: new Int16Array(size).fill(-1), rank: new Int32Array(size), seen: [], grown: new Float32Array(size).fill(-1e9), young: [], settling: [], lastSeen: -1e9 };
+    owners = { burned: w.burned, vents: [], terrain: w.terrain, owner: new Int16Array(size).fill(-1), rank: new Int32Array(size), seen: [], grown: new Float32Array(size).fill(-1e9), young: [], settling: [], lastSeen: -1e9 };
     veins = null;
   }
   const o = owners;
   // The laser burned some slime away: each patch's tiles have moved up, so who owns what is noted again.
   if (o.burned !== w.burned) {
     o.burned = w.burned;
+    // (Also the tubes of slime without a vent, if there is any.)
+    if (veins?.cold?.length) veins.cold = null;
     o.owner.fill(-1);
     w.vents.forEach((v, n) => {
       const known = Math.min(o.seen[n] ?? 0, v.patch.length);
@@ -97,6 +101,7 @@ function ownersOf(w: World) {
     }
     o.seen[n] = from;
   });
+  if (o.vents.length !== w.vents.length) o.vents = [...w.vents];
   return o;
 }
 

@@ -24,30 +24,30 @@ export function drawLaser(r: PixelRenderer, w: World, copies: number[]) {
   const age = beamAge(w);
   const command = commandOf(w);
   if (age < 0 || !command) return;
-  const { beamSeconds, colors } = CONFIG.orbiter.laser;
+  const { beamSeconds } = CONFIG.orbiter.laser;
   const shot = w.cache.laser.shot!;
   const ts = CONFIG.map.tileSize;
   const x0 = (command.tx + 0.5) * ts;
   const y0 = (command.ty + 0.5) * ts;
-  const left = 1 - age / beamSeconds;
-  const beams = shot.spots.map(({ tx, ty }) => {
-    const dx = deltaX(x0, (tx + 0.5) * ts, MAP_PX_W);
-    const dy = (ty + 0.5) * ts - y0;
-    return { dx, dy, steps: Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))) };
-  });
-  for (const off of copies) for (const { dx, dy, steps } of beams) {
-    // A soft edge three pixels wide, then the bright middle.
-    for (let i = 0; i <= steps; i++) {
-      const x = Math.round(x0 + off + (dx * i) / steps);
-      const y = Math.round(y0 + (dy * i) / steps);
-      r.fillRect(x - 1, y - 1, 3, 3, colors[1], 0.25 * left);
-      r.fillRect(x, y, 1, 1, colors[0], left);
-    }
-    // Where it lands: sparks flying out.
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + shot.at;
-      const d = 3 + (1 - left) * ts * 0.45;
-      r.fillRect(Math.round(x0 + off + dx + Math.cos(a) * d), Math.round(y0 + dy + Math.sin(a) * d), 2, 2, colors[1 + (i % (colors.length - 1))], left);
-    }
+  for (const off of copies) for (const { tx, ty } of shot.spots) drawBeam(r, x0 + off, y0, deltaX(x0, (tx + 0.5) * ts, MAP_PX_W), (ty + 0.5) * ts - y0, 1 - age / beamSeconds, shot.at);
+}
+
+/** A beam from a point to `dx`, `dy` further on (game pixels). left: how much of its time is left (1: just fired). */
+export function drawBeam(r: PixelRenderer, x0: number, y0: number, dx: number, dy: number, left: number, seed: number) {
+  const { colors } = CONFIG.orbiter.laser;
+  const ts = CONFIG.map.tileSize;
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+  // A soft edge three pixels wide, then the bright middle.
+  for (let i = 0; i <= steps; i++) {
+    const x = Math.round(x0 + (dx * i) / steps);
+    const y = Math.round(y0 + (dy * i) / steps);
+    r.fillRect(x - 1, y - 1, 3, 3, colors[1], 0.25 * left);
+    r.fillRect(x, y, 1, 1, colors[0], left);
+  }
+  // Where it lands: sparks flying out.
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + seed;
+    const d = 3 + (1 - left) * ts * 0.45;
+    r.fillRect(Math.round(x0 + dx + Math.cos(a) * d), Math.round(y0 + dy + Math.sin(a) * d), 2, 2, colors[1 + (i % (colors.length - 1))], left);
   }
 }

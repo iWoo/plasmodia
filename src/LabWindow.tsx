@@ -2,7 +2,7 @@
 // are fitted in the Cortex (its button here goes up to it).
 
 import type { Game, LabHud } from './game/Game'
-import { clock } from './format'
+import { clock, fmt, price } from './format'
 import { isTech } from './game/world'
 import { t } from './lang/text'
 import { chipEffect, chipName, techEffect, techName } from './names'
@@ -40,15 +40,21 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
           <button
             key={o.kind}
             className="chip-button"
-            disabled={!o.affordable || !!lab.research || !lab.works}
+            disabled={!!o.needs || !o.affordable || !!lab.research || !lab.works}
             onClick={() => game?.research(o.kind)}
           >
             <ChipIcon icon={o.icon} />
             <div>
               <div className="title">{chipName(o.kind)}</div>
               <div className="dim">{chipEffect(o.kind, o.strength)}</div>
-              <div className="dim">{clock(o.time)}</div>
-              <Price price={o.price} />
+              {o.needs ? (
+                <div className="needs">{t('chips.needs', { burned: fmt(Math.min(o.needs.burned, o.needs.ofBurned)), ofBurned: price(o.needs.ofBurned), expeditions: Math.min(o.needs.expeditions, o.needs.ofExpeditions), ofExpeditions: o.needs.ofExpeditions })}</div>
+              ) : (
+                <>
+                  <div className="dim">{clock(o.time)}</div>
+                  <Price price={o.price} />
+                </>
+              )}
             </div>
           </button>
         ))}

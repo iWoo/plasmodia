@@ -49,6 +49,9 @@ const icons = {
   }),
   // The sun, kept off by a plate.
   heatshield: (p) => { p.disc(0, -2, 5, 2); p.round(5, 1, -0.25).forEach((_, i) => { const a = (-0.25 + i * 0.125) * TURN; p.line([[8 * Math.sin(a), -2 - 8 * Math.cos(a)], [11 * Math.sin(a), -2 - 11 * Math.cos(a)]]); }); p.box(-13, 5, 26, 3); p.box(-9, 10, 18, 2, 1); },
+  // A battery cell, and an eye keeping watch.
+  capacitor: (p) => { p.box(-12, -8, 21, 2); p.box(-12, 6, 21, 2); p.box(-12, -8, 2, 16); p.box(9, -8, 2, 16); p.box(11, -3, 3, 6); for (const x of [-8, -2, 4]) p.box(x, -4, 3, 8, 2); },
+  sentinel: (p) => { p.curve((t) => [-13 + 26 * t, -9 * Math.sin(Math.PI * t)]); p.curve((t) => [-13 + 26 * t, 9 * Math.sin(Math.PI * t)]); p.ring(0, 0, 4); p.box(-1, -1, 2, 2, 2); for (const x of [-7, 0, 7]) p.line([[x, 11], [x, 13]]); },
   core: (p) => { p.disc(0, 0, 4, 2); p.ring(0, 0, 10); for (const [x, y] of p.round(3, 10)) p.disc(x, y, 3, 2); },
   lens: (p) => { p.curve((t) => [-13 + 26 * t, -8 * Math.sin(Math.PI * t)]); p.curve((t) => [-13 + 26 * t, 8 * Math.sin(Math.PI * t)]); p.disc(0, 0, 4, 2); },
   crystal: (p) => { p.line([[3, -11], [-4, 1], [4, -1], [-3, 11]], 2); p.line([[2, -11], [-5, 1]], 1); },
@@ -85,6 +88,9 @@ const molecules = {
   efficient: molecule([[0, -5, 6, 2], [-9, 7, 3.5], [9, 7, 3.5]], [[0, 1], [0, 2]]),
   insulated: molecule([[0, 0, 2.5, 2], ...ringOf(3, 7, 0, 0, 0, 2.5), ...[-0.07, 0.07].flatMap((d) => ringOf(3, 13, d, 0, 0, 2))], [[0, 1], [0, 2], [0, 3], [1, 4], [2, 5], [3, 6], [1, 7], [2, 8], [3, 9]]),
   heatshield: molecule([...ringOf(5, 8, 0.5, -3, -3), [8, 6, 2.5], [12, 12, 3, 2]], [...bondsRound(5), [4, 5], [5, 6]]),
+  // Two layers holding charge between them, and a ring with a feeler out on each side.
+  capacitor: molecule([...[-10, 0, 10].map((x) => [x, -7, 3]), ...[-10, 0, 10].map((x) => [x, 7, 3]), [0, 0, 2.5, 2]], [[0, 1], [1, 2], [3, 4], [4, 5], [1, 6], [6, 4]]),
+  sentinel: molecule([...ringOf(4, 6, 0.125, 0, 0, 2.5), [0, 0, 2.5, 2], ...ringOf(4, 14, 0.125, 0, 0, 2.5)], [...bondsRound(4), [0, 5], [1, 6], [2, 7], [3, 8]]),
   core: molecule([[0, 0, 5, 2], ...ringOf(3, 11, 0, 0, 0, 3)], [[0, 1], [0, 2], [0, 3], [1, 2], [2, 3], [3, 1]]),
   lens: (p) => { p.ring(0, 0, 11, 0.6); p.ring(0, 0, 6, 0.6); p.disc(0, 0, 3, 2); p.disc(11, 0, 2.5); p.disc(-11, 0, 2.5); p.disc(0, -6, 2.5); },
   crystal: molecule([...ringOf(4, 10, 0, 0, 0, 2.5), [0, 0, 3, 2]], [...bondsRound(4), [0, 4], [1, 4], [2, 4], [3, 4]]),
@@ -111,6 +117,9 @@ const maths = {
   efficient: (p) => { p.box(-13, 0, 26, 1, 0.4); p.curve((t) => [-13 + 26 * t, -13 * Math.exp(-2.6 * t) * Math.cos(t * TURN * 2.5)]); },
   insulated: (p) => { const c = p.round(3, 14); p.loop([0, 1, 2].flatMap((i) => koch(c[i], c[(i + 1) % 3], 2))); },
   heatshield: (p) => { p.curve(polar((a) => 10.5 + 2.8 * Math.cos(8 * a)), 1, 900); p.ring(0, 0, 4, 2); },
+  // Charge building up in steps, and a sweep going round.
+  capacitor: (p) => { for (const [i, h] of [6, 12, 18, 24].entries()) p.curve((t) => [-13 + i * 7 + 5 * t, 12 - h * (1 - Math.exp(-4 * t))], i === 3 ? 2 : 1); p.box(-13, 12, 26, 1, 0.4); },
+  sentinel: (p) => { p.ring(0, 0, 13, 0.7); p.ring(0, 0, 7, 0.5); p.line([[0, 0], [9, -9]], 2); p.line([[0, 0], [12, -4]], 0.7); p.disc(-5, 5, 2.5, 2); },
   // A knot with three lobes.
   core: (p) => p.curve((t) => { const a = t * TURN; return [4.2 * (Math.sin(a) + 2 * Math.sin(2 * a)), -4.2 * (Math.cos(a) - 2 * Math.cos(2 * a))]; }, 1, 900),
   lens: (p) => { p.curve((t) => [13 * Math.cos(t * TURN), 5 * Math.sin(t * TURN)]); p.curve((t) => [5 * Math.cos(t * TURN), 13 * Math.sin(t * TURN)]); p.disc(0, 0, 2, 2); },

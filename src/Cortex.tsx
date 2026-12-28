@@ -18,7 +18,7 @@ import { Drawing } from './Drawing'
 import { percent } from './format'
 import type { ChipView, ChipsHud, Game } from './game/Game'
 import type { BuildingType } from './game/config'
-import { CHIP_TOTALS } from './game/world'
+import { CHIP_TOTALS, chipFits } from './game/world'
 import { t } from './lang/text'
 import { buildingName, chipEffect, chipName, lockText } from './names'
 
@@ -199,8 +199,9 @@ export function Cortex({ chips, game }: { chips: ChipsHud; game: Game | null }) 
     lastTap.current = { key, time: double ? 0 : now }
     setAbout({ slot })
     if (pickedChip && !locked) {
-      game?.fitChip(pickedChip.id, null, at.type, slot)
-      setPicked(null)
+      // (One that doesn't fit stays picked, and the line at the bottom says what it's for.)
+      if (game?.fitChip(pickedChip.id, null, at.type, slot)) setPicked(null)
+      else setAbout({ chip: pickedChip.id })
     } else if (chip && double) game?.unsocket(at.type, slot)
   }
   const tapStore = (chip: ChipView) => {
@@ -220,7 +221,7 @@ export function Cortex({ chips, game }: { chips: ChipsHud; game: Game | null }) 
               side={s}
               front={i === front}
               still={() => !!turner.current?.moving}
-              fitting={!!pickedChip || !!drag}
+              fitting={drag?.chip ?? pickedChip ?? null}
               over={i === front ? over : null}
               onTap={(slot) => tapSlot(s, slot)}
               onPoint={(slot) => !pickedChip && setAbout(slot === null ? null : { slot })}
@@ -289,8 +290,8 @@ function Board({ side, front, still, fitting, over, onTap, onPoint, onDrag }: {
   front: boolean
   /** Whether it's turning just now (then there are no sparks). */
   still: () => boolean
-  /** A chip is picked or dragged: the open slots light up. */
-  fitting: boolean
+  /** The chip picked or dragged, if any: the open slots it fits light up. */
+  fitting: ChipView | null
   over: number | null
   onTap: (slot: number) => void
   onPoint: (slot: number | null) => void
@@ -318,6 +319,7 @@ function Board({ side, front, still, fitting, over, onTap, onPoint, onDrag }: {
       drawSparks(canvas, on, 0, true)
     }
   }, [front, fitted])
+  const takes = (slot: number) => !side.slots[slot].locked && chipFits(fitting!.kind, side.type, side.slots.flatMap((s, n) => (s.chip && n !== slot && s.chip.id !== fitting!.id ? [s.chip.kind] : [])))
   const totals = CHIP_TOTALS.filter((k) => side.totals[k])
   const canvas = { ...size, style: { width: `calc(var(--px) * ${size.width * 2})`, height: `calc(var(--px) * ${size.height * 2})` } }
   return (
@@ -331,7 +333,7 @@ function Board({ side, front, still, fitting, over, onTap, onPoint, onDrag }: {
               return (
                 <span key={k}>
                   {t(`cortex.total.${k}`)}
-                  <em className={v > 0 === (k !== 'upkeep') ? 'good' : 'bad'}>{`${v > 0 ? '+' : '−'}${percent(Math.round(Math.abs(v) * 100))}`}</em>
+                  <em className={v > 0 === (k !== 'upkeep') ? 'good' : 'bad'}>{k === 'shots' ? `+${v}` : `${v > 0 ? '+' : '−'}${percent(Math.round(Math.abs(v) * 100))}`}</em>
                 </span>
               )
             })}
@@ -348,7 +350,7 @@ function Board({ side, front, still, fitting, over, onTap, onPoint, onDrag }: {
             key={i}
             data-slot={front && !s.locked ? i : undefined}
             aria-label={s.locked ? t('chips.locked') : s.chip ? chipName(s.chip.kind) : t('chips.empty')}
-            className={`cortex-slot${s.locked ? ' locked' : ''}${s.chip ? ' fitted' : ''}${fitting ? (s.locked ? ' nofit' : ' fits') : ''}${over === i ? ' over' : ''}`}
+            className={`cortex-slot${s.locked ? ' locked' : ''}${s.chip ? ' fitted' : ''}${fitting ? (takes(i) ? ' fits' : ' nofit') : ''}${over === i ? ' over' : ''}`}
             style={{ left: `calc(var(--px) * ${(i % ACROSS) * PITCH})`, top: `calc(var(--px) * ${Math.floor(i / ACROSS) * PITCH})`, width: `calc(var(--px) * ${CELL})`, height: `calc(var(--px) * ${CELL})` }}
             onPointerDown={(e) => s.chip && onDrag(e, s.chip, i)}
             onPointerEnter={(e) => e.pointerType === 'mouse' && !e.buttons && onPoint(i)}

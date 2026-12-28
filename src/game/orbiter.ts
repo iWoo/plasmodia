@@ -30,19 +30,25 @@ export interface Orbiter {
   /** What's been burned of each lifeform, in all expeditions together, and how many Command Centers it took that taught something (resonance.ts). */
   resonance: Record<Lifeform, number>;
   losses: Record<Lifeform, number>;
+  /** Expeditions finished that lasted at least a spin (a day on the planet). */
+  expeditions: number;
 }
 
 /** One level of a spoke. `value`: what the spoke does at this level (see each spoke in CONFIG.orbiter). */
 export interface SpokeLevel {
   cost: number;
   value: number;
+  /** targeting: from this one on, vents can be sealed. */
+  seals?: boolean;
+  /** Slime sectors burned in all before it can be bought. */
+  burned?: number;
 }
 
 const noLife = () => Object.fromEntries(LIFEFORMS.map((l) => [l, 0])) as Record<Lifeform, number>;
 
 export function newOrbiter(): Orbiter {
   const none = () => Object.fromEntries(SPOKES.map((s) => [s, 0])) as Record<Spoke, number>;
-  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [], resonance: noLife(), losses: noLife() };
+  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [], resonance: noLife(), losses: noLife(), expeditions: 0 };
 }
 
 export const levelsOf = (spoke: Spoke): readonly SpokeLevel[] => CONFIG.orbiter.spokes[spoke].levels;
@@ -57,6 +63,19 @@ export function fitted(w: World, spoke: Spoke, none = 0): number {
 export function nextLevel(o: Orbiter, spoke: Spoke): SpokeLevel | null {
   return levelsOf(spoke)[o.levels[spoke]] ?? null;
 }
+
+/** What a spoke's next upgrade waits for, besides Telemetry and the ones before it (null: nothing). */
+export type Waits = { spoke: Spoke; level: number } | { burned: number; of: number };
+export function waitsFor(o: Orbiter, spoke: Spoke): Waits | null {
+  const next = nextLevel(o, spoke);
+  if (!next) return null;
+  const { needs } = CONFIG.orbiter.spokes[spoke] as { needs?: { spoke: Spoke; level: number } };
+  if (needs && o.levels[needs.spoke] < needs.level) return needs;
+  return next.burned && o.resonance.slime < next.burned ? { burned: o.resonance.slime, of: next.burned } : null;
+}
+
+/** Whether shots can seal slime vents by now. */
+export const canSeal = (o: Orbiter) => levelsOf('targeting').slice(0, o.levels.targeting).some((l) => l.seals);
 
 /** What's left to pay for a spoke's next upgrade (0: it has them all). */
 export const leftToPay = (o: Orbiter, spoke: Spoke) => Math.max(0, (nextLevel(o, spoke)?.cost ?? 0) - o.paid[spoke]);
@@ -95,18 +114,21 @@ export function payAward(w: World): Award {
   const award = awardFor(w);
   w.orbiter.telemetry += award.total;
   w.orbiter.firsts.push(...award.firsts);
+  if (expeditionSeconds(w) >= CONFIG.day.length) w.orbiter.expeditions++;
   return award;
 }
 
 /**
  * The orbiter from a save. Hull and printing upgrades used to be lab research (`techs`, by
- * their old names): anyone who has them keeps them, as upgrades.
+ * their old names): anyone who has them keeps them, as upgrades. `past`: expeditions ended on this
+ * planet (older saves didn't count finished ones, so these stand in for them).
  */
-export function readOrbiter(saved: unknown, techs: unknown[]): Orbiter {
+export function readOrbiter(saved: unknown, techs: unknown[], past: number): Orbiter {
   const o = newOrbiter();
-  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown; resonance?: Record<string, unknown>; losses?: Record<string, unknown> };
+  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown; resonance?: Record<string, unknown>; losses?: Record<string, unknown>; expeditions?: unknown };
   const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
   o.telemetry = count(s.telemetry);
+  o.expeditions = count(s.expeditions ?? past);
   for (const l of LIFEFORMS) {
     o.resonance[l] = count(s.resonance?.[l]);
     o.losses[l] = count(s.losses?.[l]);

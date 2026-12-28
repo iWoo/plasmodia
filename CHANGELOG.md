@@ -6,6 +6,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **Resonance:** the Command Center's laser now learns from the slime it burns, and keeps what it learns for good. Shots cost less and less energy, and in time some burn two sectors at once. Losing a Command Center to the slime teaches it a little too, the first few times. See how far it has come on the Command Center's card.
+- **Targeting:** a new kind of Telemetry upgrade. The laser reaches further, up to 9 sectors.
+- **Sealing slime vents:** the last Targeting upgrade lets the lasers resonate the ground until it collapses. Ten shots on a vent seal it for good. It needs 800 slime sectors burned first.
+- **Two new chips, for Salvagers:** the Capacitor makes their drones faster and gives them more shots. The Sentinel, after a few expeditions, lets each Salvager switch its drones from salvaging to defending: they fly out and burn the slime nearest your buildings.
 
 ## v353 (2026-12-28)
 

@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v338 (2026-12-28)
 
 - No changes to the game itself. The How it was made page has a new story about the temperature, and its clips are now GIFs. Two are new: a planet going from deep freeze to extreme heat, and a zoom from far orbit down to a base on a lake shore.
 

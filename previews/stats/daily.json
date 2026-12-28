@@ -533,10 +533,19 @@
     "typedTokens": 2296
   },
   "2026-12-28": {
-    "commits": 25,
-    "added": 1768,
-    "removed": 503,
+    "commits": 28,
+    "added": 2000,
+    "removed": 541,
     "versions": [
+      {
+        "name": "v363",
+        "date": "2026-12-28",
+        "titles": [
+          "Pause the laser",
+          "The Command Center notices a stalemate",
+          "Research and chips are kept when you end an expedition,"
+        ]
+      },
       {
         "name": "v360",
         "date": "2026-12-28",
@@ -593,13 +602,13 @@
         "previewsOnly": true
       }
     ],
-    "changes": 21,
-    "messages": 33,
-    "words": 1755,
-    "letters": 10159,
-    "claudeTokens": 420632,
-    "activeMinutes": 209,
-    "lines": 32340,
-    "typedTokens": 2540
+    "changes": 24,
+    "messages": 37,
+    "words": 1955,
+    "letters": 11392,
+    "claudeTokens": 492426,
+    "activeMinutes": 266,
+    "lines": 32534,
+    "typedTokens": 2848
   }
 }

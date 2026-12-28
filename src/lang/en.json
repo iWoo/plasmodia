@@ -1000,12 +1000,28 @@
     "description": "Announcement title."
   },
   "notice.sealed.text": {
-    "defaultMessage": "The ground collapsed over it",
-    "description": "Announcement: the lasers' resonance made the ground fall in over a slime vent."
+    "defaultMessage": "The outlet is closed, but there's slime below",
+    "description": "Announcement: a slime vent (an outlet of the slime living underground) was sealed for good. Others can still open elsewhere."
   },
   "notice.sealed.hint": {
     "defaultMessage": "Click to see where",
     "description": "Tooltip on the announcement."
+  },
+  "notice.wither.title": {
+    "defaultMessage": "Observation logged",
+    "description": "Announcement title: the station's scientists learned something new. Only the first time."
+  },
+  "notice.wither.text": {
+    "defaultMessage": "Cut off from its vent, slime withers",
+    "description": "Announcement: burning through a narrow part of the slime kills everything beyond it. Only the first time."
+  },
+  "notice.rescued.title": {
+    "defaultMessage": "{count, plural, one {Building recovered} other {# buildings recovered}}",
+    "description": "Announcement title: buildings that were covered in slime work again."
+  },
+  "notice.rescued.text": {
+    "defaultMessage": "The slime let go: {building}{more, plural, =0 {} other { and # more}}",
+    "description": "Announcement. building: a building's name; more: how many others besides it."
   },
   "notice.tech.title": {
     "defaultMessage": "Research complete",
@@ -1582,6 +1598,10 @@
   "tip.slime": {
     "defaultMessage": "Daylight stops the slime from spreading.",
     "description": "A tip for the player."
+  },
+  "tip.wither": {
+    "defaultMessage": "Slime lives through its network: cut off from every vent, it withers.",
+    "description": "A tip for the player, shown once they've seen it happen."
   },
   "protocol.title": {
     "defaultMessage": "Restoration protocol",

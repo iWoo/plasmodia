@@ -60,7 +60,7 @@ interface Seg {
 let owners: { burned: number; vents: World['vents']; terrain: Uint8Array; owner: Int16Array; rank: Int32Array; seen: number[]; grown: Float32Array; young: number[]; settling: { i: number; at: number }[]; lastSeen: number } | null = null;
 
 function ownersOf(w: World) {
-  // (A vent was sealed: the others have moved up in the list.)
+  // (A sealed vent's slime is all gone: the others have moved up in the list.)
   if (owners?.vents.some((v, n) => w.vents[n] !== v)) forgetSlime();
   if (!owners || owners.terrain !== w.terrain) {
     const size = MAP_W * MAP_H;
@@ -71,8 +71,6 @@ function ownersOf(w: World) {
   // The laser burned some slime away: each patch's tiles have moved up, so who owns what is noted again.
   if (o.burned !== w.burned) {
     o.burned = w.burned;
-    // (Also the tubes of slime without a vent, if there is any.)
-    if (veins?.cold?.length) veins.cold = null;
     o.owner.fill(-1);
     w.vents.forEach((v, n) => {
       const known = Math.min(o.seen[n] ?? 0, v.patch.length);

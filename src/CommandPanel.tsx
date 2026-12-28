@@ -18,9 +18,12 @@ let next = 0
 
 /** `openProtocol`: shows the restoration protocol's checklist (none: it's in view already). */
 export function CommandPanel({ game, openProtocol }: { game: Game | null; openProtocol?: () => void }) {
-  const [tip, setTip] = useState(next)
+  // (This one only once it's been seen happening.)
+  const tips = game?.sawWither ? [...TIPS, () => t('tip.wither')] : TIPS
+  const [at, setTip] = useState(next)
+  const tip = at % tips.length
   useEffect(() => {
-    next = (tip + 1) % TIPS.length
+    next = tip + 1
   }, [tip])
   return (
     <div className="command-panel">
@@ -34,8 +37,8 @@ export function CommandPanel({ game, openProtocol }: { game: Game | null; openPr
         {openProtocol && <button className="command-protocol" onClick={openProtocol}>{t('command.protocol')}</button>}
       </div>
       <div className="command-tip">
-        <span>{t('tip.line', { tip: TIPS[tip]() })}</span>
-        <button onClick={() => setTip((tip + 1) % TIPS.length)}>{t('tip.next')}</button>
+        <span>{t('tip.line', { tip: tips[tip]() })}</span>
+        <button onClick={() => setTip(tip + 1)}>{t('tip.next')}</button>
       </div>
     </div>
   )

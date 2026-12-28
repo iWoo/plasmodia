@@ -32,6 +32,8 @@ export interface Orbiter {
   losses: Record<Lifeform, number>;
   /** Expeditions finished that lasted at least a spin (a day on the planet). */
   expeditions: number;
+  /** Whether slime cut off from its vent has been seen withering (announced the first time ever). */
+  sawWither: boolean;
 }
 
 /** One level of a spoke. `value`: what the spoke does at this level (see each spoke in CONFIG.orbiter). */
@@ -48,7 +50,7 @@ const noLife = () => Object.fromEntries(LIFEFORMS.map((l) => [l, 0])) as Record<
 
 export function newOrbiter(): Orbiter {
   const none = () => Object.fromEntries(SPOKES.map((s) => [s, 0])) as Record<Spoke, number>;
-  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [], resonance: noLife(), losses: noLife(), expeditions: 0 };
+  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [], resonance: noLife(), losses: noLife(), expeditions: 0, sawWither: false };
 }
 
 export const levelsOf = (spoke: Spoke): readonly SpokeLevel[] => CONFIG.orbiter.spokes[spoke].levels;
@@ -125,10 +127,11 @@ export function payAward(w: World): Award {
  */
 export function readOrbiter(saved: unknown, techs: unknown[], past: number): Orbiter {
   const o = newOrbiter();
-  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown; resonance?: Record<string, unknown>; losses?: Record<string, unknown>; expeditions?: unknown };
+  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown; resonance?: Record<string, unknown>; losses?: Record<string, unknown>; expeditions?: unknown; sawWither?: unknown };
   const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
   o.telemetry = count(s.telemetry);
   o.expeditions = count(s.expeditions ?? past);
+  o.sawWither = s.sawWither === true;
   for (const l of LIFEFORMS) {
     o.resonance[l] = count(s.resonance?.[l]);
     o.losses[l] = count(s.losses?.[l]);

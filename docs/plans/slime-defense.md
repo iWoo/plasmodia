@@ -16,8 +16,8 @@ Sectors of slime burned, by anything, in all expeditions together. Kept per life
 | 0 | 1,000 | |
 | 25 | 800 | |
 | 100 | 600 | 1 shot in 4 burns a second sector |
-| 300 | 450 | the Sentinel chip can be researched (with the expeditions below); the Command Center's first chip slot |
-| 800 | 300 | burns slime off overgrown buildings; the Command Center's second slot |
+| 300 | 450 | the Sentinel chip can be researched (with the expeditions below) |
+| 800 | 300 | vents can be sealed (with Telemetry, below) |
 | 2,000 | 200 | |
 
 - **Losing teaches too** (confirmed 2026-12-28): a Command Center lost to slime counts as 15 burned, for the first 5 losses (the first numbers are suggestions). Works without owning the laser.
@@ -30,9 +30,20 @@ Its fifth and last upgrade makes **sealing vents** possible: 120 Telemetry, and 
 ## Sealing vents
 Built (2026-12-28; the user chose the end of Targeting). In the story the shots resonate the ground itself until it collapses over the vent.
 - 10 shots on a vent seal it for good. Hits stay counted on it (a small bar below it), in saves too. New vents still appear as before.
-- What had grown from it stays and can be burned, but doesn't grow any more.
+- What had grown from it withers (below), unless it touches slime that lives. In the story a vent is only an outlet: there's slime below.
 - The laser and the drones: a vent in range comes first, unless slime is within 3 sectors of a building (`drones.defend.sealBefore`).
 - Mostly the job of Salvagers' drones: ordinary vents are at least 20 sectors from the first landing site, and the laser reaches 9 at most.
+
+## Cut-off slime withers
+Built (2026-12-28; the user's idea, in place of a Wide Beam chip and a Cortex side for the Command Center, both dropped). `wither.ts`, `updateWither` in `world.ts`, `CONFIG.slime.wither`.
+- Slime is one network. A part lives while an unbroken path of slime (over the sides of sectors, by any route) leads back to a vent that isn't sealed.
+- A cut-off piece stops growing and does no harm, and loses 2 sectors a second from the cut outward. If living slime grows back into it, it recovers. The laser and drones don't waste shots on it.
+- It doesn't count for Resonance.
+- An overgrown building no living slime touches works again at once, with 25% of its hit points.
+- The first time ever, the Command Center logs it as an observation; from then on it's also one of its tips.
+- Burning all round a vent kills its patch too. Shots can't be aimed by the player, so that's luck, and welcome. Look again if aiming is ever added.
+- **The polar slime** is left out: most of it never had a vent.
+- **Idea for the polar region** (the user's, for when it can be unlocked): vents at logical source points under the polar slime, perhaps several to a patch, as if it had grown where there was less ice in the past. Then it could wither too, and be sealed. (Ten growing patches start there today: `cold.polarVents`.)
 
 ## Chips
 - Built (2026-12-28): Sentinel and Capacitor. They fit only Salvagers.
@@ -42,7 +53,6 @@ Built (2026-12-28; the user chose the end of Targeting). In the story the shots 
   - About 7 shots a minute for one Salvager at 5 sectors, 4 at 10 (from today's flight times). The laser: 4 at its first level, 12 at its last.
   - **Not early:** needs 300 burned and 3 finished expeditions that lasted at least one spin each.
 - **Capacitor** (a normal chip, for anything that flies or works by itself: today the Salvagers): +1 shot a sortie each. Drones also fly 15% faster, so it's useful before Sentinel. Later drones and tools use it too.
-- **Wide Beam** (the Command Center's): burns up to 3 sectors side by side, but fires half as often.
 
 Chips work on every building of a type, as today; only the Salvage or Defend switch is set building by building.
 
@@ -50,5 +60,5 @@ Chips work on every building of a type, as today; only the Salvage or Defend swi
 1. **Resonance. Built (2026-12-28),** not played yet: counting, cheaper shots, the second sector, data from losses, the card, the announcements, saving.
 2. **Targeting** in Telemetry. **Built,** with sealing vents as its last upgrade.
 3. **Capacitor, Sentinel** and the drones' Defend mode, with the expedition count. **Built.**
-4. **The Command Center's side of the Cortex,** and Wide Beam. (With the Research Laboratory and Climate Regulator planned in `cortex.md`, that makes nine sides, not eight.)
-5. **Rescuing overgrown buildings** (Resonance).
+4. **Cut-off slime withers,** and overgrown buildings come back. **Built.**
+5. **Vents for the polar slime,** when the polar region is next worked on.

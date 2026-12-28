@@ -1,5 +1,6 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
+import { besideCut, findCutOff, maySplit } from './wither';
 import { countBurned, learnFromLoss, shotAt } from './resonance';
 import { canSeal, fitted, leftToPay, newOrbiter, waitsFor, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
@@ -7,7 +8,7 @@ import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode, type Lifeform,
   type Resource, type TechDef, type TechKind, type WreckKind,
 } from './config';
-import { coldAt, toPoleAt } from './cold';
+import { coldSlimeAt, toPoleAt } from './cold';
 import { cloudAt, forClouds } from './rain';
 import { newWeather, updateWeather, type Weather } from './weather';
 import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
@@ -83,6 +84,8 @@ export interface Vent {
   food: number[];
   /** Shots that have hit the vent itself, toward sealing it (CONFIG.resonance.sealShots). */
   hits: number;
+  /** Closed for good: it's only kept until the last of its slime has withered. */
+  sealed?: boolean;
 }
 
 /** A geothermal vent: a hot spring. Awake ones steam (and draw the slime); dormant ones may wake. */
@@ -255,6 +258,11 @@ export interface World {
     laser: { wait: number; fired: number; shot: { spots: { tx: number; ty: number }[]; at: number } | null };
     /** Seconds until the ice next grows or melts a step (CONFIG.ice.seconds). */
     icePart: number;
+    /**
+     * Slime cut off from its vent (wither.ts). check: something changed that may have cut some off, or joined it up
+     * again. cut: all its tiles; pieces: each piece's, in the order they die. wounds: where slime was burned or died.
+     */
+    wither: { check: boolean; cut: Set<number>; pieces: number[][]; wounds: Set<number>; next: number };
     /** Seconds until rain next washes slime away. */
     washIn: number;
   };
@@ -274,8 +282,8 @@ export interface World {
   shutdowns: { building: Building; resource: Resource }[];
 }
 
-/** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, or a slime vent sealed. */
-export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } };
+/** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, a slime vent sealed, slime seen withering for the first time, or buildings the slime let go of. */
+export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -436,6 +444,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     salvageFull: false,
     laser: { wait: 0, fired: 0, shot: null },
     icePart: 0,
+    wither: { check: true, cut: new Set(), pieces: [], wounds: new Set(), next: 0 },
     washIn: 1,
   };
 }
@@ -474,6 +483,7 @@ export function updateWorld(w: World, dt: number) {
     daylightColumns(w.dayPhase, w.cache.light);
     w.cache.rates = null;
     updateSlime(w, SLOW_STEP);
+    updateWither(w, SLOW_STEP);
     updateLaser(w, SLOW_STEP);
     updateResearch(w, SLOW_STEP);
     updateSalvage(w);
@@ -1057,7 +1067,9 @@ function updateSlime(w: World, dt: number) {
     v.growIn -= dt;
     // (Each move takes longer uphill, less downhill.)
     // (Each geothermal vent its patch has covered feeds it: it grows faster.)
-    const fed = 1 + cfg.seek.feedBoost * v.food.length;
+    if (v.sealed) continue;
+    const { cut } = w.cache.wither;
+    const fed = 1 + cfg.seek.feedBoost * (cut.size ? v.food.filter((i) => !cut.has(i)).length : v.food.length);
     while (v.growIn <= 0) v.growIn += (cfg.secondsPerTile * grow(w, v)) / fed;
   }
   for (const b of [...w.buildings]) {
@@ -1079,6 +1091,7 @@ function updateSlime(w: World, dt: number) {
         b.status = 'overgrown';
         b.statusLeft = cfg.overgrownTime;
         forTiles(b, (i) => (w.slime[i] = 1));
+        w.cache.wither.check = true;
         buildingChanged(w, b);
       }
       continue;
@@ -1095,6 +1108,68 @@ function updateSlime(w: World, dt: number) {
   }
 }
 
+/** Lets slime that's cut off from its vent die, and gives back the buildings it held. */
+function updateWither(w: World, dt: number) {
+  const c = w.cache.wither;
+  const cfg = CONFIG.slime.wither;
+  if (c.check) {
+    c.check = false;
+    const before = c.cut.size;
+    c.pieces = findCutOff(w, c.wounds);
+    c.cut = new Set(c.pieces.flat());
+    if (c.cut.size) freeBuildings(w);
+    // (More than a crumb, cut off just now: the first time ever, that's news.)
+    if (!before && c.wounds.size && !w.orbiter.sawWither) {
+      const big = c.pieces.find((p) => p.length >= 3);
+      if (big) {
+        w.orbiter.sawWither = true;
+        w.notices.push({ kind: 'wither', at: tileOf(big[0]) });
+        w.sounds.push('sfx.slot');
+      }
+    }
+  }
+  if (!c.cut.size) {
+    c.wounds.clear();
+    return;
+  }
+  c.next += cfg.perSecond * dt;
+  const gone = new Set<number>();
+  for (; c.next >= 1; c.next--)
+    for (const piece of c.pieces) {
+      let i = piece.shift();
+      // (Some of it may have been burned meanwhile.)
+      while (i !== undefined && !w.slime[i]) i = piece.shift();
+      if (i !== undefined) gone.add(i);
+    }
+  if (!gone.size) return;
+  c.pieces = c.pieces.filter((p) => p.length);
+  clearSlime(w, gone);
+  w.vents = w.vents.filter((v) => !v.sealed || v.patch.length);
+}
+
+/** Buildings under slime that no living slime touches any more: they work again, damaged. */
+function freeBuildings(w: World) {
+  const { cut } = w.cache.wither;
+  const freed: Building[] = [];
+  for (const b of w.buildings) {
+    if (b.status === 'ok' || slimeTouching(w, b) > 0) continue;
+    let held = false;
+    forTiles(b, (i) => (held ||= !!w.slime[i] && !cut.has(i)));
+    if (held) continue;
+    const under = new Set<number>();
+    forTiles(b, (i) => under.add(i));
+    b.status = 'ok';
+    b.statusLeft = 0;
+    b.hp = Math.max(1, Math.round(maxHp(w, b) * CONFIG.slime.wither.rescuedHp));
+    clearSlime(w, under);
+    buildingChanged(w, b);
+    freed.push(b);
+  }
+  if (!freed.length) return;
+  const [{ type, tx, ty }] = freed;
+  w.notices.push({ kind: 'rescued', type, count: freed.length, at: { tx, ty } });
+}
+
 /**
  * The polar slime: tendrils spreading through the cold toward the poles (see cold.ts), more
  * of them the colder it gets. A few patches in it grow like vents' patches (cold.polarVents).
@@ -1104,15 +1179,13 @@ function addColdSlime(w: World) {
   for (let ty = 0; ty < MAP_H; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const row = ty + POLE_ROWS;
-      const toPole = toPoleAt(tx, row, w.coldSeed);
-      if (toPole < -0.1) continue;
       const i = ty * MAP_W + tx;
       if (w.tiles[i] || w.ice[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) continue;
       if (distance(tx, ty, w.home.tx, w.home.ty) < CONFIG.terrain.clearRadius * 2) continue;
-      if (coldAt(tx, row, w.coldSeed).slime > 0.35) {
+      if (coldSlimeAt(tx, row, w.coldSeed)) {
         w.slime[i] = 1;
         touch(w, i);
-        if (toPole >= CONFIG.cold.polarVentsFrom) cold.push(i);
+        if (toPoleAt(tx, row, w.coldSeed) >= CONFIG.cold.polarVentsFrom) cold.push(i);
       }
     }
   // The growing patches: started on random tendril tiles deep in the cold.
@@ -1177,6 +1250,7 @@ function laserTarget(w: World, command: Building, range: number): number {
   let best = near;
   let bestD = range;
   for (const v of w.vents) {
+    if (v.sealed) continue;
     const d = distance(v.tx, v.ty, command.tx, command.ty);
     if (d <= bestD) [best, bestD] = [tileIndex(v.tx, v.ty), d];
   }
@@ -1214,21 +1288,21 @@ function shoot(w: World, aim: () => number): { tx: number; ty: number }[] | null
   return hit.map(tileOf);
 }
 
-const ventOn = (w: World, i: number) => w.vents.find((v) => v.ty * MAP_W + v.tx === i);
+const ventOn = (w: World, i: number) => w.vents.find((v) => !v.sealed && v.ty * MAP_W + v.tx === i);
 
-/** A slime vent is closed for good. What had grown from it stays (and can be burned), but doesn't grow any more. */
+/** A slime vent is closed for good. What had grown from it withers, unless it touches slime that lives. */
 function sealVent(w: World, vent: Vent) {
-  const { patch } = vent;
-  w.vents = w.vents.filter((v) => v !== vent);
-  clearSlime(w, new Set([vent.ty * MAP_W + vent.tx]));
-  // (The rest looks different without it.)
-  for (const i of patch) touch(w, i);
+  const i = vent.ty * MAP_W + vent.tx;
+  vent.sealed = true;
+  clearSlime(w, new Set([i]));
+  w.cache.wither.check = true;
+  w.cache.wither.wounds.add(i);
   w.cache.heatKey = '';
   w.notices.push({ kind: 'sealed', at: { tx: vent.tx, ty: vent.ty } });
   w.sounds.push('sfx.slot');
 }
 
-/** The nearest slime tile a shot can hit (-1: none in range). Not slime over a building, or (until vents can be sealed) a vent itself. */
+/** The nearest slime tile a shot can hit (-1: none in range). Not slime over a building, what's withering anyway, or (until vents can be sealed) a vent itself. */
 function nearestSlime(w: World, from: { tx: number; ty: number }, range: number, taken?: Set<number>): number {
   const seals = canSeal(w.orbiter);
   let best = -1;
@@ -1237,7 +1311,7 @@ function nearestSlime(w: World, from: { tx: number; ty: number }, range: number,
     for (let dx = -range; dx <= range; dx++) {
       const d = Math.hypot(dx, dy);
       const i = tileIndex(from.tx + dx, from.ty + dy);
-      if (d > range || d >= bestD || i < 0 || !w.slime[i] || w.tiles[i] || taken?.has(i)) continue;
+      if (d > range || d >= bestD || i < 0 || !w.slime[i] || w.tiles[i] || taken?.has(i) || w.cache.wither.cut.has(i)) continue;
       if (!seals && ventOn(w, i)) continue;
       best = i;
       bestD = d;
@@ -1247,11 +1321,20 @@ function nearestSlime(w: World, from: { tx: number; ty: number }, range: number,
 
 /** Clears tiles of slime, whichever patches they belonged to. (The patches can grow back onto them.) */
 export function clearSlime(w: World, gone: Set<number>) {
+  const { wither } = w.cache;
   for (const i of gone) {
     w.slime[i] = 0;
     w.slimeFrom[i] = 0;
     w.slimeSun[i] = 0;
     touch(w, i);
+  }
+  for (const i of gone) {
+    // (What's withering can't have held anything else up.)
+    if (wither.cut.delete(i)) wither.wounds.add(i);
+    else if (maySplit(w, i)) {
+      wither.check = true;
+      wither.wounds.add(i);
+    }
   }
   for (const v of w.vents) {
     const left = v.patch.filter((i) => !gone.has(i));
@@ -1318,6 +1401,7 @@ export function grow(w: World, v: Vent): number {
   const moves: { from: { tx: number; ty: number }; to: { tx: number; ty: number }; i: number; cost: number; weight: number }[] = [];
   for (let tries = 0; tries < seek.tries && moves.length < 6; tries++) {
     const fi = v.patch[Math.floor(Math.random() * v.patch.length)];
+    if (w.cache.wither.cut.has(fi)) continue;
     const from = tileOf(fi);
     const next = neighbours(from.tx, from.ty);
     const to = next[Math.floor(Math.random() * next.length)];
@@ -1345,6 +1429,8 @@ export function grow(w: World, v: Vent): number {
   w.slimeFrom[i] = dy < 0 ? SLIME_FROM.north : dx > 0 ? SLIME_FROM.east : dy > 0 ? SLIME_FROM.south : SLIME_FROM.west;
   touch(w, i);
   v.patch.push(i);
+  // (It may have reached slime that was cut off: that lives again.)
+  if (w.cache.wither.cut.size && besideCut(w, i)) w.cache.wither.check = true;
   // Reached a steaming geothermal vent: it feeds this patch from now on (and stops drawing the others).
   if (w.cache.heatAt.get(i)?.awake) {
     v.food.push(i);
@@ -1497,7 +1583,7 @@ function slimeTouching(w: World, b: Building) {
   let n = 0;
   const check = (x: number, y: number) => {
     const i = tileIndex(x, y);
-    if (i >= 0 && w.slime[i]) n++;
+    if (i >= 0 && w.slime[i] && !w.cache.wither.cut.has(i)) n++;
   };
   for (let x = b.tx; x < b.tx + def.tilesWide; x++) {
     check(x, b.ty - 1);
@@ -1724,7 +1810,7 @@ export const droneShots = (w: World, type: BuildingType) => CONFIG.drones.defend
 /** Slime drones are already on their way to. (Not vents: any number of drones can work on one.) */
 function aimedAt(w: World): Set<number> {
   const out = new Set<number>();
-  for (const b of w.buildings) for (const d of b.drones ?? []) if (d.shots && d.target && (d.phase === 'out' || d.phase === 'work') && !w.vents.some((v) => v.tx === d.target!.tx && v.ty === d.target!.ty)) out.add(tileIndex(d.target.tx, d.target.ty));
+  for (const b of w.buildings) for (const d of b.drones ?? []) if (d.shots && d.target && (d.phase === 'out' || d.phase === 'work') && !ventOn(w, tileIndex(d.target.tx, d.target.ty))) out.add(tileIndex(d.target.tx, d.target.ty));
   return out;
 }
 
@@ -1755,7 +1841,7 @@ function defendTarget(w: World, b: Building, taken: Set<number>): { next: number
   for (let dy = -range; dy <= range; dy++)
     for (let dx = -range; dx <= range; dx++) {
       const i = tileIndex(b.tx + dx, b.ty + dy);
-      if (i < 0 || !w.slime[i] || w.tiles[i]) continue;
+      if (i < 0 || !w.slime[i] || w.tiles[i] || w.cache.wither.cut.has(i)) continue;
       const away = Math.hypot(dx, dy);
       if (away > range) continue;
       if (ventOn(w, i)) {
@@ -2081,6 +2167,7 @@ function clearGround(w: World) {
   w.slimeFrom.fill(0);
   w.slimeSun.fill(0);
   w.vents = [];
+  Object.assign(w.cache.wither, { check: true, cut: new Set(), pieces: [], wounds: new Set() });
   w.nextVentIn = CONFIG.slime.newVentEvery;
   for (const h of w.heatVents) {
     if (h.awake !== h.startAwake) touch(w, h.ty * MAP_W + h.tx);

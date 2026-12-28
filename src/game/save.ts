@@ -322,7 +322,7 @@ export function fromSaveText(text: string): Loaded | null {
       const ty = num(v.ty, 0) + (sameMap ? 0 : moveY);
       // (Older saves: no geothermal vents reached yet.)
       const food = (Array.isArray(v.food) ? v.food : []).filter((i) => Number.isInteger(i) && i >= 0 && i < oldW * oldH).map(moved).filter((i) => i >= 0);
-      if (patch.length && tileIndex(tx, ty) >= 0) w.vents.push({ tx: tx % MAP_W, ty, patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile), food, hits: Math.max(0, num(v.hits, 0)) });
+      if (patch.length && tileIndex(tx, ty) >= 0) w.vents.push({ tx: tx % MAP_W, ty, patch, growIn: num(v.growIn, CONFIG.slime.secondsPerTile), food, hits: Math.max(0, num(v.hits, 0)), sealed: v.sealed ? true : undefined });
     }
     w.nextVentIn = num(s.nextVentIn, CONFIG.slime.newVentEvery);
 

@@ -128,11 +128,11 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   drawWater(r, assets, w, copies);
   if (!small) drawFadingWires(r, copies);
   const vent = assets.get('slime.vent');
-  for (const off of copies) for (const vt of w.vents) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
+  for (const off of copies) for (const vt of w.vents) if (!vt.sealed) r.drawSprite(vent, vt.tx * ts + ts / 2 + off, vt.ty * ts + ts / 2, 0, w.time);
   // One being sealed: how far along it is.
   if (!small)
     for (const vt of w.vents) {
-      if (!vt.hits) continue;
+      if (!vt.hits || vt.sealed) continue;
       const long = Math.round(ts * 0.75);
       const done = Math.max(1, Math.round((long * vt.hits) / CONFIG.resonance.sealShots));
       for (const off of copies) {

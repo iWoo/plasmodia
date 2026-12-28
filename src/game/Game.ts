@@ -2012,6 +2012,8 @@ export class Game {
         const text = t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { energy: price(energy), every: doubleEvery });
         return { id, title: t('notice.resonance.title', { level: n.level }), text, icon: this.fileFor(CONFIG.orbiter.spokes.laser.icon), hint: t('notice.resonance.hint') };
       }
+      if (n.kind === 'wither') return { id, title: t('notice.wither.title'), text: t('notice.wither.text'), icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
+      if (n.kind === 'rescued') return { id, title: t('notice.rescued.title', { count: n.count }), text: t('notice.rescued.text', { building: buildingName(n.type), more: n.count - 1 }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
       if (n.kind === 'sealed')
         return { id, title: t('notice.sealed.title'), text: t('notice.sealed.text'), icon: this.fileFor(CONFIG.orbiter.spokes.targeting.icon), hint: t('notice.sealed.hint') };
       if (n.kind === 'tech')
@@ -2028,7 +2030,7 @@ export class Game {
     this.announced = this.announced.filter((a) => a !== found);
     const { notice: n } = found;
     const w = this.world;
-    if (n.kind === 'sealed') return this.goTo(n.at.tx, n.at.ty);
+    if (n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
     const b = n.kind === 'resonance' ? commandOf(w) : labOf(w);
     if (n.kind === 'slot') return this.openShip('cortex', n.type);
     this.placing = null;
@@ -2751,6 +2753,11 @@ export class Game {
   /** A chip's picture, from the chosen set (or another, to show it in Options). */
   chipPicture(kind: ChipKind, set = this.chipPictures): string {
     return this.fileFor(`chip.${set}.${kind}`);
+  }
+
+  /** Whether the player has seen cut-off slime wither (for the tips). */
+  get sawWither() {
+    return this.world.orbiter.sawWither;
   }
 
   setChipPictures(set: ChipPictures) {

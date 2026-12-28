@@ -51,6 +51,9 @@ export function coldAt(col: number, row: number, seed: number): Cold {
   return { toPole, frost, slime };
 }
 
+/** Whether the cold's own slime starts on a tile (col, row), on ground that lets it. */
+export const coldSlimeAt = (col: number, row: number, seed: number) => toPoleAt(col, row, seed) >= -0.1 && coldAt(col, row, seed).slime > 0.35;
+
 // ---------- Smooth noise (the same every time for the same numbers) ----------
 
 /** Smooth random values, 0 to 1, in layers of finer detail. `period`: repeats every this many across (0 = never), so it joins up round the planet. */

@@ -1196,6 +1196,11 @@ export const CONFIG = {
     damagePerSecond: 0.25,
     /** Seconds a building at 0 hit points stays overgrown (switched off; the Command Center is lost at once instead) before it starts being consumed. */
     overgrownTime: 300,
+    /**
+     * Slime cut off from every vent dies (wither.ts). perSecond: tiles each piece loses a second, from the cut
+     * outward. rescuedHp: a building no living slime touches any more works again, with this share of its hit points.
+     */
+    wither: { perSecond: 2, rescuedHp: 0.25 },
     /** Seconds of being consumed before the building is destroyed for good. */
     consumeTime: 300,
     /**

@@ -118,7 +118,8 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - After 5 minutes it starts being **consumed**: a second countdown, after which it is **destroyed** and its tile stays slime.
   - The Command Center can be damaged too (100 HP: weak on purpose at first). The orbiter's Hull upgrades raise it (see above); its Laser is the first active defense.
   - **Resonance** (`resonance.ts`, `CONFIG.resonance`; `Orbiter.resonance`, saved for good): the laser learns from every sector it burns, in all expeditions together. Milestones at 25, 100, 300, 800 and 2,000 take a shot from 1,000 energy down to 800, 600, 450, 300 and 200; from 100, every 4th shot burns a second sector. A Command Center lost to slime counts as 15 burned, the first 5 times (the end console says so). Kept per lifeform (`Lifeform`). On the Command Center's card once there's a laser or anything learned; milestones are announced. Next steps: `docs/plans/slime-defense.md`.
-  - **Targeting** (a Telemetry spoke): the laser reaches 6 to 9 sectors, not 5; needs the Laser's first level. Its 5th upgrade (120 Telemetry, 800 burned) lets shots seal slime vents: 10 hits (`Vent.hits`, saved, a small bar under the vent) close one for good. What had grown from it stays, but grows no more.
+  - **Targeting** (a Telemetry spoke): the laser reaches 6 to 9 sectors, not 5; needs the Laser's first level. Its 5th upgrade (120 Telemetry, 800 burned) lets shots seal slime vents: 10 hits (`Vent.hits`, saved, a small bar under the vent) close one for good. What had grown from it withers.
+  - **Cut-off slime withers** (`wither.ts`, `CONFIG.slime.wither`): slime with no path of slime back to an open vent stops growing, does no harm and dies, 2 sectors a second from the cut outward. Overgrown buildings no living slime touches work again at 25% hit points. Not the polar slime, and not counted for Resonance. The first time is announced (`Orbiter.sawWither`).
   - **Defending drones** (`Building.defend`, `CONFIG.drones.defend`): they fly to the slime nearest any building in the Salvager's range, hover, fire (one shot a charge, at the laser's price and strength), and fly home. A vent in range comes first once it can be sealed, unless slime is within 3 sectors of a building. They bring no metal meanwhile, and stay home without the energy for a shot.
   - **There is no way to restore an overgrown building, or remove a vent, yet.**
 
@@ -200,7 +201,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
 - **Deeper tech tree:** more resources, buildings and tech layers, from human to alien tech.
 
 ## Open questions
-- **Slime removal:** (the orbiter's laser clears a little, and rain washes back its edges.) The laser and defending drones remove slime. What brings overgrown buildings back? Planned: `docs/plans/slime-defense.md`.
+- **Slime removal:** (the orbiter's laser clears a little, and rain washes back its edges.) The laser and defending drones remove slime. Cutting it off from its vent kills it and brings overgrown buildings back. Plan and numbers: `docs/plans/slime-defense.md`.
 - **Achievements:** which ones unlock extra chip slots?
 - **Economy:** are the starting caps right? Should storage cost its own resource too, be upgradeable, or overflow be stored somewhere? Should the Lab and Geothermal Generator sit in the Generators tab? What comes after ~3 h, when the bot runs out of things to buy?
 - **Found chips:** how random are their strengths?

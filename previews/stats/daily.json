@@ -482,7 +482,7 @@
     "typedTokens": 4137
   },
   "2026-12-27": {
-    "commits": 26,
+    "commits": 27,
     "added": 1392,
     "removed": 499,
     "versions": [
@@ -524,12 +524,35 @@
       }
     ],
     "changes": 18,
-    "messages": 31,
-    "words": 1588,
-    "letters": 9147,
-    "claudeTokens": 401872,
-    "activeMinutes": 166,
+    "messages": 32,
+    "words": 1595,
+    "letters": 9184,
+    "claudeTokens": 403746,
+    "activeMinutes": 170,
     "lines": 31075,
-    "typedTokens": 2287
+    "typedTokens": 2296
+  },
+  "2026-12-28": {
+    "commits": 1,
+    "added": 0,
+    "removed": 0,
+    "versions": [
+      {
+        "name": "v336",
+        "date": "2026-12-28",
+        "titles": [
+          "How it was made"
+        ],
+        "previewsOnly": true
+      }
+    ],
+    "changes": 1,
+    "messages": 3,
+    "words": 39,
+    "letters": 209,
+    "claudeTokens": 53274,
+    "activeMinutes": 16,
+    "lines": 31075,
+    "typedTokens": 52
   }
 }

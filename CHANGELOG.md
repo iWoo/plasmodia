@@ -3,9 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v336 (2026-12-28)
 
-- No changes to the game itself. A new page in the online lab, How it was made, shows eleven parts of the game step by step, from the first version to today.
+- **How it was made:** a new page shows eleven parts of the game step by step, from the first version to today: the slime, the land, the planet and more, with short clips and what was wrong at each step. https://iwoo.github.io/plasmodia/previews/how-it-was-made/
+- No changes to the game itself.
 
 ## v334 (2026-12-27)
 

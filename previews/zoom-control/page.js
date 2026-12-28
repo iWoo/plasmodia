@@ -25,15 +25,16 @@ const { set } = makeChoices({
   folder: 'previews/zoom-control',
   choices: {
     design: { title: 'Design', first: 'tether', options: Object.fromEntries(Object.entries(DESIGNS).map(([id, d]) => [id, d.name])), own: true },
-    words: { title: 'Words', first: 'name', options: { px: 'Pixels (today)', name: 'Names', height: 'Height (km)', times: 'Magnification' } },
-    show: { title: 'Which words show', first: 'use', options: { all: 'All', use: 'This level; all while in use', now: 'Only this level' } },
+    words: { title: 'Words', first: 'name', options: { px: 'Pixels (before)', name: 'Names', height: 'Height (km)', times: 'Magnification' } },
+    show: { title: 'Which words show', first: 'now', options: { all: 'All', use: 'This level; all while in use', now: 'Only this level' } },
+    fade: { title: 'The word fades after (0: it stays)', first: 2, min: 0, max: 6, step: 0.5, unit: ' s' },
     hint: { title: 'Signs that it moves', first: 'both', options: { none: 'None', arrows: 'Small arrows', nudge: 'A nudge at the start', both: 'Both' } },
-    ends: { title: 'Buttons at the ends', first: 'no', options: { no: 'No', yes: '− and +' } },
-    side: { title: 'Side of the screen', first: 'left', options: { left: 'Left (today)', right: 'Right' } },
-    gap: { title: 'Space between levels', first: 24, min: 16, max: 36, step: 1, unit: ' px' },
-    follow: { title: 'Time to zoom one level', first: 0.35, min: 0.1, max: 1, step: 0.05, unit: ' s' },
+    ends: { title: 'Buttons at the ends', first: 'yes', options: { no: 'No', yes: '− and +' } },
+    side: { title: 'Side of the screen', first: 'right', options: { left: 'Left (before)', right: 'Right' } },
+    gap: { title: 'Space between levels', first: 20, min: 16, max: 36, step: 1, unit: ' px' },
+    follow: { title: 'Time to zoom one level', first: 0.4, min: 0.1, max: 1, step: 0.05, unit: ' s' },
     screen: { title: 'Try it on', first: innerWidth < 700 ? 'phone' : 'computer', options: { computer: 'A computer', phone: 'A phone' } },
-    list: { title: 'With the checklist', first: 'folded', options: { folded: 'Folded', open: 'Open' } },
+    list: { title: 'With the checklist', first: 'open', options: { folded: 'Folded', open: 'Open' } },
   },
   changed: (now) => {
     const before = look;
@@ -79,6 +80,9 @@ function build(nudge) {
   control = DESIGNS[look.design].make({ levels, word, gap: look.gap, buttons: look.ends === 'yes', picture, step: (d) => go(want + d) });
   const { element: e, reach, drag } = control;
   e.classList.add(`show-${look.show}`);
+  // (Only when it's the only one that shows.)
+  e.classList.toggle('fades', look.fade > 0 && look.show === 'now');
+  e.style.setProperty('--fade', `${look.fade}s`);
   e.classList.toggle('arrows', look.hint === 'arrows' || look.hint === 'both');
   e.classList.toggle('nudge', nudge && (look.hint === 'nudge' || look.hint === 'both'));
   Object.assign(e, { tabIndex: 0, role: 'slider', ariaLabel: 'Zoom level', ariaOrientation: 'vertical', ariaValueMin: '0', ariaValueMax: String(levels.length - 1) });

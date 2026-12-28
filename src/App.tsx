@@ -23,7 +23,7 @@ import { WelcomeScreen } from './WelcomeScreen'
 import type { Signal } from './game/sounds'
 import { t } from './lang/text'
 import { SignalConsole } from './SignalConsole'
-import { ZoomList } from './ZoomList'
+import { ZoomTether } from './ZoomTether'
 import { Drawer } from './kit/Drawer'
 import { useMedia } from './kit/useMedia'
 import { Resources } from './Resources'
@@ -275,8 +275,8 @@ export default function App() {
       {import.meta.env.DEV && <TestBadge />}
       {/* Everything but the switch: hidden together (body.ui-hidden in kit/kit.css). */}
       <div className="ui">
-      {/* The zoom levels on the left: shown once the planet has loaded in and the boot console has closed. */}
-      {hud && !hud.boot && !bootOpen && !landing && <ZoomList game={game.current} labels={hud.zoom.labels} current={hud.zoom.current} />}
+      {/* The zoom, on the right: shown once the planet has loaded in and the boot console has closed. */}
+      {hud && !hud.boot && !bootOpen && !landing && <ZoomTether zoom={hud.zoom} zoomTo={(level) => game.current?.zoomTo(level)} onWheel={wheelOver} />}
       {/* An expedition has ended: the console, then (out at the ship) the button that sends down a new Command Center. */}
       {landing?.stage === 'signal' && <SignalConsole below={game.current?.shipBelow ?? 0} how={landing.how} ready={landing.ready > 0} award={landing.award} onDone={signalDone} />}
       {landing?.stage === 'waiting' && !booting && (

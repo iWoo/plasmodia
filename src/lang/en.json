@@ -1357,19 +1357,55 @@
   },
   "zoom.list": {
     "defaultMessage": "Zoom level",
-    "description": "For screen readers: the list of zoom levels."
+    "description": "For screen readers: the zoom control."
   },
   "zoom.far": {
     "defaultMessage": "Far orbit",
-    "description": "In the list of zoom levels: furthest out, with the ship. Keep it short."
+    "description": "A zoom level: furthest out, with the ship. Keep it short."
   },
   "zoom.orbit": {
     "defaultMessage": "Orbit",
-    "description": "In the list of zoom levels: the whole planet. Keep it short."
+    "description": "A zoom level: the whole planet. Keep it short."
+  },
+  "zoom.out": {
+    "defaultMessage": "Zoom out",
+    "description": "For screen readers: the − button."
+  },
+  "zoom.in": {
+    "defaultMessage": "Zoom in",
+    "description": "For screen readers: the + button."
+  },
+  "zoom.continent": {
+    "defaultMessage": "Continent",
+    "description": "A zoom level, by what you see. The flat map, furthest out: whole lands and seas. Keep it short."
+  },
+  "zoom.region": {
+    "defaultMessage": "Region",
+    "description": "A zoom level, by what you see. The next level in. Keep it short."
+  },
+  "zoom.area": {
+    "defaultMessage": "Area",
+    "description": "A zoom level, by what you see. The surroundings of the base. Keep it short."
+  },
+  "zoom.station": {
+    "defaultMessage": "Station",
+    "description": "A zoom level, by what you see. The whole base fills the view (the field station). Keep it short."
+  },
+  "zoom.close": {
+    "defaultMessage": "Close",
+    "description": "A zoom level, by what you see. Near the buildings. Keep it short."
+  },
+  "zoom.closer": {
+    "defaultMessage": "Closer",
+    "description": "A zoom level, by what you see. Nearer still. Keep it short."
+  },
+  "zoom.detail": {
+    "defaultMessage": "Detail",
+    "description": "A zoom level, by what you see. The closest level: every detail of a building. Keep it short."
   },
   "zoom.pixels": {
     "defaultMessage": "{size}px",
-    "description": "In the list of zoom levels: how many pixels a map tile takes."
+    "description": "A zoom level without a name of its own: how many pixels a map tile takes."
   },
   "camera.station.name": {
     "defaultMessage": "Geostationary",

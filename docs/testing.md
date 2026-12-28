@@ -33,7 +33,7 @@ import { openGame, openPage, finish } from '/workspace/tools/game-test.mjs';
 const t = await openGame({ screen: 'phone', name: 'phone', shots: folder }); // computer (1920x1080), phone, sideways
 await t.station({ time: 'night', techs: ['climate'] });  // full stores, no weather unless weather: true
 const mine = await t.build('mine');                      // near the Command Center, and finished
-await t.zoom('32px');                                    // the names in the zoom list
+await t.zoom('32px');                                    // the zoom levels, by pixels per tile
 await t.goTo(mine);
 await t.clickBuilding(mine);                             // stops if another one gets selected
 await t.click(t.button('Options'));                      // the button's whole name, or a CSS selector
@@ -54,7 +54,7 @@ await finish();
 - Several at once: open each with its own `name` and use `Promise.all`.
 
 `node tools/game-test-check.mjs <folder>` checks the helper itself (about a minute). Run it after changing the
-helper, or when the welcome screen, zoom list or start of the game has changed.
+helper, or when the welcome screen, zoom control or start of the game has changed.
 
 Only part of it: `node tools/game-test-check.mjs <folder> ownGame stages`.
 

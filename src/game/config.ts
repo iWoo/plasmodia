@@ -283,8 +283,8 @@ export const CONFIG = {
     /** When the card about a building just chosen covers it, the map slides up: how quickly (higher = quicker), and how much space is left between them (pixels). */
     slideSpeed: 9,
     slideGap: 12,
-    /** Seconds each step of the mouse wheel or a pinch takes to glide in or out (quick at first, then settling). */
-    zoomSeconds: 0.35,
+    /** Seconds each step of the mouse wheel, a pinch or the zoom on the right takes to glide in or out (quick at first, then settling). */
+    zoomSeconds: 0.4,
     /** Keyboard scrolling speed, in screen pixels per second (so it feels the same at every zoom). */
     panSpeed: 700,
     /** The mouse must move this many screen pixels while held to count as dragging the map instead of a click. */
@@ -1737,6 +1737,8 @@ export const CONFIG = {
      * warned about again once it's `closer` tiles nearer than last time (or right next to a building), or after remindSeconds.
      */
     alerts: { seconds: 8, closer: 2, remindSeconds: 120 },
+    /** The zoom on the right (ZoomTether.tsx): pixels between two levels (at 100% interface size), and how long a level's name stays before it fades (seconds). */
+    zoomTether: { gap: 20, nameSeconds: 2 },
     /**
      * Announcements (a chip or technology finished, a chip slot opened), apart from the warnings:
      * how long each stays (seconds), how many show at most (the oldest go first), and their colour.

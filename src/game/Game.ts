@@ -1,7 +1,7 @@
 // Connects input, rules, drawing and sound.
 
 import { dateTime, figure, fmt, plain } from '../format';
-import { t } from '../lang/text';
+import { t, type TextName } from '../lang/text';
 import { anyOf, buildingName, chipName, groundNote, resourceName, salvageName, techName } from '../names';
 import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
@@ -158,6 +158,9 @@ export interface BootReport {
   total: { expeditions: number; time: number; built: number; gathered: number };
 }
 
+/** What the flat map's zoom levels are called, by pixels per tile (one without a name shows its pixels). */
+const ZOOM_NAMES: Record<number, TextName | undefined> = { 4: 'zoom.continent', 8: 'zoom.region', 16: 'zoom.area', 32: 'zoom.station', 48: 'zoom.close', 64: 'zoom.closer', 96: 'zoom.detail' };
+
 export interface Hud {
   /** The arrow toward the Command Center when it's off screen (see Game.commandPointer). */
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
@@ -188,8 +191,8 @@ export interface Hud {
    */
   landing: { stage: Stage; how: 'lost' | 'ended'; ready: number; nextIn: number | null; below: number; award: Award | null; sites: { notes: string[]; chosen: boolean }[] } | null;
   orbiter: OrbiterHud;
-  /** The zoom list, closest last ('Far orbit', 'Orbit' = the globe, then pixels per tile), and which one the view is at. */
-  zoom: { labels: string[]; current: number };
+  /** The zoom levels, closest last (id: 'far', 'orbit' = the globe, then pixels per tile: '4px' ...), which one the view is at or heading for, and the pictures at the two ends. */
+  zoom: { levels: { id: string; name: string }[]; current: number; icons: { orbiter: string; command: string } };
   resources: {
     id: Resource;
     name: string;
@@ -1515,8 +1518,8 @@ export class Game {
   }
 
   /**
-   * The zoom list on the left: go to this entry of it (0 = far orbit, 1 = the globe ...), smoothly, around the middle of the view.
-   * Can be called again and again while scrubbing up and down the list: each new step takes
+   * The zoom on the right (ZoomTether.tsx): go to this level of it (0 = far orbit, 1 = the globe ...), smoothly, around the middle of the view.
+   * Can be called again and again while dragging along it: each new step takes
    * over from wherever the zoom has got to. To or from the globe, its animation plays first.
    */
   zoomTo(index: number) {
@@ -1561,15 +1564,25 @@ export class Game {
     }
     if (this.zoomIndex === 0) return this.fromGlobe(this.camX, yAtLatitude(this.globeTilt));
     // A new fly from the zoom now, around the middle of the view.
-    this.glideTo(want, this.camX, this.camY, CONFIG.camera.flySeconds);
+    this.glideTo(want, this.camX, this.camY, CONFIG.camera.zoomSeconds);
   }
 
-  /** The zoom list: far orbit, the globe, then pixels per tile; and which of them the view is at. */
+  /** The zoom levels: far orbit, the globe, then the flat map's; and which of them the view is at, or heading for. */
   private zoomHud(): Hud['zoom'] {
     const shown = this.zoomsShown();
-    const labels = shown.map((i) => (i === 0 ? t('zoom.orbit') : t('zoom.pixels', { size: Math.round(CONFIG.camera.zoomSteps[i] * CONFIG.map.tileSize) })));
+    const levels = shown.map((i) => {
+      if (i === 0) return { id: 'orbit', name: t('zoom.orbit') };
+      const size = Math.round(CONFIG.camera.zoomSteps[i] * CONFIG.map.tileSize);
+      const name = ZOOM_NAMES[size];
+      return { id: `${size}px`, name: name ? t(name) : t('zoom.pixels', { size }) };
+    });
     // (A step that isn't offered, after moving to another screen, counts as the next one: it looks the same.)
-    return { labels: [t('zoom.far'), ...labels], current: this.far ? 0 : shown.findIndex((i) => i >= this.zoomIndex) + 1 };
+    const at = this.zoomWant ?? (this.far ? -1 : this.zoomIndex);
+    return {
+      levels: [{ id: 'far', name: t('zoom.far') }, ...levels],
+      current: at < 0 ? 0 : shown.findIndex((i) => i >= at) + 1,
+      icons: { orbiter: this.fileFor('ship.rack'), command: this.fileFor(defOf('command').sprite) },
+    };
   }
 
   // ---------- Zoom animations ----------

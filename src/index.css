@@ -488,22 +488,45 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 .chips-link { margin-top: 0.5rem; }
 .build-tip .upkeep { color: #8a96a2; font-size: 0.75rem; }
 
-/* Zoom level list on the left: every step, the current one bold and white, the rest Water blue. */
-.zoom-list {
-  position: fixed; left: 8px; top: 50%; transform: translateY(-50%);
-  margin: 0; padding: 0; list-style: none;
-  /* Click a level to zoom there, or press and drag up and down to scrub (ZoomList.tsx). */
-  cursor: pointer; user-select: none; touch-action: none;
-  animation: zoom-list-in 0.4s ease-out;
-  font-size: 0.75rem; line-height: 1.5; color: #4ad0e0;
-  text-shadow: 0 1px 2px #000;
+/* The zoom, on the right (ZoomTether.tsx): the orbiter, a line down to the Command Center, and the pod to drag along it. */
+.zoom-tether { --gap: var(--gap-wanted); --edge: calc(0.5rem + env(safe-area-inset-right)); position: fixed; right: var(--edge); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.25rem; user-select: none; -webkit-user-select: none; animation: zoom-list-in 0.4s ease-out; }
+/* (Beside the Look settings tab, and clear of its drawer while that's open.) */
+body:has(.look-drawer) .zoom-tether { --edge: 2.25rem; }
+body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem) + 2.25rem); }
+.zoom-end { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; font-size: 1.125rem; line-height: 1; color: #4ad0e0; background: #10141ce0; }
+.zoom-line { position: relative; width: 2.25rem; cursor: grab; touch-action: none; }
+.held .zoom-line { cursor: grabbing; }
+.zoom-line::before { content: ''; position: absolute; left: calc(50% - 1px); width: 2px; top: calc(var(--gap) / 2); bottom: calc(var(--gap) / 2); background: #4a6a78; box-shadow: 0 0 0 1px #0008; }
+.zoom-line > * { position: absolute; pointer-events: none; }
+.zoom-stop { left: 50%; transform: translate(-50%, -50%); line-height: 0; }
+.zoom-stop i { display: block; width: 0.3125rem; height: 0.3125rem; background: #7fa6b4; }
+.zoom-stop img { width: 1.375rem; image-rendering: pixelated; filter: drop-shadow(0 0 1px #000); }
+.zoom-stop .zoom-command { width: 1.125rem; }
+.zoom-pod { left: 50%; box-sizing: border-box; width: 1.125rem; height: 1.125rem; margin: -0.5625rem; background: #4ad0e0; border: 2px solid #ffb050; border-radius: 0.25rem; box-shadow: inset 0 0 0 2px #10202a, 0 0 6px #000; transition: top var(--glide) ease-out; }
+.held .zoom-pod { transition: none; box-shadow: inset 0 0 0 2px #10202a, 0 0 8px #ffb050; }
+/* (Round the picture at either end, only a frame.) */
+.zoom-pod.at-end { width: 1.75rem; margin-inline: -0.875rem; background: none; box-shadow: 0 0 6px #000; }
+/* The small arrows: it can be dragged. */
+.zoom-pod::before, .zoom-pod::after { content: ''; position: absolute; left: calc(50% - 0.25rem); border: 0.25rem solid transparent; }
+.zoom-pod::before { bottom: calc(100% + 0.125rem); border-top-width: 0; border-bottom-color: #ffb050; }
+.zoom-pod::after { top: calc(100% + 0.125rem); border-bottom-width: 0; border-top-color: #ffb050; }
+/* At the start it moves a little by itself. */
+.nudge .zoom-pod { animation: zoom-nudge 0.9s ease-in-out 0.8s 2; }
+@keyframes zoom-nudge { 30% { translate: 0 -0.5rem; } 70% { translate: 0 0.5rem; } }
+.zoom-name { right: calc(100% + 0.25rem); transform: translateY(-50%); white-space: nowrap; font-size: 0.75rem; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; animation: zoom-name 0.5s ease-out var(--name-seconds) forwards; }
+/* Phone held sideways, or any short screen: only the line, as long as fits between the clock and the build bar. */
+@media (max-height: 500px) {
+  .zoom-tether { --free: calc(100dvh - var(--top-bar) - 3.5rem - var(--build-clear, 5rem)); --gap: min(var(--gap-wanted), var(--free) / var(--levels)); top: calc(var(--top-bar) + 3rem + var(--free) / 2); }
+  .zoom-end { display: none; }
+  .announcements { margin-right: 2.75rem; }
 }
-.zoom-list li { padding: 0 0.25rem; }
-.zoom-list li:hover { text-decoration: underline; }
+@keyframes zoom-name { to { opacity: 0; } }
+/* (It stays while the line is held or pointed at.) */
+.held .zoom-name { animation: none; }
+@media (hover: hover) { .zoom-line:hover .zoom-name { animation: none; } }
 @keyframes zoom-list-in { from { opacity: 0; } }
-.zoom-list .current { color: #fff; font-weight: bold; }
 
-/* Far orbit: the expeditions' statistics round the planet, in the zoom list's style (OrbitStats.tsx). */
+/* Far orbit: the expeditions' statistics round the planet, in small cyan words (OrbitStats.tsx). */
 .orbit-stats { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: zoom-list-in 0.4s ease-out; }
 /* (A dark outline instead of a shadow: it's drawn as SVG text.) */
 .orbit-stats text { fill: var(--orbit-label, #4ad0e0); paint-order: stroke; stroke: #000a; stroke-width: 3px; stroke-linejoin: round; }
@@ -694,9 +717,9 @@ body.ui-hidden .drag-ghost { visibility: hidden; }
 .welcome-search button:focus-visible { outline: 1px dashed #ff9632; }
 
 /* While booting (App.tsx), the panels are hidden; they fade in once the boot console closes. */
-.top-left, .build, .above-bar, .zoom-list, .drawer, .sky-corner { transition: opacity 0.6s ease-out, visibility 0.6s; }
+.top-left, .build, .above-bar, .zoom-tether, .drawer, .sky-corner { transition: opacity 0.6s ease-out, visibility 0.6s; }
 body.booting .look-drawer { opacity: 0; visibility: hidden; }
-body.booting .top-left, body.booting .build, body.booting .above-bar, body.booting .zoom-list, body.booting .drawer, body.booting .sky-corner { opacity: 0; visibility: hidden; transition: none; }
+body.booting .top-left, body.booting .build, body.booting .above-bar, body.booting .zoom-tether, body.booting .drawer, body.booting .sky-corner { opacity: 0; visibility: hidden; transition: none; }
 
 /* Testing (dev server only): Options -> Jump to stage, and the badge a test game wears (StageJump.tsx). */
 .stage-jump { flex: 1; }

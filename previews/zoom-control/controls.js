@@ -18,7 +18,7 @@ const holder = (...inside) => el('div', { className: 'holder' }, el('i', { class
 
 export const DESIGNS = {
   list: {
-    name: 'Today: a list',
+    name: 'Before: a list',
     about: 'Plain words. They can be clicked and dragged, but nothing says so.',
     make(o) {
       const all = words(o);
@@ -28,20 +28,27 @@ export const DESIGNS = {
   },
   tether: {
     name: 'Tether',
-    about: 'A line from the orbiter down to the Command Center. Slide the pod along it.',
+    about: 'In the game. A line from the orbiter down to the Command Center. Slide the pod along it.',
     make(o) {
       const all = words(o);
-      const dots = o.levels.map((_, i) => el('b', { className: 'dot', style: `top:${(i + 0.5) * o.gap}px` }));
-      const hold = holder(el('span', { className: 'pod' }));
-      const reach = el('div', { className: 'reach', style: `height:${o.levels.length * o.gap}px` }, el('div', { className: 'line' }), ...dots, ...all, hold);
-      const top = el('img', { src: './art/orbiter.png', alt: '', draggable: false, className: 'ship' });
-      const bottom = el('img', { src: './art/command.png', alt: '', draggable: false, className: 'station' });
+      // (The orbiter and the Command Center are the first and last stops, beside those levels' names.)
+      const ship = (i) => (i === 0 ? el('img', { src: './art/orbiter.png', alt: '', draggable: false, className: 'ship' }) : null);
+      const base = (i) => (i === o.levels.length - 1 ? el('img', { src: './art/command.png', alt: '', draggable: false, className: 'station' }) : null);
+      const dots = o.levels.map((_, i) => {
+        const stop = ship(i) ?? base(i) ?? el('b', { className: 'dot' });
+        stop.style.top = `${(i + 0.5) * o.gap}px`;
+        return stop;
+      });
+      const pod = el('span', { className: 'pod' });
+      const hold = holder(pod);
+      const reach = el('div', { className: 'reach', style: `height:${o.levels.length * o.gap}px` }, el('div', { className: 'line', style: `inset-block:${o.gap / 2}px` }), ...dots, ...all, hold);
       return {
-        element: el('div', { className: 'zoom tether' }, top, ...ends(o, reach), bottom),
+        element: el('div', { className: 'zoom tether' }, ...ends(o, reach)),
         reach,
         drag: 'place',
         move: (z, chosen) => {
           hold.style.top = `${(z + 0.5) * o.gap}px`;
+          pod.classList.toggle('at-end', chosen === 0 || chosen === o.levels.length - 1);
           pick(all, chosen);
           pick(dots, chosen);
         },

@@ -40,6 +40,10 @@ button.picked { border-color: var(--picked); color: var(--picked); }
 .holder i { position: absolute; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 0.875rem; line-height: 1; color: var(--picked); display: none; }
 .arrows .holder i { display: block; }
 .holder .up { bottom: calc(100% + 1px); } .holder .down { top: calc(100% + 1px); }
+/* The word fades a while after the last change; it stays while the control is held or pointed at. */
+.fades .word.now { animation: fade 0.5s ease-out var(--fade) forwards; }
+.fades.using .word.now, .fades:hover .word.now { animation: none; }
+@keyframes fade { to { opacity: 0; } }
 /* At the start, it moves a little by itself: it can be held. */
 .nudge .holder { animation: nudge 0.9s ease-in-out 0.8s 2; }
 .nudge.list .reach, .nudge.dots .reach { animation: nudge-all 0.9s ease-in-out 0.8s 2; }
@@ -52,12 +56,14 @@ button.picked { border-color: var(--picked); color: var(--picked); }
 .list.show-now .word:not(.now), .list.show-use:not(.using, :hover) .word:not(.now) { opacity: 0.35; }
 .list .word:hover { text-decoration: underline; }
 
-.tether .ship { width: 46px; margin-left: calc(var(--across) / 2 - 23px); }
-.tether .station { width: 1.75rem; margin-left: calc(var(--across) / 2 - 0.875rem); }
-.right .tether .ship { margin: 0 calc(var(--across) / 2 - 23px) 0 0; } .right .tether .station { margin: 0 calc(var(--across) / 2 - 0.875rem) 0 0; }
-.tether .line { position: absolute; left: 50%; top: -0.5rem; bottom: -0.5rem; width: 2px; margin-left: -1px; background: #4a6a78; box-shadow: 0 0 0 1px #0008; }
+.tether .ship, .tether .station { position: absolute; left: 50%; transform: translate(-50%, -50%); width: 22px; filter: drop-shadow(0 0 1px #000); }
+.tether .station { width: 18px; }
+.tether .line { position: absolute; left: 50%; width: 2px; margin-left: -1px; background: #4a6a78; box-shadow: 0 0 0 1px #0008; }
 .pod { display: block; width: 1.125rem; height: 1.125rem; background: #10202a; border: 2px solid var(--picked); border-radius: 0.25rem; box-shadow: inset 0 0 0 3px #10202a, inset 0 0 0 9px var(--accent), 0 0 6px #000; }
 .using .pod { box-shadow: inset 0 0 0 3px #10202a, inset 0 0 0 9px #fff, 0 0 8px var(--picked); }
+
+/* (Round the picture at either end, only a frame.) */
+.pod.at-end { width: 1.75rem; background: none; box-shadow: 0 0 6px #000; }
 
 .tape { --across: 6.75rem; }
 .window { overflow: hidden; background: #10141cb0; border: 1px solid var(--line); border-radius: 0.25rem; -webkit-mask: linear-gradient(transparent, #000 25% 75%, transparent); mask: linear-gradient(transparent, #000 25% 75%, transparent); }

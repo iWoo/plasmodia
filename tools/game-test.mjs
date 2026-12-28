@@ -256,12 +256,12 @@ async function newTest(screen, shots, name) {
       }, [tx, ty]);
       await t.settled();
     },
-    /** Goes to a zoom level by its name in the zoom list ('Far orbit', 'Orbit', '8px', '32px' ...). */
+    /** Goes to a zoom level by its name on the zoom control ('Far orbit', 'Orbit', '8px', '32px' ...). */
     async zoom(label) {
       const { i, labels } = await page.evaluate((l) => {
-        const { labels } = globalThis.__g.zoomHud();
-        // (In any language: the first two are always far orbit and orbit, the others are found by their number.)
-        const i = l === 'Far orbit' ? 0 : l === 'Orbit' ? 1 : labels.findIndex((x) => /\d+/.exec(x)?.[0] === /^(\d+)px$/.exec(l)?.[1]);
+        // (The same in any language: by what the levels are called in the code, not their names on screen.)
+        const labels = globalThis.__g.zoomHud().levels.map((x) => ({ far: 'Far orbit', orbit: 'Orbit' })[x.id] ?? x.id);
+        const i = labels.indexOf(l);
         if (i >= 0) globalThis.__g.zoomTo(i);
         return { i, labels };
       }, label);
@@ -270,7 +270,7 @@ async function newTest(screen, shots, name) {
       const now = await t.zoomName();
       t.need(`zoomed to ${label}`, now === labels[i], `it's at ${now}`);
     },
-    zoomName: () => page.evaluate(() => { const z = globalThis.__g.zoomHud(); return z.labels[z.current]; }),
+    zoomName: () => page.evaluate(() => { const z = globalThis.__g.zoomHud(); const { id } = z.levels[z.current]; return { far: 'Far orbit', orbit: 'Orbit' }[id] ?? id; }),
     /** Turns the mouse wheel over empty map (never over a panel, which would scroll instead), and waits for the zoom. */
     async wheel(direction, steps = 1) {
       const at = await page.evaluate(() => {

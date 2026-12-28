@@ -8,6 +8,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **The orbiter has rooms:** Telemetry and the Cortex are now both aboard the ship. Switch between them with the buttons along the top, and hear the airlock door settle behind you. Installing chips takes you up to the orbiter, and closing brings you back to where you were.
 - **The Command Center has a panel:** select it for buttons to the orbiter's rooms, and tips about the game.
 - **Compact warnings:** warnings and announcements now take one line each. A small triangle turns to point at the trouble, and slime only warns again once it's clearly closer.
+- **A new zoom control, on the right:** slide the pod along the line from the orbiter down to the Command Center, tap a level, or use − and +. Levels now have names, from Far orbit to Detail, instead of pixel sizes.
 - **Sectors:** distances on the map are now given in sectors instead of tiles.
 - **Restoration protocol:** a new checklist suggests your first buildings, while four scans assess the planet's life, air, land and water. The findings aren't cheerful.
 - **Spin counter:** see how many days your expedition has lasted, in the Command Center's panel and the clock's tooltip. Landing day is Spin 0.

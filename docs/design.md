@@ -196,7 +196,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
 - **Deeper tech tree:** more resources, buildings and tech layers, from human to alien tech.
 
 ## Open questions
-- **Slime removal:** (the orbiter's laser clears a little, and rain washes back its edges.) What system removes slime and brings overgrown or consumed buildings back? Tech, a building, tower defense?
+- **Slime removal:** (the orbiter's laser clears a little, and rain washes back its edges.) What system removes slime and brings overgrown buildings back? Planned: `docs/plans/slime-defense.md`.
 - **Achievements:** which ones unlock extra chip slots?
 - **Economy:** are the starting caps right? Should storage cost its own resource too, be upgradeable, or overflow be stored somewhere? Should the Lab and Geothermal Generator sit in the Generators tab? What comes after ~3 h, when the bot runs out of things to buy?
 - **Found chips:** how random are their strengths?

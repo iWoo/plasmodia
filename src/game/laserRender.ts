@@ -29,11 +29,13 @@ export function drawLaser(r: PixelRenderer, w: World, copies: number[]) {
   const ts = CONFIG.map.tileSize;
   const x0 = (command.tx + 0.5) * ts;
   const y0 = (command.ty + 0.5) * ts;
-  const dx = deltaX(x0, (shot.tx + 0.5) * ts, MAP_PX_W);
-  const dy = (shot.ty + 0.5) * ts - y0;
   const left = 1 - age / beamSeconds;
-  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
-  for (const off of copies) {
+  const beams = shot.spots.map(({ tx, ty }) => {
+    const dx = deltaX(x0, (tx + 0.5) * ts, MAP_PX_W);
+    const dy = (ty + 0.5) * ts - y0;
+    return { dx, dy, steps: Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))) };
+  });
+  for (const off of copies) for (const { dx, dy, steps } of beams) {
     // A soft edge three pixels wide, then the bright middle.
     for (let i = 0; i <= steps; i++) {
       const x = Math.round(x0 + off + (dx * i) / steps);

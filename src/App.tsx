@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, type BuildingType, PLANET_NAME } from './game/config'
-import { clock, fmt, roughTime, spinText } from './format'
+import { clock, fmt, price, roughTime, spinText } from './format'
 import { LabWindow } from './LabWindow'
 import { CommandPanel } from './CommandPanel'
 import { Protocol } from './Protocol'
@@ -454,6 +454,13 @@ export default function App() {
           <div className="title">{sel.name} {t('card.tier', { tier: sel.tier })}<span className="dim">/{sel.maxTier}</span></div>
           <div>{rich('card.hp', { hp: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span>, most: sel.maxHp })}</div>
           {sel.isCommand && hud?.spin && <div className="dim">{spinText(hud.spin)}</div>}
+          {sel.resonance && (
+            <div className="dim">
+              {sel.resonance.next === null
+                ? t('card.resonance.full', { level: sel.resonance.level, burned: fmt(sel.resonance.burned), energy: price(sel.resonance.energy) })
+                : t('card.resonance', { level: sel.resonance.level, burned: fmt(sel.resonance.burned), next: price(sel.resonance.next), energy: price(sel.resonance.energy) })}
+            </div>
+          )}
           {sel.buildLeft > 0 && <div className="dim">{t('card.building', { time: clock(sel.buildLeft) })}</div>}
           {sel.status === 'overgrown' && (
             <div className="problem">{t('card.overgrown', { time: clock(sel.statusLeft) })}</div>

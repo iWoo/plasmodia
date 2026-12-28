@@ -24,6 +24,7 @@ export function SignalConsole({ below, how, ready, award, onDone }: { below: num
     ? [
         award.total > 0 ? words('end.paid', { amount: award.total }) : words('end.paidNone'),
         ...award.firsts.map((f) => `  ${words('end.paidFirst', { goal: words(`first.${f}.name`), amount: pay.firsts[f].pays })}`),
+        ...(award.taught ? [words('end.taught', { amount: award.taught })] : []),
       ]
     : []
   /** One line, `share` (0 to 1) of the way through its upload if it has one. */

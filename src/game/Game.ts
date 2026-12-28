@@ -1,6 +1,6 @@
 // Connects input, rules, drawing and sound.
 
-import { dateTime, figure, fmt, plain } from '../format';
+import { dateTime, figure, fmt, plain, price } from '../format';
 import { t, type TextName } from '../lang/text';
 import { anyOf, buildingName, chipName, groundNote, resourceName, salvageName, techName } from '../names';
 import { ASSET_ROOT, Assets } from '../engine/assets';
@@ -30,6 +30,7 @@ import { rainSignature } from './rainRender';
 import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
+import { resonanceLevel, shotAt } from './resonance';
 import { awardFor, payAward, SPOKES, fitted, type Award, type Orbiter, type Spoke } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
@@ -107,6 +108,8 @@ export interface OrbiterHud {
   levels: Record<Spoke, number>;
   paid: Record<Spoke, number>;
   icons: Record<Spoke, string>;
+  /** The energy a laser shot uses now (it falls with Resonance). */
+  shotEnergy: number;
   /** Telemetry's picture. */
   icon: string;
   /** Whole seconds until each Command Center on the rack is ready (0 = it is; whole minutes above a minute, so it changes less often). */
@@ -236,6 +239,8 @@ export interface Hud {
     name: string;
     isLab: boolean;
     isCommand: boolean;
+    /** The Command Center: what its laser knows about the slime (null: it has no laser, and nothing's been learned). next: sectors for the next milestone (null: it knows everything). energy: what a shot uses. */
+    resonance: { level: number; burned: number; next: number | null; energy: number } | null;
     tier: number;
     maxTier: number;
     hp: number;
@@ -1123,6 +1128,7 @@ export class Game {
       earning: this.stage || !this.room ? null : awardFor(w).total,
       levels: { ...w.orbiter.levels },
       paid: { ...w.orbiter.paid },
+      shotEnergy: shotAt(w.orbiter, 'slime').energy,
       icons: Object.fromEntries(SPOKES.map((s) => [s, this.fileFor(CONFIG.orbiter.spokes[s].icon)])) as Record<Spoke, string>,
       icon: this.fileFor('icon.telemetry'),
       slots: readyIn(w).map((s) => (s > 60 ? Math.ceil(s / 60) * 60 : Math.ceil(s))),
@@ -1984,13 +1990,18 @@ export class Game {
     return this.announced.map(({ id, notice: n }) => {
       if (n.kind === 'slot')
         return { id, title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(n.type) }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
+      if (n.kind === 'resonance') {
+        const { energy, doubleEvery } = CONFIG.resonance.levels[n.level];
+        const text = t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { energy: price(energy), every: doubleEvery });
+        return { id, title: t('notice.resonance.title', { level: n.level }), text, icon: this.fileFor(CONFIG.orbiter.spokes.laser.icon), hint: t('notice.resonance.hint') };
+      }
       if (n.kind === 'tech')
         return { id, title: t('notice.tech.title'), text: techName(n.tech), icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
       return { id, title: t('notice.chip.title'), text: chipName(n.chip), icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
     });
   }
 
-  /** Clicking an announcement: goes to the lab and opens it, or up to the Cortex for a new slot. */
+  /** Clicking an announcement: goes to the lab and opens it, up to the Cortex for a new slot, or to the Command Center for Resonance. */
   goToAnnouncement(id: number) {
     const found = this.announced.find((a) => a.id === id);
     if (!found || this.stage) return;
@@ -1998,7 +2009,7 @@ export class Game {
     this.announced = this.announced.filter((a) => a !== found);
     const { notice: n } = found;
     const w = this.world;
-    const b = labOf(w);
+    const b = n.kind === 'resonance' ? commandOf(w) : labOf(w);
     if (n.kind === 'slot') return this.openShip('cortex', n.type);
     this.placing = null;
     this.selectedSalvage = null;
@@ -2006,7 +2017,7 @@ export class Game {
       this.selected = b;
       this.goTo(b.tx, b.ty);
     }
-    this.toggleLab(true);
+    if (n.kind !== 'resonance') this.toggleLab(true);
   }
 
   /** Moves the camera to a tile. Zoomed far out, it also zooms in. */
@@ -2052,6 +2063,14 @@ export class Game {
   }
 
   /** The time at the Command Center, in steps small enough to look smooth (so the screen isn't told of every tiny change). */
+  private resonanceReading(): NonNullable<Hud['selected']>['resonance'] {
+    const o = this.world.orbiter;
+    const burned = o.resonance.slime;
+    if (!burned && !fitted(this.world, 'laser')) return null;
+    const level = resonanceLevel(o, 'slime');
+    return { level, burned, next: CONFIG.resonance.levels[level + 1]?.from ?? null, energy: shotAt(o, 'slime').energy };
+  }
+
   private spinReading(): Hud['spin'] {
     const w = this.world;
     const command = commandOf(w);
@@ -2613,6 +2632,7 @@ export class Game {
         name: buildingName(s.type),
         isLab: s.type === 'lab',
         isCommand: s.type === CONFIG.startBuilding,
+        resonance: s.type === CONFIG.startBuilding ? this.resonanceReading() : null,
         tier: s.tier,
         maxTier: defOf(s.type).maxTier,
         hp: Math.ceil(s.hp),

@@ -18,13 +18,18 @@ Sectors of slime burned, by anything, in all expeditions together. Kept per life
 | 100 | 600 | 1 shot in 4 burns a second sector |
 | 300 | 450 | the Sentinel chip can be researched (with the expeditions below); the Command Center's first chip slot |
 | 800 | 300 | burns slime off overgrown buildings; the Command Center's second slot |
-| 2,000 | 200 | 10 shots on a vent seal it for good (new vents still appear) |
+| 2,000 | 200 | |
 
-- **Losing teaches too** (suggested, not confirmed): a Command Center lost to slime counts as 15 burned, for the first 5 losses. Works without owning the laser.
+- **Losing teaches too** (confirmed 2026-12-28): a Command Center lost to slime counts as 15 burned, for the first 5 losses (the first numbers are suggestions). Works without owning the laser.
 - Shown on the Command Center's card ("Slime resonance 2 · 140/300"); each milestone is announced.
 
 ## Telemetry: Targeting
 A new spoke: the laser's range, 5 sectors, then 6, 7, 8 and 9. Costs 6, 16, 36, 75. Needs the Laser's first level.
+
+## Telemetry: sealing vents
+Decided by the user (2026-12-28): a Telemetry upgrade, not a Resonance milestone. In the story it resonates the terrain itself until it collapses over the vent. Once it's fitted, 10 shots seal a vent.
+- **To decide:** which spoke, what it costs, and what it needs first.
+- **Reach matters:** ordinary vents are at least 20 sectors from the first landing site, and the laser reaches 9 at most. So mostly the drones will seal them.
 
 ## Chips
 - **Sentinel** (the Salvagers' own, one at most): each Salvager gets a switch on its card, Salvage or Defend.
@@ -38,8 +43,8 @@ A new spoke: the laser's range, 5 sectors, then 6, 7, 8 and 9. Costs 6, 16, 36, 
 Chips work on every building of a type, as today; only the Salvage or Defend switch is set building by building.
 
 ## Steps
-1. **Resonance:** counting, cheaper shots, the second sector, data from losses, the card, the announcements, saving.
+1. **Resonance. Built (2026-12-28),** not played yet: counting, cheaper shots, the second sector, data from losses, the card, the announcements, saving.
 2. **Targeting** in Telemetry.
 3. **Capacitor, Sentinel** and the drones' Defend mode, with the expedition count.
 4. **The Command Center's side of the Cortex,** and Wide Beam. (With the Research Laboratory and Climate Regulator planned in `cortex.md`, that makes nine sides, not eight.)
-5. **Rescuing overgrown buildings and sealing vents.**
+5. **Rescuing overgrown buildings** (Resonance) **and sealing vents** (Telemetry).

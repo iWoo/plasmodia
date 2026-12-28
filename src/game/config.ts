@@ -135,6 +135,8 @@ export interface TechDef {
   droneCarry?: number;
 }
 
+/** What Resonance is kept for, each on its own (enemies later). */
+export type Lifeform = 'slime';
 export type ChipKind = 'cluster' | 'learning' | 'armoured' | 'efficient' | 'insulated' | 'heatshield';
 
 /** The sets of pictures the chips can have. */
@@ -1454,6 +1456,24 @@ export const CONFIG = {
   rack: { size: 6, printSeconds: 2400 },
 
   /**
+   * Resonance (resonance.ts): what the lasers learn about a lifeform by burning it, in all expeditions together.
+   * - levels: the milestones. from: sectors burned in all; energy: what a shot uses (the laser waits until the field
+   *   station has that much); doubleEvery: every so many shots, one burns a second sector too (0: never).
+   * - losses: a Command Center lost to it counts as this many burned, the first `most` times.
+   */
+  resonance: {
+    levels: [
+      { from: 0, energy: 1000, doubleEvery: 0 },
+      { from: 25, energy: 800, doubleEvery: 0 },
+      { from: 100, energy: 600, doubleEvery: 4 },
+      { from: 300, energy: 450, doubleEvery: 4 },
+      { from: 800, energy: 300, doubleEvery: 4 },
+      { from: 2000, energy: 200, doubleEvery: 4 },
+    ],
+    losses: { burned: 15, most: 5 },
+  },
+
+  /**
    * The orbiter's upgrades (orbiter.ts; the wheel in OrbiterWindow.tsx), bought between expeditions with
    * Telemetry and kept for good, on every planet.
    */
@@ -1482,8 +1502,8 @@ export const CONFIG = {
     repairRange: 6,
     /** The Command Center's own salvage drone: how far it reaches (tiles). */
     droneRange: 10,
-    /** The laser: how far it reaches (tiles), the energy each shot uses (it waits until the field station has that much), and its beam: how long it shows (seconds) and its colours, middle first. */
-    laser: { range: 5, energy: 1000, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
+    /** The laser: how far it reaches (tiles), and its beam: how long it shows (seconds) and its colours, middle first. */
+    laser: { range: 5, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
     /** Orbital survey: from its first level, slime is reported from this many tiles further away (slime.alert.range). */
     surveyAlert: 6,
     /**
@@ -2071,4 +2091,5 @@ export const WRECK_KINDS = Object.keys(CONFIG.salvage.wrecks) as WreckKind[];
 /** Building types that have chip slots, in the order the lab window shows them. */
 export const CHIP_TYPES: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'geo'];
 /** Chips the lab can research, in the order it shows them. */
+export const LIFEFORMS: Lifeform[] = ['slime'];
 export const CHIP_KINDS: ChipKind[] = ['cluster', 'learning', 'armoured', 'efficient', 'insulated', 'heatshield'];

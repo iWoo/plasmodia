@@ -467,6 +467,10 @@
     "defaultMessage": "Including {goal}: +{amount}",
     "description": "Log when an expedition ends, shown in capitals like an old computer console. Part of the Telemetry received. goal: something done for the first time, such as \"First chip made\"."
   },
+  "end.taught": {
+    "defaultMessage": "Slime readings recovered: Resonance +{amount}",
+    "description": "Log when an expedition ends, shown in capitals like an old computer console. The slime took the Command Center, and its last readings teach the laser (Resonance)."
+  },
   "end.answer.ready": {
     "defaultMessage": "Orbiter: drop confirmed. Awaiting your order, Commander.",
     "description": "Log when an expedition ends, shown in capitals like an old computer console. The orbiter speaks. In French the title is \"Écologue\", without tu or vous."
@@ -947,6 +951,22 @@
     "defaultMessage": "Click to fit a chip",
     "description": "Announcement at the edge of the screen. It goes up to the orbiter."
   },
+  "notice.resonance.title": {
+    "defaultMessage": "Resonance {level}",
+    "description": "Announcement, in one short line: Resonance 2 · 600 energy a shot. The laser has learned more about the slime. Very short."
+  },
+  "notice.resonance.text": {
+    "defaultMessage": "{energy} energy a shot",
+    "description": "Announcement, after its title: what the laser's shots use now."
+  },
+  "notice.resonance.double": {
+    "defaultMessage": "{energy} energy a shot, 1 in {every} hits twice",
+    "description": "Announcement, after its title: what the laser's shots use now, and that one in so many burns a second sector. Very short."
+  },
+  "notice.resonance.hint": {
+    "defaultMessage": "Click to see the Command Center",
+    "description": "Announcement at the edge of the screen."
+  },
   "notice.tech.title": {
     "defaultMessage": "Research complete",
     "description": "Announcement at the edge of the screen. The technology's name follows it."
@@ -1182,6 +1202,14 @@
   "card.hp": {
     "defaultMessage": "HP: {hp} / {most}",
     "description": "Card of the chosen building. Hit points left, of how many."
+  },
+  "card.resonance": {
+    "defaultMessage": "Slime resonance {level} · {burned}/{next} · {energy} energy a shot",
+    "description": "The Command Center's card. Resonance: how well its laser is tuned to the slime. level: from 0 up; burned/next: slime sectors burned in all, and how many the next level needs. Keep it short."
+  },
+  "card.resonance.full": {
+    "defaultMessage": "Slime resonance {level} · {burned} · {energy} energy a shot",
+    "description": "The Command Center's card, at the last level: like card.resonance, without a next level."
   },
   "card.building": {
     "defaultMessage": "Under construction: ready in {time}",

@@ -1,9 +1,10 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
+import { countBurned, learnFromLoss, shotAt } from './resonance';
 import { fitted, leftToPay, newOrbiter, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
-  CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode,
+  CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode, type Lifeform,
   type Resource, type TechDef, type TechKind, type WreckKind,
 } from './config';
 import { coldAt, toPoleAt } from './cold';
@@ -128,6 +129,8 @@ export interface ExpeditionTally {
   gathered: number;
   /** Slime tiles burned away by the Command Center's laser. */
   cleared: number;
+  /** What the slime taking the Command Center taught (resonance.ts). */
+  taught: number;
   /** World.time when this expedition began. */
   startedAt: number;
 }
@@ -237,8 +240,8 @@ export interface World {
     salvaging: Map<Building, Salvage>;
     /** Metal storage is full: Salvagers wait (stripping nothing) until there's room. */
     salvageFull: boolean;
-    /** The Command Center's laser: seconds until it can fire again, and its last shot (the tile, and World.time). */
-    laser: { wait: number; shot: { tx: number; ty: number; at: number } | null };
+    /** The Command Center's laser: seconds until it can fire again, how many times it has fired, and its last shot (the tiles, and World.time). */
+    laser: { wait: number; fired: number; shot: { spots: { tx: number; ty: number }[]; at: number } | null };
     /** Seconds until the ice next grows or melts a step (CONFIG.ice.seconds). */
     icePart: number;
     /** Seconds until rain next washes slime away. */
@@ -260,8 +263,8 @@ export interface World {
   shutdowns: { building: Building; resource: Resource }[];
 }
 
-/** Something finished or earned: a chip made, a technology researched, or a chip slot opened (`slot`: 0 = the first; at: a building of that type). */
-export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null };
+/** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), or a Resonance milestone. */
+export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -403,7 +406,7 @@ export function takeFromRack(w: World): number {
 }
 
 export function newStats(startedAt = 0): ExpeditionTally {
-  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, startedAt };
+  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, taught: 0, startedAt };
 }
 
 function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
@@ -419,7 +422,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     salvageAt: new Map(),
     salvaging: new Map(),
     salvageFull: false,
-    laser: { wait: 0, shot: null },
+    laser: { wait: 0, fired: 0, shot: null },
     icePart: 0,
     washIn: 1,
   };
@@ -1049,6 +1052,7 @@ function updateSlime(w: World, dt: number) {
       // The field station's hub can't be overgrown and wait: out of hit points, it's gone, and the expedition ends.
       b.hp -= slimeTouching(w, b) * cfg.damagePerSecond * dt;
       if (b.hp > 0 && b.status === 'ok') continue;
+      learnFromLoss(w, 'slime');
       forTiles(b, (i) => (w.slime[i] = 1));
       destroy(w, b);
       continue;
@@ -1143,14 +1147,24 @@ function updateLaser(w: World, dt: number) {
   const laser = w.cache.laser;
   laser.wait = Math.max(0, laser.wait - dt);
   const command = commandOf(w);
-  const { energy } = CONFIG.orbiter.laser;
+  const { energy, doubleEvery } = shotAt(w.orbiter, 'slime');
   if (laser.wait > 0 || !command || !working(command) || w.resources.energy < energy) return;
-  const at = laserTarget(w, command);
-  if (at < 0) return;
+  laser.fired++;
+  const most = doubleEvery && laser.fired % doubleEvery === 0 ? 2 : 1;
+  const hit: number[] = [];
+  while (hit.length < most) {
+    const at = laserTarget(w, command);
+    if (at < 0) break;
+    clearSlime(w, new Set([at]));
+    hit.push(at);
+  }
+  if (!hit.length) {
+    laser.fired--;
+    return;
+  }
   w.resources.energy -= energy;
-  clearSlime(w, new Set([at]));
-  w.stats.cleared++;
-  laser.shot = { ...tileOf(at), at: w.time };
+  countBurned(w, 'slime', hit.length);
+  laser.shot = { spots: hit.map(tileOf), at: w.time };
   laser.wait = every;
 }
 

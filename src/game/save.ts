@@ -429,6 +429,7 @@ export function fromSaveText(text: string): Loaded | null {
       peakRate: num(st?.peakRate, 0) * units,
       gathered: num(st?.gathered, 0) * units,
       cleared: num(st?.cleared, 0),
+      taught: num(st?.taught, 0),
       startedAt: Math.min(w.time, num(st?.startedAt, 0)),
     };
 

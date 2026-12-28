@@ -26,22 +26,23 @@ import {
  * How far along a stage is. minutes: how long the expedition has gone on (the slime has grown as
  * long). research, orbiter: the share (0 to 1) of all research, and of each of the orbiter's
  * spokes. buildings: how many, besides the Command Center; tiers: from and to, as a share of each
- * type's top tier. slots: chip slots open and filled for each building type. telemetry: held.
+ * type's top tier. slots: chip slots open and filled for each building type. telemetry: held. resonance: slime burned.
  */
 interface Stage {
   minutes: number;
   research: number;
   orbiter: number;
   telemetry: number;
+  resonance: number;
   buildings: number;
   tiers: [number, number];
   slots: number;
 }
 
 const STAGES: Record<StageName, Stage> = {
-  early: { minutes: 5, research: 0, orbiter: 0, telemetry: 0, buildings: 5, tiers: [0, 0], slots: 0 },
-  middle: { minutes: 45, research: 0.5, orbiter: 0.35, telemetry: 50, buildings: 12, tiers: [0.2, 0.3], slots: 1 },
-  late: { minutes: 120, research: 1, orbiter: 1, telemetry: 5000, buildings: 40, tiers: [1, 1], slots: 3 },
+  early: { minutes: 5, research: 0, orbiter: 0, telemetry: 0, resonance: 0, buildings: 5, tiers: [0, 0], slots: 0 },
+  middle: { minutes: 45, research: 0.5, orbiter: 0.35, telemetry: 50, resonance: 140, buildings: 12, tiers: [0.2, 0.3], slots: 1 },
+  late: { minutes: 120, research: 1, orbiter: 1, telemetry: 5000, resonance: 900, buildings: 40, tiers: [1, 1], slots: 3 },
 };
 
 /** Tiles the slime keeps from the station, unless it's to be at its edge (then: this near). */
@@ -65,6 +66,7 @@ export function makeStage({ stage, conditions }: TestGame, terrain: PlanetTerrai
   const orbiter = newOrbiter();
   for (const spoke of SPOKES) orbiter.levels[spoke] = Math.round(levelsOf(spoke).length * s.orbiter);
   orbiter.telemetry = s.telemetry;
+  orbiter.resonance.slime = s.resonance;
   if (s.research >= 1) orbiter.firsts = [...FIRSTS];
   const w = createWorld(terrain, orbiter);
   w.rack.fill(1);

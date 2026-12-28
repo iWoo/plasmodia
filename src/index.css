@@ -522,8 +522,8 @@ body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem)
 }
 /* Phone held upright: a little higher, clear of the statistics under the planet in far orbit. */
 @media (max-width: 700px) and (min-height: 501px) { .zoom-tether { top: calc(50% - 2.75rem); } }
-/* On phones a building's card reaches all the way across, over it. */
-@media (max-width: 700px), (max-height: 500px) { body:has(.selected) .zoom-tether { visibility: hidden; } }
+/* On phones a building's card reaches all the way across: over this, and over the restoration checklist. (The same sizes as `phone` in App.tsx.) */
+@media (max-width: 700px), (max-height: 500px) { body:has(.selected) :is(.zoom-tether, .protocol) { visibility: hidden; } }
 @keyframes zoom-name { to { opacity: 0; } }
 /* (It stays while the line is held or pointed at.) */
 .held .zoom-name { animation: none; }

@@ -6,6 +6,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - On phones, the zoom control no longer shows through a building's card, or covers the statistics in far orbit.
+- On phones, the restoration checklist folds away while a building's card is open, and comes back when you close it.
 
 ## v350 (2026-12-28)
 

@@ -16,7 +16,7 @@ const TIPS = [
 /** The tip to show the next time. */
 let next = 0
 
-/** `openProtocol`: shows the restoration protocol's checklist (none: it's open already). */
+/** `openProtocol`: shows the restoration protocol's checklist (none: it's in view already). */
 export function CommandPanel({ game, openProtocol }: { game: Game | null; openProtocol?: () => void }) {
   const [tip, setTip] = useState(next)
   useEffect(() => {

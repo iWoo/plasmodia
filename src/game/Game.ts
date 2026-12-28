@@ -560,6 +560,12 @@ export class Game {
     if (this.placing) this.selected = null;
   }
 
+  /** Closes the card about the building that's selected. */
+  closeCard() {
+    this.hudAt = 0;
+    this.selected = null;
+  }
+
   /**
    * A building dragged from the build bar with a finger, now at (x, y) on the page: it's shown on the
    * tile a little above the fingertip, as if pointed at with a mouse. `onMap`: false over the build bar.

@@ -7,6 +7,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 - **Cut-off slime withers:** slime is one living network. Any part with no way back to a vent now stops growing, does no more harm and slowly dies. Sealing a vent kills everything that grew from it.
 - **Overgrown buildings can be saved:** once no living slime touches a building, it works again, damaged.
+- **Slime keeps away from ice:** it slows down in the cold and stops near the ice, and no longer starts right beside the ice caps.
 
 ## v357 (2026-12-28)
 

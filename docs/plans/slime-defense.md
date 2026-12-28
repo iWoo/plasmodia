@@ -42,6 +42,7 @@ Built (2026-12-28; the user's idea, in place of a Wide Beam chip and a Cortex si
 - An overgrown building no living slime touches works again at once, with 25% of its hit points.
 - The first time ever, the Command Center logs it as an observation; from then on it's also one of its tips.
 - Burning all round a vent kills its patch too. Shots can't be aimed by the player, so that's luck, and welcome. Look again if aiming is ever added.
+- **Cold and ice** (the user, 2026-12-28: in the lore, slime slows or halts in ice): it grows slower below 12° and stops at 3° or right beside ice (`slime.cold`); the polar slime starts at least 8 sectors from ice (`cold.slimeFromIce`).
 - **The polar slime** is left out: most of it never had a vent.
 - **Idea for the polar region** (the user's, for when it can be unlocked): vents at logical source points under the polar slime, perhaps several to a patch, as if it had grown where there was less ice in the past. Then it could wither too, and be sealed. (Ten growing patches start there today: `cold.polarVents`.)
 

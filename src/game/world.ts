@@ -1112,6 +1112,8 @@ function updateSlime(w: World, dt: number) {
 function updateWither(w: World, dt: number) {
   const c = w.cache.wither;
   const cfg = CONFIG.slime.wither;
+  // (A sealed vent with nothing left of its patch is forgotten.)
+  if (w.vents.some((v) => v.sealed && !v.patch.length)) w.vents = w.vents.filter((v) => !v.sealed || v.patch.length);
   if (c.check) {
     c.check = false;
     const before = c.cut.size;
@@ -1144,7 +1146,6 @@ function updateWither(w: World, dt: number) {
   if (!gone.size) return;
   c.pieces = c.pieces.filter((p) => p.length);
   clearSlime(w, gone);
-  w.vents = w.vents.filter((v) => !v.sealed || v.patch.length);
 }
 
 /** Buildings under slime that no living slime touches any more: they work again, damaged. */
@@ -1170,17 +1171,36 @@ function freeBuildings(w: World) {
   w.notices.push({ kind: 'rescued', type, count: freed.length, at: { tx, ty } });
 }
 
+/** The ice, and every tile up to `tiles` steps from it (1: near it). */
+function nearIce(w: World, tiles: number): Uint8Array {
+  const near = Uint8Array.from(w.ice, (v) => (v ? 1 : 0));
+  let edge = [...near.keys()].filter((i) => near[i]);
+  for (let n = 0; n < tiles; n++) {
+    const next: number[] = [];
+    for (const i of edge)
+      for (const to of neighbours(i % MAP_W, Math.floor(i / MAP_W))) {
+        const j = to.ty * MAP_W + to.tx;
+        if (near[j]) continue;
+        near[j] = 1;
+        next.push(j);
+      }
+    edge = next;
+  }
+  return near;
+}
+
 /**
  * The polar slime: tendrils spreading through the cold toward the poles (see cold.ts), more
- * of them the colder it gets. A few patches in it grow like vents' patches (cold.polarVents).
+ * of them the colder it gets, but not near the ice (cold.slimeFromIce). A few patches in it grow like vents' patches (cold.polarVents).
  */
 function addColdSlime(w: World) {
   const cold: number[] = [];
+  const icy = nearIce(w, CONFIG.cold.slimeFromIce);
   for (let ty = 0; ty < MAP_H; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const row = ty + POLE_ROWS;
       const i = ty * MAP_W + tx;
-      if (w.tiles[i] || w.ice[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) continue;
+      if (w.tiles[i] || icy[i] || isObstacle(w.terrain[i]) || w.cache.salvageAt.has(i)) continue;
       if (distance(tx, ty, w.home.tx, w.home.ty) < CONFIG.terrain.clearRadius * 2) continue;
       if (coldSlimeAt(tx, row, w.coldSeed)) {
         w.slime[i] = 1;
@@ -1411,7 +1431,11 @@ export function grow(w: World, v: Vent): number {
     if (w.cache.light[wrapX(to.tx)] > 0.5) continue;
     // So does rain.
     if (w.weather.storms.length && cloudAt(w, to.tx, to.ty) >= CONFIG.weather.rain.fallsFrom && tileTemperature(i) > 0) continue;
-    const cost = slimeMoveCost(w, fi, i);
+    // The cold slows it down and then stops it; so does ice right beside it.
+    const { slowsFrom, stopsAt } = CONFIG.slime.cold;
+    const degrees = tileTemperature(i);
+    if (degrees <= stopsAt || neighbours(to.tx, to.ty).some((n) => w.ice[tileIndex(n.tx, n.ty)])) continue;
+    const cost = slimeMoveCost(w, fi, i) * Math.max(1, (slowsFrom - stopsAt) / (degrees - stopsAt));
     // Easier moves much more often; and toward heat it senses, and a little toward the Command Center.
     let weight = 1 / (cost * cost);
     if (heat) weight *= Math.exp(seek.pull * (1 - Math.min(reach, heat[i]) / reach));

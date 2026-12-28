@@ -871,6 +871,8 @@ export const CONFIG = {
    */
   cold: {
     reach: 0,
+    /** The polar slime starts at least this many tiles from any ice: ground nearer than that was frozen for too long. */
+    slimeFromIce: 8,
     /** Growing patches of slime started in the polar slime at the start (they grow like vents' patches). */
     polarVents: 10,
     /** Polar patches only start this cold or colder. */
@@ -1077,6 +1079,8 @@ export const CONFIG = {
     minTilesFromStart: 20,
     /** Each vent's patch spreads by one tile this often, in seconds. Only into tiles in the dark: sunlight stops it spreading. */
     secondsPerTile: 1,
+    /** The cold slows it: below `slowsFrom` degrees each move takes longer, and it stops at `stopsAt` (and never grows right up to ice). */
+    cold: { slowsFrom: 12, stopsAt: 3 },
     /** Spreading uphill: each height step up makes the move take this many times longer on top (1 step up = 1 + 4 = 5 times as long). */
     uphillCost: 4,
     /** Spreading downhill takes this share of the time on flat ground (it also prefers going downhill). */

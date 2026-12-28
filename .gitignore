@@ -30,7 +30,7 @@ pixel-game-starter
 # Music: this repository is public, and the tracks' licence doesn't allow sharing the files on their own (docs/credits.md)
 public/assets/music
 
-# The private repository plasmodia-audio: the planning journal and the music (CLAUDE.md, "Ideas for later")
+# The private repository plasmodia-vault: the planning journal, private notes and previews, and the music (CLAUDE.md, "Ideas for later")
 /private
 
 # Windows folder files

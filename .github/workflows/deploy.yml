@@ -5,7 +5,7 @@
 # Discord: add the channel's webhook address as the secret DISCORD_WEBHOOK_URL
 # (Settings > Secrets and variables > Actions). Without it, the Discord post is skipped.
 # Music: the MP3s aren't in this public repository. They're fetched from the private one,
-# plasmodia-audio, with a read-only key: the secret MUSIC_DEPLOY_KEY (setup: docs/credits.md).
+# plasmodia-vault, with a read-only key: the secret MUSIC_DEPLOY_KEY (setup: docs/credits.md).
 # The "discord" input switches the post off (the release is still made), e.g. when custom
 # notices go out instead with discord-post.yml.
 name: Deploy to GitHub Pages
@@ -43,7 +43,7 @@ jobs:
       - name: Fetch the music
         uses: actions/checkout@v7
         with:
-          repository: ${{ github.repository_owner }}/plasmodia-audio
+          repository: ${{ github.repository_owner }}/plasmodia-vault
           ssh-key: ${{ secrets.MUSIC_DEPLOY_KEY }}
           path: private-audio
       - name: Put every track the game uses in place
@@ -52,7 +52,7 @@ jobs:
           cp private-audio/*.mp3 public/assets/music/
           rm -rf private-audio
           for f in $(jq -r '.streams[].file' public/assets/manifest.json); do
-            if [ ! -f "public/assets/$f" ]; then echo "::error::$f is missing from plasmodia-audio."; exit 1; fi
+            if [ ! -f "public/assets/$f" ]; then echo "::error::$f is missing from plasmodia-vault."; exit 1; fi
           done
       - uses: actions/setup-node@v7
         with:

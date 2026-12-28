@@ -1,0 +1,97 @@
+:root { --back: #0b0f16; --panel: #131a24; --line: #2c3a4c; --text: #c0cad6; --accent: #4ad0e0; --picked: #ffb050; }
+* { box-sizing: border-box; }
+html { background: var(--back); color-scheme: dark; }
+body { max-width: 68rem; margin: 0 auto; padding: 1rem 1rem calc(3rem + env(safe-area-inset-bottom)); color: var(--text); font: 0.875rem/1.5 ui-monospace, Consolas, monospace; }
+a { color: var(--accent); }
+h1 { margin: 0; font-size: 1.25rem; line-height: 1.3; font-weight: normal; color: #fff; }
+h2 { margin: 1.5rem 0 0.5rem; font-size: 1rem; font-weight: normal; color: var(--accent); }
+.home { margin: 0 0 0.75rem; }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 0.25rem; padding: 0.5rem 0.75rem; cursor: pointer; }
+button:hover { border-color: #fff; }
+button.picked { border-color: var(--picked); color: var(--picked); }
+[hidden] { display: none !important; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.5rem; }
+.cards button { text-align: left; }
+.cards span { display: block; font-size: 0.75rem; color: #8a96a2; }
+
+/* ---------- The game's screen ---------- */
+/* (It stays in view while you scroll through the choices.) */
+#view { position: sticky; top: 0; z-index: 2; height: clamp(24rem, 62vh, 36rem); overflow: hidden; background: #020409; border: 1px solid var(--line); border-radius: 0.375rem; user-select: none; -webkit-user-select: none; }
+#view.phone { width: min(24.375rem, 100%); height: min(41rem, 74vh); margin-inline: auto; }
+#view > canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#top { position: absolute; inset: 0 0 auto; padding: 0.5rem; text-align: center; white-space: pre; background: #10141ce0; border-bottom: 1px solid var(--line); pointer-events: none; }
+#bar { position: absolute; left: 50%; bottom: 0.5rem; transform: translateX(-50%); width: min(20rem, calc(100% - 1rem)); padding: 1rem; text-align: center; color: #5a6878; background: #10141cc0; border: 1px solid var(--line); border-radius: 0.375rem; pointer-events: none; }
+#checklist { position: absolute; left: 0.375rem; top: 2.75rem; z-index: 1; width: 17rem; max-width: 70%; padding: 0.375rem 0.625rem; background: #10141cf2; border: 1px solid var(--line); border-radius: 0.375rem; font-size: 0.8125rem; pointer-events: none; }
+#checklist b { color: var(--accent); font-weight: normal; } #checklist span { display: block; line-height: 1.7; } #checklist hr { border: 0; border-top: 1px solid var(--line); }
+.checklist-folded #checklist { width: auto; } .checklist-folded #checklist > :not(b) { display: none; }
+
+/* ---------- The controls (controls.js) ---------- */
+.zoom { position: absolute; left: 0.5rem; top: calc(50% + 0.25rem); transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; font-size: 0.75rem; color: var(--accent); text-shadow: 0 1px 2px #000; cursor: grab; touch-action: none; outline-offset: 4px; --across: 2.25rem; }
+.zoom.using { cursor: grabbing; }
+.right .zoom { left: auto; right: 0.5rem; align-items: flex-end; }
+.zoom img { display: block; image-rendering: pixelated; pointer-events: none; }
+.reach, .middle { position: relative; width: var(--across); }
+.word { position: absolute; left: calc(var(--across) + 0.25rem); transform: translateY(-50%); white-space: nowrap; pointer-events: none; transition: opacity 0.2s; }
+.right .word { left: auto; right: calc(var(--across) + 0.25rem); }
+.word.now { color: #fff; font-weight: bold; }
+.show-now .word:not(.now), .show-use:not(.using, :hover) .word:not(.now) { opacity: 0; }
+.end { width: 2.25rem; height: 2.25rem; padding: 0; font-size: 1.125rem; line-height: 1; color: var(--accent); background: #10141ce0; }
+.holder { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.holder i { position: absolute; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 0.875rem; line-height: 1; color: var(--picked); display: none; }
+.arrows .holder i { display: block; }
+.holder .up { bottom: calc(100% + 1px); } .holder .down { top: calc(100% + 1px); }
+/* At the start, it moves a little by itself: it can be held. */
+.nudge .holder { animation: nudge 0.9s ease-in-out 0.8s 2; }
+.nudge.list .reach, .nudge.dots .reach { animation: nudge-all 0.9s ease-in-out 0.8s 2; }
+@keyframes nudge { 30% { margin-top: -0.5rem; } 70% { margin-top: 0.5rem; } }
+@keyframes nudge-all { 30% { transform: translateY(-0.25rem); } 70% { transform: translateY(0.25rem); } }
+.dot { position: absolute; left: 50%; width: 5px; height: 5px; margin: -2.5px; background: #7fa6b4; transition: background 0.2s; }
+
+.zoom.list { --across: 4.75rem; cursor: pointer; }
+.zoom.list .word, .right .zoom.list .word { left: 0.25rem; right: auto; opacity: 1; }
+.list.show-now .word:not(.now), .list.show-use:not(.using, :hover) .word:not(.now) { opacity: 0.35; }
+.list .word:hover { text-decoration: underline; }
+
+.tether .ship { width: 46px; margin-left: calc(var(--across) / 2 - 23px); }
+.tether .station { width: 1.75rem; margin-left: calc(var(--across) / 2 - 0.875rem); }
+.right .tether .ship { margin: 0 calc(var(--across) / 2 - 23px) 0 0; } .right .tether .station { margin: 0 calc(var(--across) / 2 - 0.875rem) 0 0; }
+.tether .line { position: absolute; left: 50%; top: -0.5rem; bottom: -0.5rem; width: 2px; margin-left: -1px; background: #4a6a78; box-shadow: 0 0 0 1px #0008; }
+.pod { display: block; width: 1.125rem; height: 1.125rem; background: #10202a; border: 2px solid var(--picked); border-radius: 0.25rem; box-shadow: inset 0 0 0 3px #10202a, inset 0 0 0 9px var(--accent), 0 0 6px #000; }
+.using .pod { box-shadow: inset 0 0 0 3px #10202a, inset 0 0 0 9px #fff, 0 0 8px var(--picked); }
+
+.tape { --across: 6.75rem; }
+.window { overflow: hidden; background: #10141cb0; border: 1px solid var(--line); border-radius: 0.25rem; -webkit-mask: linear-gradient(transparent, #000 25% 75%, transparent); mask: linear-gradient(transparent, #000 25% 75%, transparent); }
+.scale { position: absolute; inset: 0; }
+.tick { position: absolute; left: 0; width: 0.5rem; height: 1px; background: #5a8a98; } .tick.long { width: 0.875rem; background: var(--accent); }
+.tape .word, .right .tape .word { left: 1.75rem; right: auto; }
+.pointer { position: absolute; left: -0.25rem; right: 0; top: 50%; height: 1.5rem; margin-top: -0.75rem; border: 1px solid var(--picked); border-left-width: 4px; pointer-events: none; }
+.tape .holder, .wheel .holder { height: 1.75rem; }
+.tape .holder { left: calc(100% - 0.75rem); }
+
+.wheel { left: 0; --across: 1.75rem; } .right .wheel { right: 0; }
+.drum { overflow: hidden; border: 1px solid #5a6878; border-left: 0; border-radius: 0 0.5rem 0.5rem 0; background: #1a232e; }
+.right .drum { border: 1px solid #5a6878; border-right: 0; border-radius: 0.5rem 0 0 0.5rem; }
+.ridges { position: absolute; inset: 0; background: linear-gradient(#05080ce6, transparent 30%, #ffffff26 48%, transparent 66%, #05080ce6), repeating-linear-gradient(#5a6c7c 0 2px, #33414f 2px 5px, #0f161d 5px 8px); }
+.wheel .word { top: 50%; padding: 0.125rem 0.375rem; background: #10141cc0; border-left: 2px solid var(--picked); }
+.wheel .holder { height: 60%; }
+
+.pictures { --across: 2.75rem; }
+.pictures .reach > canvas { position: absolute; left: 0; width: 100%; border: 1px solid #0a1018; object-fit: cover; }
+.frame { display: block; width: 3.125rem; height: 1.75rem; border: 2px solid var(--picked); border-radius: 0.1875rem; box-shadow: 0 0 6px #000; }
+.using .frame { border-color: #fff; }
+
+.dots .dot.now { background: #fff; box-shadow: 0 0 0 2px var(--picked); }
+.dots .word:not(.now) { font-size: 0.625rem; }
+
+/* ---------- The choices (choices.js) ---------- */
+.choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.625rem; }
+.choice > span:first-child { flex: 0 0 11rem; }
+.choice input { flex: 1 1 10rem; max-width: 20rem; height: 2rem; accent-color: var(--accent); }
+.done { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
+#copy { color: var(--accent); border-color: var(--accent); }
+pre { padding: 0.75rem; white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 0.25rem; }
+@media (max-width: 40rem) {
+  .choice { gap: 0.25rem 0.5rem; }
+  .choice > span:first-child { flex-basis: 100%; }
+  .choice input { flex-basis: 8rem; }
+}

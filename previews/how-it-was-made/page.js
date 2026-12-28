@@ -23,10 +23,10 @@ function section(story) {
     el('button', { type: 'button', onclick: () => (stop(), show(i)) }, el('img', { src: picture(story, i), alt: '', loading: 'lazy' }), el('span', { textContent: `${i + 1}. ${name}` })),
   );
   const strip = el('div', { className: 'steps' }, ...buttons);
-  const clips = (story.clips ?? []).map(([id, name]) => el('button', { type: 'button', textContent: name, onclick: () => (stop(), clip(id, name)) }));
+  const clips = (story.clips ?? []).map(([id, name, shows]) => el('button', { type: 'button', textContent: name, onclick: () => (stop(), clip(id, name, shows)) }));
   const play = el('button', { type: 'button', textContent: 'Play the steps' });
   const save = el('button', { type: 'button', textContent: 'Save as one picture' });
-  const saveClip = el('a', { className: 'button', textContent: 'Save this clip', hidden: true });
+  const saveClip = el('a', { className: 'button', textContent: 'Save this GIF', hidden: true });
   let at = 0;
 
   const mark = (button) => [...buttons, ...clips].forEach((b) => (b.classList.toggle('picked', b === button), b.setAttribute('aria-pressed', b === button)));
@@ -46,13 +46,13 @@ function section(story) {
     const b = buttons[i];
     strip.scrollTo({ left: b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
   }
-  function clip(id, name) {
-    big.src = saveClip.href = `./art/clip-${id}.webp`;
+  function clip(id, name, shows) {
+    big.src = saveClip.href = `./art/clip-${id}.gif`;
     big.alt = title.textContent = name;
     when.textContent = 'moving picture';
-    what.textContent = 'Made from pictures of the game, sped up.';
+    what.textContent = shows;
     wrong.hidden = true;
-    saveClip.download = `plasmodia-${id}.webp`;
+    saveClip.download = `plasmodia-${id}.gif`;
     saveClip.hidden = false;
     mark(clips[story.clips.findIndex(([c]) => c === id)]);
   }

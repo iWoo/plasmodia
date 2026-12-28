@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- No changes to the game itself. The How it was made page has a new story about the temperature, and its clips are now GIFs. Two are new: a planet going from deep freeze to extreme heat, and a zoom from far orbit down to a base on a lake shore.
+
 ## v336 (2026-12-28)
 
 - **How it was made:** a new page shows eleven parts of the game step by step, from the first version to today: the slime, the land, the planet and more, with short clips and what was wrong at each step. https://iwoo.github.io/plasmodia/previews/how-it-was-made/

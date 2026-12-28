@@ -1,6 +1,6 @@
 // The stories on the page. Pictures are art/<id>-<step number>.webp.
 // Steps: [title, version and date, what it was, what was wrong with it (none for the last)].
-// clips: moving pictures, art/clip-<name>.webp: [name, title].
+// clips: moving pictures, art/clip-<name>.gif (tools/make-gif.mjs): [name, title, what it shows].
 
 export const STORIES = [
   {
@@ -13,6 +13,7 @@ export const STORIES = [
       ['Today, by day', 'v334, Dec 27', 'Shadows that follow the sun, soft ground without a pattern, and wires between the buildings.', ''],
       ['Today, at nightfall', 'v334, Dec 27', 'The same base as the land goes dark. Its own lights keep the ground around it clear.', ''],
     ],
+    clips: [['zoom', 'From far orbit to the base', 'One day seen from space, a zoom all the way down to a base on a lake shore, and one day on the ground. Sped up.']],
   },
   {
     id: 'slime',
@@ -30,7 +31,10 @@ export const STORIES = [
       ['Further away, before', 'v155, Dec 24', 'Zoomed out, every branch was drawn.', 'A bright tangle that hid its own shape.'],
       ['Further away, today', 'v196 to today', 'A stain in the ground, sharp tubes, and a faint light on the edge.', ''],
     ],
-    clips: [['slime-old', 'Growing in v1'], ['slime-new', 'Growing today']],
+    clips: [
+      ['slime-old', 'Growing in v1', 'The first slime spreading, sped up.'],
+      ['slime-new', 'Growing today', 'The slime spreading today, sped up.'],
+    ],
   },
   {
     id: 'land',
@@ -59,7 +63,22 @@ export const STORIES = [
       ['Far orbit', 'v119, Dec 23', 'Further out, with your ship above the planet.', 'Only a view so far: there was nothing to do there yet.'],
       ['Today', 'v334, Dec 27', 'The ship in the middle, and the sun coming out from behind the planet.', ''],
     ],
-    clips: [['curl', 'The map curling into a globe, in v34'], ['sun', 'Sunrise from far orbit today']],
+    clips: [
+      ['curl', 'The map curling into a globe, in v34', 'Zooming out to the globe and back, slowed down.'],
+      ['sun', 'Sunrise from far orbit today', 'The sun passing behind the planet, sped up.'],
+    ],
+  },
+  {
+    id: 'heat',
+    title: 'The temperature',
+    challenge: 'Heat and cold should shape the whole planet, and you should be able to see them.',
+    steps: [
+      ['Cold as a picture', 'v27, Dec 21', 'Ice and frost drawn round the poles.', 'It was only paint: nothing could ever freeze or melt.'],
+      ['Ice from temperature', 'v108, Dec 23', 'Every tile has a temperature, from how far north or south and how high it is. Ice forms and melts by it.', 'You could see the ice, but not how warm the rest was.'],
+      ['Thermal View', 'v113, Dec 23', 'The whole planet coloured by its temperature, with a click on the thermometer.', 'The temperature was the same every day.'],
+      ['Weather', 'v144 to today', 'Heatwaves and cold snaps move in. Here is a heatwave in Thermal View, with lakes and a slime patch.', ''],
+    ],
+    clips: [['heat', 'Deep freeze to extreme heat', 'The same planet twice, sped up. The temperature was set by hand, far beyond what the game does today: ice closes in from the poles, then melts away completely.']],
   },
   {
     id: 'chips',

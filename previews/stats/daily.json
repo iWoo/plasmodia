@@ -533,10 +533,27 @@
     "typedTokens": 2296
   },
   "2026-12-28": {
-    "commits": 3,
-    "added": 0,
-    "removed": 0,
+    "commits": 15,
+    "added": 851,
+    "removed": 322,
     "versions": [
+      {
+        "name": "v350",
+        "date": "2026-12-28",
+        "titles": [
+          "The orbiter has rooms",
+          "The Command Center has a panel",
+          "Compact warnings",
+          "A new zoom control, on the right",
+          "Sectors",
+          "Restoration protocol",
+          "Spin counter",
+          "More time before the first slime",
+          "Arrive before sunrise",
+          "Clearer clock on the welcome screen",
+          "Chips between expeditions"
+        ]
+      },
       {
         "name": "v338",
         "date": "2026-12-28",
@@ -552,13 +569,13 @@
         "previewsOnly": true
       }
     ],
-    "changes": 1,
-    "messages": 5,
-    "words": 183,
-    "letters": 996,
-    "claudeTokens": 87183,
-    "activeMinutes": 29,
-    "lines": 31075,
-    "typedTokens": 249
+    "changes": 12,
+    "messages": 22,
+    "words": 1074,
+    "letters": 6194,
+    "claudeTokens": 271782,
+    "activeMinutes": 129,
+    "lines": 31604,
+    "typedTokens": 1549
   }
 }

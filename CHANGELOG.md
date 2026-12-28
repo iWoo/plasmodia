@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v350 (2026-12-28)
+
 - **The orbiter has rooms:** Telemetry and the Cortex are now both aboard the ship. Switch between them with the buttons along the top, and hear the airlock door settle behind you. Installing chips takes you up to the orbiter, and closing brings you back to where you were.
 - **The Command Center has a panel:** select it for buttons to the orbiter's rooms, and tips about the game.
 - **Compact warnings:** warnings and announcements now take one line each. A small triangle turns to point at the trouble, and slime only warns again once it's clearly closer.

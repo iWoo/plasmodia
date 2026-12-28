@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- On phones, the zoom control no longer shows through a building's card, or covers the statistics in far orbit.
+
 ## v350 (2026-12-28)
 
 - **The orbiter has rooms:** Telemetry and the Cortex are now both aboard the ship. Switch between them with the buttons along the top, and hear the airlock door settle behind you. Installing chips takes you up to the orbiter, and closing brings you back to where you were.

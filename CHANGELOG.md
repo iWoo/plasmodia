@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v360 (2026-12-28)
 
 - **Cut-off slime withers:** slime is one living network. Any part with no way back to a vent now stops growing, does no more harm and slowly dies. Sealing a vent kills everything that grew from it.
 - **Overgrown buildings can be saved:** once no living slime touches a building, it works again, damaged.

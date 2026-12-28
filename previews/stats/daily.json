@@ -533,10 +533,19 @@
     "typedTokens": 2296
   },
   "2026-12-28": {
-    "commits": 22,
-    "added": 1500,
-    "removed": 466,
+    "commits": 25,
+    "added": 1768,
+    "removed": 503,
     "versions": [
+      {
+        "name": "v360",
+        "date": "2026-12-28",
+        "titles": [
+          "Cut-off slime withers",
+          "Overgrown buildings can be saved",
+          "Slime keeps away from ice"
+        ]
+      },
       {
         "name": "v357",
         "date": "2026-12-28",
@@ -584,13 +593,13 @@
         "previewsOnly": true
       }
     ],
-    "changes": 18,
-    "messages": 30,
-    "words": 1490,
-    "letters": 8628,
-    "claudeTokens": 372866,
-    "activeMinutes": 183,
-    "lines": 32109,
-    "typedTokens": 2157
+    "changes": 21,
+    "messages": 33,
+    "words": 1755,
+    "letters": 10159,
+    "claudeTokens": 420632,
+    "activeMinutes": 209,
+    "lines": 32340,
+    "typedTokens": 2540
   }
 }

@@ -5,6 +5,8 @@
   "welcome.spin": "Rotation",
   "welcome.dayLength": "cycle de {hours} h",
   "welcome.localTime": "Heure locale",
+  "welcome.nadirTime": "Heure au nadir",
+  "welcome.onHold": "{time} · en pause",
   "welcome.hold": "Maintenir pour synchroniser",
   "welcome.release": "Relâcher pour connecter",
   "welcome.start": "Toucher pour démarrer",

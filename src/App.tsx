@@ -266,7 +266,7 @@ export default function App() {
     <>
       <canvas ref={canvas} />
       {hud && (hud.welcome || welcomeFading) && (
-        <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} sound={playSignal} soundAwake={soundAwake} density={density} modem={tuneModem} boot={!hud.globeCamera ? 'left' : hud.boot ? 'loading' : 'loaded'} onConnect={connect} onGone={() => setWelcomeFading(false)} />
+        <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} base={!!hud.welcome?.base} sound={playSignal} soundAwake={soundAwake} density={density} modem={tuneModem} boot={!hud.globeCamera ? 'left' : hud.boot ? 'loading' : 'loaded'} onConnect={connect} onGone={() => setWelcomeFading(false)} />
       )}
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} words={{ name: t('interface.name'), hide: t('interface.hide'), show: t('interface.show') }} />}
 

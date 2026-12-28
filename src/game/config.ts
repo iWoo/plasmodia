@@ -316,6 +316,11 @@ export const CONFIG = {
   day: {
     /** Seconds for one full day and night. */
     length: 300,
+    /**
+     * A new planet's first Command Center arrives at the end of the night: the sky there starts to lighten this many
+     * seconds after the planet appears (about as long as the startup log, deploying and the drop take together).
+     */
+    lightAfter: 25,
     /** Width of the dusk band between day and night, in tiles (the light fades across it). */
     duskTiles: 60,
     /** How dark the night side is: 0.8 = covered 80% in the night colour. */

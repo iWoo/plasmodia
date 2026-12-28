@@ -55,6 +55,8 @@ interface Props {
   first: boolean
   /** The time at the field station (0 noon, 0.5 midnight). Null once connected: it keeps showing the last one. */
   time: number | null
+  /** There's a base down there, on hold until the player connects. Without one, it's the time straight below the ship. */
+  base: boolean
   sound: (what: Signal) => void
   /** Whether the browser lets sound play yet. */
   soundAwake: () => boolean
@@ -111,6 +113,7 @@ export function WelcomeScreen(props: Props) {
     let opening = -1 // seconds since the found signal began to open into the rings (-1: it isn't)
     let buzzed = false
     let time = 0
+    let base = false
     let titleFor = -1 // seconds since the name began to become the title (-1: not yet)
     let titleFrom = { x: 0, y: 0, size: 1 } // where it was among the words, and its letters' size there
     let titleFits = '' // the screen its size was worked out for
@@ -295,8 +298,10 @@ export function WelcomeScreen(props: Props) {
       const [station, local] = [times.children[0].lastElementChild!, times.children[2].lastElementChild!]
       station.textContent = timeOfDay(new Date())
       // (Centispins: hundredths of a day, from midnight. 50.0 is noon.)
-      time = now.current.time ?? time
-      local.textContent = plain((((time + 0.5) % 1) * 100).toFixed(1))
+      if (now.current.time !== null) ({ time, base } = { time: now.current.time, base: now.current.base })
+      const spins = plain((((time + 0.5) % 1) * 100).toFixed(1))
+      show(times.children[2].firstElementChild as HTMLElement, base ? 'welcome.localTime' : 'welcome.nadirTime')
+      local.textContent = base ? t('welcome.onHold', { time: spins }) : spins
       // The words above and below keep clear of the rings' jitter.
       const gap = R * 1.12 + (h < 450 ? 4 : 20)
       hail.style.bottom = `${h / 2 + gap}px`
@@ -414,7 +419,8 @@ export function WelcomeScreen(props: Props) {
         <div>{t('welcome.stationTime')}<b /></div>
         {/* (A minute of play is an hour in the story.) */}
         <div>{t('welcome.spin')}<b>{t('welcome.dayLength', { hours: plain(Math.round((CONFIG.day.length / 60) * 10) / 10) })}</b></div>
-        <div>{t('welcome.localTime')}<b /></div>
+        {/* (Local time, or Nadir time while there's no base.) */}
+        <div><span /><b /></div>
       </div>
       <div className="welcome-foot">
         <div className="welcome-signal" />

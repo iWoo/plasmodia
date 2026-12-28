@@ -5,6 +5,8 @@
   "welcome.spin": "Spin",
   "welcome.dayLength": "{hours}h day cycle",
   "welcome.localTime": "Local time",
+  "welcome.nadirTime": "Nadir time",
+  "welcome.onHold": "{time} · on hold",
   "welcome.hold": "Hold to synchronize signal",
   "welcome.release": "Release to connect",
   "welcome.start": "Tap to start",

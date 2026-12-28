@@ -23,6 +23,14 @@
     "defaultMessage": "Local time",
     "description": "Welcome screen. Above a clock with the time of day on the planet. Very narrow."
   },
+  "welcome.nadirTime": {
+    "defaultMessage": "Nadir time",
+    "description": "Welcome screen, instead of 'Local time' while there's no base on the planet yet: the time at the nadir, the point straight below the ship. Very narrow."
+  },
+  "welcome.onHold": {
+    "defaultMessage": "{time} · on hold",
+    "description": "Welcome screen, under 'Local time': the base waits until the player connects, so its clock stands still. time: a number such as 45.7. Very narrow."
+  },
   "welcome.hold": {
     "defaultMessage": "Hold to synchronize signal",
     "description": "Button on the welcome screen, held down while two rings come together. Keep it short: it must fit on a phone."

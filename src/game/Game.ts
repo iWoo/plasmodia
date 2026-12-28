@@ -19,7 +19,7 @@ import {
   BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ChipPictures, type ClimateMode, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
-import { noonX, timeAt } from './sun';
+import { START_PHASE, noonX, timeAt } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetCells } from './farCells';
 import { iceLookChanged } from './iceRender';
@@ -165,7 +165,8 @@ export interface Hud {
   /** Zoomed far out: the Command Center's clickable icon, where it is on screen. */
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The welcome screen is up (null: the player has connected): whether they're new, and the time of day at the field station, or where the next one would be (0 noon, 0.5 midnight). */
-  welcome: { first: boolean; time: number } | null;
+  /** `base`: a base is down there (it waits, so its clock stands still); without one, the time is the one straight below the ship, and runs. */
+  welcome: { first: boolean; time: number; base: boolean } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
   /** The time of day at the Command Center (0 noon, 0.25 sunset, 0.5 midnight, 0.75 sunrise) and the clock's picture. Null without one, or zoomed out far enough to see day and night on the planet. */
@@ -682,6 +683,8 @@ export class Game {
     if (!this.welcome) return;
     // (The ship's printing doesn't stand still, as when the game is closed.)
     if (!this.stage) printWhileAway(this.world, (performance.now() - this.welcome.since) / 1000);
+    // (A new player arrives at the end of the night, however long they were on the welcome screen.)
+    if (this.welcome.first && this.world.landing && !TEST_GAME) this.world.dayPhase = START_PHASE;
     this.welcome = null;
     this.modem?.close();
     this.modem = null;
@@ -2616,7 +2619,7 @@ export class Game {
         ? { mode: this.globeCamera, icons: { station: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
       boot: this.globe && revealPlaying(),
-      welcome: this.welcome && { first: this.welcome.first, time: Math.round(timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx) * 1000) / 1000 },
+      welcome: this.welcome && { first: this.welcome.first, base: !this.stage, time: Math.round(timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx) * 1000) / 1000 },
       temperature: this.temperatureReading(),
       clock: this.clockReading(),
       lab: this.labHud(price),

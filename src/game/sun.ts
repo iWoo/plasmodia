@@ -8,8 +8,11 @@
 import { CONFIG } from './config';
 import { MAP_W, START_TILE, deltaX, wrapX } from './grid';
 
-/** The dayPhase a new one starts at: mid-morning at the Command Center. */
-export const START_PHASE = phaseForNoonAt(START_TILE.tx + MAP_W * 0.15);
+/** The dayPhase a new planet starts at: the end of the night at the first Command Center's spot, day.lightAfter seconds before the sky starts to lighten. */
+export const START_PHASE = phaseForNoonAt(
+  // (Sunrise is a quarter of the map east of midnight; the light starts half a dusk band before it.)
+  START_TILE.tx + MAP_W * (0.25 + CONFIG.day.lightAfter / CONFIG.day.length) + CONFIG.day.duskTiles / 2,
+);
 
 function phaseForNoonAt(x: number) {
   return wrapX(1 - x / MAP_W, 1);

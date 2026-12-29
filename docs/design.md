@@ -183,6 +183,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - **Ready for enemies and towers, not used yet:** wrap-aware spatial grid for "what's near" (`spatial.ts`), flow-field routes shared by all enemies (`flowfield.ts`), object pools for projectiles and effects (`engine/pool.ts`).
 
 ## Decided, not built yet
+(The order to build in, and when the first planet counts as done: `docs/plans/roadmap.md`, a draft.)
 - **Recovery Index** (0% -> 100%), made of four parts: Atmosphere, Temperature, Water and Biomass. Raising it unlocks new tiers of upgrades. At 100% the world is stable and the player can move on to a new planet.
 - **Failure state, the rest:** keep the planet's recovery progress (once the Recovery Index exists), and reset enemy waves and other hazards (once there are any).
 - **Chips renamed:** chips may be renamed and reimagined so they don't seem like physical items (they're knowledge, kept through a lost Command Center).

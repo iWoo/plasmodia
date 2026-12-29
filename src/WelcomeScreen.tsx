@@ -417,8 +417,8 @@ export function WelcomeScreen(props: Props) {
       </div>
       <div className="welcome-times">
         <div>{t('welcome.stationTime')}<b /></div>
-        {/* (A minute of play is an hour in the story.) */}
-        <div>{t('welcome.spin')}<b>{t('welcome.dayLength', { hours: plain(Math.round((CONFIG.day.length / 60) * 10) / 10) })}</b></div>
+        {/* (Minutes of play: the game never says how long that is in the story.) */}
+        <div>{t('welcome.spin')}<b>{t('welcome.dayLength', { minutes: plain(Math.round((CONFIG.day.length / 60) * 10) / 10) })}</b></div>
         {/* (Local time, or Nadir time while there's no base.) */}
         <div><span /><b /></div>
       </div>

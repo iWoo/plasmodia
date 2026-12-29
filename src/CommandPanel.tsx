@@ -9,7 +9,6 @@ import { t } from './lang/text'
 
 const TIPS = [
   () => t('tip.dawn'),
-  () => t('tip.hour'),
   () => t('tip.kept'),
   () => t('tip.climate'),
   () => t('tip.slot', { tier: CONFIG.chipSlots.tierFor2nd }),

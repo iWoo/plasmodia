@@ -6,6 +6,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **A smoother globe:** the planet's surface, seen from orbit, is brought up to date in small steps instead of all at once.
+- The welcome screen now says how many minutes of play a spin lasts, and no longer compares them to hours on Earth.
 
 ## v379 (2026-12-28)
 

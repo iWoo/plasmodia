@@ -16,8 +16,8 @@
     "description": "Welcome screen. The planet turning, above the length of its day. Very narrow."
   },
   "welcome.dayLength": {
-    "defaultMessage": "{hours}h day cycle",
-    "description": "Welcome screen. How long the planet's day is. hours: a number. Very narrow."
+    "defaultMessage": "{minutes} min",
+    "description": "Welcome screen. How long a spin (a day on the planet) lasts, in minutes of play. The word Spin is just above it. minutes: a number. Very narrow."
   },
   "welcome.localTime": {
     "defaultMessage": "Local time",
@@ -1758,10 +1758,6 @@
   "tip.dawn": {
     "defaultMessage": "Deploy in the morning: the planet keeps turning, and Solar Panels make little in the dark.",
     "description": "A tip for the player."
-  },
-  "tip.hour": {
-    "defaultMessage": "1 minute = 1 Earth hour.",
-    "description": "A tip for the player: a minute of play is an hour in the story."
   },
   "tip.kept": {
     "defaultMessage": "The planet's recovery, research, chips and opened slots are kept, however an expedition ends.",

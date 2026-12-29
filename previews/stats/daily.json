@@ -533,10 +533,25 @@
     "typedTokens": 2296
   },
   "2026-12-28": {
-    "commits": 42,
-    "added": 2282,
-    "removed": 607,
+    "commits": 44,
+    "added": 3109,
+    "removed": 714,
     "versions": [
+      {
+        "name": "v379",
+        "date": "2026-12-28",
+        "titles": [
+          "Soil and Water join the Recovery Index,",
+          "Lake Restorer",
+          "Oceans take patience, or science",
+          "Soil Remediator",
+          "It's all connected",
+          "Pollution you can see",
+          "The planet pays you back",
+          "Advice from the Command Center",
+          "Restoring buildings with nothing left to clean use no upkeep."
+        ]
+      },
       {
         "name": "v377",
         "date": "2026-12-28",
@@ -626,13 +641,13 @@
         "previewsOnly": true
       }
     ],
-    "changes": 32,
-    "messages": 71,
-    "words": 4314,
-    "letters": 24935,
-    "claudeTokens": 660395,
-    "activeMinutes": 459,
-    "lines": 32750,
-    "typedTokens": 6234
+    "changes": 42,
+    "messages": 75,
+    "words": 4821,
+    "letters": 27808,
+    "claudeTokens": 741682,
+    "activeMinutes": 503,
+    "lines": 33470,
+    "typedTokens": 6952
   }
 }

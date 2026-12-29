@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v379 (2026-12-28)
 
 - **Soil and Water join the Recovery Index,** which now has five parts: Atmosphere, Soil, Water, Temperature and Biomass. The last two come later.
 - **Lake Restorer:** build it on a shore, and it cleans that lake. A small one is clean within a few spins, and turns from rust red to blue, as you can see from orbit. Research Water Treatment first (after Dense Storage).

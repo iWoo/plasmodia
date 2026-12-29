@@ -547,6 +547,7 @@ export default function App() {
               ? t('salvage.command')
               : t('salvage.none')}
           </div>
+          {hud.salvage.recycles && <div>{hud.salvage.recycles}</div>}
           </div>
         </div>
       )}

@@ -377,6 +377,7 @@
   "salvage.salvagers": "Démontage par {count, plural, one {# Récupérateur} other {# Récupérateurs}}",
   "salvage.command": "Démontage par le drone du Centre de contrôle",
   "salvage.none": "Construire un Récupérateur à proximité pour en extraire le métal.",
+  "salvage.recycles": "Vestige d'une expédition précédente : recycler le reste fait gagner environ {minutes, plural, one {# minute} other {# minutes}} sur le prochain Centre de contrôle",
   "common.telemetry": "Télémétrie",
   "resources.tip": "{resource} : {amount} sur {most}, {income} toutes les {seconds} secondes après entretien.",
   "resources.over": "Au-delà de la limite : du stockage a été perdu ou s'est arrêté. Tout reste utilisable, mais rien ne s'ajoute avant de repasser sous la limite.",

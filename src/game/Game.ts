@@ -296,7 +296,7 @@ export interface Hud {
     upgrade: { price: PriceLine[]; affordable: boolean; changes: UpgradeChange[]; shortage: ShortageLine | null } | null;
   } | null;
   /** A wreck or ruin chosen: its name and metal left (whole numbers), and how many Salvagers are on it. */
-  salvage: { key: string; name: string; metal: number; full: number; salvagers: number; command: boolean } | null;
+  salvage: { key: string; name: string; metal: number; full: number; salvagers: number; command: boolean; recycles: string } | null;
   /** The mouse is over a slime tile (with no building on it). */
   hoverSlime: boolean;
   /** While placing a building whose output depends on the ground: how the spot under the mouse changes it. */
@@ -1129,6 +1129,13 @@ export class Game {
       award: this.award,
       sites: this.stage === 'waiting' ? this.sitesHud() : [],
     };
+  }
+
+  /** A past expedition's ruin: what stripping the rest of it does for the ship. ('': nothing.) */
+  private recycles(s: Salvage) {
+    if (!s.recycles || printingSlot(this.world) < 0) return '';
+    const part = (s.recycles * s.metal) / s.full;
+    return t('salvage.recycles', { minutes: Math.max(1, Math.round((part * printSeconds(this.world)) / 60)) });
   }
 
   /** What's around each landing site, in words (worked out again only when the sites change). */
@@ -2722,6 +2729,7 @@ export class Game {
         full: this.selectedSalvage.full,
         salvagers: [...w.cache.salvaging].filter(([b, x]) => x === this.selectedSalvage && b.type !== CONFIG.startBuilding).length,
         command: [...w.cache.salvaging].some(([b, x]) => x === this.selectedSalvage && b.type === CONFIG.startBuilding),
+        recycles: this.recycles(this.selectedSalvage),
       },
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       placeTerrain:

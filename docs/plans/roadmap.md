@@ -24,7 +24,7 @@ The Recovery Index is the average of four parts, each from 0 to 100%. Each part 
 |---|---|---|---|---|---|
 | Atmosphere | Air Scrubber: filters greenhouse gases and pollutants out of the air | Energy, metal | Air Chemistry: after Geothermal Power | Solar Panels make more | Haze clears |
 | Temperature | Thermal Siphon: draws out stored heat and beams it off the planet | Energy, water | Planetary Climate: after Climate Engineering | Heatwaves and cold snaps get milder | Calmer weather; a faint shimmer at night |
-| Water | Lake Restorer, beside a lake: binds the nutrients that feed algae, and brings oxygen back | Energy, metal | Water Treatment: after Dense Storage | Water Generators make more | Lakes go from toxic bloom to clear |
+| Water | Lake Restorer, on the shore of a lake (below): binds the nutrients that feed algae, and brings oxygen back | Energy, metal | Water Treatment: after Dense Storage | Water Generators make more | Lakes go from toxic bloom to clear |
 | Biomass | Seeder: fungi first, then moss, grasses and trees | Biomass, water | Native Ecology: after Water Treatment; nothing grows until the other three parts average 20% | Plants hold the slime back | Green spreads over the land |
 
 **The idea behind it:** the planet holds too much energy, and extreme weather is only the symptom. Restoring it means geoengineering on the scale of a planet: the principles are real, the scale and speed are science fiction.
@@ -35,6 +35,28 @@ The Recovery Index is the average of four parts, each from 0 to 100%. Each part 
 - **Rigs follow today's rules:** upkeep, tiers, slime, needing to be near the base. Nothing new to learn.
 - **Biomass comes last on purpose:** life returns once air, water and temperature allow it.
 - **The Recovery Index** is one number that sums up progress. It doesn't trigger anything by itself.
+
+## Kept simple to play
+
+The planet can be complicated underneath; the player's choices shouldn't be. The game stays a blend of active and idle, forgiving for short sessions: ten minutes of play always allows one useful thing.
+
+- **The Command Center helps with the juggling,** in stages: it names the problem ("The lakes are putting pollution back into the air"), then recommends one thing to do, then (an upgrade) balances the rigs by itself. Playing by hand is a little faster, never required.
+- **One reading each** for air, soil and water. Soil and lakes give pollution back to the air: that's why scrubbers alone aren't enough.
+- **Left out for now:** storing the residue scrubbers collect, and a second reading for how varied life is.
+
+## Water: one lake at a time, then the ocean
+
+Half of the map is water. Measured on nine planets: 63 to 89 separate bodies, of which 32 to 48 are ponds under 20 sectors, and the largest, an ocean, holds 35% to 94% of all the water.
+
+1. **A small triumph.** A Lake Restorer goes on a shore, and works on that body of water. A little lake clears within a few spins, and it shows, from orbit too. Rivers don't need one, and ponds clear by themselves as the air and soil recover. A clean lake stays clean when the expedition ends, so where to land next becomes a choice.
+2. **A sobering number.** The Command Center works out what a sea or the ocean would take at this rate: thousands of Lake Restorers. It says so plainly, then points to what would change the sum: the other parts of the recovery, and research.
+3. **The breakthrough.** Tipping points (cleaner air and soil stop feeding the water) and new research make Restorers scale with the body of water, until a whole ocean clears at almost the rate of a lake. In the ocean, clean water spreads outward from each Restorer's shore.
+
+To work out: how large a body can be before it needs the research; whether every body counts toward the Water reading by its size, or large ones a little less than that.
+
+## Haze
+
+Dirty air shows, and clears in patches as the Atmosphere recovers: from orbit, a slowly drifting layer just outside the planet, as wide as its glow; close up, a light tint over the land. The look is chosen on a preview page (`previews/planet-colours/`), with the water's colours.
 
 ## Tipping points on the way to 100%
 
@@ -58,7 +80,7 @@ Each ends with something to play.
 
 1. **Recovery that lasts (built).** Ending an expedition stays on the same planet (today it makes a new one, which would erase recovery). The Recovery Index on screen and in saves. One rig: Atmosphere, with its research and its bonus to Solar Panels.
    *Done when:* the Index rises, and survives both losing the Command Center and ending an expedition.
-2. **All four parts, linked.** The other three rigs, what each gives back, and the links between the parts from the start: rigs that slow down when they get ahead, and a planet that helps more and more. Simple visuals.
+2. **All four parts, linked.** In two halves: air, soil and water first, with the Command Center's advice; then heat and life. The other three rigs, what each gives back, and the links between the parts from the start: rigs that slow down when they get ahead, and a planet that helps more and more. Simple visuals.
    *Done when:* all four can reach 100% together, none can alone, and the planet looks different from orbit.
 3. **Tipping points and surges.** The five events above, the slime's answers, and what goes wrong when one part runs ahead.
    *Done when:* two different ways of playing meet the events in a different order, and each feels like an event.

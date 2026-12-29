@@ -377,6 +377,7 @@
   "salvage.salvagers": "{count, plural, one {# Salvager} other {# Salvagers}} stripping it",
   "salvage.command": "The Command Center's drone is stripping it",
   "salvage.none": "Build a Salvager nearby to strip its metal.",
+  "salvage.recycles": "Left by an earlier expedition: recycling the rest saves about {minutes, plural, one {# minute} other {# minutes}} on the next Command Center",
   "common.telemetry": "Telemetry",
   "resources.tip": "{resource}: {amount} of {most}, {income} every {seconds} seconds after upkeep.",
   "resources.over": "Over the limit: some storage was lost or has stopped. You can still spend it all, but no more comes in until you are below the limit.",

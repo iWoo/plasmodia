@@ -1519,8 +1519,10 @@ export const CONFIG = {
    * The ship's Command Centers: how many it holds, and how long it takes to print a new one (one
    * at a time) before any upgrades (orbiter.spokes.fabrication: down to 10 minutes). A lost Command Center
    * can only be replaced by one that's ready.
+   * - recycled: stripping all the ruins an expedition left behind makes this much of a new Command Center, whatever they
+   *   hold in metal (under 1, so leaving a field station on purpose never pays).
    */
-  rack: { size: 6, printSeconds: 2400 },
+  rack: { size: 6, printSeconds: 3600, recycled: 0.5 },
 
   /**
    * Resonance (resonance.ts): what the lasers learn about a lifeform by burning it, in all expeditions together.
@@ -1708,8 +1710,8 @@ export const CONFIG = {
         icon: 'icon.orbiter.fabrication',
         levels: [
           { cost: 3, value: 1 },
-          { cost: 9, value: 0.5 },
-          { cost: 25, value: 0.25 },
+          { cost: 9, value: 1 / 3 },
+          { cost: 25, value: 1 / 6 },
         ],
       },
       // value: how many landing sites there are to choose from.

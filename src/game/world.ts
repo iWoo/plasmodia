@@ -117,6 +117,8 @@ export interface Salvage {
   /** Metal left, and what it started with. */
   metal: number;
   full: number;
+  /** A past expedition's ruin: the part of a new Command Center stripping all of it makes (rack.recycled). */
+  recycles?: number;
   /** How it lies, in degrees clockwise (a wreck: a quarter turn plus a little; ruins and older saves: 0). Odd quarter turns swap its width and height. */
   angle?: number;
 }
@@ -397,22 +399,24 @@ export function printSeconds(w: World): number {
 
 /** The ship prints missing Command Centers, one at a time. */
 export function printRack(w: World, dt: number) {
-  const i = printingSlot(w);
-  if (i >= 0) w.rack[i] = Math.min(1, w.rack[i] + dt / printSeconds(w));
+  fabricate(w, dt / printSeconds(w));
+}
+
+/** Makes this much of a Command Center (0.5: half of one): what's left over goes to the next. */
+function fabricate(w: World, much: number) {
+  for (let left = much; left > 0; ) {
+    const i = printingSlot(w);
+    if (i < 0) return;
+    const needs = 1 - w.rack[i];
+    w.rack[i] = left < needs ? w.rack[i] + left : 1;
+    left -= needs;
+  }
 }
 
 /** The game was closed for this long: with the upgrade for it, the ship printed on meanwhile. */
 export function printWhileAway(w: World, seconds: number) {
   if (!w.orbiter.levels.fabrication) return;
-  // (One after another, as if the game had been open.)
-  for (let left = seconds; left > 0; ) {
-    const i = printingSlot(w);
-    if (i < 0) return;
-    const needs = (1 - w.rack[i]) * printSeconds(w);
-    if (left < needs) return printRack(w, left);
-    w.rack[i] = 1;
-    left -= needs;
-  }
+  printRack(w, seconds);
 }
 
 /**
@@ -2150,6 +2154,8 @@ function updateDrones(w: World) {
           if (s && s.tx === d.target!.tx && s.ty === d.target!.ty && s.metal > 0) {
             d.load = Math.min(Math.round(droneCarry(w, b) * coldPace(b)), s.metal);
             s.metal -= d.load;
+            // (A past expedition's: its foreign alloys go up to the ship, for the next Command Center.)
+            if (s.recycles) fabricate(w, (s.recycles * d.load) / s.full);
             if (s.metal <= 0) {
               s.metal = 0;
               removeSalvage(w, s);
@@ -2198,6 +2204,7 @@ function removeSalvage(w: World, s: Salvage) {
  * worked out (technologies, chips) is kept: it's knowledge, not things.
  */
 export function newExpedition(w: World) {
+  const older = w.salvage.length;
   for (const b of w.buildings) {
     forTiles(b, (i) => {
       w.tiles[i] = undefined;
@@ -2205,6 +2212,10 @@ export function newExpedition(w: World) {
     });
     if (b.type !== CONFIG.startBuilding) ruinOf(w, b, false);
   }
+  // Together its ruins make part of a Command Center, each by the metal it holds.
+  const left = w.salvage.slice(older);
+  const metal = left.reduce((sum, s) => sum + s.metal, 0);
+  for (const s of left) s.recycles = (CONFIG.rack.recycled * s.metal) / metal;
   clearGround(w);
   w.wakesToday = 0;
   // Everything made is gone; what was learned stays.

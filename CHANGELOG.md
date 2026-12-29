@@ -3,6 +3,11 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Recycle what you leave behind:** ruins of your earlier expeditions hold alloys foreign to the planet. When Salvagers strip them, you still get the metal, and the orbiter finishes its next Command Center sooner. A ruin's card shows how many minutes it saves.
+- **Command Centers take longer to print at first:** 60 minutes instead of 40, before recycling. The Fabrication upgrades now shorten that to 20, then 10 minutes.
+
 ## v372 (2026-12-28)
 
 - **The Recovery Index:** the planet can start to heal. See how far it has come at the top right, beside the temperature. Its first part, the Atmosphere, can now be restored; Temperature, Water and Biomass come later.

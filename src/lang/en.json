@@ -1511,6 +1511,10 @@
     "defaultMessage": "Build a Salvager nearby to strip its metal.",
     "description": "Card of a chosen wreck or ruin."
   },
+  "salvage.recycles": {
+    "defaultMessage": "Left by an earlier expedition: recycling the rest saves about {minutes, plural, one {# minute} other {# minutes}} on the next Command Center",
+    "description": "Card of a chosen ruin from an earlier expedition, while the orbiter is printing a Command Center."
+  },
   "common.telemetry": {
     "defaultMessage": "Telemetry",
     "description": "What expeditions earn, to pay for the orbiter's upgrades. French: Télémétrie."

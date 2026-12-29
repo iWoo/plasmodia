@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **A smoother globe:** the planet's surface, seen from orbit, is brought up to date in small steps instead of all at once.
+
 ## v379 (2026-12-28)
 
 - **Soil and Water join the Recovery Index,** which now has five parts: Atmosphere, Soil, Water, Temperature and Biomass. The last two come later.

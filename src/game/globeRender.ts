@@ -53,7 +53,25 @@ const TH = GLOBE_H;
 const BAND_TOP = POLE_ROWS;
 
 /** The texture (one 32-bit colour per pixel) and what it was made from. */
-let tex: { data: Uint32Array; cold: Float32Array; seed: number; version: number; terrain: Uint8Array | null; slime: Uint8Array | null; stamp: number; thermal: number; storms: string } | null = null;
+interface Surface {
+  data: Uint32Array;
+  cold: Float32Array;
+  seed: number;
+  version: number;
+  terrain: Uint8Array | null;
+  slime: Uint8Array | null;
+  stamp: number;
+  thermal: number;
+  storms: string;
+}
+let tex: Surface | null = null;
+/** The next picture, made out of sight a strip at a time (CONFIG.globe.surface): the map rows done so far (null: none on its way). */
+let next: { data: Uint32Array; row: number; clouds: Float32Array | null; of: Surface } | null = null;
+/** The picture the last one took the place of, to be used again. */
+let spare: Uint32Array | null = null;
+/** When the last picture was started, and when it was last asked for (performance.now). */
+let startedAt = 0;
+let askedAt = 0;
 /** For each globe pixel, worked out in advance: which pixel of the picture, and how the light falls there. */
 let disc: {
   size: number;
@@ -666,21 +684,52 @@ function standIn(w: World, view: number) {
 
 // ---------- The planet's surface picture ----------
 
-/** Brings the globe's picture up to date: the planet's surface, the cold toward the poles, and the slime on the map. */
+/**
+ * Brings the globe's picture up to date: the planet's surface, the cold toward the poles, and the slime on the map.
+ * While it's on screen that's a strip a frame, and the new picture shows once it's whole (CONFIG.globe.surface). All at
+ * once when what's there would be wrong: another planet, Thermal View switched, or the globe just opened.
+ */
 function updateTexture(assets: Assets, w: World) {
   if (!tex || tex.seed !== w.coldSeed) tex = { data: new Uint32Array(TW * TH), cold: coldLayer(w.coldSeed), seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0, thermal: 0, storms: '' };
   const planet = planetPixels(assets, w);
   const thermal = thermalStamp();
   const storms = stormKey(w);
+  const { seconds, parts } = CONFIG.globe.surface;
+  const now = performance.now();
+  const opened = now - askedAt > seconds * 1000;
+  askedAt = now;
+  const atOnce = opened || tex.version < 0 || tex.terrain !== (planet ? w.terrain : null) || !tex.thermal !== !thermal;
+  if (atOnce || next?.of !== tex) next = null;
+  if (next) {
+    // The next strip of the one on its way.
+    const to = Math.min(MAP_H, next.row + Math.ceil(MAP_H / Math.max(1, parts)));
+    mapRows(w, planet, next.data, next.clouds, next.row, to);
+    next.row = to;
+    if (to < MAP_H) return;
+    spare = tex.data;
+    tex.data = next.data;
+    tex.stamp++;
+    next = null;
+    return;
+  }
   if (tex.version === w.version && tex.terrain === (planet ? w.terrain : null) && tex.slime === w.slime && tex.thermal === thermal && tex.storms === storms) return;
+  if (!atOnce && now - startedAt < seconds * 1000) return;
+  startedAt = now;
+  // (What changes from here on, while it's being made, shows in the one after.)
   tex.storms = storms;
+  tex.thermal = thermal;
+  tex.version = w.version;
+  tex.slime = w.slime;
   // Rain clouds, over all of it.
   const clouds = cloudLayer(w);
-  const { cloudColor, cloud } = CONFIG.weather.rain.look;
-  const pale = rgbOf(cloudColor);
-  tex.thermal = thermal;
-  // Thermal View: each tile's colour mixed over its surface (thermal.ts).
-  const mix = thermal ? CONFIG.thermal.opacity : 0;
+  if (!atOnce) {
+    // (With the polar rows, which stay as they are.)
+    const data = spare ?? new Uint32Array(TW * TH);
+    spare = null;
+    data.set(tex.data);
+    next = { data, row: 0, clouds, of: tex };
+    return;
+  }
   const t = tex.data;
   // A new planet surface: the polar rows (they never change after this).
   if (planet && tex.terrain !== w.terrain) {
@@ -692,14 +741,20 @@ function updateTexture(assets: Assets, w: World) {
       }
     }
   }
-  tex.version = w.version;
   tex.terrain = planet ? w.terrain : null;
-  tex.slime = w.slime;
   tex.stamp++;
-  // The map's rows: its surface, with the slime as it is now.
+  mapRows(w, planet, t, clouds, 0, MAP_H);
+}
+
+/** Some of the map's rows in the globe's picture: its surface, with the water, ice, slime, clouds and Thermal View as they are now. */
+function mapRows(w: World, planet: ReturnType<typeof planetPixels>, t: Uint32Array, clouds: Float32Array | null, from: number, to: number) {
+  const { cloudColor, cloud } = CONFIG.weather.rain.look;
+  const pale = rgbOf(cloudColor);
+  // Thermal View: each tile's colour mixed over its surface (thermal.ts).
+  const mix = thermalStamp() ? CONFIG.thermal.opacity : 0;
   const slimed = slimeStain();
   const wet = wetLook(w);
-  for (let ty = 0; ty < MAP_H; ty++)
+  for (let ty = from; ty < to; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const i = ty * MAP_W + tx;
       const ti = (ty + BAND_TOP) * TW + tx;

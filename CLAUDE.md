@@ -3,7 +3,7 @@
 ## Design Brief
 - **Pitch:** Industry and wars have left a number of ravaged, inhospitable planets. Your job in this hybrid idle-incremental and tower defense game is to recover and restore the worlds. Manage a base, clean up the environment, survive planetary hazards, and automate resource chains to terraform and undo the damage.
 - **Core Loop:** Extract & refine resources from environment and wrecks -> Build/upgrade defenses & terraforming rigs -> Survive periodic enemy waves & environmental hazards -> Advance Recovery Index (0% -> 100%) to unlock new tiers of upgrades -> Prestige/expand when scaling walls hit.
-- **Win / Milestone Condition:** Reaching 100% Recovery Index (Atmosphere, Temperature, Water, Biomass) stabilizes the world and unlocks progress to a new planet.
+- **Win / Milestone Condition:** Reaching 100% Recovery Index (Atmosphere, Soil, Water, Temperature, Biomass) stabilizes the world and unlocks progress to a new planet.
 - **Expedition end/Failure State:** Losing your Command Center to enemies or hazards restarts with a new CC on the same planet, wiping out your resources and resetting enemy hazards, but never planet recovery progress.
 
 - **Progression:** many resources and layers feed a deep tech tree of choices, from human-grounded tech to exotic alien tech. Progress does not continue offline until upgrades unlock it.

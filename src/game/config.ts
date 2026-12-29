@@ -467,6 +467,11 @@ export const CONFIG = {
     idleFps: 20,
     busyFps: 30,
     /**
+     * The planet's surface (slime, ice, clouds, water, Thermal View's colours) is brought up to date at most once every
+     * `seconds`, in `parts` strips, one a frame, so no single frame has all the work.
+     */
+    surface: { seconds: 1, parts: 8 },
+    /**
      * Far orbit, one zoom step further out: the planet is drawn at `scale` of its usual size (the
      * sky and sun don't change: they're very far away), reached over `seconds`.
      */

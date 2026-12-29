@@ -27,6 +27,7 @@ import { iceLookChanged } from './iceRender';
 import { overgrowthStep } from './overgrowth';
 import { farSlimeShown, forgetSlime, slimeLookChanged, slimeSpillSignature, slimeSurgeSignature } from './slimeRender';
 import { rainSignature } from './rainRender';
+import { hazeSignature } from './haze';
 import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
@@ -45,7 +46,9 @@ import { drawShip, type ShipView } from './shipRender';
 import { makeSaveFile, type ImportedGame } from './saveFile';
 import { PLANET_VERSION, fromSaveText, saves, toSaveText } from './save';
 import { newTerrain } from './jobs';
-import { RECOVERY_PARTS, airLimit, recoveryBonus, recoveryIndex, recoveryOf, scrubs } from './recovery';
+import {
+  RECOVERY_PARTS, airLimit, cleanLakes, heals, lakeBeside, lakeEffort, lakeSize, recoveryAdvice, recoveryBonus, recoveryIndex, recoveryOf, restorersFor, restores, resting, scrubs, soilPace, waterPace, waterWork,
+} from './recovery';
 import { TEST_GAME } from './testGame';
 import { isWater, type PlanetTerrain } from './terrain';
 import { waterLookChanged } from './terrainRender';
@@ -193,7 +196,7 @@ export interface Hud {
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
   /** How recovered the planet is, in percent with one decimal: the Recovery Index, and its parts. */
-  recovery: { index: number; icon: string; parts: { part: RecoveryPart; share: number }[] };
+  recovery: { index: number; icon: string; parts: { part: RecoveryPart; share: number }[]; advice: string };
   /** The time of day at the Command Center (0 noon, 0.25 sunset, 0.5 midnight, 0.75 sunrise) and the clock's picture. Null without one, or zoomed out far enough to see day and night on the planet. */
   clock: { time: number; icon: string } | null;
   /** Far orbit: where the planet is on screen (CSS pixels), and the expeditions' statistics to write round it (current: null between expeditions; last: null before any expedition has ended; previous: the one before that, if any; drone: a salvage drone's picture, for the tally; telemetry: null when no record has it). Null at any other zoom. */
@@ -279,8 +282,8 @@ export interface Hud {
     terrain: string[];
     /** A Climate Regulator: whether it's switched on, and what it does, in words. */
     climate: { mode: ClimateMode; does: string } | null;
-    /** What a scrubber does, line by line (null: another kind of building). */
-    scrubber: string[] | null;
+    /** What a building that restores the planet does, line by line (null: another kind). */
+    restores: string[] | null;
     /** A Salvager that can defend: whether it does now, and what its drones do then (null: it can't). */
     defend: { on: boolean; does: string } | null;
     /** A Salvager: what it's stripping, in words ('' for other buildings). */
@@ -1934,7 +1937,7 @@ export class Game {
     if (path.startsWith('sky.nebula.shape.')) remakeNebula();
     forgetCells();
     if (path.startsWith('ice.look.')) iceLookChanged(this.world);
-    if (path.startsWith('terrain.waterLook.')) waterLookChanged(this.world);
+    if (path.startsWith('terrain.waterLook.') || path.startsWith('terrain.pollutedWater.')) waterLookChanged(this.world);
     if (path.startsWith('slime.twigs.') || path.startsWith('slime.threads.') || path.startsWith('slime.far.')) slimeLookChanged(this.world);
     // (Thermal View's colours: its picture made again at once.)
     if (path.startsWith('thermal.')) this.temperature = null;
@@ -2045,6 +2048,13 @@ export class Game {
           icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.resonance.hint'),
         };
       }
+      if (n.kind === 'lake') {
+        const { clean, all, biggest } = cleanLakes(this.world);
+        const text = n.first && biggest >= 0
+          ? t('notice.lake.ocean', { tiles: figure(n.size), ocean: figure(lakeSize(this.world, biggest)), count: figure(restorersFor(this.world, biggest)) })
+          : t('notice.lake.text', { clean, all });
+        return { id, title: t('notice.lake.title'), text, icon: this.fileFor(defOf('lakeRestorer').sprite), hint: t('notice.sealed.hint') };
+      }
       if (n.kind === 'wither') return { id, title: t('notice.wither.title'), text: t('notice.wither.text'), icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
       if (n.kind === 'rescued') return { id, title: t('notice.rescued.title', { count: n.count }), text: t('notice.rescued.text', { building: buildingName(n.type), more: n.count - 1 }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
       if (n.kind === 'sealed')
@@ -2063,7 +2073,7 @@ export class Game {
     this.announced = this.announced.filter((a) => a !== found);
     const { notice: n } = found;
     const w = this.world;
-    if (n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
+    if (n.kind === 'lake' || n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
     const command = n.kind === 'resonance' || n.kind === 'stalemate';
     const b = command ? commandOf(w) : labOf(w);
     if (n.kind === 'slot') return this.openShip('cortex', n.type);
@@ -2608,6 +2618,7 @@ export class Game {
       farSlimeShown(r) > 0 ? '' : `${slimeSpillSignature(w)},${slimeSurgeSignature(CONFIG.map.tileSize * r.worldScale)}`,
       steamSignature(w),
       rainSignature(w),
+      hazeSignature(w),
       droneSignature(w),
       laserSignature(w),
       // (The lab's progress bars: one step per pixel they fill.)
@@ -2706,7 +2717,7 @@ export class Game {
         unpaid: s.unpaid,
         decays: fitted(w, 'standby', 1) > 0,
         climate: climateView(s),
-        scrubber: scrubberView(w, s),
+        restores: restoringView(w, s),
         defend: this.defendView(s),
         weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : harmTo(s) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
         salvaging: !droneCount(w, s.type) || defending(w, s)
@@ -2765,6 +2776,7 @@ export class Game {
         index: tenths(recoveryIndex(w) * 100),
         icon: this.fileFor(RECOVERY_ICON),
         parts: RECOVERY_PARTS.map((part) => ({ part, share: tenths(recoveryOf(w, part) * 100) })),
+        advice: adviceOn(w),
       },
       spin: this.spinReading(),
       clock: this.clockReading(),
@@ -3023,17 +3035,39 @@ function climateView(b: Building) {
 /** How the planet's recovery changes what a building makes, for its card (nothing to say below 1%). */
 function recoveryNote(w: World, type: BuildingType): string[] {
   const share = Math.floor(recoveryBonus(w, type) * 100);
-  return share ? [t('recovery.bonus', { share: percent(share) })] : [];
+  const part = defOf(type).recoveryBonus?.part;
+  return share && (part === 'air' || part === 'soil' || part === 'water') ? [t(`recovery.bonus.${part}`, { share: percent(share) })] : [];
 }
 
-/** What a scrubber does for the air, for its card (null: another kind of building). */
-function scrubberView(w: World, b: Building): string[] | null {
-  const share = scrubs(b);
-  if (!share) return null;
+/** A share as a percentage with up to 2 decimals, and how recovered a part is, with 1. */
+const smallShare = (share: number) => percent(plain(hundredths(share * 100)));
+const recovered = (share: number) => percent(plain(tenths(share * 100)));
+
+/** What a building that restores the planet does, for its card (null: another kind). */
+function restoringView(w: World, b: Building): string[] | null {
+  const def = defOf(b.type);
+  const rest = resting(w, b) ? [t('card.resting')] : [];
+  if (def.scrubs) return [t('card.scrubber.does', { share: smallShare(scrubs(b)) }), t('card.scrubber.limit', { now: recovered(recoveryOf(w, 'air')), limit: percent(Math.floor(airLimit(w) * 100)) }), ...rest];
+  if (def.heals) return [t('card.soil.does', { share: smallShare(heals(b) * soilPace(w)) }), t('card.soil.now', { now: recovered(recoveryOf(w, 'soil')), slow: percent(Math.round((1 - soilPace(w)) * 100)) }), ...rest];
+  if (!def.restores) return null;
+  const lake = lakeBeside(w, b.tx, b.ty);
+  if (lake < 0) return rest;
+  const size = lakeSize(w, lake);
+  const left = w.pollution.water[lake];
+  const effort = lakeEffort(w, lake);
   return [
-    t('card.scrubber.does', { share: percent(plain(hundredths(share * 100))) }),
-    t('card.scrubber.limit', { now: percent(plain(tenths(recoveryOf(w, 'air') * 100))), limit: percent(Math.floor(airLimit(w) * 100)) }),
+    t('card.lake.does', { tiles: figure(restores(b) * waterPace(w) * (size / waterWork(w, size))) }),
+    t('card.lake.now', { tiles: figure(size), now: recovered(1 - left) }),
+    ...(left > 0 && effort > 0 ? [t('card.lake.left', { spins: Math.ceil((left * waterWork(w, size)) / effort) })] : rest),
   ];
+}
+
+/** What the Command Center would do next to restore the planet, in words. */
+function adviceOn(w: World): string {
+  const kind = recoveryAdvice(w);
+  const { biggest } = cleanLakes(w);
+  const tiles = biggest < 0 ? '' : figure(lakeSize(w, biggest));
+  return t('recovery.advice', { advice: t(`recovery.advice.${kind}`, { tiles, count: biggest < 0 ? '' : figure(restorersFor(w, biggest)) }) });
 }
 
 /** Everything the next tier changes about a building. When a tier gets a new effect in world.ts, add it here. */
@@ -3055,7 +3089,8 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   each((r) => t(def.needsSun ? 'upgrade.madeInSun' : 'upgrade.made', { resource: resourceName(r), seconds: cycle }), outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
   each((r) => t('upgrade.storage', { resource: resourceName(r) }), storageOf(w, b), storageOf(w, next), 1, Math.round);
   if (def.climate) add(t('upgrade.radius'), climateRadius(b), climateRadius(next), tenths, (n) => t('common.tiles', { number: figure(n) }));
-  add(t('upgrade.scrubs'), scrubs(b) * 100, scrubs(next) * 100, hundredths, (n) => percent(plain(hundredths(n))));
+  add(t('upgrade.scrubs'), (scrubs(b) + heals(b)) * 100, (scrubs(next) + heals(next)) * 100, hundredths, (n) => percent(plain(hundredths(n))));
+  add(t('upgrade.restores'), restores(b), restores(next), tenths, (n) => t('common.tiles', { number: figure(n) }));
   add(t('upgrade.hp'), maxHp(w, b), maxHp(w, next), Math.ceil, String);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 1, 2, Math.round);
@@ -3084,7 +3119,9 @@ function buildHint(w: World, type: BuildingType): string {
   const def = defOf(type);
   if (def.onVent) return t('build.hint.vent');
   if (def.salvageRange) return t('build.hint.salvager', { tiles: Math.floor(droneRange(w, type)) });
-  if (def.scrubs) return t('build.hint.scrubber', { share: percent(plain(hundredths(def.scrubs * 100))) });
+  if (def.scrubs) return t('build.hint.scrubber', { share: smallShare(def.scrubs) });
+  if (def.heals) return t('build.hint.soilRemediator', { share: smallShare(def.heals) });
+  if (def.restores) return t('build.hint.lakeRestorer', { tiles: figure(def.restores) });
   if (def.climate) {
     const c = def.climate;
     return t('build.hint.climate', { tiles: plain(c.radius), seconds: cycleSeconds(), energy: plain(c.energyPerDegree), target: c.target });

@@ -92,6 +92,12 @@
     "building.scrubber": {
       "file": "buildings/air-scrubber.png"
     },
+    "building.soilRemediator": {
+      "file": "buildings/soil-remediator.png"
+    },
+    "building.lakeRestorer": {
+      "file": "buildings/lake-restorer.png"
+    },
     "building.battery": {
       "file": "buildings/battery-bank.png"
     },
@@ -133,6 +139,12 @@
     },
     "building.scrubber.ruin": {
       "file": "buildings/ruins/air-scrubber.png"
+    },
+    "building.soilRemediator.ruin": {
+      "file": "buildings/ruins/soil-remediator.png"
+    },
+    "building.lakeRestorer.ruin": {
+      "file": "buildings/ruins/lake-restorer.png"
     },
     "building.battery.ruin": {
       "file": "buildings/ruins/battery-bank.png"

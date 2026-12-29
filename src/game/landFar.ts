@@ -12,7 +12,7 @@ import { ICE_BLOCK, takeIceChanges } from './ice';
 import { iceColour } from './iceRender';
 import { LEVEL, TERRAIN } from './terrain';
 import { LAYERS, type Pixels } from './terrainPixels';
-import { waterLookKey, waterTint } from './waterLook';
+import { wetLook } from './waterLook';
 import type { World } from './world';
 
 type Colour = [number, number, number];
@@ -64,13 +64,14 @@ function frostOf(w: World): Uint8Array {
 /** Colours a rectangle of tiles. `layers`: the art of rivers, riverbeds and dry lakes. */
 function colour(f: FarLand, w: World, layers: Pixels[], x0: number, y0: number, tw: number, th: number) {
   const cfg = CONFIG.terrain;
-  const tint = waterTint();
-  const wet = (c: Colour): Colour => (tint ? tint(...c) : c);
-  const water = wet(rgbOf(cfg.colors.water));
+  const { shade: dirt, tints } = wetLook(w);
+  const waters = tints.map((tint) => tint(...rgbOf(cfg.colors.water)));
   const land = rgbOf(cfg.colors.land);
   const mountain = rgbOf(cfg.colors.mountain);
   const snow = rgbOf(cfg.colors.snow);
-  const special = new Map(LAYERS.map((l, k) => [l.on[0], l.on[0] === TERRAIN.river ? wet(usual(layers[k])) : usual(layers[k])]));
+  const special = new Map(LAYERS.map((l, k) => [l.on[0], usual(layers[k])]));
+  const river = special.get(TERRAIN.river);
+  const rivers = river && tints.map((tint) => tint(...river));
   const height = w.height;
   /** For the ridges, water lies flat, one step below the land, however deep it is. */
   const top = (i: number) => Math.max(LEVEL.land - 1, height[i]);
@@ -85,9 +86,10 @@ function colour(f: FarLand, w: World, layers: Pixels[], x0: number, y0: number, 
       let c: Colour;
       let light = 1;
       if (ice) c = ice;
+      else if (rivers && layer === river) c = rivers[dirt(i)];
       else if (layer) c = layer;
       else if (e < LEVEL.land) {
-        c = water;
+        c = waters[dirt(i)];
         light += (e - 2) * cfg.stepShift.water;
       } else if (e < LEVEL.mountain) {
         c = land;
@@ -117,7 +119,7 @@ function colour(f: FarLand, w: World, layers: Pixels[], x0: number, y0: number, 
 export function updateFarLand(w: World, layers: Pixels[]): FarLand {
   const { colors, stepShift, edgeShadow, edgeLight, far: cfg } = CONFIG.terrain;
   const { snow, glacier, pool } = CONFIG.ice.look;
-  const look = JSON.stringify([colors, stepShift, edgeShadow, edgeLight, cfg.ridges, snow, glacier, pool, waterLookKey()]);
+  const look = JSON.stringify([colors, stepShift, edgeShadow, edgeLight, cfg.ridges, snow, glacier, pool, wetLook(w).key]);
   const { blocks, settled } = takeIceChanges();
   if (!far || far.terrain !== w.terrain) {
     const canvas = far?.canvas ?? document.createElement('canvas');

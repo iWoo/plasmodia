@@ -44,7 +44,12 @@ export const LOOK = lookSettings({
     {
       title: 'Water',
       note: 'The colour of all the lakes and rivers, at every zoom and on the globe. Close up, it repaints a piece at a time.',
-      parts: ['terrain.waterLook'],
+      parts: ['terrain.waterLook', 'terrain.pollutedWater'],
+    },
+    {
+      title: 'Haze',
+      note: 'The haze of polluted air: a layer round the planet from orbit, and a tint over the land close up. It thins out as the Atmosphere recovers.',
+      parts: ['haze'],
     },
     {
       title: 'Ice',

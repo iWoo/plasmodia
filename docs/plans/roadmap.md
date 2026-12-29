@@ -1,6 +1,6 @@
 # Roadmap: a planet that can be restored
 
-Draft, 2026-12-28. Step 1 is built. **Numbers are first suggestions** unless listed under Decided, and each milestone waits for the user's go-ahead.
+Draft, 2026-12-28. Step 1 and the first half of step 2 are built. **Numbers are first suggestions** unless listed under Decided, and each milestone waits for the user's go-ahead.
 
 **The goal:** one complete planet. A new player lands on Plasmodia, restores it to 100%, sees it recover, and leaves for another planet. Until that works, everything else is second.
 
@@ -11,14 +11,14 @@ Draft, 2026-12-28. Step 1 is built. **Numbers are first suggestions** unless lis
 | Extract resources, automate | Built: 4 resources, 13 buildings, upgrades, research, chips, Telemetry |
 | Survive hazards | Built: slime, heatwaves and cold snaps, upkeep |
 | Defend the base | Partly: laser, defending drones, sealing vents. No waves |
-| **Restore the planet (Recovery Index)** | **Started:** Atmosphere only (step 1) |
+| **Restore the planet (Recovery Index)** | **Started:** Atmosphere, Soil and Water (step 2, first half) |
 | **100% opens the next planet** | **Not started** |
 
 What's missing is the goal itself. It also answers an open question in `docs/design.md`: what resources are for once there's nothing left to buy.
 
 ## How recovery works
 
-The Recovery Index is the average of four parts, each from 0 to 100%. Each part has one new building (a rig) that turns resources into recovery, has its own research, and gives something back early, so restoring the planet also helps the player:
+The Recovery Index is the average of five parts (Soil joined the four below in step 2: the Soil Remediator, fungi that use biomass and water, and give Bioreactors a bonus), each from 0 to 100%. Each part has one new building (a rig) that turns resources into recovery, has its own research, and gives something back early, so restoring the planet also helps the player:
 
 | Part | Rig (working name) | Uses up | Research, and what it needs | As it rises | What you see |
 |---|---|---|---|---|---|
@@ -54,7 +54,7 @@ Half of the map is water. Measured on nine planets: 63 to 89 separate bodies, of
 
 **Nothing is locked.** Every Restorer on the ocean does its share from the start, however little. A stubborn player can build as many as they like without the research, and still get there slowly.
 
-To work out: how large a body can be before it needs the research; whether every body counts toward the Water reading by its size, or large ones a little less than that.
+Built: ponds are under 20 sectors, lakes under 2,000 also clear slowly by themselves once air and soil are cleaner, and bodies count toward the Water reading by the square root of their size. Numbers: `CONFIG.recovery`.
 
 ## Haze
 
@@ -65,6 +65,7 @@ Chosen (the user, 2026-12-28, on `previews/planet-colours/`):
 - **Water:** dirty, rust red `#5a2b22`; clean, as it is today `#22404e`. Lakes clear one by one, the ocean evenly.
 - **Haze:** rust `#b0714a`, 50% thick at its worst, 100% patchy, once round the planet in 120 s, reaching 8% of the radius past it, 16 shades, pixels of 2.
 - **Close up:** a tint of up to 60%.
+- **Built:** `haze.ts`, `waterLook.ts`, `CONFIG.haze`.
 - **Still open:** how both planets look against the nebula's colours (`previews/planet-sky/`).
 
 ## Tipping points on the way to 100%
@@ -89,7 +90,7 @@ Each ends with something to play.
 
 1. **Recovery that lasts (built).** Ending an expedition stays on the same planet (today it makes a new one, which would erase recovery). The Recovery Index on screen and in saves. One rig: Atmosphere, with its research and its bonus to Solar Panels.
    *Done when:* the Index rises, and survives both losing the Command Center and ending an expedition.
-2. **All four parts, linked.** In two halves: air, soil and water first, with the Command Center's advice; then heat and life. The other three rigs, what each gives back, and the links between the parts from the start: rigs that slow down when they get ahead, and a planet that helps more and more. Simple visuals.
+2. **All the parts, linked.** In two halves: air, soil and water first, with the Command Center's advice (**built**); then heat and life. The other three rigs, what each gives back, and the links between the parts from the start: rigs that slow down when they get ahead, and a planet that helps more and more. Simple visuals.
    *Done when:* all four can reach 100% together, none can alone, and the planet looks different from orbit.
 3. **Tipping points and surges.** The five events above, the slime's answers, and what goes wrong when one part runs ahead.
    *Done when:* two different ways of playing meet the events in a different order, and each feels like an event.

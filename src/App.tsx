@@ -489,8 +489,8 @@ export default function App() {
               </button>
             </>
           )}
-          {sel.scrubber?.map((line) => <div key={line}>{line}</div>)}
-          {!sel.isLab && !sel.isCommand && !sel.climate && !sel.scrubber && sel.stores.length === 0 && <div>
+          {sel.restores?.map((line) => <div key={line}>{line}</div>)}
+          {!sel.isLab && !sel.isCommand && !sel.climate && !sel.restores && sel.stores.length === 0 && <div>
             {sel.status !== 'ok'
               ? t('card.makesNothingOff')
               : sel.output.length
@@ -515,7 +515,7 @@ export default function App() {
           {sel.weather === 'rain' && <div className="dim">{t('card.rain')}</div>}
           {sel.weather === 'cold' && <div className="problem">{t('card.cold', { pace: CONFIG.weather.harm.coldPace })}</div>}
           </div>
-          {sel.isCommand && <CommandPanel game={game.current} advice={sel.advice} openProtocol={protocolOpen && !phone ? undefined : () => { setProtocolOpen(true); if (phone) game.current?.closeCard() }} />}
+          {sel.isCommand && <CommandPanel game={game.current} advice={sel.advice} recovery={hud?.recovery.advice ?? ''} openProtocol={protocolOpen && !phone ? undefined : () => { setProtocolOpen(true); if (phone) game.current?.closeCard() }} />}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">
               <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>

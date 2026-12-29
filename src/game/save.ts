@@ -13,6 +13,7 @@ import { SaveStore } from '../engine/saves';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
 import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
 import { readOrbiter } from './orbiter';
+import { newPollution } from './recovery';
 import { readWeather } from './weather';
 import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain, mountainAt } from './terrain';
@@ -184,7 +185,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       ice: packRuns(w.ice),
       pools: packRuns(w.pools),
       temperature: w.temperature,
-      pollution: w.pollution,
+      pollution: { ...w.pollution, water: w.pollution.water.map((p) => Math.ceil(p * 1e6) / 1e6) },
       weather: w.weather,
       ...(landId ? null : packLand(w)),
       mapWidth: MAP_W,
@@ -469,7 +470,11 @@ export function fromSaveText(text: string): Loaded | null {
     rebuildCaches(w);
     // The ice and pools as saved (on the same surface), or (older saves, a new surface) where it wants to be.
     w.temperature = num(s.temperature, CONFIG.ice.temperature);
-    w.pollution = { air: Math.min(1, Math.max(0, num(s.pollution?.air, 1))) };
+    const dirt = (v: unknown) => Math.min(1, Math.max(0, num(v, 1)));
+    // (One number for each body of water: older saves, and other land, start with all of them dirty.)
+    const fresh = newPollution(w.terrain).water;
+    const lakes: unknown = s.pollution?.water;
+    w.pollution = { air: dirt(s.pollution?.air), soil: dirt(s.pollution?.soil), water: Array.isArray(lakes) && lakes.length === fresh.length ? lakes.map(dirt) : fresh };
     w.weather = readWeather(s.weather);
     w.ice = new Uint8Array(count);
     w.pools = new Uint8Array(count);

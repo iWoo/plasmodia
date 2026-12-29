@@ -84,7 +84,10 @@ export function makeStage({ stage, conditions }: TestGame, terrain: PlanetTerrai
   }
 
   // (The air as far along as the stage's research.)
-  if (w.techs.includes('airChemistry')) w.pollution.air = 1 - s.research * 0.5;
+  const p = w.pollution;
+  if (w.techs.includes('airChemistry')) p.air = 1 - s.research * 0.5;
+  if (w.techs.includes('soilEcology')) p.soil = 1 - s.research * 0.4;
+  if (w.techs.includes('waterTreatment')) p.water = p.water.map((_, k) => (k % 3 ? 1 : 1 - s.research));
   build(w, s);
   fitChips(w, s);
   growSlime(w, s, has('slime') ? EDGE : CLEAR, has('slime'));

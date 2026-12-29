@@ -3,6 +3,19 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Soil and Water join the Recovery Index,** which now has five parts: Atmosphere, Soil, Water, Temperature and Biomass. The last two come later.
+- **Lake Restorer:** build it on a shore, and it cleans that lake. A small one is clean within a few spins, and turns from rust red to blue, as you can see from orbit. Research Water Treatment first (after Dense Storage).
+- **Oceans take patience, or science:** you can start on one right away, but it would take thousands of Lake Restorers. Late research, Circulation, changes that.
+- **Soil Remediator:** its fungi clean the planet's soil, using biomass and water. Research Soil Ecology (after Air Chemistry).
+- **It's all connected:** dirty soil and water give pollution back to the air, dirty air slows the soil, and dirty soil slows the lakes. Air Scrubbers alone reach about 40%. As air and soil recover, rivers, ponds and in time lakes clear by themselves.
+- **Pollution you can see:** a rust-coloured haze hangs over the planet, from orbit and on the ground. It clears patch by patch.
+- **The planet pays you back:** Bioreactors make more as the soil recovers, and Water Generators as the water does, up to half as much again.
+- **Advice from the Command Center:** its card, and the Recovery Index, now say what would help most next.
+- **Restoring buildings with nothing left to clean use no upkeep.**
+- On small screens, a building's card no longer slides behind the bar along the top.
+
 ## v377 (2026-12-28)
 
 - Nothing new in the game itself this time: work behind the scenes on how the planet will look as it recovers.

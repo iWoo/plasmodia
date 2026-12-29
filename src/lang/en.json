@@ -331,6 +331,22 @@
     "defaultMessage": "Balancing scrubber intake fans ... OK",
     "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the air scrubber."
   },
+  "boot.note.soilRemediator.1": {
+    "defaultMessage": "Waking the soil remediator's fungi ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the soil remediator."
+  },
+  "boot.note.soilRemediator.2": {
+    "defaultMessage": "Sampling soil for heavy metals ... OK",
+    "description": "Startup log, as above: the soil remediator."
+  },
+  "boot.note.lakeRestorer.1": {
+    "defaultMessage": "Testing lake restorer pumps ... OK",
+    "description": "Startup log, as above: the lake restorer."
+  },
+  "boot.note.lakeRestorer.2": {
+    "defaultMessage": "Measuring oxygen in the water ... OK",
+    "description": "Startup log, as above: the lake restorer."
+  },
   "boot.note.battery.1": {
     "defaultMessage": "Balancing battery bank cell charge ... OK",
     "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the battery bank."
@@ -527,6 +543,14 @@
     "defaultMessage": "Air Scrubber",
     "description": "Name of a building. Filters greenhouse gases and pollutants out of the planet's air. Also used inside sentences, without an article."
   },
+  "building.soilRemediator.name": {
+    "defaultMessage": "Soil Remediator",
+    "description": "Name of a building. Its fungi break down pollution in the ground. Also used inside sentences, without an article."
+  },
+  "building.lakeRestorer.name": {
+    "defaultMessage": "Lake Restorer",
+    "description": "Name of a building. Stands on a shore and cleans that lake or ocean. Also used inside sentences, without an article."
+  },
   "building.battery.name": {
     "defaultMessage": "Battery Bank",
     "description": "Name of a building. Stores energy. Also used inside sentences, without an article."
@@ -638,6 +662,30 @@
   "tech.airChemistry.effect": {
     "defaultMessage": "Unlocks the Air Scrubber, which cleans the planet's air",
     "description": "What that technology does, in a few words."
+  },
+  "tech.soilEcology.name": {
+    "defaultMessage": "Soil Ecology",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.soilEcology.effect": {
+    "defaultMessage": "Unlocks the Soil Remediator, which cleans the planet's soil",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.waterTreatment.name": {
+    "defaultMessage": "Water Treatment",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.waterTreatment.effect": {
+    "defaultMessage": "Unlocks the Lake Restorer, which cleans the lake it's built beside",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.circulation.name": {
+    "defaultMessage": "Circulation",
+    "description": "Name of a technology to research in the lab: using a sea's own currents to spread the cleaning."
+  },
+  "tech.circulation.effect": {
+    "defaultMessage": "Lake Restorers use a sea's own currents: large waters clear far faster, an ocean almost like a lake",
+    "description": "What that technology does."
   },
   "tech.droneRange1.name": {
     "defaultMessage": "Drone Range I",
@@ -1027,6 +1075,18 @@
     "defaultMessage": "Click to see where",
     "description": "Tooltip on the announcement."
   },
+  "notice.lake.title": {
+    "defaultMessage": "A lake is clean again",
+    "description": "Announcement title."
+  },
+  "notice.lake.ocean": {
+    "defaultMessage": "{tiles} sectors restored. The largest ocean has {ocean}: about {count} Lake Restorers for a whole spin",
+    "description": "Announcement, only for the first lake: a small triumph, then a sobering number. tiles, ocean, count: numbers."
+  },
+  "notice.lake.text": {
+    "defaultMessage": "{clean} of the planet's {all} lakes and oceans are clean",
+    "description": "Announcement. clean, all: numbers."
+  },
   "notice.wither.title": {
     "defaultMessage": "Observation logged",
     "description": "Announcement title: the station's scientists learned something new. Only the first time."
@@ -1223,6 +1283,10 @@
     "defaultMessage": "Meltwater pool: nothing can be built on it",
     "description": "Why a building can't go there."
   },
+  "place.shore": {
+    "defaultMessage": "Has to touch a lake or an ocean (rivers and ponds clear by themselves)",
+    "description": "Why a building can't go there."
+  },
   "place.here": {
     "defaultMessage": "{building} here: {notes}",
     "description": "Tip while choosing a place. notes: one or more of the ground texts, place.noBonus or place.climate."
@@ -1268,8 +1332,16 @@
     "description": "Build button's tooltip."
   },
   "build.hint.scrubber": {
-    "defaultMessage": "Takes {share} of the pollution left in the planet's air each spin. The ground keeps leaking more, so scrubbers alone can't clean it all",
+    "defaultMessage": "Takes {share} of the pollution left in the planet's air each spin. Dirty soil and water give some back, so scrubbers alone can't clean it all",
     "description": "Build button tooltip of the Air Scrubber. share: a percentage. A spin is a day on the planet."
+  },
+  "build.hint.soilRemediator": {
+    "defaultMessage": "Its fungi take {share} of the pollution left in the planet's soil each spin, less while the air is dirty",
+    "description": "Build button tooltip of the Soil Remediator. share: a percentage. A spin is a day on the planet."
+  },
+  "build.hint.lakeRestorer": {
+    "defaultMessage": "Built on a shore, it cleans up to {tiles} sectors of that lake or ocean each spin, less while the soil is dirty. The bigger the water, the longer it takes",
+    "description": "Build button tooltip of the Lake Restorer. tiles: a number. A spin is a day on the planet."
   },
   "site.wreck": {
     "defaultMessage": "{wreck}: {tiles, plural, one {# sector} other {# sectors}} away",
@@ -1388,8 +1460,32 @@
     "description": "The Air Scrubber's card. share: a percentage. A spin is a day on the planet."
   },
   "card.scrubber.limit": {
-    "defaultMessage": "Atmosphere {now}. The ground keeps leaking: the scrubbers working now can reach {limit}",
-    "description": "The Air Scrubber's card. now, limit: percentages of recovery, now and the most all the scrubbers together can reach."
+    "defaultMessage": "Atmosphere {now}. With the soil and water as they are, it can reach {limit}",
+    "description": "The Air Scrubber's card. now, limit: percentages of recovery, now and the most scrubbers can reach."
+  },
+  "card.soil.does": {
+    "defaultMessage": "Takes {share} of the pollution left in the soil each spin",
+    "description": "The Soil Remediator's card. share: a percentage. A spin is a day on the planet."
+  },
+  "card.soil.now": {
+    "defaultMessage": "Soil {now}. Dirty air slows this by {slow}",
+    "description": "The Soil Remediator's card. now: a percentage of recovery. slow: a percentage."
+  },
+  "card.lake.does": {
+    "defaultMessage": "Cleans {tiles} sectors of water each spin",
+    "description": "The Lake Restorer's card. tiles: a number."
+  },
+  "card.lake.now": {
+    "defaultMessage": "This water: {tiles} sectors, {now} clean",
+    "description": "The Lake Restorer's card. tiles: its size. now: a percentage."
+  },
+  "card.lake.left": {
+    "defaultMessage": "Clean in about {spins, plural, one {# spin} other {# spins}}",
+    "description": "The Lake Restorer's card. How long until this lake is clean at the present pace."
+  },
+  "card.resting": {
+    "defaultMessage": "Nothing to clean for now: it uses no upkeep",
+    "description": "The card of a building that cleans the air, soil or water."
   },
   "card.climate.on": {
     "defaultMessage": "Keeps everything within {tiles} sectors at {target}°, safe from heat and cold. Outside it's {now}°.",
@@ -1486,6 +1582,10 @@
   "upgrade.scrubs": {
     "defaultMessage": "Pollution taken a spin",
     "description": "What an upgrade changes. The old and new percentages follow it."
+  },
+  "upgrade.restores": {
+    "defaultMessage": "Water cleaned a spin",
+    "description": "What an upgrade changes. The old and new numbers of sectors follow it."
   },
   "upgrade.hp": {
     "defaultMessage": "HP",
@@ -1836,32 +1936,96 @@
     "description": "Tooltip title: how far the planet has been restored, in percent. In French, rétablissement is the world's return to health."
   },
   "recovery.what": {
-    "defaultMessage": "How far the planet has been restored: the average of four parts.",
+    "defaultMessage": "How far the planet has been restored: the average of five parts.",
     "description": "Tooltip of the Recovery Index."
   },
   "recovery.air": {
     "defaultMessage": "Atmosphere",
-    "description": "One of the four parts of the Recovery Index."
+    "description": "One of the five parts of the Recovery Index."
+  },
+  "recovery.soil": {
+    "defaultMessage": "Soil",
+    "description": "One of the five parts of the Recovery Index."
   },
   "recovery.heat": {
     "defaultMessage": "Temperature",
-    "description": "One of the four parts of the Recovery Index."
+    "description": "One of the five parts of the Recovery Index."
   },
   "recovery.water": {
     "defaultMessage": "Water",
-    "description": "One of the four parts of the Recovery Index."
+    "description": "One of the five parts of the Recovery Index."
   },
   "recovery.life": {
     "defaultMessage": "Biomass",
-    "description": "One of the four parts of the Recovery Index."
+    "description": "One of the five parts of the Recovery Index."
   },
   "recovery.kept": {
     "defaultMessage": "It's kept, whatever happens to the field station.",
     "description": "Tooltip of the Recovery Index."
   },
-  "recovery.bonus": {
+  "recovery.advice": {
+    "defaultMessage": "Next: {advice}",
+    "description": "Tooltip of the Recovery Index, and the Command Center's card. advice: one of the recovery.advice texts, whole sentences."
+  },
+  "recovery.advice.researchAir": {
+    "defaultMessage": "the air is full of industrial pollutants. Air Chemistry, in the lab after Geothermal Power, is the way to filter them out.",
+    "description": "The Command Center's advice on restoring the planet. Follows \"Next:\"."
+  },
+  "recovery.advice.buildAir": {
+    "defaultMessage": "build an Air Scrubber to start on the air.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.researchSoil": {
+    "defaultMessage": "the soil keeps giving pollution back to the air. Research Soil Ecology in the lab.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.buildSoil": {
+    "defaultMessage": "build a Soil Remediator to start on the soil.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.researchWater": {
+    "defaultMessage": "the lakes keep giving pollution back to the air. Research Water Treatment in the lab, after Dense Storage.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.buildWater": {
+    "defaultMessage": "build a Lake Restorer on the shore of a lake that's still dirty. A small one clears within a few spins.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.heldBack": {
+    "defaultMessage": "the air is as clean as the soil and water let it get. Work on those, and the scrubbers go on by themselves.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.moreAir": {
+    "defaultMessage": "the air is furthest behind. More Air Scrubbers, or higher tiers, would help most.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.moreSoil": {
+    "defaultMessage": "the soil is furthest behind. More Soil Remediators, or higher tiers, would help most.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.moreWater": {
+    "defaultMessage": "the water is furthest behind. The largest still dirty has {tiles} sectors.",
+    "description": "The Command Center's advice. tiles: a number. Follows \"Next:\"."
+  },
+  "recovery.advice.ocean": {
+    "defaultMessage": "the largest ocean has {tiles} sectors. Cleaning it in one spin would take {count} Lake Restorers. Cleaner soil helps, but researching Circulation would change the sum.",
+    "description": "The Command Center's advice, a sobering calculation. tiles, count: large numbers. Follows \"Next:\"."
+  },
+  "recovery.advice.done": {
+    "defaultMessage": "air, soil and water are clean. Temperature and biomass are still being studied.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.bonus.air": {
     "defaultMessage": "+{share} from cleaner air",
     "description": "A Solar Panel's card. share: a percentage."
+  },
+  "recovery.bonus.soil": {
+    "defaultMessage": "+{share} from cleaner soil",
+    "description": "A Bioreactor's card. share: a percentage."
+  },
+  "recovery.bonus.water": {
+    "defaultMessage": "+{share} from cleaner water",
+    "description": "A Water Generator's card. share: a percentage."
   },
   "temperature.show": {
     "defaultMessage": "Click to show Thermal View: the planet coloured by temperature.",

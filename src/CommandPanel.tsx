@@ -18,8 +18,8 @@ const TIPS = [
 /** The tip to show the next time. */
 let next = 0
 
-/** `openProtocol`: shows the restoration protocol's checklist (none: it's in view already). */
-export function CommandPanel({ game, advice, openProtocol }: { game: Game | null; advice: Advice | null; openProtocol?: () => void }) {
+/** `recovery`: what to do next to restore the planet. `openProtocol`: shows the restoration protocol's checklist (none: it's in view already). */
+export function CommandPanel({ game, advice, recovery, openProtocol }: { game: Game | null; advice: Advice | null; recovery: string; openProtocol?: () => void }) {
   // (This one only once it's been seen happening.)
   const tips = game?.sawWither ? [...TIPS, () => t('tip.wither')] : TIPS
   const [at, setTip] = useState(next)
@@ -50,10 +50,13 @@ export function CommandPanel({ game, advice, openProtocol }: { game: Game | null
           )}
         </div>
       ) : (
+        <>
+        <div className="recovery-advice">{recovery}</div>
         <div className="command-tip">
           <span>{t('tip.line', { tip: tips[tip]() })}</span>
           <button onClick={() => setTip(tip + 1)}>{t('tip.next')}</button>
         </div>
+        </>
       )}
     </div>
   )

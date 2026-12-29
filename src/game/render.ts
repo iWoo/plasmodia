@@ -18,6 +18,7 @@ import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeS
 import { overgrowthSprite } from './overgrowth';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
+import { drawFlatHaze } from './haze';
 import { drawLaser } from './laserRender';
 import { drawDrones } from './droneRender';
 import { drawWreck, drawWreckShadows, drawWrecksFar } from './wreckRender';
@@ -232,6 +233,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 
   // Rainstorms, over everything on the ground.
   drawRain(r, w, copies);
+
+  // The haze of polluted air (not over Thermal View, which has to be read).
+  if (!thermalPicture()) drawFlatHaze(r, w, copies);
 
   // Night on the dark side, with the field station's lights (too small to see when zoomed far out).
   drawNight(r, w, !small);

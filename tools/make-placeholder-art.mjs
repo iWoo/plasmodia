@@ -880,6 +880,38 @@ building('buildings/air-scrubber.png', (img) => {
   disc(img, 16, 16, 3, (nx, ny) => mix(C('#4ae0b0'), C('#c8ffe8'), topLight(nx, ny))); // clean air
 });
 
+// Soil Remediator: a raised bed of dark soil in a frame, with pale mushrooms and their threads, and drip pipes.
+building('buildings/soil-remediator.png', (img) => {
+  rect(img, 3, 3, 26, 26, C('#4a4038'));
+  rect(img, 3, 3, 26, 1, C('#7a6a5a'));
+  rect(img, 3, 3, 1, 26, C('#7a6a5a'));
+  rect(img, 6, 6, 20, 20, C('#241a16')); // soil
+  const rand = rng(41);
+  for (let n = 0; n < 46; n++) paint(img, 6 + Math.floor(rand() * 20), 6 + Math.floor(rand() * 20), C(n % 2 ? '#3a2a20' : '#5a4a3a'));
+  for (const [x, y, dx, dy] of [[9, 10, 1, 1], [22, 9, -1, 1], [10, 22, 1, -1], [21, 21, -1, -1]]) for (let n = 0; n < 6; n++) paint(img, x + dx * n, y + dy * Math.ceil(n * 0.8), C('#b8a88a')); // threads
+  for (const y of [5, 26]) rect(img, 5, y, 22, 1, C('#5aa0c0')); // drip pipes
+  for (const [x, y, r] of [[16, 15, 5], [10, 10, 3], [22, 10, 3], [10, 22, 3], [22, 21, 3]])
+    disc(img, x, y, r, (nx, ny, d) => (d > 0.8 ? C('#a05a3a') : mix(C('#c87a4a'), C('#ffe0b0'), topLight(nx, ny))));
+});
+
+// Lake Restorer: a round pump tower on a deck, with a ring of clear water, three intake pipes and an air bubbler.
+building('buildings/lake-restorer.png', (img) => {
+  rect(img, 4, 4, 24, 24, C('#38424a'));
+  rect(img, 4, 4, 24, 1, C('#66747e'));
+  rect(img, 4, 4, 1, 24, C('#66747e'));
+  for (const x of [7, 15, 23]) {
+    rect(img, x, 22, 2, 8, C('#8a98a2')); // intakes
+    rect(img, x, 29, 2, 1, C('#4ac8e0'));
+  }
+  disc(img, 16, 14, 10, (nx, ny, d) => {
+    if (d > 0.84) return mix(C('#4a5864'), C('#a0b0ba'), topLight(nx, ny));
+    if (d > 0.5) return mix(C('#1a6a8a'), C('#5ad0e8'), topLight(nx, ny)); // clear water
+    return mix(C('#5a6872'), C('#c8d4da'), topLight(nx, ny)); // the pump
+  });
+  for (const [x, y] of [[10, 12], [13, 20], [21, 18], [20, 9]]) paint(img, x, y, C('#e0fcff')); // bubbles
+  disc(img, 16, 14, 2, () => C('#4ae0b0'));
+});
+
 // ---------- Storage buildings ----------
 
 // Battery Bank: a low block of three cells with charge bars glowing yellow, and terminals.

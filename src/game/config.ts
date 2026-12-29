@@ -96,6 +96,10 @@ export interface BuildingDef {
   tech?: TechKind;
   /** A scrubber: the share of the pollution left in the air that it takes out in a day, at tier 1 (recovery.ts; each tier recovery.tierGrowth times more). */
   scrubs?: number;
+  /** A soil remediator: the share of the pollution left in the soil that it takes out in a day, at tier 1. */
+  heals?: number;
+  /** A lake restorer (it has to touch a lake or an ocean): how many tiles of water it cleans in a day, at tier 1. */
+  restores?: number;
   /** Makes more as a part of the planet recovers: up to `most` more (0.5 = 50%) once that part is at 100%. */
   recoveryBonus?: { part: RecoveryPart; most: number };
   /**
@@ -111,7 +115,7 @@ export interface BuildingDef {
 }
 
 /** The parts of the planet's Recovery Index (recovery.ts). */
-export type RecoveryPart = 'air' | 'heat' | 'water' | 'life';
+export type RecoveryPart = 'air' | 'soil' | 'water' | 'heat' | 'life';
 
 /** What a Climate Regulator is set to. */
 export type ClimateMode = 'on' | 'off';
@@ -120,7 +124,7 @@ export type ClimateMode = 'on' | 'off';
 export type TechKind =
   | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
   | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2'
-  | 'climate' | 'airChemistry';
+  | 'climate' | 'airChemistry' | 'soilEcology' | 'waterTreatment' | 'circulation';
 
 export interface TechDef {
   /** Picture for the lab (manifest name). */
@@ -239,6 +243,8 @@ export const CONFIG = {
      *   green, plus toward purple). light: how light it is (1 = as it is, 0.5 = half, 2 = twice).
      */
     waterLook: { hue: 0, light: 1 },
+    /** Polluted water (recovery.ts): its colour at the worst, and how many steps it takes from there to clean (each repaints the land round that lake). */
+    pollutedWater: { color: '#5a2b22', steps: 8 },
     /** How much each height step changes the colour: 0.07 = 7% lighter per step up (water: per step less deep). */
     stepShift: { land: 0.15, mountain: 0.15, water: 0.14 },
     /** How strongly the texture art shows (0 = flat colour, 1 = as drawn). */
@@ -273,11 +279,23 @@ export const CONFIG = {
 
   /**
    * Restoring the planet (recovery.ts). Pollution is an amount: 1 = all there was when the first expedition arrived.
-   * - leak: how much the ground still gives off into the air each day, which the scrubbers have to beat. With scrubbers that
-   *   take out a share s of what's left each day, the air can't get better than 1 - leak / s.
-   * - tierGrowth: each tier of a scrubber takes out this much times the tier below.
+   * - tierGrowth: each tier of a restoring building does this much times the tier below.
+   * - givenBack: how dirty the soil and water keep the air: with both as bad as at first, it can't get below this.
+   * - airSlowsSoil, soilSlowsWater: how much slower soil and water recover while the one before is as dirty as at first (0.5 = half).
+   * - finish: below this much left, pollution goes at the pace it had there (or the last bit would take forever).
+   * - pond: bodies of water smaller than this many tiles clear by themselves with the air and the soil, clean once those
+   *   are down to pondsClearAt on average.
+   * - ocean: from this many tiles, a body of water never clears by itself. Lakes do, by up to lakesClear of what's left each day.
+   * - sizeWeight: how much a body's size counts in the Water reading (1 = by its size, 0 = all the same).
+   * - circulation: with that research, a body bigger than `from` tiles takes only from x (size / from) ^ power of work.
+   * - lakesBeforeOcean: clean lakes before the Command Center recommends that research.
    */
-  recovery: { leak: 0.003, tierGrowth: 1.35 },
+  recovery: {
+    tierGrowth: 1.35, givenBack: 0.6, airSlowsSoil: 0.5, soilSlowsWater: 0.5, finish: 0.15,
+    pond: 20, pondsClearAt: 0.2, ocean: 2000, lakesClear: 0.02, sizeWeight: 0.5,
+    circulation: { from: 100, power: 0.35 },
+    lakesBeforeOcean: 2,
+  },
 
   /**
    * Memory (matters most on phones):
@@ -417,6 +435,15 @@ export const CONFIG = {
   },
 
   /** The planet seen from space, at the furthest zoom. */
+  /**
+   * The haze of polluted air (haze.ts): from orbit, a layer just outside the planet; close up, a tint over the land.
+   * It clears in patches as the air recovers, and slowly drifts round.
+   * - thick: how much it hides at the worst, from orbit (0.5 = half). tint: the same, close up.
+   * - patchy: 1 = clears patch by patch, 0 = evenly everywhere. driftSeconds: once round the planet.
+   * - reach: how far it reaches past the planet's edge, in planet radiuses. shades: steps of thickness. pixel: its pixels' size on screen, from orbit.
+   */
+  haze: { color: '#b0714a', thick: 0.5, tint: 0.6, patchy: 1, driftSeconds: 120, reach: 0.08, shades: 16, pixel: 2 },
+
   globe: {
     /** Size on screen: radius as a share of the screen's shorter side. */
     radius: 0.42,
@@ -1354,6 +1381,24 @@ export const CONFIG = {
       researchTime: 150,
       needs: 'geothermal',
     },
+    soilEcology: {
+      sprite: 'building.soilRemediator',
+      researchCost: { metal: 3000, water: 2500, food: 2500 },
+      researchTime: 180,
+      needs: 'airChemistry',
+    },
+    waterTreatment: {
+      sprite: 'building.lakeRestorer',
+      researchCost: { metal: 3500, energy: 3500, water: 2500 },
+      researchTime: 180,
+      needs: 'storage2',
+    },
+    circulation: {
+      sprite: 'building.lakeRestorer',
+      researchCost: { metal: 30000, energy: 30000, water: 15000, food: 10000 },
+      researchTime: 480,
+      needs: 'waterTreatment',
+    },
     droneRange1: {
       sprite: 'building.salvager',
       researchCost: { metal: 900, energy: 700 },
@@ -2010,6 +2055,7 @@ export const CONFIG = {
       upkeep: { energy: 8 },
       terrain: { perStepUp: -0.08, nextToWater: 0.4 },
       rainBonus: 0.5,
+      recoveryBonus: { part: 'water', most: 0.5 },
       cost: { energy: 160, metal: 100 },
       upgradeCost: { energy: 400, metal: 300 },
       maxTier: 10,
@@ -2023,6 +2069,7 @@ export const CONFIG = {
       tilesHigh: 1,
       produces: { food: 50 },
       upkeep: { water: 10, energy: 3 },
+      recoveryBonus: { part: 'soil', most: 0.5 },
       cost: { water: 160, energy: 100 },
       upgradeCost: { water: 400, energy: 300 },
       maxTier: 10,
@@ -2109,6 +2156,38 @@ export const CONFIG = {
       buildTime: 30,
       tech: 'airChemistry',
     },
+    // Cleans the planet's soil: fungi that break down pollutants and bind metals.
+    soilRemediator: {
+      sprite: 'building.soilRemediator',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      upkeep: { water: 15, food: 15 },
+      heals: 0.005,
+      cost: { metal: 1000, food: 1000 },
+      upgradeCost: { metal: 1200, food: 1300 },
+      maxTier: 10,
+      hitPoints: 100,
+      light: { height: 7, glints: [[16, 9]] },
+      buildTime: 30,
+      tech: 'soilEcology',
+    },
+    // Cleans the lake or ocean it touches.
+    lakeRestorer: {
+      sprite: 'building.lakeRestorer',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      upkeep: { energy: 20, metal: 8 },
+      restores: 33,
+      cost: { metal: 1400, energy: 1000 },
+      upgradeCost: { metal: 1700, energy: 1200 },
+      maxTier: 10,
+      hitPoints: 120,
+      light: { height: 8, glints: [[16, 8]] },
+      buildTime: 30,
+      tech: 'waterTreatment',
+    },
     battery: {
       sprite: 'building.battery',
       tilesWide: 1,
@@ -2172,16 +2251,16 @@ export const CONFIG = {
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'climate' | 'scrubber' | 'battery' | 'depot' | 'tank' | 'silo';
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'climate' | 'scrubber' | 'soilRemediator' | 'lakeRestorer' | 'battery' | 'depot' | 'tank' | 'silo';
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'climate'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
   'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
-  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'airChemistry', 'polar2', 'storage4',
+  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'airChemistry', 'soilEcology', 'waterTreatment', 'polar2', 'storage4', 'circulation',
 ];
 /** Buildings that restore the planet, in the order of the build bar's Restoration tab (which shows once one is researched). */
-export const RESTORING: BuildingType[] = ['scrubber'];
+export const RESTORING: BuildingType[] = ['scrubber', 'soilRemediator', 'lakeRestorer'];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];
 /** The kinds of wreck (see CONFIG.salvage.wrecks). */

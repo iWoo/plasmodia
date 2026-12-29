@@ -33,7 +33,8 @@ import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
 import { coolColour } from './terrainPixels';
 import { slimeStain } from './slimeRender';
-import { waterTint } from './waterLook';
+import { wetLook } from './waterLook';
+import { drawHaze, flatHazeNow, hazeSignature } from './haze';
 import { iceColour } from './iceRender';
 import { cloudLayer } from './rainRender';
 import { stormKey } from './rain';
@@ -180,7 +181,7 @@ function latLon(x: number, y: number, t: number) {
  */
 export function globeSignature(w: World, camX: number, tilt: number) {
   const fps = revealPlaying() || lensBusy() ? CONFIG.globe.busyFps : CONFIG.globe.idleFps;
-  return `${Math.floor((performance.now() / 1000) * Math.max(1, fps))}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}|${stormKey(w)}|${thermalStamp()}|${skySignature()}`;
+  return `${Math.floor((performance.now() / 1000) * Math.max(1, fps))}|${Math.round(viewCol(camX) * 4)}|${tilt.toFixed(4)}|${Math.round(noonX(w.dayPhase))}|${w.version}|${stormKey(w)}|${thermalStamp()}|${skySignature()}|${hazeSignature(w)}`;
 }
 
 /** Options → Sharpness "Lighter" (for older phones): the globe picture is worked out at globe.lighterDetail instead. */
@@ -216,6 +217,8 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(pic, 0, 0, size, size, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
+    // The haze of polluted air, outside the planet (not over Thermal View; and not until the reveal is over).
+    if (!thermalStamp()) drawHaze(ctx, w, g, resizing ? g.r / sizeNow : g.r, viewCol(camX), tilt, CONFIG.globe.frameScale, rv ? rv.clear : 1);
     drawSunlight(ctx, fw, fh, turn, g, 1, 1);
     if (rv && rv.glitch > 0.005) {
       const gl = CONFIG.glitch;
@@ -342,6 +345,9 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
       cosLon[c] = Math.cos(a * s);
       sun[c] = Math.cos((2 * Math.PI * (c + 0.5 - noon)) / TW);
     }
+    // The haze over the land gives way to the layer outside the globe as it closes up.
+    const haze = thermalStamp() ? null : flatHazeNow(w);
+    const around = g ** 6;
     // The far side first, then the near side over it.
     for (const near of [false, true])
       for (let j = 0; j < TH; j++) {
@@ -366,9 +372,18 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
           const shade = near ? 1 + (0.62 + 0.38 * Math.sqrt(z) - 1) * g : 0.45;
           const f = shade * (1 - n);
           const colour = rv ? revealColour(rv, j, c, t[j * TW + c]) : t[j * TW + c];
-          const rr = (colour & 255) * f + night[0] * n;
-          const gg = ((colour >> 8) & 255) * f + night[1] * n;
-          const bb = ((colour >> 16) & 255) * f + night[2] * n;
+          let red = colour & 255;
+          let green = (colour >> 8) & 255;
+          let blue = (colour >> 16) & 255;
+          if (haze) {
+            const k = haze.solid[(Math.max(0, Math.min(MAP_H - 1, j - BAND_TOP)) * haze.h / MAP_H | 0) * haze.w + (c * haze.w / TW | 0)] * (1 - around);
+            red += (haze.color[0] - red) * k;
+            green += (haze.color[1] - green) * k;
+            blue += (haze.color[2] - blue) * k;
+          }
+          const rr = red * f + night[0] * n;
+          const gg = green * f + night[1] * n;
+          const bb = blue * f + night[2] * n;
           const px = (255 << 24) | (bb << 16) | (gg << 8) | rr;
           // 2 x 2, so no gaps open between spots.
           for (let dy = 0; dy < 2; dy++) {
@@ -386,14 +401,15 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     drawSun(ctx, fw, fh, turn, m.alpha, sunFrame(assets));
     ctx.globalAlpha = m.alpha;
     const geo = globeGeometry(fw, fh);
-    const haze = ctx.createRadialGradient(geo.cx, geo.cy, geo.r * 0.96, geo.cx, geo.cy, geo.r * 1.08);
-    haze.addColorStop(0, `rgba(120,150,255,${0.18 * g})`);
-    haze.addColorStop(1, 'rgba(120,150,255,0)');
-    ctx.fillStyle = haze;
+    const glow = ctx.createRadialGradient(geo.cx, geo.cy, geo.r * 0.96, geo.cx, geo.cy, geo.r * 1.08);
+    glow.addColorStop(0, `rgba(120,150,255,${0.18 * g})`);
+    glow.addColorStop(1, 'rgba(120,150,255,0)');
+    ctx.fillStyle = glow;
     ctx.fillRect(geo.cx - geo.r * 1.1, geo.cy - geo.r * 1.1, geo.r * 2.2, geo.r * 2.2);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(morphCanvas, 0, 0, bw * k, bh * k);
+    if (haze) drawHaze(ctx, w, geo, geo.r, view, tau, 1, around * m.alpha);
     // (The lit edge only once it's nearly a ball.)
     drawSunlight(ctx, fw, fh, turn, geo, g ** 6, m.alpha);
     ctx.globalAlpha = 1;
@@ -589,8 +605,8 @@ function standIn(w: World, view: number) {
   const master = { water: rgbOf(cfg.colors.water), land: rgbOf(cfg.colors.land), mountain: rgbOf(cfg.colors.mountain), snow: rgbOf(cfg.colors.snow) };
   const cold = tex?.cold ?? coldLayer(w.coldSeed);
   const slimed = slimeStain();
-  const tint = waterTint();
-  if (tint) master.water = tint(...master.water);
+  const wet = wetLook(w);
+  const waters = wet.tints.map((tint) => tint(...master.water));
   const sum = new Float32Array(sw * sh * 3);
   const count = new Float32Array(sw * sh);
   for (let row = 0; row < TH; row++)
@@ -600,7 +616,8 @@ function standIn(w: World, view: number) {
       let c: [number, number, number];
       let shift: number;
       if (e < LEVEL.land) {
-        c = master.water;
+        const row0 = row - BAND_TOP;
+        c = waters[row0 >= 0 && row0 < MAP_H ? wet.shade(row0 * MAP_W + col) : 0];
         shift = (e - 2) * cfg.stepShift.water;
       } else if (e < LEVEL.mountain) {
         c = master.land;
@@ -681,7 +698,7 @@ function updateTexture(assets: Assets, w: World) {
   tex.stamp++;
   // The map's rows: its surface, with the slime as it is now.
   const slimed = slimeStain();
-  const tint = waterTint();
+  const wet = wetLook(w);
   for (let ty = 0; ty < MAP_H; ty++)
     for (let tx = 0; tx < MAP_W; tx++) {
       const i = ty * MAP_W + tx;
@@ -694,7 +711,7 @@ function updateTexture(assets: Assets, w: World) {
         r = planet.data[o];
         g = planet.data[o + 1];
         b = planet.data[o + 2];
-        if (tint && isWater(w.terrain[i])) [r, g, b] = tint(r, g, b);
+        if (isWater(w.terrain[i])) [r, g, b] = wet.tints[wet.shade(i)](r, g, b);
       }
       const ice = iceColour(w, i);
       if (ice) [r, g, b] = ice;

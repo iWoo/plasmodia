@@ -15,7 +15,7 @@ import { newWeather, updateWeather, type Weather } from './weather';
 import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { updateProtocol } from './protocol';
-import { newPollution, recoveryBonus, updateRecovery, type Pollution } from './recovery';
+import { lakeBeside, newPollution, recoveryBonus, recoveryOf, resting, updateRecovery, type Pollution } from './recovery';
 import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
@@ -298,7 +298,7 @@ export interface World {
 }
 
 /** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, a slime vent sealed, slime seen withering for the first time, buildings the slime let go of, or a stalemate (step: see ADVICE). */
-export type Notice = { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
+export type Notice = { kind: 'lake'; size: number; first: boolean; at: { tx: number; ty: number } } | { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -331,7 +331,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     ice: new Uint8Array(size),
     pools: new Uint8Array(size),
     temperature: CONFIG.ice.temperature,
-    pollution: newPollution(),
+    pollution: newPollution(surface.map),
     weather: newWeather(),
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
@@ -564,7 +564,7 @@ export function updateWorld(w: World, dt: number) {
 /** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. */
 export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
-  if ((!def.upkeep && !def.climate) || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff)) return {};
+  if ((!def.upkeep && !def.climate) || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff) || resting(w, b)) return {};
   if (def.climate) return perSecond({ energy: climateEnergy(b) });
   const bio = biopower(w, b);
   const uses: Amounts = bio ? { ...def.upkeep, water: (def.upkeep?.water ?? 0) + CONFIG.orbiter.biopower.water } : def.upkeep ?? {};
@@ -840,6 +840,7 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
       const vent = w.cache.heatAt.get(i);
       if (def.onVent ? !vent?.awake : vent) return false;
     }
+  if (def.restores && lakeBeside(w, tx, ty) < 0) return false;
   // Near enough to a working building (the Command Center is set down on its own).
   return type === CONFIG.startBuilding || inBuildRange(w, type, tx, ty);
 }
@@ -1255,7 +1256,7 @@ export function tooCold(w: World, tx: number, ty: number): boolean {
 }
 
 /** Why a building can't go at (tx, ty), when it's something the player should be told (null otherwise). In words: place.* in the language file. */
-export function placeProblem(w: World, type: BuildingType, tx: number, ty: number): 'cold' | 'ice' | 'pool' | null {
+export function placeProblem(w: World, type: BuildingType, tx: number, ty: number): 'cold' | 'ice' | 'pool' | 'shore' | null {
   const def = defOf(type);
   for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) if (tileIndex(x, y) >= 0 && tooCold(w, x, y)) return 'cold';
   for (let y = ty; y < ty + def.tilesHigh; y++)
@@ -1264,6 +1265,7 @@ export function placeProblem(w: World, type: BuildingType, tx: number, ty: numbe
       if (i >= 0 && w.ice[i]) return 'ice';
       if (i >= 0 && w.pools[i]) return 'pool';
     }
+  if (def.restores && lakeBeside(w, tx, ty) < 0) return 'shore';
   return null;
 }
 
@@ -2239,7 +2241,9 @@ export function keepLearned(w: World, before: World) {
   w.researched = before.researched;
   w.madeBy = before.madeBy;
   w.nextChipId = before.nextChipId;
-  w.pollution = before.pollution;
+  // (Its lakes are others: each as clean as all of them were on the whole.)
+  const water = 1 - recoveryOf(before, 'water');
+  w.pollution = { ...before.pollution, water: w.pollution.water.map(() => water) };
 }
 
 /** The player ends the expedition: its Command Center is given up (everything else stands until newExpedition). */

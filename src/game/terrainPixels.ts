@@ -20,7 +20,7 @@ import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, wrapX } from './grid';
 import { coldAt, toPoleAt } from './cold';
 import { LEVEL, TERRAIN, isObstacle, planetRows } from './terrain';
-import type { Tint } from './waterLook';
+import type { Tint, WetLook } from './waterLook';
 
 /**
  * The joined-up kinds, in the order they're drawn (later ones on top): `on` = the tiles each
@@ -250,7 +250,7 @@ export function compose(
   tw: number,
   th: number,
   rows = MAP_H,
-  tint: Tint | null = null,
+  wet: WetLook | null = null,
 ): Pixels {
   const cfg = CONFIG.terrain;
   const half = p / 2;
@@ -305,7 +305,9 @@ export function compose(
 
   // Colour each pixel from its level.
   const plain = rgb(cfg.colors.water);
-  const master = { water: tint ? tint(plain[0], plain[1], plain[2]) : plain, land: rgb(cfg.colors.land), mountain: rgb(cfg.colors.mountain), snow: rgb(cfg.colors.snow) };
+  const master = { land: rgb(cfg.colors.land), mountain: rgb(cfg.colors.mountain), snow: rgb(cfg.colors.snow) };
+  /** The water's colour, by how polluted it is (waterLook.ts). */
+  const waters: number[][] = wet ? wet.tints.map((tint) => tint(plain[0], plain[1], plain[2])) : [plain];
   const shore = rgb(cfg.colors.shore);
   const soilArt = art.soil.get(p)!;
   const soil = brightness(soilArt);
@@ -331,7 +333,7 @@ export function compose(
       let shift: number;
       let detail = 1;
       if (e < LEVEL.land) {
-        c = master.water;
+        c = waters[wet ? wet.shade(t) : 0];
         shift = (e - 2) * cfg.stepShift.water;
         // A pale rim of shore where the water meets land.
         if (edges)
@@ -372,7 +374,6 @@ export function compose(
 
   LAYERS.forEach((layer, li) => {
     const drawn = art.layers[li].get(p)!;
-    const sheet = tint && layer.on[0] === TERRAIN.river ? tintWater(drawn, tint) : drawn;
     const joined = (x: number, y: number) => {
       const k = kindAt(x, y);
       return k === -1 || layer.joins.includes(k);
@@ -380,6 +381,7 @@ export function compose(
     for (let ty = ty0; ty < ty1; ty++)
       for (let tx = tx0; tx < tx1; tx++) {
         if (!layer.on.includes(terrain[ty * MAP_W + tx])) continue;
+        const sheet = wet && layer.on[0] === TERRAIN.river ? tintWater(drawn, wet.tints[wet.shade(ty * MAP_W + tx)]) : drawn;
         // A tile surrounded on all 8 sides uses one of the middle tiles whole, for variety.
         let full = true;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) full &&= joined(tx + dx, ty + dy);
@@ -530,14 +532,18 @@ function copy(src: Pixels, sx: number, sy: number, dst: Pixels, dx: number, dy: 
 }
 
 /** River art with its water (the pixels more blue than red) in another colour; its banks stay as they are. The last few are kept, as neighbouring pictures use the same. */
-const tinted = new WeakMap<Pixels, { tint: Tint; px: Pixels }>();
+/** (For each sheet, one copy for every colour the water has now.) */
+const tinted = new WeakMap<Pixels, Map<Tint, Pixels>>();
 function tintWater(src: Pixels, tint: Tint): Pixels {
-  const known = tinted.get(src);
-  if (known?.tint === tint) return known.px;
+  const known = tinted.get(src) ?? new Map<Tint, Pixels>();
+  const done = known.get(tint);
+  if (done) return done;
+  // (Colours that were changed in the settings aren't used again.)
+  if (known.size > 24) known.clear();
   const px: Pixels = { data: src.data.slice(), w: src.w, h: src.h };
   const d = px.data;
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i + 2] > d[i]) [d[i], d[i + 1], d[i + 2]] = tint(d[i], d[i + 1], d[i + 2]);
-  tinted.set(src, { tint, px });
+  tinted.set(src, known.set(tint, px));
   return px;
 }
 

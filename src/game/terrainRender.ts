@@ -27,7 +27,8 @@ import { drawFarLand, farLandShown, updateFarLand } from './landFar';
 import { slimeBlocksChanged } from './slimeRender';
 import { LAYERS, artSizes, coldPass, compose, type ArtSizes, type Pixels, type TerrainArt } from './terrainPixels';
 import { isWater } from './terrain';
-import { waterTint } from './waterLook';
+import { steppedWater, wetLook } from './waterLook';
+import { waterBodies } from './waterBodies';
 import type { World } from './world';
 
 export const CHUNK = 16;
@@ -178,6 +179,8 @@ export function planetPixels(assets: Assets, w: World): Pixels | null {
 
 /** Goes through the tiles that changed since last time and marks their chunks to be made again. */
 export function markChanged(w: World) {
+  const stepped = steppedWater(w);
+  if (stepped) waterLookChanged(w, stepped);
   if (!w.changed.length) return;
   const across = MAP_W / CHUNK;
   const marked = new Set<number>();
@@ -201,13 +204,17 @@ export function markChanged(w: World) {
     }
 }
 
-/** The water's colour changed (terrain.waterLook): the pictures with water in or beside them are painted again, a piece at a time. */
-export function waterLookChanged(w: World) {
+/** The water's colour changed (terrain.waterLook, or only `bodies` of it, as they get cleaner): the pictures with water in or beside them are painted again, a piece at a time. */
+export function waterLookChanged(w: World, bodies: Set<number> | null = null) {
+  const { of } = waterBodies(w.terrain);
   for (const [key, chunk] of chunks) {
     const [cx, cy] = key.split(',').map(Number);
     let wet = false;
     for (let y = Math.max(0, cy * CHUNK - 1); y <= Math.min(MAP_H - 1, (cy + 1) * CHUNK) && !wet; y++)
-      for (let x = -1; x <= CHUNK && !wet; x++) wet = isWater(w.terrain[y * MAP_W + wrapX(cx * CHUNK + x)]);
+      for (let x = -1; x <= CHUNK && !wet; x++) {
+        const i = y * MAP_W + wrapX(cx * CHUNK + x);
+        wet = isWater(w.terrain[i]) && (!bodies || bodies.has(of[i]));
+      }
     if (wet) chunk.dirty = chunk.repaint = true;
   }
   // (The globe's picture is brought up to date by the version.)
@@ -324,13 +331,13 @@ function prepareMap(w: World) {
 }
 
 /** The ground on tw x th tiles from (tx0, ty0), with the cold on it, toward the poles. */
-function ground(p: number, tx0: number, ty0: number, tw: number, th: number): Pixels {
-  return coldPass(compose(art!.sizes, map!.terrain, map!.height, p, tx0, ty0, tw, th, MAP_H, waterTint()), tx0, ty0 + POLE_ROWS, p, map!.coldSeed);
+function ground(w: World, p: number, tx0: number, ty0: number, tw: number, th: number): Pixels {
+  return coldPass(compose(art!.sizes, map!.terrain, map!.height, p, tx0, ty0, tw, th, MAP_H, wetLook(w)), tx0, ty0 + POLE_ROWS, p, map!.coldSeed);
 }
 
 /** Makes a new chunk's picture, all at once: terrain and ice first, then the slime on it. */
 function makeChunk(w: World, cx: number, cy: number, p: number, paint: PaintObjects): Chunk {
-  const px = ground(p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
+  const px = ground(w, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
   const chunk: Chunk = { ...toCanvasSprite(px), pixels: px.w * px.h, usedFrame: frameNo, dirty: false };
   pixelsKept += chunk.pixels;
   paintIce(chunk.ctx, w, cx * CHUNK, cy * CHUNK, p);
@@ -363,7 +370,7 @@ function remakePiece(chunk: Chunk, w: World, cx: number, cy: number, p: number, 
   const area = chunk.todo.pop();
   if (area) {
     const [x, y, tw, th] = area;
-    putPixels(base.ctx, ground(p, tx0 + x, ty0 + y, tw, th), x * p, y * p);
+    putPixels(base.ctx, ground(w, p, tx0 + x, ty0 + y, tw, th), x * p, y * p);
     // (All from the ice as it was at the start, so the pieces fit together.)
     paintIceArea(base.ctx, base.ice, tx0, ty0, p, 0, 0, x, y, tw, th);
     return false;

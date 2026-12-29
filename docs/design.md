@@ -184,9 +184,17 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - **Ready for enemies and towers, not used yet:** wrap-aware spatial grid for "what's near" (`spatial.ts`), flow-field routes shared by all enemies (`flowfield.ts`), object pools for projectiles and effects (`engine/pool.ts`).
 
 ## Decided, not built yet
-- **Built so far (step 1 of the roadmap):** `recovery.ts` keeps how much pollution is left in the air (`World.pollution`, saved); the Recovery Index and its parts are only readings of it. The **Air Scrubber** (its own Restoration tab; research Air Chemistry) takes out 0.5% of what's left each spin, 1.35 times as much per tier, while the ground leaks 0.3% back, so one stops at 40%, two at 70%, ten at 94%. Solar Panels make up to 50% more. Numbers: `CONFIG.recovery`, `scrubs`, `recoveryBonus`.
+- **Built so far (steps 1 and 2a of the roadmap: air, soil, water):** `recovery.ts` keeps how much pollution is left (`World.pollution`: air, soil, and one number for each body of water, all saved); the Recovery Index and its parts are only readings of it, and none of it gets worse again. Numbers: `CONFIG.recovery`. Three buildings, in the Restoration tab; one with nothing to clean uses no upkeep:
+  - **Air Scrubber** (Air Chemistry): 0.5% of the pollution above a floor each spin. The floor is what soil and water give back, so scrubbers alone stop at 40%.
+  - **Soil Remediator** (Soil Ecology, after Air Chemistry): 0.5% of what's left each spin, up to half as fast while the air is dirty.
+  - **Lake Restorer** (Water Treatment, after Dense Storage; `waterBodies.ts` finds the bodies): has to touch a lake or an ocean, and cleans 33 sectors of it a spin, up to half as fast while the soil is dirty. **Circulation** (late research) makes size count far less: an ocean of 114,000 sectors goes from about 7,000 Restorer-spins to 72. Nothing is locked before it.
+  - **By themselves:** ponds under 20 sectors and rivers clear with the air and soil; lakes under 2,000 slowly too, once those are cleaner. Oceans never do.
+  - **What they give back:** up to 50% more from Solar Panels (air), Bioreactors (soil) and Water Generators (water).
+  - **Advice:** the Command Center names one thing to do next (`recoveryAdvice`), in its card and in the Recovery Index's tooltip. The first clean lake is announced with what the largest ocean would take.
+  - **Looks:** each body of water goes from rust red to blue in 8 steps (`waterLook.ts`), and the haze (`haze.ts`) clears in patches, from orbit and close up. Both in Look settings.
+  - **Pace:** in a simulation of the rules alone, a station growing to ten of each at tier 7 cleans all three in about 230 spins (the plan: 240). Not yet with what they cost.
 (The order to build in, and when the first planet counts as done: `docs/plans/roadmap.md`, a draft.)
-- **Recovery Index** (0% -> 100%), made of four parts: Atmosphere, Temperature, Water and Biomass. Raising it unlocks new tiers of upgrades. At 100% the world is stable and the player can move on to a new planet.
+- **Recovery Index** (0% -> 100%), made of five equal parts: Atmosphere, Soil, Water, Temperature and Biomass (the last two aren't built). Raising it unlocks new tiers of upgrades. At 100% the world is stable and the player can move on to a new planet.
 - **Failure state, the rest:** reset enemy waves and other hazards (once there are any).
 - **Chips renamed:** chips may be renamed and reimagined so they don't seem like physical items (they're knowledge, kept through a lost Command Center).
 - **Wrecks, more:** refining (not just raw metal), other resources from wrecks, and more kinds of remnant.

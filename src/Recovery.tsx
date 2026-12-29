@@ -1,4 +1,4 @@
-// The planet's Recovery Index, at the top right beside its temperature, and its tooltip with the four parts.
+// The planet's Recovery Index, at the top right beside its temperature, and its tooltip with its parts and what to do next.
 
 import { percent, plain } from './format'
 import type { Hud } from './game/Game'
@@ -16,9 +16,9 @@ export function Recovery({ recovery }: { recovery: Hud['recovery'] }) {
         <span>{share(recovery.index)}</span>
       </div>
       {tip && (
-        <div className="temp-tip">
+        <div className="temp-tip recovery-tip">
           <div className="title">{t('recovery.title')}</div>
-          <div>{t('recovery.what')}</div>
+          <div className="recovery-what">{t('recovery.what')}</div>
           {recovery.parts.map((p) => (
             <div key={p.part} className="recovery-part">
               <span>{t(`recovery.${p.part}`)}</span>
@@ -26,6 +26,7 @@ export function Recovery({ recovery }: { recovery: Hud['recovery'] }) {
               <span>{share(p.share)}</span>
             </div>
           ))}
+          <div className="recovery-advice">{recovery.advice}</div>
           <div className="dim">{t('recovery.kept')}</div>
         </div>
       )}

@@ -1,6 +1,6 @@
 # Roadmap: a planet that can be restored
 
-Draft, 2026-12-28. Nothing here is built. **All numbers are first suggestions**, and each milestone waits for the user's go-ahead.
+Draft, 2026-12-28. Nothing here is built. **Numbers are first suggestions** unless listed under Decided, and each milestone waits for the user's go-ahead.
 
 **The goal:** one complete planet. A new player lands on Plasmodia, restores it to 100%, sees it recover, and leaves for another planet. Until that works, everything else is second.
 
@@ -67,9 +67,13 @@ Each ends with something to play.
 - **Fix now anyway:** bugs that lose progress, or that stop play.
 - **Speed:** only when it's measurably slow on the iPhone 13.
 
+## Decided (2026-12-28)
+
+- **Ending an expedition** stays on the same planet, with a new Command Center.
+- **Length:** about 20 hours of play for the first planet.
+- **Waves:** slime surges on this planet; other enemies later.
+
 ## To decide
 
-1. **Ending an expedition:** stays on the same planet, with a new Command Center? (Suggested: yes. The stalemate advice recommends ending, so it mustn't cost recovery.)
-2. **Length:** how long should the first planet take? (Suggested: 15 to 25 hours of play. In simulations, sealing vents came at about 12 hours.)
-3. **Waves:** slime surges on this planet, other enemies later? (Suggested: yes.)
-4. **What each part gives back:** do the four fit?
+- **Temperature's rig:** what it is and how it works. "Heat Exchanger" is too ordinary for calming a whole planet's weather quickly: it needs a more science fiction explanation (being discussed).
+- **What each part gives back:** do the four fit?

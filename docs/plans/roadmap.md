@@ -76,15 +76,16 @@ Not built yet: they come with Biomass (the second half of step 2). Chosen (the u
 |---|---|---|---|---|---|
 | Yellow sun (Plasmodia): Greens | `#3f8f5a` | `#1f5f3c` | `#6c8f5c` | `#4f7a6a` | `#8fa89a` |
 | Hot blue-white star: Pale ambers | `#ecc060` | `#c08a34` | `#ecd89c` | `#c4a070` | `#dccfb8` |
-| Small red star: the user's own | `#531313` | `#120118` | `#070307` | `#321532` | `#3d3040` |
+| Small red star: the user's own | `#531313` | `#07000a` | `#130713` | `#321532` | `#3d3040` |
 
 - **Biomes:** five, by the land; 100% apart; each continent its own shades 40%; light and dark spots within a biome 40%.
 - **Growth:** outward from Seeders. Moss first; an area is fully grown after 35% of the recovery, with 15% bare ground still showing.
 - **Colour:** hue as it is, 100% vivid, 100% bright; the star's light colours everything at 80%.
 - **Close up:** light edges only on dark plants; animals flying, walking and swimming once enough has grown.
-- **Counter:** biomes, and "Assessed major species". Each planet has its own total, random between 280 and 920, perhaps leaning higher on larger planets. (Suggested: roll it once with the planet, so it never changes.)
+- **Counter:** biomes, and "Assessed major species". Each planet has its own total, between 280 and 920, rolled once when it's made (later it comes with the planet's code), perhaps leaning higher on larger planets.
 - **Words:** a planet at 100% is "newly restored", never "fully restored": a complete return to what it was before is unlikely.
-- **To check when a red-star planet is made:** its forest and dry plains are both nearly black, so they may look like one biome.
+- **Future planets:** pick one main hue and brightness; the biomes are tints and shades of it, with small shifts of hue.
+- **To check when a red-star planet is made:** whether its forest and dry plains can be told apart from orbit (both are very dark).
 
 ## Tipping points on the way to 100%
 
@@ -108,7 +109,7 @@ Each ends with something to play.
 
 1. **Recovery that lasts (built).** Ending an expedition stays on the same planet (today it makes a new one, which would erase recovery). The Recovery Index on screen and in saves. One rig: Atmosphere, with its research and its bonus to Solar Panels.
    *Done when:* the Index rises, and survives both losing the Command Center and ending an expedition.
-2. **All the parts, linked.** In two halves: air, soil and water first, with the Command Center's advice (**built**); then heat and life. The other three rigs, what each gives back, and the links between the parts from the start: rigs that slow down when they get ahead, and a planet that helps more and more. Simple visuals.
+2. **All the parts, linked.** In two halves: air, soil and water first, with the Command Center's advice (**built**); then heat and life (plan: `heat-and-life.md`). The other three rigs, what each gives back, and the links between the parts from the start: rigs that slow down when they get ahead, and a planet that helps more and more. Simple visuals.
    *Done when:* all four can reach 100% together, none can alone, and the planet looks different from orbit.
 3. **Tipping points and surges.** The five events above, the slime's answers, and what goes wrong when one part runs ahead.
    *Done when:* two different ways of playing meet the events in a different order, and each feels like an event.

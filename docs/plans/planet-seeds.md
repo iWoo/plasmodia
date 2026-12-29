@@ -20,6 +20,7 @@ A seed is a number that makes every "dice roll" come out the same, so the same s
 - `src/engine/random.ts` (new): a small seeded generator using whole-number arithmetic only, so every browser gets the same numbers. No library.
 - `src/game/terrain.ts`: `makeTerrain(seed)` in place of its 5 `Math.random` calls; `src/game/jobs.ts` and `jobs.worker.ts` pass the seed along.
 - `src/game/world.ts`, `createWorld`: also the geothermal vents, the wrecks, and the first slime (`addHeatVents`, `addWrecks`, `addVent`, `addPressureVent`, `addColdSlime`). `addVent` is also used during play: there it stays random.
+- The planet's number of major species (280 to 920; `heat-and-life.md`): rolled when a planet is made, and from its code once there are codes.
 - Each part gets its own dice, made from the seed and the part's name. Then a change to the wrecks can't move the mountains.
 - `src/game/save.ts`: the world remembers its code. Planets made before this have none, and can't get one.
 - Weather, slime growth and everything else during play stay random: two players share a planet, not its future.

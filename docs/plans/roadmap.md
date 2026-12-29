@@ -68,6 +68,24 @@ Chosen (the user, 2026-12-28, on `previews/planet-colours/`):
 - **Built:** `haze.ts`, `waterLook.ts`, `CONFIG.haze`.
 - **Still open:** how both planets look against the nebula's colours (`previews/planet-sky/`).
 
+## Plants
+
+Not built yet: they come with Biomass (the second half of step 2). Chosen (the user, 2026-12-29, on `previews/plant-colours/`):
+
+| | Lake shore | Forest | Dry plains | Highland | Edge of the ice |
+|---|---|---|---|---|---|
+| Yellow sun (Plasmodia): Greens | `#3f8f5a` | `#1f5f3c` | `#6c8f5c` | `#4f7a6a` | `#8fa89a` |
+| Hot blue-white star: Pale ambers | `#ecc060` | `#c08a34` | `#ecd89c` | `#c4a070` | `#dccfb8` |
+| Small red star: the user's own | `#531313` | `#120118` | `#070307` | `#321532` | `#3d3040` |
+
+- **Biomes:** five, by the land; 100% apart; each continent its own shades 40%; light and dark spots within a biome 40%.
+- **Growth:** outward from Seeders. Moss first; an area is fully grown after 35% of the recovery, with 15% bare ground still showing.
+- **Colour:** hue as it is, 100% vivid, 100% bright; the star's light colours everything at 80%.
+- **Close up:** light edges only on dark plants; animals flying, walking and swimming once enough has grown.
+- **Counter:** biomes, and "Assessed major species". Each planet has its own total, random between 280 and 920, perhaps leaning higher on larger planets. (Suggested: roll it once with the planet, so it never changes.)
+- **Words:** a planet at 100% is "newly restored", never "fully restored": a complete return to what it was before is unlikely.
+- **To check when a red-star planet is made:** its forest and dry plains are both nearly black, so they may look like one biome.
+
 ## Tipping points on the way to 100%
 
 Milestones come from combinations of parts, not from percentages of the Index, so their order depends on how each player goes about it:

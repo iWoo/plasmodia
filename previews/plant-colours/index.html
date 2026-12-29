@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Plant colours: preview</title>
+    <!-- How returning plant life could look, under suns of different colours. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Plant colours</p>
+    <h1>What colour is life under another sun?</h1>
+    <p>Pick a star, then press Play to watch plants return. A plant's colour is the light it doesn't use, so it depends on its sun. What grows where depends on the land: shores, warm lowland, dry plains, highland and the edge of the ice. The planet is a simple stand-in.</p>
+    <div id="view"><canvas aria-label="The planet"></canvas><p id="note"></p></div>
+    <ul id="legend"></ul>
+    <div id="look">
+      <button type="button" id="play">Play the recovery</button>
+      <button type="button" id="all" aria-pressed="false">All three stars</button>
+      <button type="button" id="slime" aria-pressed="false">Show slime</button>
+      <label>Plant life <input type="range" id="grown" min="0" max="100" value="70" /><output></output></label>
+      <label>Zoom <input type="range" id="zoom" min="0" max="100" value="0" /><output></output></label>
+    </div>
+    <p class="dim">These are only for looking: they aren't copied. The slime is there to check that plants can be told apart from it.</p>
+    <h2>The star</h2>
+    <div id="stars"></div>
+    <p class="dim" id="why"></p>
+    <h2 id="plants-title">Its plants</h2>
+    <div class="swatches" id="plants"></div>
+    <p class="dim">Each star remembers its own plants. The stripes, from the top: lake shore, forest, dry plains, highland, edge of the ice. The colours are predictions by scientists, stretched a little: <a href="https://www.nasa.gov/news-release/nasa-nasa-predicts-non-green-plants-on-other-planets/">NASA on plants under other stars</a>.</p>
+    <div id="choices"></div>
+  </body>
+</html>

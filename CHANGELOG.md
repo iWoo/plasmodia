@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## v377 (2026-12-28)
+
+- Nothing new in the game itself this time: work behind the scenes on how the planet will look as it recovers.
+
 ## v375 (2026-12-28)
 
 - **Recycle what you leave behind:** ruins of your earlier expeditions hold alloys foreign to the planet. When Salvagers strip them, you still get the metal, and the orbiter finishes its next Command Center sooner. A ruin's card shows how many minutes it saves.

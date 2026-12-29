@@ -42,7 +42,7 @@ let choices = null;
 
 // ---------- The choices ----------
 
-const swatches = (id, set) => ({ title: { dirty: 'Dirty water', clean: 'Clean water', haze: 'Haze colour' }[id], first: { dirty: 'algae', clean: 'blue', haze: 'rust' }[id], own: true, options: Object.fromEntries(Object.entries(set).map(([k, v]) => [k, `${v[0]} ${v[1]}`])) });
+const swatches = (id, set) => ({ title: { dirty: 'Dirty water', clean: 'Clean water', haze: 'Haze colour' }[id], first: { dirty: 'rust', clean: 'today', haze: 'rust' }[id], own: true, options: Object.fromEntries(Object.entries(set).map(([k, v]) => [k, `${v[0]} ${v[1]}`])) });
 const cards = [];
 for (const [id, set] of Object.entries({ dirty: DIRTY, clean: CLEAN, haze: HAZE }))
   for (const [key, [name, colour, about]] of Object.entries(set)) {
@@ -61,14 +61,14 @@ const made = makeChoices({
     dirty: swatches('dirty', DIRTY),
     clean: swatches('clean', CLEAN),
     haze: swatches('haze', HAZE),
-    clears: { title: 'How water clears', first: 'bodies', options: { bodies: 'Lake by lake, the ocean from its shores', all: 'All together' } },
-    thick: { title: 'Haze: how thick at its worst', first: 70, min: 20, max: 100, step: 5, unit: '%' },
-    patches: { title: 'Haze: how patchy', first: 60, min: 0, max: 100, step: 5, unit: '%' },
-    drift: { title: 'Haze: one trip round the planet', first: 240, min: 30, max: 900, step: 30, unit: ' s' },
+    clears: { title: 'How water clears', first: 'bodies', options: { bodies: 'Lake by lake, the ocean evenly and slowly', shores: 'Lake by lake, the ocean from its shores', all: 'All together' } },
+    thick: { title: 'Haze: how thick at its worst', first: 50, min: 20, max: 100, step: 5, unit: '%' },
+    patches: { title: 'Haze: how patchy', first: 100, min: 0, max: 100, step: 5, unit: '%' },
+    drift: { title: 'Haze: one trip round the planet', first: 120, min: 30, max: 900, step: 30, unit: ' s' },
     shell: { title: 'Haze: how far it reaches past the planet', first: 8, min: 2, max: 16, step: 1, unit: '% of its radius' },
-    shades: { title: 'Haze: shades (fewer looks more like pixel art)', first: 6, min: 2, max: 16, step: 1 },
-    pixel: { title: 'Haze: pixel size', first: 3, min: 1, max: 8, step: 1, unit: ' px' },
-    tint: { title: 'Close up: how strong the tint is', first: 25, min: 0, max: 60, step: 5, unit: '%' },
+    shades: { title: 'Haze: shades (fewer looks more like pixel art)', first: 16, min: 2, max: 16, step: 1 },
+    pixel: { title: 'Haze: pixel size', first: 2, min: 1, max: 8, step: 1, unit: ' px' },
+    tint: { title: 'Close up: how strong the tint is', first: 60, min: 0, max: 60, step: 5, unit: '%' },
   },
   changed: (now) => {
     choices = now;
@@ -79,7 +79,12 @@ const made = makeChoices({
 // ---------- Drawing ----------
 
 /** How clean the water is at a spot, 0 to 1. */
-const cleared = (i) => (choices.clears === 'all' ? state.water : smooth((state.water * 1.08 - planet.oneByOne[i]) / 0.08));
+function cleared(i) {
+  if (choices.clears === 'all') return state.water;
+  // (The ocean has started before the lakes are done, but takes until the very end.)
+  if (choices.clears === 'bodies' && planet.ocean[i]) return clamp((state.water - 0.15) / 0.85);
+  return smooth((state.water * 1.08 - planet.oneByOne[i]) / 0.08);
+}
 
 /** The planet's colour at a spot of its map. */
 function surface(i, out) {

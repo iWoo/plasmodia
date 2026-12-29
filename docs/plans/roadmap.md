@@ -50,13 +50,22 @@ Half of the map is water. Measured on nine planets: 63 to 89 separate bodies, of
 
 1. **A small triumph.** A Lake Restorer goes on a shore, and works on that body of water. A little lake clears within a few spins, and it shows, from orbit too. Rivers don't need one, and ponds clear by themselves as the air and soil recover. A clean lake stays clean when the expedition ends, so where to land next becomes a choice.
 2. **A sobering number.** The Command Center works out what a sea or the ocean would take at this rate: thousands of Lake Restorers. It says so plainly, then points to what would change the sum: the other parts of the recovery, and research.
-3. **The breakthrough.** Tipping points (cleaner air and soil stop feeding the water) and new research make Restorers scale with the body of water, until a whole ocean clears at almost the rate of a lake. In the ocean, clean water spreads outward from each Restorer's shore.
+3. **The breakthrough.** Tipping points (cleaner air and soil stop feeding the water) and new research make Restorers scale with the body of water, until a whole ocean clears at almost the rate of a lake. The ocean clears evenly, all of it a little at a time, not outward from the shores.
+
+**Nothing is locked.** Every Restorer on the ocean does its share from the start, however little. A stubborn player can build as many as they like without the research, and still get there slowly.
 
 To work out: how large a body can be before it needs the research; whether every body counts toward the Water reading by its size, or large ones a little less than that.
 
 ## Haze
 
-Dirty air shows, and clears in patches as the Atmosphere recovers: from orbit, a slowly drifting layer just outside the planet, as wide as its glow; close up, a light tint over the land. The look is chosen on a preview page (`previews/planet-colours/`), with the water's colours.
+Dirty air shows, and clears in patches as the Atmosphere recovers: from orbit, a slowly drifting layer just outside the planet, as wide as its glow; close up, a light tint over the land.
+
+Chosen (the user, 2026-12-28, on `previews/planet-colours/`):
+
+- **Water:** dirty, rust red `#5a2b22`; clean, as it is today `#22404e`. Lakes clear one by one, the ocean evenly.
+- **Haze:** rust `#b0714a`, 50% thick at its worst, 100% patchy, once round the planet in 120 s, reaching 8% of the radius past it, 16 shades, pixels of 2.
+- **Close up:** a tint of up to 60%.
+- **Still open:** how both planets look against the nebula's colours (`previews/planet-sky/`).
 
 ## Tipping points on the way to 100%
 

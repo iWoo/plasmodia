@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Planet and nebula: preview</title>
+    <!-- Ways to show and change the zoom level. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- The polluted and the restored planet against the nebula in different colours. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Planet and nebula</p>
+    <h1>Which nebula suits the planet, polluted and restored?</h1>
+    <p>Press a sky below to see it large. The nebula has the game's own shapes; the planet is a simple stand-in, in the colours chosen for the game.</p>
+    <div id="view" aria-label="The planet in front of the nebula"><canvas></canvas></div>
+    <div id="look">
+      <div id="modes"></div>
+      <label>Turn the sky <input type="range" id="sky" min="0" max="100" value="76" /></label>
+      <label>Turn the planet <input type="range" id="turn" min="0" max="100" value="12" /></label>
+    </div>
+    <p class="dim">These only change how you look at it: they aren't copied. Turn the sky: another part of the nebula lies behind the planet all the time.</p>
+    <h2>Skies</h2>
+    <div id="skies"></div>
+    <div id="choices"></div>
+  </body>
+</html>

@@ -70,11 +70,13 @@ export function makePlanet() {
 
   // When each spot clears, 0 to 1. Lakes one by one, early on; large ones and the ocean outward from a few shores.
   const oneByOne = new Float32Array(W * H);
+  const ocean = new Uint8Array(W * H);
   const next = random(5);
   order.forEach((tiles, n) => {
     const small = tiles.length < 900;
     const from = small ? (n / order.length) * 0.45 : 0.3;
     if (small) return tiles.forEach((i) => (oneByOne[i] = from));
+    for (const i of tiles) ocean[i] = 1;
     const shore = tiles.filter((i) => around(i).some((j) => land[j]));
     const far = new Float32Array(W * H).fill(-1);
     const front = Array.from({ length: 5 }, () => shore[Math.floor(next() * shore.length)]);
@@ -90,5 +92,5 @@ export function makePlanet() {
   const slimy = noise(W, H, 22, 3, 31);
   const slime = new Uint8Array(W * H);
   for (let i = 0; i < slime.length; i++) slime[i] = land[i] && slimy[i] > 0.66 ? 1 : 0;
-  return { land, oneByOne, deep, slime, count: bodies.length };
+  return { land, oneByOne, ocean, deep, slime, count: bodies.length };
 }

@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v384 (2026-12-29)
 
 - **A smoother globe:** the planet's surface, seen from orbit, is brought up to date in small steps instead of all at once.
 - The welcome screen now says how many minutes of play a spin lasts, and no longer compares them to hours on Earth.

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Haze and water: preview</title>
+    <!-- Ways to show and change the zoom level. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- How dirty air and water could look, and how they clear. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Haze and water</p>
+    <h1>How should a polluted planet look, and heal?</h1>
+    <p>Move the sliders under the picture, or press Play to watch the whole recovery. Then choose colours and settings below. The planet is a simple stand-in.</p>
+    <div id="view" aria-label="The planet"><canvas></canvas><p id="note"></p></div>
+    <div id="look">
+      <button type="button" id="play">Play the recovery</button>
+      <label>Clean air <input type="range" id="air" min="0" max="100" value="15" /><output></output></label>
+      <label>Clean water <input type="range" id="water" min="0" max="100" value="15" /><output></output></label>
+      <label>Zoom <input type="range" id="zoom" min="0" max="100" value="0" /><output></output></label>
+    </div>
+    <p class="dim">These sliders are only for looking: they aren't copied. The bright yellow-green is the slime, to compare with.</p>
+    <h2>Dirty water</h2>
+    <div class="swatches" id="dirty"></div>
+    <h2>Clean water</h2>
+    <div class="swatches" id="clean"></div>
+    <h2>Haze</h2>
+    <div class="swatches" id="haze"></div>
+    <div id="choices"></div>
+  </body>
+</html>

@@ -22,6 +22,7 @@ const SHOW = {
   tuning: { at: ['table', 0.5, 0.07, 0.36] },
   'chip-rack': { at: ['#stage', 0.13, 0.05, 0.74], first: async (page) => { await page.locator('#enter').click(); await page.waitForTimeout(1200); } },
   'orbiter-rooms': { at: ['#view', 0.1, 0, 0.88], first: async (page) => { await page.locator('.cards button', { hasText: 'Step back' }).click(); await page.waitForTimeout(550); } },
+  'planet-colours': { at: ['#view', 0.22, 0.02, 0.56], first: async (page) => { await page.waitForTimeout(800); } },
   'zoom-control': { at: ['#view', 0, 0.02, 0.5], first: async (page) => { await page.waitForTimeout(2500); } },
   'welcome-rings': {
     first: async (page) => {

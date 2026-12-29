@@ -533,10 +533,18 @@
     "typedTokens": 2296
   },
   "2026-12-28": {
-    "commits": 37,
-    "added": 2246,
-    "removed": 593,
+    "commits": 40,
+    "added": 2282,
+    "removed": 607,
     "versions": [
+      {
+        "name": "v375",
+        "date": "2026-12-28",
+        "titles": [
+          "Recycle what you leave behind",
+          "Command Centers take longer to print at first"
+        ]
+      },
       {
         "name": "v372",
         "date": "2026-12-28",
@@ -613,13 +621,13 @@
         "previewsOnly": true
       }
     ],
-    "changes": 29,
-    "messages": 67,
-    "words": 3875,
-    "letters": 22400,
-    "claudeTokens": 604643,
-    "activeMinutes": 420,
-    "lines": 32728,
-    "typedTokens": 5600
+    "changes": 31,
+    "messages": 68,
+    "words": 3885,
+    "letters": 22464,
+    "claudeTokens": 635507,
+    "activeMinutes": 433,
+    "lines": 32750,
+    "typedTokens": 5616
   }
 }

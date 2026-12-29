@@ -1126,8 +1126,6 @@ function updateSlime(w: World, dt: number) {
 function updateWither(w: World, dt: number) {
   const c = w.cache.wither;
   const cfg = CONFIG.slime.wither;
-  // (A sealed vent with nothing left of its patch is forgotten.)
-  if (w.vents.some((v) => v.sealed && !v.patch.length)) w.vents = w.vents.filter((v) => !v.sealed || v.patch.length);
   if (c.check) {
     c.check = false;
     const before = c.cut.size;
@@ -1399,6 +1397,8 @@ export function clearSlime(w: World, gone: Set<number>) {
       w.cache.heatKey = '';
     }
   }
+  // (A vent with nothing left of its patch, sealed or not, is gone: it has no slime to grow from.)
+  if (w.vents.some((v) => !v.patch.length)) w.vents = w.vents.filter((v) => v.patch.length);
   w.burned++;
 }
 

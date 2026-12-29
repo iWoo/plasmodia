@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Fixed: burning away a whole slime patch could jam the game.** Once a vent had no slime left, some of the simulation stopped until the game was reloaded. A patch that's burned away completely now takes its vent with it.
+
 ## v363 (2026-12-28)
 
 - **Pause the laser:** the Command Center's card has a switch for its laser. Pause it to save up energy, then switch it back on.

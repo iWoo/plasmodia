@@ -193,7 +193,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - **Advice:** the Command Center names one thing to do next (`recoveryAdvice`), in its card and in the Recovery Index's tooltip. The first clean lake is announced with what the largest ocean would take.
   - **Looks:** each body of water goes from rust red to blue in 8 steps (`waterLook.ts`), and the haze (`haze.ts`) clears in patches, from orbit and close up. Both in Look settings.
   - **Pace:** in a simulation of the rules alone, a station growing to ten of each at tier 7 cleans all three in about 230 spins (the plan: 240). Not yet with what they cost.
-(The order to build in, and when the first planet counts as done: `docs/plans/roadmap.md`, a draft. Next, Temperature and Biomass: `docs/plans/heat-and-life.md`, waiting for the user's yes.)
+(The order to build in, and when the first planet counts as done: `docs/plans/roadmap.md`, a draft. Next, Temperature and Biomass: `docs/plans/heat-and-life.md`, waiting for the user's yes; its first piece, the Pace page, is in `previews/pace/`.)
 - **Recovery Index** (0% -> 100%), made of five equal parts: Atmosphere, Soil, Water, Temperature and Biomass (the last two aren't built). Raising it unlocks new tiers of upgrades. At 100% the world is stable and the player can move on to a new planet.
 - **Failure state, the rest:** reset enemy waves and other hazards (once there are any).
 - **Chips renamed:** chips may be renamed and reimagined so they don't seem like physical items (they're knowledge, kept through a lost Command Center).

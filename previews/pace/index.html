@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Pace: preview</title>
+    <!-- How long a planet takes to restore, and what sets it. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Pace</p>
+    <h1>How long should a planet take?</h1>
+    <p>Set the goal, and how much work each part of the planet takes. The page finds the speed that meets the goal.</p>
+    <p id="answer" aria-live="polite"></p>
+    <ul id="legend"></ul>
+    <div id="view" tabindex="0" role="img" aria-label="Recovery of each part, spin by spin. The left and right arrow keys move along it; the table below has the main numbers."></div>
+    <div id="table"></div>
+    <p class="dim">"Saved by half the work": how many spins sooner the whole planet would be done, at the same speed, if that part took half as much. A part that saves little isn't what holds the planet up.</p>
+    <div id="choices"></div>
+    <h2>What this leaves out</h2>
+    <p class="dim">This is a simplified sum, not the game. Air, soil and water follow the game's rules; heat and life are only planned. The station here can afford everything, loses nothing to slime, and builds on a fixed timetable, with the same number of each kind of building. A spin is 5 real minutes.</p>
+  </body>
+</html>

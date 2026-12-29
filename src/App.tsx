@@ -29,6 +29,7 @@ import { useMedia } from './kit/useMedia'
 import { Resources } from './Resources'
 import { DayClock } from './DayClock'
 import { OrbitStats } from './OrbitStats'
+import { Recovery } from './Recovery'
 import { Temperature, LocalTemperature } from './Temperature'
 import { Switch } from './kit/options'
 import { UiSwitch } from './kit/UiSwitch'
@@ -390,9 +391,10 @@ export default function App() {
       >
         {options}
       </Drawer>
-      {/* Under it, at the right: the planet's temperature, and the time of day at the Command Center (zoomed in). */}
+      {/* Under it, at the right: the planet's Recovery Index, its temperature, and the time of day at the Command Center (zoomed in). */}
       {hud && (
         <div className="sky-corner">
+          <Recovery recovery={hud.recovery} />
           <Temperature reading={hud.temperature} toggle={() => game.current?.toggleThermal()} />
           {hud.clock && <DayClock clock={hud.clock} spin={hud.spin} />}
         </div>
@@ -487,7 +489,8 @@ export default function App() {
               </button>
             </>
           )}
-          {!sel.isLab && !sel.isCommand && !sel.climate && sel.stores.length === 0 && <div>
+          {sel.scrubber?.map((line) => <div key={line}>{line}</div>)}
+          {!sel.isLab && !sel.isCommand && !sel.climate && !sel.scrubber && sel.stores.length === 0 && <div>
             {sel.status !== 'ok'
               ? t('card.makesNothingOff')
               : sel.output.length
@@ -585,6 +588,7 @@ export default function App() {
           <div className="build-tabs">
             <button className={hud?.buildTab === 'make' ? 'active' : ''} onClick={() => game.current?.setBuildTab('make')}>{t('build.make')}</button>
             <button className={hud?.buildTab === 'store' ? 'active' : ''} onClick={() => game.current?.setBuildTab('store')}>{t('build.store')}</button>
+            {hud?.restoring && <button className={hud.buildTab === 'restore' ? 'active' : ''} onClick={() => game.current?.setBuildTab('restore')}>{t('build.restore')}</button>}
             <span className="dim build-switch-hint">{rich('build.switchHint', { key: <span className="key">Shift</span> })}</span>
           </div>
           {/* Compact buttons: the picture, its number key below (not on touch screens); the rest in a tooltip. */}

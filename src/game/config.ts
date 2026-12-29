@@ -17,6 +17,8 @@ export const PLANET_NAME = 'Plasmodia';
 
 /** The thermometer beside the planet's temperature, by manifest name (same size and style as the resource icons). */
 export const TEMPERATURE_ICON = 'icon.temperature';
+/** The planet beside the Recovery Index. */
+export const RECOVERY_ICON = 'icon.recovery';
 
 /** An amount of some resources, e.g. { metal: 10, energy: 5 }. */
 export type Amounts = Partial<Record<Resource, number>>;
@@ -92,6 +94,10 @@ export interface BuildingDef {
   costGrowth?: number;
   /** Has to be researched in the lab before it can be built (a key of CONFIG.techs). */
   tech?: TechKind;
+  /** A scrubber: the share of the pollution left in the air that it takes out in a day, at tier 1 (recovery.ts; each tier recovery.tierGrowth times more). */
+  scrubs?: number;
+  /** Makes more as a part of the planet recovers: up to `most` more (0.5 = 50%) once that part is at 100%. */
+  recoveryBonus?: { part: RecoveryPart; most: number };
   /**
    * While it works, keeps everything within `radius` tiles at `target` degrees, whatever the weather (so
    * buildings there are safe, and ice melts away). Each tier above the first adds radiusPerTier tiles.
@@ -104,6 +110,9 @@ export interface BuildingDef {
   climate?: { target: number; radius: number; radiusPerTier: number; edge: number; energyPerDegree: number; savesPerTier: number; coolSprite: string; offSprite: string };
 }
 
+/** The parts of the planet's Recovery Index (recovery.ts). */
+export type RecoveryPart = 'air' | 'heat' | 'water' | 'life';
+
 /** What a Climate Regulator is set to. */
 export type ClimateMode = 'on' | 'off';
 
@@ -111,7 +120,7 @@ export type ClimateMode = 'on' | 'off';
 export type TechKind =
   | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
   | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2'
-  | 'climate';
+  | 'climate' | 'airChemistry';
 
 export interface TechDef {
   /** Picture for the lab (manifest name). */
@@ -261,6 +270,14 @@ export const CONFIG = {
     /** Share of open-water tiles with a sparkle. */
     sparkleShare: 0.3,
   },
+
+  /**
+   * Restoring the planet (recovery.ts). Pollution is an amount: 1 = all there was when the first expedition arrived.
+   * - leak: how much the ground still gives off into the air each day, which the scrubbers have to beat. With scrubbers that
+   *   take out a share s of what's left each day, the air can't get better than 1 - leak / s.
+   * - tierGrowth: each tier of a scrubber takes out this much times the tier below.
+   */
+  recovery: { leak: 0.003, tierGrowth: 1.35 },
 
   /**
    * Memory (matters most on phones):
@@ -1331,6 +1348,12 @@ export const CONFIG = {
       researchTime: 150,
       needs: 'geothermal',
     },
+    airChemistry: {
+      sprite: 'building.scrubber',
+      researchCost: { metal: 2500, energy: 2500, water: 1000 },
+      researchTime: 150,
+      needs: 'geothermal',
+    },
     droneRange1: {
       sprite: 'building.salvager',
       researchCost: { metal: 900, energy: 700 },
@@ -1955,6 +1978,7 @@ export const CONFIG = {
       produces: { energy: 50 },
       upkeep: { water: 3 },
       needsSun: true,
+      recoveryBonus: { part: 'air', most: 0.5 },
       cost: { metal: 200 },
       upgradeCost: { metal: 500, energy: 200 },
       maxTier: 10,
@@ -2067,6 +2091,22 @@ export const CONFIG = {
       climate: { target: 15, radius: 8, radiusPerTier: 1, edge: 2, energyPerDegree: 1, savesPerTier: 0.05, coolSprite: 'building.climate.cool', offSprite: 'building.climate.off' },
     },
     // Storage: each holds more of one resource; they get pricey fast (costGrowth).
+    // Cleans the planet's air (recovery.ts).
+    scrubber: {
+      sprite: 'building.scrubber',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      upkeep: { energy: 25, metal: 5 },
+      scrubs: 0.005,
+      cost: { metal: 1200, energy: 1000 },
+      upgradeCost: { metal: 1500, energy: 1200 },
+      maxTier: 10,
+      hitPoints: 120,
+      light: { height: 10, glints: [[16, 6]] },
+      buildTime: 30,
+      tech: 'airChemistry',
+    },
     battery: {
       sprite: 'building.battery',
       tilesWide: 1,
@@ -2130,14 +2170,16 @@ export const CONFIG = {
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'climate' | 'battery' | 'depot' | 'tank' | 'silo';
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'climate' | 'scrubber' | 'battery' | 'depot' | 'tank' | 'silo';
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'climate'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
   'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
-  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'polar2', 'storage4',
+  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'airChemistry', 'polar2', 'storage4',
 ];
+/** Buildings that restore the planet, in the order of the build bar's Restoration tab (which shows once one is researched). */
+export const RESTORING: BuildingType[] = ['scrubber'];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];
 /** The kinds of wreck (see CONFIG.salvage.wrecks). */

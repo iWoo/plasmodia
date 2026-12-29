@@ -6,7 +6,7 @@
 // config.ts, so new ones are included by themselves. The numbers here aren't part of the
 // game's balance: they only say how far along each stage is.
 
-import { BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, STORAGE, TECH_KINDS, type BuildingType } from './config';
+import { BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, RESTORING, STORAGE, TECH_KINDS, type BuildingType } from './config';
 import { MAP_H, MAP_W, distance, tileIndex, wrapX } from './grid';
 import { settleIce } from './ice';
 import { newTerrain } from './jobs';
@@ -83,6 +83,8 @@ export function makeStage({ stage, conditions }: TestGame, terrain: PlanetTerrai
     w.techs.push(next);
   }
 
+  // (The air as far along as the stage's research.)
+  if (w.techs.includes('airChemistry')) w.pollution.air = 1 - s.research * 0.5;
   build(w, s);
   fitChips(w, s);
   growSlime(w, s, has('slime') ? EDGE : CLEAR, has('slime'));
@@ -120,7 +122,7 @@ function paid<T>(w: World, what: () => T): T {
 /** A station round the Command Center: solar panels first, then every type in turn, as near as each one fits. */
 function build(w: World, s: Stage) {
   // (Twice as many solar panels as anything else: most of the others use energy.)
-  const others = [...BUILDABLE, ...STORAGE].filter((t) => t !== 'solar');
+  const others = [...BUILDABLE, ...RESTORING, ...STORAGE].filter((t) => t !== 'solar');
   const turns = others.flatMap((t, i): BuildingType[] => (i % 2 ? [t] : ['solar', t]));
   let misses = 0;
   for (let n = 0; w.buildings.length <= s.buildings && misses < turns.length; n++) {

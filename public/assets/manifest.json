@@ -89,6 +89,9 @@
     "building.climate.off": {
       "file": "buildings/climate-regulator-off.png"
     },
+    "building.scrubber": {
+      "file": "buildings/air-scrubber.png"
+    },
     "building.battery": {
       "file": "buildings/battery-bank.png"
     },
@@ -127,6 +130,9 @@
     },
     "building.climate.ruin": {
       "file": "buildings/ruins/climate-regulator.png"
+    },
+    "building.scrubber.ruin": {
+      "file": "buildings/ruins/air-scrubber.png"
     },
     "building.battery.ruin": {
       "file": "buildings/ruins/battery-bank.png"
@@ -328,6 +334,9 @@
     },
     "icon.temperature": {
       "file": "icons/temperature.png"
+    },
+    "icon.recovery": {
+      "file": "icons/recovery.png"
     }
   },
   "sounds": {},

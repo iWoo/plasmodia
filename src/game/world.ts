@@ -15,6 +15,7 @@ import { newWeather, updateWeather, type Weather } from './weather';
 import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { updateProtocol } from './protocol';
+import { newPollution, recoveryBonus, updateRecovery, type Pollution } from './recovery';
 import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
@@ -189,6 +190,8 @@ export interface World {
   pools: Uint8Array;
   /** The planet's temperature (degrees; ice.ts). Terraforming will raise it. */
   temperature: number;
+  /** What still pollutes the planet (recovery.ts). Kept however an expedition ends. */
+  pollution: Pollution;
   /** Heatwaves and cold snaps going on, and when the next comes (weather.ts). */
   weather: Weather;
   vents: Vent[];
@@ -326,6 +329,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     ice: new Uint8Array(size),
     pools: new Uint8Array(size),
     temperature: CONFIG.ice.temperature,
+    pollution: newPollution(),
     weather: newWeather(),
     vents: [],
     nextVentIn: CONFIG.slime.newVentEvery,
@@ -504,6 +508,7 @@ export function updateWorld(w: World, dt: number) {
     openChipSlots(w);
     updateLearning(w, SLOW_STEP);
     updateProtocol(w, SLOW_STEP);
+    updateRecovery(w, SLOW_STEP);
     updateDecay(w, SLOW_STEP);
     updateHeat(w, SLOW_STEP);
     updateWeather(w, SLOW_STEP);
@@ -675,7 +680,7 @@ export function outputOf(w: World, b: Building, fullSun = false): Amounts {
   let k = CONFIG.outputGrowth ** (b.tier - 1) * chipOutput(w, b);
   // Solar power: full in daylight, fading through dusk, nothing at night.
   if (def.needsSun && !fullSun) k *= daylight(w.dayPhase, b.tx + def.tilesWide / 2);
-  k *= terrainEffect(w, b.type, b.tx, b.ty).factor * coldPace(b);
+  k *= terrainEffect(w, b.type, b.tx, b.ty).factor * coldPace(b) * (1 + recoveryBonus(w, b.type));
   if (def.rainBonus && rainingOn(w, b)) k *= 1 + def.rainBonus;
   const bio = biopower(w, b);
   const makes = bio ? { ...def.produces, food: (def.produces?.food ?? 0) - CONFIG.orbiter.biopower.food, energy: (def.produces?.energy ?? 0) + bio } : def.produces;
@@ -2187,7 +2192,7 @@ function removeSalvage(w: World, s: Salvage) {
 // ---------- A lost Command Center ----------
 
 /**
- * The Command Center is lost: a new one is set down on a random safe spot on the same planet.
+ * The Command Center is gone (lost, or the player ended the expedition): a new one is set down on a random safe spot on the same planet.
  * Every building still standing (even one the slime is eating) becomes a ruin to salvage.
  * Resources start again, and so do the slime and the geothermal vents. What the lab has
  * worked out (technologies, chips) is kept: it's knowledge, not things.
@@ -2213,8 +2218,8 @@ export function newExpedition(w: World) {
 }
 
 /**
- * A new planet, after an expedition on another: what was learned is aboard the orbiter, so it's kept (as when a Command
- * Center is lost): technologies, chips and their slots, and how far the next slots are.
+ * A new planet, when a new version of the game needs one: what was learned is aboard the orbiter, so it's kept (technologies,
+ * chips and their slots, and how far the next slots are), and so is the planet's recovery.
  */
 export function keepLearned(w: World, before: World) {
   w.techs = before.techs;
@@ -2223,6 +2228,18 @@ export function keepLearned(w: World, before: World) {
   w.researched = before.researched;
   w.madeBy = before.madeBy;
   w.nextChipId = before.nextChipId;
+  w.pollution = before.pollution;
+}
+
+/** The player ends the expedition: its Command Center is given up (everything else stands until newExpedition). */
+export function giveUpCommand(w: World) {
+  const command = commandOf(w);
+  if (!command) return;
+  w.buildings.splice(w.buildings.indexOf(command), 1);
+  forTiles(command, (i) => {
+    w.tiles[i] = undefined;
+    touch(w, i);
+  });
 }
 
 /** Takes every building off the map, and starts the slime and the geothermal vents again. */

@@ -1,6 +1,6 @@
 // Connects input, rules, drawing and sound.
 
-import { dateTime, figure, fmt, plain, price } from '../format';
+import { dateTime, figure, fmt, percent, plain, price } from '../format';
 import { t, type TextName } from '../lang/text';
 import { anyOf, buildingName, chipName, groundNote, resourceName, salvageName, techName } from '../names';
 import { ASSET_ROOT, Assets } from '../engine/assets';
@@ -16,7 +16,7 @@ import { loadSetting, saveSetting } from '../engine/settings';
 import { type Modem, type ModemNotes, createModem, makeModemNotes } from './modem';
 import { CORTEX_LOOP, SIGNALS, SOUNDS, investPitch, type CortexSound, type Signal } from './sounds';
 import {
-  BUILDABLE, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ChipPictures, type ClimateMode, type Resource,
+  BUILDABLE, RESTORING, RECOVERY_ICON, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ChipPictures, type ClimateMode, type RecoveryPart, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { PROTOCOL_STEPS, SCANS, scanShare, stepCount, type ProtocolStep, type Scan } from './protocol';
@@ -35,7 +35,7 @@ import { ADVICE, declineAdvice, shotShare } from './stalemate';
 import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World,
@@ -45,6 +45,7 @@ import { drawShip, type ShipView } from './shipRender';
 import { makeSaveFile, type ImportedGame } from './saveFile';
 import { PLANET_VERSION, fromSaveText, saves, toSaveText } from './save';
 import { newTerrain } from './jobs';
+import { RECOVERY_PARTS, airLimit, recoveryBonus, recoveryIndex, recoveryOf, scrubs } from './recovery';
 import { TEST_GAME } from './testGame';
 import { isWater, type PlanetTerrain } from './terrain';
 import { waterLookChanged } from './terrainRender';
@@ -191,6 +192,8 @@ export interface Hud {
   welcome: { first: boolean; time: number; base: boolean } | null;
   /** The planet's average temperature (degrees, freezing at 0), its icon, and whether Thermal View is on. */
   temperature: { planet: number; icon: string; thermal: boolean };
+  /** How recovered the planet is, in percent with one decimal: the Recovery Index, and its parts. */
+  recovery: { index: number; icon: string; parts: { part: RecoveryPart; share: number }[] };
   /** The time of day at the Command Center (0 noon, 0.25 sunset, 0.5 midnight, 0.75 sunrise) and the clock's picture. Null without one, or zoomed out far enough to see day and night on the planet. */
   clock: { time: number; icon: string } | null;
   /** Far orbit: where the planet is on screen (CSS pixels), and the expeditions' statistics to write round it (current: null between expeditions; last: null before any expedition has ended; previous: the one before that, if any; drone: a salvage drone's picture, for the tally; telemetry: null when no record has it). Null at any other zoom. */
@@ -222,7 +225,9 @@ export interface Hud {
   /** The marks that count down to the next income: how many are lit, of how many (one a second). */
   incomePips: { lit: number; of: number };
   /** Which set of buildings the build bar shows: producers, or storage (while Shift is held, the other one). */
-  buildTab: 'make' | 'store';
+  /** (restore: only shown once one of its buildings is researched.) */
+  buildTab: BuildTab;
+  restoring: boolean;
   build: {
     type: BuildingType;
     name: string;
@@ -274,6 +279,8 @@ export interface Hud {
     terrain: string[];
     /** A Climate Regulator: whether it's switched on, and what it does, in words. */
     climate: { mode: ClimateMode; does: string } | null;
+    /** What a scrubber does, line by line (null: another kind of building). */
+    scrubber: string[] | null;
     /** A Salvager that can defend: whether it does now, and what its drones do then (null: it can't). */
     defend: { on: boolean; does: string } | null;
     /** A Salvager: what it's stripping, in words ('' for other buildings). */
@@ -364,8 +371,6 @@ export class Game {
   /** Between expeditions: see Hud.landing (null: an expedition is going on). No time passes in the field station meanwhile (but the planet turns). */
   private stage: Stage | null = null;
   private stageHow: 'lost' | 'ended' = 'lost';
-  /** The expedition was ended by the player: the next planet, once it's made in the background. */
-  private nextWorld: World | null = null;
   /** How far below its spot the ship is drawn now (a share of globe.far.ship.offset): it waits in the middle of the view between expeditions. */
   private shipOffset = 1;
   private onResize = () => this.renderer.resize();
@@ -443,7 +448,7 @@ export class Game {
 
   private placing: BuildingType | null = null;
   /** The build bar's chosen tab (holding Shift shows the other one). */
-  private buildTab: 'make' | 'store' = 'make';
+  private buildTab: BuildTab = 'make';
   private shiftHeld = false;
   private labOpen = false;
   /** The room of the orbiter the player is in (null: not aboard), or on the way up to; and where the view was before (null: in far orbit). */
@@ -815,15 +820,15 @@ export class Game {
   }
 
   /** The build bar's tab shown now (Shift held: the other one). */
-  private shownTab(): 'make' | 'store' {
+  private shownTab(): BuildTab {
     return this.shiftHeld ? (this.buildTab === 'make' ? 'store' : 'make') : this.buildTab;
   }
   private shownBuildList(): BuildingType[] {
-    return this.shownTab() === 'store' ? STORAGE : BUILDABLE;
+    return { make: BUILDABLE, store: STORAGE, restore: RESTORING }[this.shownTab()];
   }
 
   /** Switch the build bar to a tab. */
-  setBuildTab(tab: 'make' | 'store') {
+  setBuildTab(tab: BuildTab) {
     this.hudAt = 0;
     this.buildTab = tab;
   }
@@ -910,12 +915,10 @@ export class Game {
   /** Saves now, first making a backup of the previous save if one is due. */
   save() {
     if (this.erased) return;
-    // (The player ended the expedition and the next planet is still being made: nothing to save yet.)
-    if ((this.stage === 'signal' || this.stage === 'leaving') && this.stageHow === 'ended' && !this.nextWorld) return;
     const now = Date.now();
     const backupDue = now - this.lastBackupAt >= CONFIG.save.backupEveryMinutes * 60_000;
     if (backupDue) this.lastBackupAt = now;
-    this.saveFailed = !saves.write(toSaveText(this.nextWorld ?? this.world, this.view, now, this.lastBackupAt), backupDue);
+    this.saveFailed = !saves.write(toSaveText(this.world, this.view, now, this.lastBackupAt), backupDue);
     if (!this.saveFailed) this.lastSavedAt = now;
     if (backupDue) this.backups = saves.listBackups();
     this.saveIn = CONFIG.save.autosaveEvery;
@@ -940,7 +943,7 @@ export class Game {
 
   /**
    * The player ends the expedition: it's recorded in the expedition log and the game is kept as the newest
-   * backup. The next planet is made in the background while the console plays.
+   * backup. From there it goes on as when the Command Center is lost: a new one lands on the same planet.
    */
   endExpedition() {
     if (this.stage) return;
@@ -948,20 +951,11 @@ export class Game {
     saves.pushBackup(toSaveText(this.world, this.view, Date.now(), this.lastBackupAt));
     // (After the backup: going back to it and ending the expedition again mustn't pay twice.)
     this.award = payAward(this.world);
+    this.lastBackupAt = Date.now();
+    this.world.landing = { ...this.world.home };
     this.beginLanding('ended');
-    const before = this.world;
-    const ship = { ...this.world.home };
-    void newTerrain().then((terrain) => {
-      if (this.stage !== 'signal' && this.stage !== 'leaving') return;
-      const w = createWorld(terrain, before.orbiter);
-      keepLearned(w, before);
-      // (Its first Command Center is still on the ship, until the player sends it down.)
-      w.rack.fill(1);
-      w.landing = ship;
-      this.nextWorld = w;
-      this.lastBackupAt = Date.now();
-      this.save();
-    });
+    giveUpCommand(this.world);
+    this.save();
   }
 
   /**
@@ -1078,10 +1072,9 @@ export class Game {
   /** Plays the stages between expeditions along (each frame). */
   private animateLanding(dt: number) {
     if (this.stage === 'leaving') {
-      // Out at the ship (and the next planet is ready, if it's to be a new one).
-      if (!this.far || this.animating || (this.stageHow === 'ended' && !this.nextWorld)) return;
-      if (this.nextWorld) this.replaceWorld(this.nextWorld);
-      else this.clearOldStation();
+      // Out at the ship.
+      if (!this.far || this.animating) return;
+      this.clearOldStation();
       this.stage = 'waiting';
       findSites(this.world);
       this.redraw.ask();
@@ -1123,8 +1116,7 @@ export class Game {
 
   private landingHud(): Hud['landing'] {
     if (!this.stage) return null;
-    // (A new planet comes with a full rack.)
-    const rack = this.stageHow === 'ended' && this.stage !== 'waiting' && this.stage !== 'dropping' ? CONFIG.rack.size : this.world.rack.filter((p) => p >= 1).length;
+    const rack = this.world.rack.filter((p) => p >= 1).length;
     const printing = printingSlot(this.world);
     const art = this.assets.get('ship.rack').frames[0];
     return {
@@ -1243,7 +1235,6 @@ export class Game {
     this.forgetAlerts();
     forgetWires();
     this.stage = null;
-    this.nextWorld = null;
     this.drop = null;
     this.shipOffset = 1;
     this.closePanels();
@@ -2664,6 +2655,7 @@ export class Game {
       }),
       incomePips: this.incomePips(),
       buildTab: this.shownTab(),
+      restoring: RESTORING.some((type) => unlocked(w, type)),
       // (Buildings that need research show once it's done.)
       build: this.shownBuildList().flatMap((type, n) => {
         if (!unlocked(w, type)) return [];
@@ -2702,11 +2694,12 @@ export class Game {
         output: perCycle(outputOf(w, s)),
         cycle,
         stores: list(storageOf(w, s)),
-        terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes.map(groundNote), ...chipNotes(w, s)],
+        terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes.map(groundNote), ...recoveryNote(w, s.type), ...chipNotes(w, s)],
         upkeep: this.upkeepLines(upkeepOf(w, s, true), cycle),
         unpaid: s.unpaid,
         decays: fitted(w, 'standby', 1) > 0,
         climate: climateView(s),
+        scrubber: scrubberView(w, s),
         defend: this.defendView(s),
         weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : harmTo(s) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
         salvaging: !droneCount(w, s.type) || defending(w, s)
@@ -2760,6 +2753,11 @@ export class Game {
             scans: SCANS.map((id) => ({ id, share: scanShare(w, id) })),
           },
       temperature: this.temperatureReading(),
+      recovery: {
+        index: tenths(recoveryIndex(w) * 100),
+        icon: this.fileFor(RECOVERY_ICON),
+        parts: RECOVERY_PARTS.map((part) => ({ part, share: tenths(recoveryOf(w, part) * 100) })),
+      },
       spin: this.spinReading(),
       clock: this.clockReading(),
       lab: this.labHud(price),
@@ -2819,7 +2817,7 @@ export class Game {
     // (Another thought each expedition.)
     const thoughts = [() => t('advice.stubborn', { foe }), () => t('advice.farAway'), () => t('advice.data'), () => t('advice.learned')];
     const thought = thoughts[(w.orbiter.expeditions + w.expeditionCount - 1) % thoughts.length]();
-    return { ends: true, title: t('notice.stalemate.title'), lines: [t('advice.stalemate', { foe }), t('advice.ending', { telemetry: awardFor(w).total, ready: CONFIG.rack.size }), thought] };
+    return { ends: true, title: t('notice.stalemate.title'), lines: [t('advice.stalemate', { foe }), t('advice.ending', { telemetry: awardFor(w).total, ready: w.rack.filter((p) => p >= 1).length }), thought] };
   }
 
   private defendView(b: Building): NonNullable<Hud['selected']>['defend'] {
@@ -2927,6 +2925,8 @@ function clockStep<T extends number | null>(share: T): T {
 /** What a Learning chip has learned (a share), in whole percents: it goes up as its clock comes round. */
 const wholePct = (share: number) => Math.floor(share * 100 + 1e-6) / 100;
 
+const hundredths = (n: number) => Math.round(n * 100) / 100;
+
 /** To one decimal place at most (upkeep is small: 1.3 mustn't show as 1). */
 const tenths = (n: number) => Math.round(n * 10) / 10;
 
@@ -3012,6 +3012,22 @@ function climateView(b: Building) {
   return { mode, does };
 }
 
+/** How the planet's recovery changes what a building makes, for its card (nothing to say below 1%). */
+function recoveryNote(w: World, type: BuildingType): string[] {
+  const share = Math.floor(recoveryBonus(w, type) * 100);
+  return share ? [t('recovery.bonus', { share: percent(share) })] : [];
+}
+
+/** What a scrubber does for the air, for its card (null: another kind of building). */
+function scrubberView(w: World, b: Building): string[] | null {
+  const share = scrubs(b);
+  if (!share) return null;
+  return [
+    t('card.scrubber.does', { share: percent(plain(hundredths(share * 100))) }),
+    t('card.scrubber.limit', { now: percent(plain(tenths(recoveryOf(w, 'air') * 100))), limit: percent(Math.floor(airLimit(w) * 100)) }),
+  ];
+}
+
 /** Everything the next tier changes about a building. When a tier gets a new effect in world.ts, add it here. */
 function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resource) => string): UpgradeChange[] {
   const next = { ...b, tier: b.tier + 1 };
@@ -3022,7 +3038,7 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
     const from = round(before);
     const to = round(after);
     if (from === to) return;
-    out.push({ icon, name, before: show(from), after: show(to), change: (to > from ? '+' : '') + show(tenths(to - from)), cost });
+    out.push({ icon, name, before: show(from), after: show(to), change: (to > from ? '+' : '') + show(round(to - from)), cost });
   };
   const each = (name: (r: Resource) => string, before: Amounts, after: Amounts, k: number, round: (n: number) => number, cost = false) => {
     // (Upkeep: the resource's icon instead of its name.)
@@ -3031,6 +3047,7 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   each((r) => t(def.needsSun ? 'upgrade.madeInSun' : 'upgrade.made', { resource: resourceName(r), seconds: cycle }), outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
   each((r) => t('upgrade.storage', { resource: resourceName(r) }), storageOf(w, b), storageOf(w, next), 1, Math.round);
   if (def.climate) add(t('upgrade.radius'), climateRadius(b), climateRadius(next), tenths, (n) => t('common.tiles', { number: figure(n) }));
+  add(t('upgrade.scrubs'), scrubs(b) * 100, scrubs(next) * 100, hundredths, (n) => percent(plain(hundredths(n))));
   add(t('upgrade.hp'), maxHp(w, b), maxHp(w, next), Math.ceil, String);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 1, 2, Math.round);
@@ -3039,6 +3056,8 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   each(() => t('upgrade.upkeep', { seconds: cycle }), upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, true);
   return out;
 }
+
+type BuildTab = 'make' | 'store' | 'restore';
 
 type Stage = 'signal' | 'leaving' | 'waiting' | 'dropping';
 
@@ -3057,6 +3076,7 @@ function buildHint(w: World, type: BuildingType): string {
   const def = defOf(type);
   if (def.onVent) return t('build.hint.vent');
   if (def.salvageRange) return t('build.hint.salvager', { tiles: Math.floor(droneRange(w, type)) });
+  if (def.scrubs) return t('build.hint.scrubber', { share: percent(plain(hundredths(def.scrubs * 100))) });
   if (def.climate) {
     const c = def.climate;
     return t('build.hint.climate', { tiles: plain(c.radius), seconds: cycleSeconds(), energy: plain(c.energyPerDegree), target: c.target });

@@ -36,8 +36,8 @@ export const plain = (n: number | string) => String(n).replace('.', styled().poi
 /** The expedition's day and the time, in one line: Spin 12 · 46.2. */
 export const spinText = ({ day, time }: { day: number; time: number }) => t('spin.now', { spin: day, time: plain(time.toFixed(1)) })
 
-/** A share as whole percents, already multiplied by 100: 45%. */
-export const percent = (n: number) => styled().percent.join(String(n))
+/** A share as percents, already multiplied by 100 (text: a number with decimals, from plain): 45%, 3.4%. */
+export const percent = (n: number | string) => styled().percent.join(String(n))
 
 /** A date and time, as the player's device writes them. */
 export const dateTime = (ms: number) => new Date(ms).toLocaleString(styled().place)

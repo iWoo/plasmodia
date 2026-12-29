@@ -860,6 +860,26 @@ for (const [name, ...colours] of [
   save(`buildings/climate-regulator-${name}.png`, img);
 }
 
+// ---------- Buildings that restore the planet ----------
+
+// Air Scrubber: four round intake fans on a frame, a filter stack in the middle, and a clean-air vent.
+building('buildings/air-scrubber.png', (img) => {
+  rect(img, 3, 3, 26, 26, C('#343a42'));
+  rect(img, 3, 3, 26, 1, C('#5e6874'));
+  rect(img, 3, 3, 1, 26, C('#5e6874'));
+  for (const [x, y] of [[9, 9], [23, 9], [9, 23], [23, 23]]) {
+    disc(img, x, y, 5, (nx, ny, d) => {
+      if (d > 0.82) return mix(C('#4a5460'), C('#8a96a2'), topLight(nx, ny));
+      const blade = Math.floor(Math.atan2(ny, nx) / (Math.PI / 3) + 6) % 2;
+      return blade ? C('#1a2026') : C('#3c4854');
+    });
+    paint(img, x, y, C('#9aa6b2'));
+  }
+  rect(img, 14, 5, 4, 22, C('#22282e')); // filter stack
+  for (let y = 6; y < 26; y += 2) rect(img, 14, y, 4, 1, C('#7ab8a0'));
+  disc(img, 16, 16, 3, (nx, ny) => mix(C('#4ae0b0'), C('#c8ffe8'), topLight(nx, ny))); // clean air
+});
+
 // ---------- Storage buildings ----------
 
 // Battery Bank: a low block of three cells with charge bars glowing yellow, and terminals.
@@ -1545,6 +1565,25 @@ icon('icons/food.png', [
   'ol..............',
   '................',
 ], { o: '#0e2a10', g: '#5ac85a', l: '#a8f0a0' });
+// Recovery: a planet with green coming back.
+icon('icons/recovery.png', [
+  '................',
+  '.....oooooo.....',
+  '...oobbbggboo...',
+  '..obbbbggggbbo..',
+  '..obggbbgggbbo..',
+  '.obgggglbbbbbbo.',
+  '.obglgggbbbbbbo.',
+  '.obgggggbbggbbo.',
+  '.obbgggbbgglgbo.',
+  '.obbbggbbggggbo.',
+  '.obbbbbbbbggbbo.',
+  '..obbbbbbbbbbo..',
+  '..obbggbbbbbbo..',
+  '...oobgggbboo...',
+  '.....oooooo.....',
+  '................',
+], { o: '#0e1a2a', b: '#2f6a8a', g: '#5ac85a', l: '#a8f0a0' });
 // Temperature: a thermometer.
 icon('icons/temperature.png', [
   '................',

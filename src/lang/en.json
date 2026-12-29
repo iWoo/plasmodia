@@ -323,6 +323,14 @@
     "defaultMessage": "Testing regulator refrigerant pressure ... OK",
     "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the climate regulator."
   },
+  "boot.note.scrubber.1": {
+    "defaultMessage": "Weighing air scrubber filters ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the air scrubber."
+  },
+  "boot.note.scrubber.2": {
+    "defaultMessage": "Balancing scrubber intake fans ... OK",
+    "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the air scrubber."
+  },
   "boot.note.battery.1": {
     "defaultMessage": "Balancing battery bank cell charge ... OK",
     "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the battery bank."
@@ -444,7 +452,7 @@
     "description": "Log when an expedition ends, shown in capitals like an old computer console. share: counts up to 100%."
   },
   "end.ended.course": {
-    "defaultMessage": "Setting course for a new region of {planet}",
+    "defaultMessage": "Setting course for a new landing site on {planet}",
     "description": "Log when an expedition ends, shown in capitals like an old computer console. planet: the planet's name."
   },
   "end.uplink": {
@@ -514,6 +522,10 @@
   "building.climate.name": {
     "defaultMessage": "Climate Regulator",
     "description": "Name of a building. Keeps its surroundings at a mild temperature. Also used inside sentences, without an article."
+  },
+  "building.scrubber.name": {
+    "defaultMessage": "Air Scrubber",
+    "description": "Name of a building. Filters greenhouse gases and pollutants out of the planet's air. Also used inside sentences, without an article."
   },
   "building.battery.name": {
     "defaultMessage": "Battery Bank",
@@ -617,6 +629,14 @@
   },
   "tech.climate.effect": {
     "defaultMessage": "Unlocks the Climate Regulator, which shelters buildings from heat and cold",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.airChemistry.name": {
+    "defaultMessage": "Air Chemistry",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.airChemistry.effect": {
+    "defaultMessage": "Unlocks the Air Scrubber, which cleans the planet's air",
     "description": "What that technology does, in a few words."
   },
   "tech.droneRange1.name": {
@@ -1247,6 +1267,10 @@
     "defaultMessage": "Shelters everything within {tiles} sectors from heat and cold, and melts ice there. Every {seconds}s it uses {energy} energy for each degree the land is away from {target}°, so more during a heatwave or cold snap",
     "description": "Build button's tooltip."
   },
+  "build.hint.scrubber": {
+    "defaultMessage": "Takes {share} of the pollution left in the planet's air each spin. The ground keeps leaking more, so scrubbers alone can't clean it all",
+    "description": "Build button tooltip of the Air Scrubber. share: a percentage. A spin is a day on the planet."
+  },
   "site.wreck": {
     "defaultMessage": "{wreck}: {tiles, plural, one {# sector} other {# sectors}} away",
     "description": "Choosing a landing site: the nearest wreck. wreck: its name."
@@ -1359,6 +1383,14 @@
     "defaultMessage": "Rain: making more water",
     "description": "Card of the chosen building."
   },
+  "card.scrubber.does": {
+    "defaultMessage": "Takes {share} of the pollution left in the air each spin",
+    "description": "The Air Scrubber's card. share: a percentage. A spin is a day on the planet."
+  },
+  "card.scrubber.limit": {
+    "defaultMessage": "Atmosphere {now}. The ground keeps leaking: the scrubbers working now can reach {limit}",
+    "description": "The Air Scrubber's card. now, limit: percentages of recovery, now and the most all the scrubbers together can reach."
+  },
   "card.climate.on": {
     "defaultMessage": "Keeps everything within {tiles} sectors at {target}°, safe from heat and cold. Outside it's {now}°.",
     "description": "Climate Regulator's card, switched on."
@@ -1451,6 +1483,10 @@
     "defaultMessage": "Protected radius",
     "description": "What an upgrade changes. The old and new distances follow it."
   },
+  "upgrade.scrubs": {
+    "defaultMessage": "Pollution taken a spin",
+    "description": "What an upgrade changes. The old and new percentages follow it."
+  },
   "upgrade.hp": {
     "defaultMessage": "HP",
     "description": "What an upgrade changes: hit points. The old and new amounts follow it."
@@ -1502,6 +1538,10 @@
   "build.store": {
     "defaultMessage": "Storage",
     "description": "Tab of the build bar. Keep it short."
+  },
+  "build.restore": {
+    "defaultMessage": "Restoration",
+    "description": "Tab of the build bar: buildings that restore the planet."
   },
   "build.switchHint": {
     "defaultMessage": "hold {key} to switch",
@@ -1620,7 +1660,7 @@
     "description": "A tip for the player: a minute of play is an hour in the story."
   },
   "tip.kept": {
-    "defaultMessage": "Research, chips and opened slots are kept aboard the orbiter, however an expedition ends.",
+    "defaultMessage": "The planet's recovery, research, chips and opened slots are kept, however an expedition ends.",
     "description": "A tip for the player."
   },
   "tip.climate": {
@@ -1656,7 +1696,7 @@
     "description": "The Command Center's card. foe: foe.slime. The Command Center speaks."
   },
   "advice.ending": {
-    "defaultMessage": "Our data is worth {telemetry} Telemetry, and {ready} Command Centers will be ready. Our research and chips are safe aboard the orbiter.",
+    "defaultMessage": "Our data is worth {telemetry} Telemetry, and {ready, plural, =0 {the next Command Center is still being printed} one {# Command Center is ready} other {# Command Centers are ready}}. Our research and chips are safe aboard the orbiter.",
     "description": "The Command Center's card: what ending the expedition brings, and what's kept. ready: always more than one."
   },
   "advice.stubborn": {
@@ -1786,6 +1826,38 @@
   "temperature.title": {
     "defaultMessage": "Planet average temperature",
     "description": "Title of the thermometer's tooltip."
+  },
+  "recovery.title": {
+    "defaultMessage": "Recovery Index",
+    "description": "Tooltip title: how far the planet has been restored, in percent. In French, rétablissement is the world's return to health."
+  },
+  "recovery.what": {
+    "defaultMessage": "How far the planet has been restored: the average of four parts.",
+    "description": "Tooltip of the Recovery Index."
+  },
+  "recovery.air": {
+    "defaultMessage": "Atmosphere",
+    "description": "One of the four parts of the Recovery Index."
+  },
+  "recovery.heat": {
+    "defaultMessage": "Temperature",
+    "description": "One of the four parts of the Recovery Index."
+  },
+  "recovery.water": {
+    "defaultMessage": "Water",
+    "description": "One of the four parts of the Recovery Index."
+  },
+  "recovery.life": {
+    "defaultMessage": "Biomass",
+    "description": "One of the four parts of the Recovery Index."
+  },
+  "recovery.kept": {
+    "defaultMessage": "It's kept, whatever happens to the field station.",
+    "description": "Tooltip of the Recovery Index."
+  },
+  "recovery.bonus": {
+    "defaultMessage": "+{share} from cleaner air",
+    "description": "A Solar Panel's card. share: a percentage."
   },
   "temperature.show": {
     "defaultMessage": "Click to show Thermal View: the planet coloured by temperature.",
@@ -2264,7 +2336,7 @@
     "description": "Options menu. Button: keep it short. log.none mentions it by name."
   },
   "options.endQuestion": {
-    "defaultMessage": "End this expedition? It will be recorded in the expedition log, and the next one will deploy to a new region of {planet} with a new map. Research and chips are kept. (This game is kept as the newest backup.)",
+    "defaultMessage": "End this expedition? It will be recorded in the expedition log, and the next one will land somewhere else on {planet}. The field station becomes ruins. The planet's recovery, research and chips are kept. (This game is kept as the newest backup.)",
     "description": "Options menu. Question with OK and Cancel."
   },
   "options.size": {

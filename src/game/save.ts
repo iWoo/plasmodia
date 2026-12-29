@@ -81,6 +81,8 @@ interface SaveData {
     ice?: string;
     pools?: string;
     temperature?: number;
+    /** What still pollutes the planet (older saves: all of it). */
+    pollution?: Partial<World['pollution']>;
     /** Heatwaves and cold snaps (older saves: none yet). */
     weather?: World['weather'];
     /** The surface (TERRAIN numbers), one byte per tile, as base64 text. Older saves don't have it. */
@@ -182,6 +184,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       ice: packRuns(w.ice),
       pools: packRuns(w.pools),
       temperature: w.temperature,
+      pollution: w.pollution,
       weather: w.weather,
       ...(landId ? null : packLand(w)),
       mapWidth: MAP_W,
@@ -466,6 +469,7 @@ export function fromSaveText(text: string): Loaded | null {
     rebuildCaches(w);
     // The ice and pools as saved (on the same surface), or (older saves, a new surface) where it wants to be.
     w.temperature = num(s.temperature, CONFIG.ice.temperature);
+    w.pollution = { air: Math.min(1, Math.max(0, num(s.pollution?.air, 1))) };
     w.weather = readWeather(s.weather);
     w.ice = new Uint8Array(count);
     w.pools = new Uint8Array(count);

@@ -5,6 +5,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **The Recovery Index:** the planet can start to heal. See how far it has come at the top right, beside the temperature. Its first part, the Atmosphere, can now be restored; Temperature, Water and Biomass come later.
+- **Air Scrubber:** a new building that takes pollution out of the air, spin after spin. Research Air Chemistry first (after Geothermal Power). Each one helps, but the ground still gives off pollutants, so scrubbers alone won't finish the job.
+- **Cleaner air, brighter sun:** Solar Panels make more as the Atmosphere recovers, up to half as much again.
+- **Ending an expedition stays on the same planet,** just like losing the Command Center: your buildings are left as ruins, and the planet's recovery is kept. The orbiter's stock of Command Centers is no longer refilled for free.
 - **Fixed: burning away a whole slime patch could jam the game.** Once a vent had no slime left, some of the simulation stopped until the game was reloaded. A patch that's burned away completely now takes its vent with it.
 
 ## v363 (2026-12-28)

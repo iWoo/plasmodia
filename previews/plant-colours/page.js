@@ -103,10 +103,10 @@ const made = makeChoices({
     yellow: plantChoice('yellow'),
     blue: plantChoice('blue'),
     red: plantChoice('red'),
-    kinds: { title: 'Kinds of plant communities', first: 'five', options: { five: 'Five, by the land', three: 'Three (shore, plains, cold)', one: 'One everywhere (to compare)' } },
-    apart: { title: 'How different the communities look', first: 100, min: 0, max: 160, step: 10, unit: '%' },
+    kinds: { title: 'Biomes', first: 'five', options: { five: 'Five, by the land', three: 'Three (shore, plains, cold)', one: 'One everywhere (to compare)' } },
+    apart: { title: 'How different the biomes look', first: 100, min: 0, max: 160, step: 10, unit: '%' },
     local: { title: 'Each continent its own shades', first: 40, min: 0, max: 100, step: 5, unit: '%' },
-    grain: { title: 'Light and dark spots within a community', first: 40, min: 0, max: 100, step: 5, unit: '%' },
+    grain: { title: 'Light and dark spots within a biome', first: 40, min: 0, max: 100, step: 5, unit: '%' },
     spread: { title: 'How plants spread', first: 'seeders', options: { seeders: 'Outward from Seeders', shores: 'Inland from the shores', evenly: 'Here and there' } },
     stages: { title: 'Moss first: how long until an area is fully grown', first: 35, min: 5, max: 70, step: 5, unit: '% of the recovery' },
     cover: { title: 'How much bare ground still shows when fully grown', first: 10, min: 0, max: 50, step: 5, unit: '%' },
@@ -115,7 +115,9 @@ const made = makeChoices({
     bright: { title: 'How bright', first: 100, min: 60, max: 160, step: 10, unit: '%' },
     light: { title: "How much the star's light colours everything", first: 60, min: 0, max: 100, step: 10, unit: '%' },
     edges: { title: 'Close up: light edges on plants', first: 'dark', options: { dark: 'Only on dark plants', all: 'On all', none: 'None' } },
-    animals: { title: 'Close up: animals, once enough has grown', first: 'both', options: { both: 'Flocks and herds', flocks: 'Flocks', none: 'None' } },
+    animals: { title: 'Close up: animals, once enough has grown', first: 'all', options: { all: 'Flying, walking and swimming', flocks: 'Only flying', none: 'None' } },
+    counter: { title: 'What the counter shows', first: 'both', options: { both: 'Biomes and species', species: 'Species', biomes: 'Biomes' } },
+    species: { title: 'Species on a fully restored planet', first: 380, min: 100, max: 900, step: 20 },
     own0: { title: 'My own: lake shore', first: '#3f8f5a', colour: true },
     own1: { title: 'My own: forest', first: '#1f5f3c', colour: true },
     own2: { title: 'My own: dry plains', first: '#6c8f5c', colour: true },
@@ -254,6 +256,7 @@ const SHAPES = [
   ['........', '........', '........', '..ooo...', '.o###o..', '.######.', '.##|###.', '...|....'],
   ['........', '........', '.oo.....', '.###.oo.', '..##.###', '......#.', '.oo.....', '.###....'],
 ];
+const FISH = ['.....##..', '#..#####.', '.########', '#..#####.', '.....##..'];
 const art = Object.fromEntries(['soil', 'solar-panel', 'water-generator', 'mine', 'command', 'bio-generator'].map((n) => [n, Object.assign(new Image(), { src: `./art/${n}.png` })]));
 const STATION = [['command', 0, 0], ['solar-panel', -1, 0], ['mine', 1, -1], ['bio-generator', 0, -1], ['water-generator', 1, 0]];
 const hash = (x, y) => {
@@ -263,7 +266,7 @@ const hash = (x, y) => {
 /** What grows at a place in the close view: from the ice on the left to the lake on the right. */
 const closeKind = (across, y) => {
   const a = across + Math.sin(y / 23) * 0.025 + Math.sin(y / 9) * 0.012;
-  return a < 0.06 ? ICE : a < 0.2 ? 4 : a < 0.38 ? 3 : a < 0.58 ? 2 : a < 0.77 ? 1 : a < 0.87 ? 0 : -1;
+  return a < 0.06 ? ICE : a < 0.2 ? 4 : a < 0.38 ? 3 : a < 0.58 ? 2 : a < 0.74 ? 1 : a < 0.83 ? 0 : -1;
 };
 
 function close(star, w, h, now, alpha) {
@@ -281,7 +284,7 @@ function close(star, w, h, now, alpha) {
     for (let x = 0; x < w; x += 8) {
       const kind = closeKind(x / w, y);
       if (kind === ICE || kind < 0) {
-        ctx.fillStyle = shine(kind === ICE ? snow : water.map((c) => c * (x / w > 0.94 ? 0.8 : 1)));
+        ctx.fillStyle = shine(kind === ICE ? snow : water.map((c) => c * (x / w > 0.92 ? 0.8 : 1)));
         ctx.fillRect(x, y, 8, 8);
         continue;
       }
@@ -330,7 +333,7 @@ function close(star, w, h, now, alpha) {
     }
   for (const [name, x, y] of STATION) if (art[name].naturalWidth) ctx.drawImage(art[name], mx + x * 32, my + y * 32, 32, 32);
   const life = clamp((state.grown - 0.65) / 0.3);
-  if (life > 0 && choices.animals === 'both') {
+  if (life > 0 && choices.animals === 'all') {
     // A herd, wandering over the plains.
     const n = Math.ceil(life * 7);
     for (let a = 0; a < n; a++) {
@@ -343,6 +346,28 @@ function close(star, w, h, now, alpha) {
       ctx.fillStyle = shine([120, 104, 92]);
       ctx.fillRect(x + step, y + 4, 1, 3);
       ctx.fillRect(x + 5 + step, y + 4, 1, 3);
+    }
+  }
+  if (life > 0 && choices.animals === 'all') {
+    // A few swimmers in the lake: dark backs under the water, and now and then one breaks the surface.
+    const n = Math.ceil(life * 5);
+    for (let a = 0; a < n; a++) {
+      const round = now / (5 + hash(a, 8) * 4) + a * 2.1;
+      const x = Math.round(w * 0.915 + Math.cos(round) * Math.min(24, w * 0.045));
+      const y = Math.round(h * (0.14 + 0.72 * hash(a, 9)) + Math.sin(round) * 9);
+      // (It heads the way it's going, and its tail wags.)
+      const ahead = Math.sin(round) > 0 ? -1 : 1;
+      const up = (now + a * 1.7) % 6;
+      if (up < 1.6) {
+        ctx.fillStyle = shine(mix(water, [220, 235, 240], 0.5 * (1 - up / 1.6)));
+        const wide = 4 + up * 6;
+        for (let d = 0; d < 28; d++) ctx.fillRect(Math.round(x + Math.cos((d / 14) * Math.PI) * wide), Math.round(y + Math.sin((d / 14) * Math.PI) * wide * 0.55), 1, 1);
+      }
+      const tail = Math.round(Math.sin(now * 6 + a));
+      ctx.fillStyle = shine(up < 1.6 ? mix(water, [150, 176, 184], 0.6) : water.map((c) => c * 0.5));
+      FISH.forEach((row, ry) => {
+        for (let rx = 0; rx < row.length; rx++) if (row[rx] === '#') ctx.fillRect(x + (rx - 4) * ahead, y + ry - 2 + (rx < 2 ? tail : 0), 1, 1);
+      });
     }
   }
   if (life > 0 && choices.animals !== 'none') {
@@ -373,7 +398,24 @@ const legend = KINDS.map((name) => {
   return { swatch, share, row };
 });
 let counted = '';
-/** How far each community has come, and how many are established (at least a third of where they can grow). */
+/** Species on an area: ten times as much holds a bit under twice as many. */
+const speciesOn = (area) => area ** 0.25;
+/** Every biome on every continent has species of its own. This is the land of each: `continent * 8 + biome`. */
+function areas(biomeOf, grownOnly) {
+  const when = planet.when[choices.spread];
+  const all = new Map();
+  for (let i = 0; i < W * H; i++) {
+    if (!planet.land[i] || planet.kind[i] === ICE || (grownOnly && growth(when[i]) < 0.25)) continue;
+    const id = planet.continent[i] * 8 + biomeOf(planet.kind[i]);
+    all.set(id, (all.get(id) ?? 0) + 1);
+  }
+  return all;
+}
+const sum = (map, biome = null) => [...map].reduce((s, [id, area]) => s + (biome === null || id % 8 === biome ? speciesOn(area) : 0), 0);
+/** The most there could be: every biome, on all the land that suits it. */
+let most = 0;
+
+/** How far each biome has come, how many are established (at least a third of where they can grow), and the species living there. */
 function tell() {
   const key = `${version}|${state.grown.toFixed(2)}`;
   if (key === counted) return;
@@ -388,15 +430,21 @@ function tell() {
     if (growth(when[i]) > 0.5) has[k]++;
   }
   const five = palette(choices.star);
+  most ||= sum(areas((k) => k, false));
+  const living = areas(community, true);
+  const species = (biome) => Math.floor((sum(living, biome) / most) * choices.species + 1e-6);
   let there = 0;
   legend.forEach(({ swatch, share, row }, k) => {
     row.style.display = all[k] ? '' : 'none';
     swatch.style.background = css(five[k]);
     const part = all[k] ? has[k] / all[k] : 0;
     share.textContent = `${Math.round(part * 100)}%`;
+    row.title = `${species(k)} species`;
     if (part >= 1 / 3) there++;
   });
-  byId('note').textContent = `Communities established: ${there} of ${all.filter(Boolean).length}`;
+  const biomes = `Biomes ${there} of ${KINDS.length}`;
+  const count = `Species ${species(null)} of ${choices.species}`;
+  byId('note').textContent = { both: `${biomes} · ${count}`, species: count, biomes }[choices.counter];
 }
 
 // ---------- The clock ----------

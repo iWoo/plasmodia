@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v372 (2026-12-28)
 
 - **The Recovery Index:** the planet can start to heal. See how far it has come at the top right, beside the temperature. Its first part, the Atmosphere, can now be restored; Temperature, Water and Biomass come later.
 - **Air Scrubber:** a new building that takes pollution out of the air, spin after spin. Research Air Chemistry first (after Geothermal Power). Each one helps, but the ground still gives off pollutants, so scrubbers alone won't finish the job.

@@ -533,10 +533,21 @@
     "typedTokens": 2296
   },
   "2026-12-28": {
-    "commits": 28,
-    "added": 2000,
-    "removed": 541,
+    "commits": 37,
+    "added": 2246,
+    "removed": 593,
     "versions": [
+      {
+        "name": "v372",
+        "date": "2026-12-28",
+        "titles": [
+          "The Recovery Index",
+          "Air Scrubber",
+          "Cleaner air, brighter sun",
+          "Ending an expedition stays on the same planet,",
+          "Fixed: burning away a whole slime patch could jam the game."
+        ]
+      },
       {
         "name": "v363",
         "date": "2026-12-28",
@@ -602,13 +613,13 @@
         "previewsOnly": true
       }
     ],
-    "changes": 24,
-    "messages": 37,
-    "words": 1955,
-    "letters": 11392,
-    "claudeTokens": 492426,
-    "activeMinutes": 266,
-    "lines": 32534,
-    "typedTokens": 2848
+    "changes": 29,
+    "messages": 67,
+    "words": 3875,
+    "letters": 22400,
+    "claudeTokens": 604643,
+    "activeMinutes": 420,
+    "lines": 32728,
+    "typedTokens": 5600
   }
 }

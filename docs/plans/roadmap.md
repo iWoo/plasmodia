@@ -22,11 +22,15 @@ The Recovery Index is the average of four parts, each from 0 to 100%. Each part 
 
 | Part | Rig (working name) | Uses up | Research, and what it needs | As it rises | What you see |
 |---|---|---|---|---|---|
-| Atmosphere | Air Scrubber | Energy, metal | Air Chemistry: after Geothermal Power | Solar Panels make more | Haze clears |
-| Temperature | Heat Exchanger | Energy, water | Planetary Climate: after Climate Engineering | Heatwaves and cold snaps get milder | Calmer weather |
-| Water | Water Purifier, beside a lake | Energy, metal | Water Treatment: after Dense Storage | Water Generators make more | Lakes turn from murky to clear |
-| Biomass | Seeder | Biomass, water | Native Ecology: needs the other three parts at 25% | Plants hold the slime back | Green spreads over the land |
+| Atmosphere | Mineralizer: turns greenhouse gases into stone; works best near mountains | Energy, metal | Air Chemistry: after Geothermal Power | Solar Panels make more | Haze clears |
+| Temperature | Thermal Siphon: draws out stored heat and beams it off the planet | Energy, water | Planetary Climate: after Climate Engineering | Heatwaves and cold snaps get milder | Calmer weather; a faint shimmer at night |
+| Water | Lake Restorer, beside a lake: binds the nutrients that feed algae, and brings oxygen back | Energy, metal | Water Treatment: after Dense Storage | Water Generators make more | Lakes go from toxic bloom to clear |
+| Biomass | Seeder: fungi first, then moss, grasses and trees | Biomass, water | Native Ecology: needs the other three parts at 25% | Plants hold the slime back | Green spreads over the land |
 
+**The idea behind it:** the planet holds too much energy, and extreme weather is only the symptom. Restoring it means geoengineering on the scale of a planet: the principles are real, the scale and speed are science fiction.
+
+- **Treat the cause, not just the heat:** Temperature can be at most 20 points ahead of Atmosphere. (Cool a planet but leave the gases, and the heat comes back.) The rig's card says why it has stopped.
+- **Tipping points in reverse:** recovery starts slowly, then the planet helps itself: x1.5 from an Index of 50%, x2 from 75%. The last stretch should feel like a payoff.
 - **Never lost:** recovery doesn't go down, whatever happens to the station.
 - **Rigs follow today's rules:** upkeep, tiers, slime, needing to be near the base. Nothing new to learn.
 - **Biomass comes last on purpose:** life returns once air, water and temperature allow it.
@@ -70,10 +74,22 @@ Each ends with something to play.
 ## Decided (2026-12-28)
 
 - **Ending an expedition** stays on the same planet, with a new Command Center.
-- **Length:** about 20 hours of play for the first planet.
+- **Length:** about 20 real hours of play for the first planet: 1,200 real minutes, 240 spins (1,200 hours, or 50 Earth days, in the story). Always say real hours and spins.
+- **The four methods, and the two rules** (treat the cause; tipping points in reverse), as above.
 - **Waves:** slime surges on this planet; other enemies later.
 
 ## To decide
 
-- **Temperature's rig:** what it is and how it works. "Heat Exchanger" is too ordinary for calming a whole planet's weather quickly: it needs a more science fiction explanation (being discussed).
+- **Names of the rigs:** Mineralizer, Thermal Siphon, Lake Restorer and Seeder are working names.
 - **What each part gives back:** do the four fit?
+
+## The science it's inspired by
+
+- Waste heat from growing industry can overheat a planet: https://arxiv.org/abs/2409.06737
+- Climate tipping points, and how one can set off others: https://doi.org/10.1126/science.abn7950
+- Crushed rock that takes up carbon dioxide: https://pubmed.ncbi.nlm.nih.gov/32641817/
+- Heat coming back when cooling stops ("termination shock"), and why that risk may be overstated: https://carbonbrief.org/solar-geoengineering-risk-termination-shock-overplayed-study
+- Binding phosphorus against algae blooms: https://pmc.ncbi.nlm.nih.gov/articles/PMC8705183
+- Fungi that clean up pollutants: https://link.springer.com/article/10.1186/s12302-026-01365-0
+
+(Read as summaries, not in full: check a paper before quoting numbers from it in the game.)

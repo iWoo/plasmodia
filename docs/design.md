@@ -7,6 +7,7 @@ Industry and wars have left a number of ravaged, inhospitable planets. In this h
 - **Core loop:** extract and refine resources from the environment and wrecks -> build and upgrade defenses and terraforming rigs -> survive periodic enemy waves and environmental hazards -> raise the Recovery Index (0% -> 100%) to unlock new tiers of upgrades -> prestige or expand when growth hits a wall.
 - Many resources and layers of progression feed a deep tech tree of choices, from human-grounded tech to exotic alien tech.
 - No progress while the game is closed, until upgrades unlock offline progress.
+- **Science fiction with some hard science behind it:** planets, hazards and their solutions are inspired by real research. It may teach something, but that isn't its main aim.
 
 ## Words players see
 A scientific expedition, not an army or a colonization. The code and these notes use the same words. (Two things that sound alike: *deploying* starts an expedition; the *build range* is how far from other buildings a new one may go.)

@@ -673,10 +673,15 @@
     "typedTokens": 4728
   },
   "2026-12-30": {
-    "commits": 25,
-    "added": 1253,
-    "removed": 420,
+    "commits": 32,
+    "added": 1288,
+    "removed": 441,
     "versions": [
+      {
+        "name": "v436",
+        "date": "2026-12-30",
+        "titles": []
+      },
       {
         "name": "v429",
         "date": "2026-12-30",
@@ -721,13 +726,13 @@
         ]
       }
     ],
-    "changes": 23,
-    "messages": 33,
-    "words": 2099,
-    "letters": 12058,
-    "claudeTokens": 369367,
-    "activeMinutes": 189,
-    "lines": 35075,
-    "typedTokens": 3015
+    "changes": 25,
+    "messages": 44,
+    "words": 2410,
+    "letters": 13746,
+    "claudeTokens": 395064,
+    "activeMinutes": 225,
+    "lines": 35089,
+    "typedTokens": 3437
   }
 }

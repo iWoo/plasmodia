@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v436 (2026-12-30)
+
 - Resources stay close together in the middle of the line along the top, on phones too. After a click on them, the income shows "/5s" only once, at the right, and a loss is in parentheses.
 - The version you're playing stays at the bottom of the protocol when an update is available.
 

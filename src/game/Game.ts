@@ -279,7 +279,7 @@ export interface Hud {
     isLab: boolean;
     isCommand: boolean;
     /** The Command Center only: goes up with each message in its console, its picture, and the stripes of the old tube screen look. */
-    console: { version: number; icon: string; stripes: string } | null;
+    console: { version: number; icon: string; stripes: string; settings: string } | null;
     /** The Command Center: what its laser knows about the slime (null: it has no laser, and nothing's been learned). next: sectors for the next milestone (null: it knows everything). energy: what a shot uses. */
     resonance: { level: number; burned: number; next: number | null; energy: number } | null;
     /** The Command Center: whether its laser is on (null: it has none), and what it says about a stalemate (null: nothing). */
@@ -2756,7 +2756,7 @@ export class Game {
         name: buildingName(s.type),
         isLab: s.type === 'lab',
         isCommand: s.type === CONFIG.startBuilding,
-        console: s.type === CONFIG.startBuilding ? { version: this.logVersion, icon: this.fileFor(defOf(s.type).sprite), stripes: this.fileFor('ui.crt-mask') } : null,
+        console: s.type === CONFIG.startBuilding ? { version: this.logVersion, icon: this.fileFor(defOf(s.type).sprite), stripes: this.fileFor('ui.crt-mask'), settings: this.fileFor('ui.settings') } : null,
         resonance: s.type === CONFIG.startBuilding ? this.resonanceReading() : null,
         laser: s.type === CONFIG.startBuilding && fitted(w, 'laser') ? { on: !s.laserOff } : null,
         tier: s.tier,

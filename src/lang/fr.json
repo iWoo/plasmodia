@@ -443,6 +443,7 @@
   "ship.room.cortex": "Cortex",
   "command.aboard": "À bord de l'orbiteur",
   "console.title": "Console",
+  "console.settings": "Réglages de la console",
   "console.stamp": "R{spin} · {time}",
   "console.line": "{title} : {text}",
   "console.sentences": "{title}. {text}",

@@ -22,6 +22,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'sky.nebula.shape.seed': 'Any whole number: each gives a different nebula with the same settings.',
 
   // ---- CRT screen ----
+  'console.slideSeconds': "How long the console's settings take to slide in, in seconds.",
   'console.font': "The size of the console's text, in pixels.",
   'console.color': 'The colour of the messages.',
   'console.warnColor': 'The colour of the warnings.',

@@ -1333,6 +1333,19 @@ geoVent('geothermal/vent-dormant.png', false);
   save('ui/crt-mask.png', mask);
 }
 
+// ---------- The settings button's cogwheel (ui.settings): 16x16 ----------
+{
+  const cog = new Img(16, 16);
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy);
+      // Eight teeth, between a ring and the edge.
+      const tooth = Math.cos(Math.atan2(dy, dx) * 8) > 0;
+      if (d >= 2.6 && (d < 5.4 || (d < 7.7 && tooth))) cog.set(x, y, C(dy < -1 ? '#dfe8f0' : '#aab6c6'));
+    }
+  save('ui/settings.png', cog);
+}
+
 // ---------- The sun, seen from space (sky.sun) ----------
 // A disc 23 pixels across, drawn in sky pixels (each CONFIG.sky.pixel screen pixels). Brightest
 // in the middle, darker and redder toward the edge (like a real star), with a few faint

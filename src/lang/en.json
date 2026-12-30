@@ -1775,6 +1775,10 @@
     "defaultMessage": "Console",
     "description": "Name of the Command Center's list of messages, for screen readers."
   },
+  "console.settings": {
+    "defaultMessage": "Console settings",
+    "description": "The Command Center's window. Tooltip of the button with a cogwheel: shows which kinds of messages the console lists, and its look."
+  },
   "console.stamp": {
     "defaultMessage": "S{spin} · {time}",
     "description": "When a message came, in the Command Center's console: S is short for Spin (a day on the planet), then the time of day from 0 to 100. As short as possible."
@@ -1817,23 +1821,23 @@
   },
   "console.group.defence": {
     "defaultMessage": "Defense",
-    "description": "Filter above the Command Center's console: messages about the slime."
+    "description": "Square on the settings page of the Command Center's console, shows or hides a kind of message: messages about the slime."
   },
   "console.group.research": {
     "defaultMessage": "Research",
-    "description": "Filter above the Command Center's console: finished research and chips."
+    "description": "Square on the settings page of the Command Center's console, shows or hides a kind of message: finished research and chips."
   },
   "console.group.recovery": {
     "defaultMessage": "Recovery",
-    "description": "Filter above the Command Center's console: how far the planet is restored."
+    "description": "Square on the settings page of the Command Center's console, shows or hides a kind of message: how far the planet is restored."
   },
   "console.group.weather": {
     "defaultMessage": "Weather",
-    "description": "Filter above the Command Center's console: heatwaves, cold snaps and rain."
+    "description": "Square on the settings page of the Command Center's console, shows or hides a kind of message: heatwaves, cold snaps and rain."
   },
   "console.group.station": {
     "defaultMessage": "Station",
-    "description": "Filter above the Command Center's console: buildings."
+    "description": "Square on the settings page of the Command Center's console, shows or hides a kind of message: buildings."
   },
   "tip.line": {
     "defaultMessage": "Tip: {tip}",

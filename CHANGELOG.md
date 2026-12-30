@@ -5,9 +5,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **The Command Center has its own window**, with a console that keeps its last 200 messages: finished research and chips, Resonance, slime, weather, buildings switched off, lakes made clean. Each has the spin and time it came, and five squares show or hide a kind of message.
+- **The Command Center has its own window**, with a console that keeps its last 200 messages: finished research and chips, Resonance, slime, weather, buildings switched off, lakes made clean. Each has the spin and time it came, and the cogwheel at the top slides in its settings: which kinds of messages show, and the CRT look.
 - **The restoration protocol now has goals beyond the first buildings**, in three stages, with hints instead of instructions. What the planet needs next, the Command Center's advice in a stalemate, and what you've observed so far are there too. It's a drawer: its tab on the left edge slides it in and out, in orbit and between expeditions as well. When a new build of the game is out, an orange line at its bottom saves your game and loads it.
-- **CRT screen** (Options) is now a look for that console only, and starts switched on. The effect over the whole picture is gone.
+- **CRT screen** (the console's settings, or Options) is now a look for that console only, and starts switched on. The effect over the whole picture is gone.
 - **Research Laboratory:** three tabs, Chips, Technologies and Learned, which keeps all your finished research. Wider cards, two to a row, with the cost right under the title. A chip's cost now shows even before you can research it.
 - **More Research Laboratories:** two new Telemetry upgrades (35 and 150) allow a second and a third. Each lab you add makes one more chip or technology at the same time, and the lines on the building show how far each has got.
 - The Command Center's Telemetry and Cortex buttons now take you there at once. Closing them still zooms back down to where you were.

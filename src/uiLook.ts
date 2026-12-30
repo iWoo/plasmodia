@@ -51,6 +51,7 @@ export function applyUiLook() {
   const c = CONFIG.console
   s.setProperty('--console-width', rem(c.width))
   s.setProperty('--console-lines', `${c.lines}`)
+  s.setProperty('--console-slide', `${c.slideSeconds}s`)
   s.setProperty('--console-font', rem(c.font))
   s.setProperty('--console-solid', `${c.solid}`)
   s.setProperty('--console-color', c.color)

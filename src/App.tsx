@@ -552,6 +552,7 @@ export default function App() {
           sel={sel}
           spin={hud?.spin ?? null}
           crt={crt}
+          setCrt={setCrt}
           orbiterIcon={hud?.zoom.icons.orbiter}
         />
       )}

@@ -27,13 +27,16 @@ let hiddenLast: MessageGroup[] = []
 const NONE: readonly LogEntry[] = []
 
 /** `orbiterIcon`: beside the way to its rooms, the same as on the zoom line. */
-export function CommandWindow({ game, sel, spin, crt, orbiterIcon }: {
+export function CommandWindow({ game, sel, spin, crt, setCrt, orbiterIcon }: {
   game: Game | null
   sel: NonNullable<Hud['selected']>
   spin: Hud['spin']
   crt: boolean
+  setCrt: (on: boolean) => void
   orbiterIcon?: string
 }) {
+  /** The console shows its settings instead of the messages. */
+  const [settings, setSettings] = useState(false)
   // (This one only once it's been seen happening.)
   const tips = game?.sawWither ? [...TIPS, () => t('tip.wither')] : TIPS
   const [at, setTip] = useState(nextTip)
@@ -63,13 +66,26 @@ export function CommandWindow({ game, sel, spin, crt, orbiterIcon }: {
           <div className="title">{sel.name}</div>
           <div className="dim">
             <span className="command-hp">{rich('card.hp', { hp: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span>, most: sel.maxHp })}</span>
-            {spin && <span className="command-spin"> · {spinText(spin)}</span>}
+            {spin && <span className="command-spin"><i> · </i>{spinText(spin)}</span>}
           </div>
         </div>
+        <button
+          className="command-settings"
+          aria-pressed={settings}
+          aria-label={t('console.settings')}
+          title={t('console.settings')}
+          onClick={(e) => {
+            setSettings(!settings)
+            // (Not left selected: the space bar would press it again.)
+            e.currentTarget.blur()
+          }}
+        >
+          {sel.console && <img src={sel.console.settings} alt="" draggable={false} />}
+        </button>
         <button onClick={() => game?.closeCard()}>{t('common.close')}</button>
       </div>
 
-      <Console log={game?.messages ?? NONE} crt={crt} stripes={sel.console?.stripes ?? ''} />
+      <Console log={game?.messages ?? NONE} crt={crt} setCrt={setCrt} stripes={sel.console?.stripes ?? ''} settings={settings} />
 
       <div className="command-parts">
         {(troubles.length > 0 || notes.length > 0) && (
@@ -111,8 +127,11 @@ export function CommandWindow({ game, sel, spin, crt, orbiterIcon }: {
   )
 }
 
-/** The messages, the newest at the bottom, under a square for each kind that shows or hides it. */
-function Console({ log, crt, stripes }: { log: readonly LogEntry[]; crt: boolean; stripes: string }) {
+/**
+ * The messages, the newest at the bottom. With `settings` they slide away to the left, and in come a square for each
+ * kind of message, that shows or hides it, and the one for the tube screen look.
+ */
+function Console({ log, crt, setCrt, stripes, settings }: { log: readonly LogEntry[]; crt: boolean; setCrt: (on: boolean) => void; stripes: string; settings: boolean }) {
   const [hidden, setHidden] = useState(hiddenLast)
   const shown = useMemo(() => log.filter((e) => !hidden.includes(groupOf(e.what))), [log, hidden])
   /** Scrolled up to read: the last message there was then (null: it follows the newest). */
@@ -135,23 +154,29 @@ function Console({ log, crt, stripes }: { log: readonly LogEntry[]; crt: boolean
     setLeft(null)
   }
   return (
-    <>
-      <div className="console-filters">
-        {MESSAGE_GROUPS.map((g) => (
-          <button key={g} aria-pressed={!hidden.includes(g)} onClick={() => toggle(g)}><i />{t(`console.group.${g}`)}</button>
-        ))}
-      </div>
-      <div className={`console${crt ? ' crt' : ''}`}>
-        <div className="console-lines" ref={lines} onScroll={scrolled} tabIndex={0} role="log" aria-label={t('console.title')}>
+    <div className={`console${crt ? ' crt' : ''}`}>
+      {/* (inert: the page that's out of sight can't be pressed or reached with the keyboard.) */}
+      <div className={`console-pages${settings ? ' settings' : ''}`}>
+        <div className="console-lines" ref={lines} onScroll={scrolled} tabIndex={0} role="log" aria-label={t('console.title')} inert={settings}>
           {shown.length
             ? shown.map((e, i) => (
               <div key={i} className={isWarning(e.what) ? 'warn' : ''}><time>{consoleStamp(e)}</time><span>{consoleLine(e.what)}</span></div>
             ))
             : <span className="console-none">{t(log.length ? 'console.none' : 'console.empty')}</span>}
         </div>
-        {crt && <div className="console-tube"><i style={{ backgroundImage: `url(${stripes})` }} /><b /></div>}
-        {fresh > 0 && <button className="console-newer" onClick={() => setLeft(null)}>{t('console.newer', { count: fresh })}</button>}
+        <div className="console-settings" inert={!settings}>
+          <div>
+            {MESSAGE_GROUPS.map((g) => (
+              <button key={g} aria-pressed={!hidden.includes(g)} onClick={() => toggle(g)}><i />{t(`console.group.${g}`)}</button>
+            ))}
+          </div>
+          <div>
+            <button aria-pressed={crt} title={t('options.crtTip')} onClick={() => setCrt(!crt)}><i />{t('options.crt')}</button>
+          </div>
+        </div>
       </div>
-    </>
+      {crt && <div className="console-tube"><i style={{ backgroundImage: `url(${stripes})` }} /><b /></div>}
+      {fresh > 0 && !settings && <button className="console-newer" onClick={() => setLeft(null)}>{t('console.newer', { count: fresh })}</button>}
+    </div>
   )
 }

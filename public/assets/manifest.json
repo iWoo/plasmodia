@@ -1,5 +1,8 @@
 {
   "sprites": {
+    "ui.settings": {
+      "file": "ui/settings.png"
+    },
     "ui.crt-mask": {
       "file": "ui/crt-mask.png"
     },

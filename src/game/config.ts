@@ -1508,12 +1508,14 @@ export const CONFIG = {
     width: 680,
     /** How many lines are in view. */
     lines: 9,
+    /** How long its settings take to slide in, in seconds. */
+    slideSeconds: 0.3,
     font: 11,
     /** How solid the console's background is (0 = see-through, 1 = solid): the planet shows through the rest. */
     solid: 0.7,
     color: '#5ff4ff',
     warnColor: '#ffb050',
-    /** The old tube screen look over the console's text, switched on and off in Options. */
+    /** The old tube screen look over the console's text, switched on and off in the console's settings or in Options. */
     crt: {
       /** Starts on (the player's choice in Options is remembered). */
       enabled: true,

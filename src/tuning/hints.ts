@@ -28,6 +28,7 @@ const ranges: SliderHints['ranges'] = {
   'console.keep': { min: 20, max: 500, step: 10 },
   'console.width': { min: 480, max: 900, step: 20 },
   'console.lines': { min: 5, max: 24, step: 1 },
+  'console.slideSeconds': { min: 0, max: 1, step: 0.05 },
   'console.font': { min: 9, max: 18, step: 1 },
   'console.crt.glow': { min: 0, max: 16, step: 1 },
   'console.crt.fringe': { min: 0, max: 2, step: 0.1 },

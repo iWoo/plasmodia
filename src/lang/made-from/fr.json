@@ -443,6 +443,7 @@
   "ship.room.cortex": "Cortex",
   "command.aboard": "Aboard the orbiter",
   "console.title": "Console",
+  "console.settings": "Console settings",
   "console.stamp": "S{spin} · {time}",
   "console.line": "{title}: {text}",
   "console.sentences": "{title}. {text}",

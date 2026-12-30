@@ -3,7 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { VIEWS, open, show, freeze, still, close } from './game.mjs';
+import * as game from './game.mjs';
+
+const { VIEWS, open, show, freeze, still, close } = game;
 
 const args = process.argv.slice(2);
 const option = (name, usual) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? usual;
@@ -70,6 +72,15 @@ async function layers(folder, save) {
     }
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, NUMBERS), JSON.stringify(views, null, 1));
+  await close();
+}
+
+/** One save for before and after: without it, two runs may not have the same map. */
+async function makeSave(file) {
+  if (!game.saveText) return console.log('Not needed here: every test game has the same map.');
+  const t = await open(null, false);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, await game.saveText(t));
   await close();
 }
 
@@ -149,7 +160,8 @@ async function compare(before, after) {
   if (!has(NUMBERS) && !names.length) console.log('Nothing to compare: neither numbers nor pictures are in both folders.');
 }
 
-if (what === 'layers' && rest[0]) await layers(rest[0], rest[1]);
+if (what === 'save' && rest[0]) await makeSave(rest[0]);
+else if (what === 'layers' && rest[0]) await layers(rest[0], rest[1]);
 else if (what === 'pictures' && rest[0]) await pictures(rest[0], rest[1]);
 else if (what === 'compare' && rest[1]) await compare(rest[0], rest[1]);
-else console.log('Use: layers <folder> [save] | pictures <folder> [save] | compare <before> <after>   (--zooms=8px,16px --times=noon,night)');
+else console.log('Use: save <file> | layers <folder> [save] | pictures <folder> [save] | compare <before> <after>   (--zooms=8px,16px --times=noon,night)');

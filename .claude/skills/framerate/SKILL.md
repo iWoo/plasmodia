@@ -21,9 +21,11 @@ say why in a sentence or two, in plain words.
 2. **Ask before running the game,** unless the user has just said yes to these tests. Say what it checks. It uses a separate test game:
    nobody's save is touched. The dev server must be running (`npm run dev`; don't start a second one).
 3. **Look at the code first** for a likely cause, and at when it's slow: which zoom, day or night, how much is on screen.
-4. **Measure before changing anything,** with the player's save if there is one. Folders go in the scratch folder, not the project:
+4. **Measure before changing anything,** with the player's save if there is one. Otherwise make one
+   first, and use it for before and after: a test game's map is a new one each time. Folders go in the scratch folder, not the project:
 
    ```sh
+   node .claude/skills/framerate/measure.mjs save <folder>/save.json                 # only without a player's save
    node .claude/skills/framerate/measure.mjs layers <folder>/before [save.json]     # about a minute
    node .claude/skills/framerate/measure.mjs pictures <folder>/before [save.json]
    ```

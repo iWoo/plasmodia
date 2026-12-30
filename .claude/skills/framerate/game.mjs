@@ -6,6 +6,7 @@
 //   show(t, zoom, time)  brings the running game to that view
 //   freeze(t)         stops every clock, for still pictures
 //   still(t, zoom, time) draws that view once, and gives it back as a PNG data URL
+//   saveText(t)       (optional) a save of the test game as text, if its map is a new one each time
 //   close()           closes the test browser
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -19,7 +20,7 @@ const NOON_FROM = { noon: 0, afternoon: -130, night: 400 };
 
 /** The test game, with a copy of the save if there is one. */
 export async function open(save, timed) {
-  if (timed) await hookLayers();
+  if (timed) hookLayers();
   const t = await openGame({ screen: 'phone', stage: save ? 'early' : 'late', conditions: save ? [] : ['slime', 'rain'] });
   if (save) {
     const done = await t.rules(['saveFile'], async ({ saveFile, g }, text) => {
@@ -58,6 +59,9 @@ const look = (t, time) =>
     g.camY = (home.ty + 6) * 32;
   }, NOON_FROM[time]);
 
+/** A save of the test game, as text. */
+export const saveText = (t) => t.page.evaluate(() => globalThis.__g.exportGame());
+
 export async function show(t, zoom, time) {
   await t.zoom(zoom);
   await look(t, time);
@@ -87,7 +91,7 @@ export async function still(t, zoom, time) {
 }
 
 /** Has every layer that render.ts draws report to __layer, new ones too (in the test browser only). */
-async function hookLayers() {
+function hookLayers() {
   const launch = chromium.launch.bind(chromium);
   const isLayer = (name) => /^(draw(?!World|Globe|Morph)|shadows|sunOn|prepareSlime|updateWires|slimeFront)/.test(name);
   chromium.launch = async (o) => {

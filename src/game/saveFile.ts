@@ -5,11 +5,11 @@
 
 import { packFile, unpackFile } from '../engine/saveFile';
 import { VERSION, loadExpeditions, readExpeditions, type ExpeditionRecord } from './expeditionLog';
-import { PLANET_VERSION, fromSaveText, toSaveText, type Loaded, type View } from './save';
+import { PLANET_VERSION, aboutNow, fromSaveText, toSaveText, type Loaded, type View } from './save';
 import type { World } from './world';
 
 /** The game's name in the file, and at the start of its file name. */
-export const FILE_GAME = 'plasmodia';
+const FILE_GAME = 'plasmodia';
 
 /** Why a file can't be used: another kind of file, damaged, or from a newer or older version. (In words: file.* in the language file.) */
 export type FileProblem = 'other' | 'damaged' | 'newer' | 'older';
@@ -17,6 +17,17 @@ export type FileProblem = 'other' | 'damaged' | 'newer' | 'older';
 /** The game as the text of a file. */
 export function makeSaveFile(w: World, view: View, lastBackupAt: number): string {
   return packFile(FILE_GAME, VERSION, { save: toSaveText(w, view, Date.now(), lastBackupAt, true), expeditions: JSON.stringify(loadExpeditions()) });
+}
+
+/**
+ * An exported file's name: plasmodia_v420_2026-12-30_1305_S12-46.json (the build, the date and time, and the expedition's spin and time of
+ * day, if there's one). The same in every language, and only characters every system takes. Only for people: importing doesn't look at it.
+ */
+export function saveFileName(w: World, at = new Date()): string {
+  const { build, spin } = aboutNow(w);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const date = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  return `${[FILE_GAME, `v${build}`, date, two(at.getHours()) + two(at.getMinutes()), ...(spin ? [`S${spin.day}-${Math.floor(spin.time)}`] : [])].join('_')}.json`;
 }
 
 export interface ImportedGame {

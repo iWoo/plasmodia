@@ -61,6 +61,8 @@ export interface SaveAbout {
   spin: { day: number; time: number } | null;
 }
 
+export const aboutNow = (w: World): SaveAbout => ({ build: Number(__BUILD__), spin: w.landing ? null : spinNow(w) });
+
 /** That, as read from a stored save, or null if it isn't there. */
 export function readAbout(about: unknown): SaveAbout | null {
   const { build, spin } = (about ?? {}) as Partial<SaveAbout>;
@@ -193,7 +195,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
     savedAt,
     lastBackupAt,
     ...(landId && { landId }),
-    about: { build: Number(__BUILD__), spin: w.landing ? null : spinNow(w) },
+    about: aboutNow(w),
     view: { ...view, tileSize: CONFIG.map.tileSize },
     world: {
       time: w.time,

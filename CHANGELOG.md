@@ -9,6 +9,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Fixed:** dark spots around a Salvager's lights at dusk and in haze.
 - **PlasmOS:** the system you work with now has a name. It's beside the version number in the protocol, the startup log and the update notices.
 - **Backups** in Options now say which version made them, and the spin and local time they're from. (Backups made before this version show only the date and time.)
+- Exported games have a clearer file name: the version, date, time and spin. Files exported before still import.
 - Station time, and dates and times in Options, now use a 24-hour clock.
 
 ## v419 (2026-12-30)

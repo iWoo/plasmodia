@@ -5,7 +5,7 @@
 // (Looks: the "Options menu" part of kit.css. Remembered settings: useSaved.ts.)
 
 import { useContext, useRef, useState, type ReactNode } from 'react'
-import { fileName, giveFile } from '../engine/saveFile'
+import { giveFile } from '../engine/saveFile'
 import { OptionWords } from './optionWords'
 
 /** How saving is going. */
@@ -218,6 +218,27 @@ export function Controls({ keys, touch }: { keys: [string, string][]; touch: [st
   )
 }
 
+/** An arrow turning back, in pixels. */
+const LOAD = [
+  '.#...####...',
+  '.#.########.',
+  '.####....##.',
+  '.###......##',
+  '.#####....##',
+  '..........##',
+  '..........##',
+  '.##......##.',
+  '.###....###.',
+  '..########..',
+  '....####....',
+]
+const LOAD_PATH = LOAD.flatMap((row, y) => [...row].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : ''))).join('')
+const LoadIcon = () => (
+  <svg viewBox="0 0 12 11" shapeRendering="crispEdges" aria-hidden="true">
+    <path d={LOAD_PATH} fill="currentColor" />
+  </svg>
+)
+
 /** The backups to go back to. `minutes`: how often one is made. `line`: what to say about each (none: when it's from). */
 export function Backups<B extends { n: number; savedAt: number }>({ backups, minutes, restore, line }: { backups: B[]; minutes: number; restore: (n: number) => void; line?: (backup: B) => string }) {
   const words = useContext(OptionWords)
@@ -228,14 +249,16 @@ export function Backups<B extends { n: number; savedAt: number }>({ backups, min
         <div className="dim">{words.noBackups(minutes)}</div>
       ) : (
         backups.map((b) => (
-          <div key={b.n} className="save-line">
+          <div key={b.n} className="save-line backup-line">
             <span>{line?.(b) ?? words.backupFrom(words.dateTime(b.savedAt))}</span>
             <button
+              title={words.load}
+              aria-label={words.load}
               onClick={() => {
                 if (window.confirm(words.loadQuestion)) restore(b.n)
               }}
             >
-              {words.load}
+              <LoadIcon />
             </button>
           </div>
         ))
@@ -249,11 +272,11 @@ const BIGGEST_FILE = 20_000_000
 
 /**
  * Export and import: the game as a file, to move it to another device (engine/saveFile.ts).
- * - name: what the file's name starts with. make: the file's text (null: not possible right now).
+ * - name: the file's name, worked out as it's exported. make: the file's text (null: not possible right now).
  * - read: looks at a file's text, changing nothing: what's wrong with it, in words, or the question to
  *   ask before playing on from it, and what then does that (false: there was no room to back up the current game).
  */
-export function MoveSave({ name, make, read }: { name: string; make: () => string | null; read: (text: string) => string | { question: string; play: () => boolean } }) {
+export function MoveSave({ name, make, read }: { name: () => string; make: () => string | null; read: (text: string) => string | { question: string; play: () => boolean } }) {
   const words = useContext(OptionWords)
   const picker = useRef<HTMLInputElement>(null)
   /** How the last export or import went. */
@@ -263,7 +286,7 @@ export function MoveSave({ name, make, read }: { name: string; make: () => strin
     setNote(null)
     const text = make()
     if (!text) return
-    const file = fileName(name)
+    const file = name()
     if ((await giveFile(text, file)) === 'downloaded') setNote({ text: words.exported(file) })
   }
 

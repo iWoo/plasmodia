@@ -155,7 +155,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - Opening the game loads the last save. If it's damaged, the newest working backup loads instead.
   - Every 30 minutes the previous save becomes a backup, and the 3 newest backups are kept. Each save notes its build, spin and local time (`about` in `save.ts`), for the list in Options: "v420 : 2026-12-30, 13:05  [S12 · 46.2]". Times on the player's device are always on a 24-hour clock (`time.clock`: 13:05, French 13h05).
   - The Options menu can restore a backup, which keeps the game being left as the newest backup.
-  - **Export and import** (Options; `saveFile.ts`): the whole game as one .json file: the save with the land inside, the expedition log, and a check code that shows if it's damaged. Phones get the share sheet where the browser can share the file, otherwise it downloads. Importing asks first, keeps the game being left as the newest backup, and joins the two expedition logs (each expedition once). Display and sound settings aren't in it. It's a copy, not a sync.
+  - **Export and import** (Options; `saveFile.ts`): the whole game as one .json file (`plasmodia_v420_2026-12-30_1305_S12-46.json`: build, date, time, spin and local time; the name is only for people, importing doesn't look at it): the save with the land inside, the expedition log, and a check code that shows if it's damaged. Phones get the share sheet where the browser can share the file, otherwise it downloads. Importing asks first, keeps the game being left as the newest backup, and joins the two expedition logs (each expedition once). Display and sound settings aren't in it. It's a copy, not a sync.
   - Time doesn't pass while the game is closed.
 
 - **Expeditions and the expedition log:**

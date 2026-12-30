@@ -86,6 +86,10 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .options-line, .save-line:has(.toggle) { flex-wrap: nowrap; }
 /* (Two spaces in a row stay two.) */
 .save-line span { flex: 1; white-space: pre-wrap; }
+/* (Small enough for one line in the narrowest column; the digits all as wide, so the lines match up.) */
+.backup-line { flex-wrap: nowrap; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.backup-line button { flex: none; width: 1.875rem; height: 1.875rem; padding: 0; display: grid; place-items: center; }
+.backup-line svg { display: block; width: 0.75rem; height: 0.6875rem; }
 .backups { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .danger { border-color: #ff6060; }
 .options-head { margin-top: 0.5rem; }

@@ -6,7 +6,7 @@ import { CONFIG, PLANET_NAME } from './game/config'
 import { ChipPictureChoice } from './ChipPictureChoice'
 import { LanguageChoice } from './LanguageChoice'
 import { StageJump } from './StageJump'
-import { FILE_GAME, readSaveFile } from './game/saveFile'
+import { readSaveFile } from './game/saveFile'
 import { Backups, Controls, DangerButton, FrameRateLimit, InterfaceSize, MoveSave, OptionsMenu, OptionsSection, Sharpness, Switch, Volume } from './kit/options'
 import { OptionWords } from './kit/optionWords'
 import { dateTime } from './format'
@@ -117,7 +117,7 @@ export function OptionsPanel({
           <Sharpness lighter={CONFIG.lighterSharpness} full={sharp} setFull={setSharp} />
           <Controls keys={keys()} touch={touch()} />
           <Backups backups={save.backups} minutes={CONFIG.save.backupEveryMinutes} restore={(n) => game?.restoreBackup(n)} line={backupLine} />
-          <MoveSave name={FILE_GAME} make={() => game?.exportGame() ?? null} read={(text) => readGame(text, game)} />
+          <MoveSave name={() => game?.exportName() ?? ''} make={() => game?.exportGame() ?? null} read={(text) => readGame(text, game)} />
           <LanguageChoice save={() => game?.save()} />
           {import.meta.env.DEV && <StageJump save={() => game?.save()} />}
           <OptionsSection title={t('options.startOver')}>

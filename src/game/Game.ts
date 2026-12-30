@@ -47,7 +47,7 @@ import {
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
-import { makeSaveFile, type ImportedGame } from './saveFile';
+import { makeSaveFile, saveFileName, type ImportedGame } from './saveFile';
 import { PLANET_VERSION, fromSaveText, saves, toSaveText } from './save';
 import { newTerrain } from './jobs';
 import {
@@ -1354,6 +1354,9 @@ export class Game {
     if (loaded.world.landing) this.waitToDeploy();
     this.save();
   }
+
+  /** The name of an exported file (game/saveFile.ts). */
+  exportName = () => saveFileName(this.world);
 
   /** The game as the text of a file (saveFile.ts). Null while an expedition is ending: the next planet may not be made yet. */
   exportGame(): string | null {

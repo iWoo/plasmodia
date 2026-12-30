@@ -1,4 +1,4 @@
-import type { PriceLine, ShortLine, ShortageLine, UpkeepLine } from './game/Game'
+import type { PriceLine, ShortLine, ShortageLine, UpgradeChange, UpkeepLine } from './game/Game'
 import { CONFIG } from './game/config'
 import { figure, fmt, price as cost, roughTime, wait } from './format'
 import { t } from './lang/text'
@@ -39,6 +39,30 @@ export function Upkeep({ lines, cycle }: { lines: UpkeepLine[]; cycle: number })
       ))}
       {t('time.every', { seconds: cycle })}
     </span>
+  )
+}
+
+/** What an upgrade changes: a line for the income and one for the upkeep, as icons and differences, then anything else by name. */
+export function UpgradeChanges({ changes, cycle }: { changes: UpgradeChange[]; cycle: number }) {
+  const difference = (c: UpgradeChange) => <span className={c.better ? 'gain' : 'loss'}>{c.change}</span>
+  return (
+    <>
+      {(['income', 'upkeep'] as const).map((kind) => {
+        const these = changes.filter((c) => c.kind === kind)
+        return these.length > 0 && (
+          <div key={kind} className="upkeep-lines">
+            {these.map((c) => (
+              <span key={c.icon} title={c.name}>
+                <img className="res-icon" src={c.icon} alt={c.name} />
+                {difference(c)}
+              </span>
+            ))}
+            <span className="dim">{t('time.every', { seconds: cycle })}</span>
+          </div>
+        )
+      })}
+      {changes.filter((c) => c.kind === 'other').map((c) => <div key={c.name}>{c.name}: {difference(c)}</div>)}
+    </>
   )
 }
 

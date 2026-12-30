@@ -422,7 +422,7 @@
   "upgrade.scrubs": "Pollution taken a spin",
   "upgrade.restores": "Water cleaned a spin",
   "upgrade.hp": "HP",
-  "upgrade.upkeep": "upkeep /{seconds}s",
+  "upgrade.upkeep": "{resource} upkeep /{seconds}s",
   "salvage.left": "Metal left: {metal} / {full}",
   "salvage.salvagers": "{count, plural, one {# Salvager} other {# Salvagers}} stripping it",
   "salvage.command": "The Command Center's drone is stripping it",

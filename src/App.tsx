@@ -11,7 +11,7 @@ import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
 import { rich } from './lang/rich'
 import { amounts } from './names'
-import { Price, ShortageNote, ShortLines, ShortNotes, Upkeep } from './Price'
+import { Price, ShortageNote, ShortLines, ShortNotes, UpgradeChanges, Upkeep } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting } from './engine/settings'
@@ -561,11 +561,7 @@ export default function App() {
                 <ShortNotes lines={sel.upgrade.short} />
               </div>
               <div className="upgrade-changes">
-                {sel.upgrade.changes.map((c) => (
-                  <div key={c.icon + c.name}>
-                    {c.icon && <img className="res-icon" src={c.icon} alt="" />}{c.name}: <span className="upgrade-numbers">{c.before} {'->'} {c.after} <span className={c.cost && !c.change.startsWith('-') ? 'problem' : 'gain'}>{c.change}</span></span>
-                  </div>
-                ))}
+                <UpgradeChanges changes={sel.upgrade.changes} cycle={sel.cycle} />
                 <ShortageNote shortage={sel.upgrade.shortage} />
               </div>
             </div>

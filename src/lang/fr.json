@@ -422,7 +422,7 @@
   "upgrade.scrubs": "Pollution retirée par rotation",
   "upgrade.restores": "Eau nettoyée par rotation",
   "upgrade.hp": "PV",
-  "upgrade.upkeep": "entretien /{seconds} s",
+  "upgrade.upkeep": "Entretien ({resource}) /{seconds} s",
   "salvage.left": "Métal restant : {metal} / {full}",
   "salvage.salvagers": "Démontage par {count, plural, one {# Récupérateur} other {# Récupérateurs}}",
   "salvage.command": "Démontage par le drone du Centre de contrôle",

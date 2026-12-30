@@ -3192,16 +3192,16 @@ export interface UpkeepLine {
   amount: number;
 }
 
-/** One thing an upgrade changes: its name, and the numbers before, after and between, as shown. */
+/** One thing an upgrade changes, as shown: only the difference. */
 export interface UpgradeChange {
-  /** The resource's picture, in front of the name ('' for other things). */
+  /** What it adds to an income cycle, what more it uses up in one, or anything else. */
+  kind: 'income' | 'upkeep' | 'other';
+  /** The resource's picture (income and upkeep; '' for other things). */
   icon: string;
   name: string;
-  before: string;
-  after: string;
+  /** Better for the player: +5.5. Worse (more upkeep): (5.5), like a loss in a ledger. */
   change: string;
-  /** More of it is worse (upkeep). */
-  cost: boolean;
+  better: boolean;
 }
 
 /** What the temperature does to a building, for its card. (A Climate Regulator makes nothing the cold could slow down.) */
@@ -3267,18 +3267,15 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   const next = { ...b, tier: b.tier + 1 };
   const def = defOf(b.type);
   const out: UpgradeChange[] = [];
-  // (The difference is between the rounded numbers, so what's shown always adds up.)
-  const add = (name: string, before: number, after: number, round: (n: number) => number, show: (n: number) => string = figure, cost = false, icon = '') => {
-    const from = round(before);
-    const to = round(after);
-    if (from === to) return;
-    out.push({ icon, name, before: show(from), after: show(to), change: (to > from ? '+' : '') + show(round(to - from)), cost });
+  // (The difference is between the rounded numbers, so it fits those shown before and after.)
+  const add = (name: string, before: number, after: number, round: (n: number) => number, show: (n: number) => string = figure, kind: UpgradeChange['kind'] = 'other', icon = '') => {
+    const by = round(round(after) - round(before)) * (kind === 'upkeep' ? -1 : 1);
+    if (by) out.push({ kind, icon, name, change: by > 0 ? `+${show(by)}` : `(${show(-by)})`, better: by > 0 });
   };
-  const each = (name: (r: Resource) => string, before: Amounts, after: Amounts, k: number, round: (n: number) => number, cost = false) => {
-    // (Upkeep: the resource's icon instead of its name.)
-    for (const r of RESOURCES) add(name(r), (before[r] ?? 0) * k, (after[r] ?? 0) * k, round, figure, cost, cost ? iconOf(r) : '');
+  const each = (name: (r: Resource) => string, before: Amounts, after: Amounts, k: number, round: (n: number) => number, kind: UpgradeChange['kind'] = 'other') => {
+    for (const r of RESOURCES) add(name(r), (before[r] ?? 0) * k, (after[r] ?? 0) * k, round, figure, kind, kind === 'other' ? '' : iconOf(r));
   };
-  each((r) => t(def.needsSun ? 'upgrade.madeInSun' : 'upgrade.made', { resource: resourceName(r), seconds: cycle }), outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round);
+  each((r) => t(def.needsSun ? 'upgrade.madeInSun' : 'upgrade.made', { resource: resourceName(r), seconds: cycle }), outputOf(w, b, true), outputOf(w, next, true), cycle, Math.round, 'income');
   each((r) => t('upgrade.storage', { resource: resourceName(r) }), storageOf(w, b), storageOf(w, next), 1, Math.round);
   if (def.climate) add(t('upgrade.radius'), climateRadius(b), climateRadius(next), tenths, (n) => t('common.tiles', { number: figure(n) }));
   add(t('upgrade.scrubs'), (scrubs(b) + heals(b)) * 100, (scrubs(next) + heals(next)) * 100, hundredths, (n) => percent(plain(hundredths(n))));
@@ -3288,7 +3285,7 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 1, 2, Math.round);
   // (Switched off, a Climate Regulator uses nothing: what it would use when on.)
   const running = (x: Building): Building => (climateMode(x) === 'off' ? { ...x, mode: 'on' } : x);
-  each(() => t('upgrade.upkeep', { seconds: cycle }), upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, true);
+  each((r) => t('upgrade.upkeep', { resource: resourceName(r), seconds: cycle }), upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, 'upkeep');
   return out;
 }
 

@@ -1487,7 +1487,7 @@ export const CONFIG = {
      * black the layer over the game is (0 to 1). warnSeconds: how long the warning shows first, over the game. The rings, how long the button is held (returningSeconds), the glitch
      * and the orange pulse are those of ui.welcome, globe.reveal.glitch and ui.resourceBar (glow, pulseSeconds).
      */
-    critical: { countdown: 30, dark: 0.5, warnSeconds: 4 },
+    critical: { countdown: 30, dark: 0.8, warnSeconds: 4 },
     /**
      * A newer build, but this one is still safe: an announcement that stays, and opens the same screen without the glitch,
      * with a button to go on. low, high: how well the rings line up (0 to 1; within 0.6 to 0.85 only the notes of

@@ -1665,35 +1665,35 @@
   },
   "upgrade.made": {
     "defaultMessage": "{resource} made /{seconds}s",
-    "description": "What an upgrade changes. The old and new amounts follow it."
+    "description": "Tooltip on a resource's icon: how much more of it a building makes after an upgrade."
   },
   "upgrade.madeInSun": {
     "defaultMessage": "{resource} made in full sun /{seconds}s",
-    "description": "What an upgrade changes. The old and new amounts follow it."
+    "description": "Tooltip on a resource's icon: how much more of it a solar building makes after an upgrade."
   },
   "upgrade.storage": {
     "defaultMessage": "{resource} storage",
-    "description": "What an upgrade changes. The old and new amounts follow it."
+    "description": "What an upgrade changes. The difference follows it, such as +5."
   },
   "upgrade.radius": {
     "defaultMessage": "Protected radius",
-    "description": "What an upgrade changes. The old and new distances follow it."
+    "description": "What an upgrade changes. The difference follows it, such as +5."
   },
   "upgrade.scrubs": {
     "defaultMessage": "Pollution taken a spin",
-    "description": "What an upgrade changes. The old and new percentages follow it."
+    "description": "What an upgrade changes. The difference follows it, such as +5."
   },
   "upgrade.restores": {
     "defaultMessage": "Water cleaned a spin",
-    "description": "What an upgrade changes. The old and new numbers of sectors follow it."
+    "description": "What an upgrade changes. The difference follows it, such as +5."
   },
   "upgrade.hp": {
     "defaultMessage": "HP",
-    "description": "What an upgrade changes: hit points. The old and new amounts follow it."
+    "description": "What an upgrade changes: hit points. The difference follows it, such as +5."
   },
   "upgrade.upkeep": {
-    "defaultMessage": "upkeep /{seconds}s",
-    "description": "What an upgrade changes. The resource's icon stands before it."
+    "defaultMessage": "{resource} upkeep /{seconds}s",
+    "description": "Tooltip on a resource's icon: how much more of it a building uses up after an upgrade."
   },
   "salvage.left": {
     "defaultMessage": "Metal left: {metal} / {full}",

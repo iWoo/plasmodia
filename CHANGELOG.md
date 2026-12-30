@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Research Laboratory:** wider cards, two to a row, and a chip's cost now shows even before you can research it.
+- **Research Laboratory:** wider cards, two to a row, with the cost right under the title. A chip's cost now shows even before you can research it.
 
 ## v384 (2026-12-29)
 

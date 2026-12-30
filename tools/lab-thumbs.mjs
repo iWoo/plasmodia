@@ -23,6 +23,7 @@ const SHOW = {
   'chip-rack': { at: ['#stage', 0.13, 0.05, 0.74], first: async (page) => { await page.locator('#enter').click(); await page.waitForTimeout(1200); } },
   'orbiter-rooms': { at: ['#view', 0.1, 0, 0.88], first: async (page) => { await page.locator('.cards button', { hasText: 'Step back' }).click(); await page.waitForTimeout(550); } },
   'planet-sky': { at: ['#view', 0.12, 0, 0.76], first: async (page) => { await page.waitForTimeout(1500); } },
+  'upgrade-cards': { at: ['#states', 0, 0, 1] },
   pace: { at: ['#view', 0, 0, 0.62] },
   'plant-colours': { at: ['#view', 0.02, 0.02, 0.96], first: async (page) => { await page.locator('#all').click(); await page.waitForTimeout(1200); } },
   'planet-colours': { at: ['#view', 0.22, 0.02, 0.56], first: async (page) => { await page.waitForTimeout(800); } },

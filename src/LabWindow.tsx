@@ -46,9 +46,11 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
             <ChipIcon icon={o.icon} />
             <div>
               <div className="title">{chipName(o.kind)}</div>
+              <div className="cost">
+                <Price price={o.price} />
+                <span className="dim">{clock(o.time)}</span>
+              </div>
               <div className="dim">{chipEffect(o.kind, o.strength)}</div>
-              <div className="dim">{clock(o.time)}</div>
-              <Price price={o.price} />
               {o.needs && (
                 <div className="needs">{t('chips.needs', { burned: fmt(Math.min(o.needs.burned, o.needs.ofBurned)), ofBurned: price(o.needs.ofBurned), expeditions: Math.min(o.needs.expeditions, o.needs.ofExpeditions), ofExpeditions: o.needs.ofExpeditions })}</div>
               )}
@@ -75,9 +77,11 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
                 <ChipIcon icon={tech.icon} />
                 <div>
                   <div className="title">{techName(tech.kind)}</div>
+                  <div className="cost">
+                    <Price price={tech.price} />
+                    <span className="dim">{clock(tech.time)}</span>
+                  </div>
                   <div className="dim">{techEffect(tech.kind)}</div>
-                  <div className="dim">{clock(tech.time)}</div>
-                  <Price price={tech.price} />
                 </div>
               </button>
             ))}

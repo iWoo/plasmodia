@@ -98,6 +98,8 @@ export interface BuildingDef {
   scrubs?: number;
   /** A soil remediator: the share of the pollution left in the soil that it takes out in a day, at tier 1. */
   heals?: number;
+  /** A thermal siphon: the share of the planet's surplus heat that it beams into space in a day, at tier 1 on warm ground (recovery.heat.warmth). */
+  draws?: number;
   /** A lake restorer (it has to touch a lake or an ocean): how many tiles of water it cleans in a day, at tier 1. */
   restores?: number;
   /** Makes more as a part of the planet recovers: up to `most` more (0.5 = 50%) once that part is at 100%. */
@@ -126,7 +128,7 @@ export type ClimateMode = 'on' | 'off';
 export type TechKind =
   | 'storage1' | 'geothermal' | 'storage2' | 'storage3' | 'storage4' | 'polar1' | 'polar2'
   | 'droneRange1' | 'droneRange2' | 'droneRange3' | 'droneSpeed1' | 'droneSpeed2' | 'droneCarry1' | 'droneCarry2'
-  | 'climate' | 'airChemistry' | 'soilEcology' | 'waterTreatment' | 'circulation';
+  | 'climate' | 'airChemistry' | 'soilEcology' | 'waterTreatment' | 'circulation' | 'planetaryClimate';
 
 export interface TechDef {
   /** Picture for the lab (manifest name). */
@@ -291,8 +293,17 @@ export const CONFIG = {
    * - sizeWeight: how much a body's size counts in the Water reading (1 = by its size, 0 = all the same).
    * - circulation: with that research, a body bigger than `from` tiles takes only from x (size / from) ^ power of work.
    * - lakesBeforeOcean: clean lakes before the Command Center recommends that research.
+   * - speed: how much every restoring building does, times what's in its definition. Set with the Pace page (previews/pace/) so
+   *   that a typical station restores the whole planet in 240 spins.
+   * - work: how much work each part takes (1 = as on Plasmodia, 2 = twice as much), for planets that are harder in one way.
+   * - heat: surplus heat. trapped: how much of it the air keeps in while it's as dirty as at first. warmth: how strong a siphon is by the
+   *   temperature of its ground, as [degrees, strength] (in between: in between). extremes: how much weaker heatwaves and cold
+   *   snaps get by 100% (0.5 = half). shift: degrees the whole planet's temperature changes by 100% (below 0: colder).
    */
   recovery: {
+    speed: 1.18,
+    work: { air: 1, soil: 1, water: 1, heat: 1, life: 1 } as Record<RecoveryPart, number>,
+    heat: { trapped: 0.5, warmth: [[5, 0.3], [30, 1], [75, 1.5]] as [number, number][], extremes: 0.5, shift: 0 },
     tierGrowth: 1.35, givenBack: 0.6, airSlowsSoil: 0.5, soilSlowsWater: 0.5, finish: 0.15,
     pond: 20, pondsClearAt: 0.2, ocean: 2000, lakesClear: 0.02, sizeWeight: 0.5,
     circulation: { from: 100, power: 0.35 },
@@ -1410,6 +1421,12 @@ export const CONFIG = {
       researchTime: 180,
       needs: 'storage2',
     },
+    planetaryClimate: {
+      sprite: 'building.siphon',
+      researchCost: { metal: 6000, energy: 6000, water: 3000 },
+      researchTime: 240,
+      needs: 'climate',
+    },
     circulation: {
       sprite: 'building.lakeRestorer',
       researchCost: { metal: 30000, energy: 30000, water: 15000, food: 10000 },
@@ -2229,6 +2246,22 @@ export const CONFIG = {
       buildTime: 30,
       tech: 'waterTreatment',
     },
+    // Beams the planet's surplus heat into space, best from warm ground.
+    siphon: {
+      sprite: 'building.siphon',
+      tilesWide: 1,
+      tilesHigh: 1,
+      produces: {},
+      upkeep: { energy: 40, water: 10 },
+      draws: 0.005,
+      cost: { metal: 1600, energy: 1400 },
+      upgradeCost: { metal: 1900, energy: 1700 },
+      maxTier: 10,
+      hitPoints: 120,
+      light: { height: 10, glints: [[16, 8]] },
+      buildTime: 30,
+      tech: 'planetaryClimate',
+    },
     battery: {
       sprite: 'building.battery',
       tilesWide: 1,
@@ -2292,16 +2325,16 @@ export const CONFIG = {
   } satisfies Record<string, BuildingDef>,
 };
 
-export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'climate' | 'scrubber' | 'soilRemediator' | 'lakeRestorer' | 'battery' | 'depot' | 'tank' | 'silo';
+export type BuildingType = 'command' | 'solar' | 'mine' | 'water' | 'bio' | 'salvager' | 'lab' | 'geo' | 'climate' | 'scrubber' | 'soilRemediator' | 'lakeRestorer' | 'siphon' | 'battery' | 'depot' | 'tank' | 'silo';
 /** Buildings the player can place, in the order of the build buttons (ones that need research show once it's done). */
 export const BUILDABLE: BuildingType[] = ['solar', 'mine', 'water', 'bio', 'salvager', 'lab', 'geo', 'climate'];
 /** Technologies the lab can research, in the order it shows them. */
 export const TECH_KINDS: TechKind[] = [
   'storage1', 'droneRange1', 'droneCarry1', 'geothermal', 'droneSpeed1', 'storage2', 'droneRange2', 'polar1', 'droneCarry2',
-  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'airChemistry', 'soilEcology', 'waterTreatment', 'polar2', 'storage4', 'circulation',
+  'storage3', 'droneSpeed2', 'droneRange3', 'climate', 'airChemistry', 'soilEcology', 'waterTreatment', 'planetaryClimate', 'polar2', 'storage4', 'circulation',
 ];
 /** Buildings that restore the planet, in the order of the build bar's Restoration tab (which shows once one is researched). */
-export const RESTORING: BuildingType[] = ['scrubber', 'soilRemediator', 'lakeRestorer'];
+export const RESTORING: BuildingType[] = ['scrubber', 'soilRemediator', 'lakeRestorer', 'siphon'];
 /** Storage buildings, in the order of the build bar's Storage tab (the same keys as the producer of the same resource). */
 export const STORAGE: BuildingType[] = ['battery', 'depot', 'tank', 'silo'];
 /** The kinds of wreck (see CONFIG.salvage.wrecks). */

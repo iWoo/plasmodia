@@ -24,6 +24,7 @@ export const BUILDING_NOTES: Record<BuildingType, TextName[]> = {
   scrubber: ['boot.note.scrubber.1', 'boot.note.scrubber.2'],
   soilRemediator: ['boot.note.soilRemediator.1', 'boot.note.soilRemediator.2'],
   lakeRestorer: ['boot.note.lakeRestorer.1', 'boot.note.lakeRestorer.2'],
+  siphon: ['boot.note.siphon.1', 'boot.note.siphon.2'],
   battery: ['boot.note.battery.1', 'boot.note.battery.2'],
   depot: ['boot.note.depot.1', 'boot.note.depot.2'],
   tank: ['boot.note.tank.1', 'boot.note.tank.2'],

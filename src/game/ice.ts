@@ -91,9 +91,9 @@ export function iceMargin(i: number): number {
   return field?.margin[i] ?? 0;
 }
 
-/** The planet's temperature now (degrees): its own, plus the live setting ice.shift. */
+/** The planet's temperature now (degrees): its own, plus the live setting ice.shift, plus what recovering changes (in half degrees, as everything is worked out again for each). */
 export function temperatureOf(w: World) {
-  return w.temperature + CONFIG.ice.shift;
+  return w.temperature + CONFIG.ice.shift + Math.round(CONFIG.recovery.heat.shift * (1 - w.pollution.heat) * 2) / 2;
 }
 
 function coldOf(w: World, f: Field) {

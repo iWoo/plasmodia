@@ -89,6 +89,7 @@ export function makeStage({ stage, conditions }: TestGame, terrain: PlanetTerrai
   if (w.techs.includes('airChemistry')) p.air = 1 - s.research * 0.5;
   if (w.techs.includes('soilEcology')) p.soil = 1 - s.research * 0.4;
   if (w.techs.includes('waterTreatment')) p.water = p.water.map((_, k) => (k % 3 ? 1 : 1 - s.research));
+  if (w.techs.includes('planetaryClimate')) p.heat = 1 - s.research * 0.3;
   build(w, s);
   fitChips(w, s);
   growSlime(w, s, has('slime') ? EDGE : CLEAR, has('slime'));

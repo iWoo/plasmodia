@@ -500,7 +500,7 @@ export function fromSaveText(text: string): Loaded | null {
     // (One number for each body of water: older saves, and other land, start with all of them dirty.)
     const fresh = newPollution(w.terrain).water;
     const lakes: unknown = s.pollution?.water;
-    w.pollution = { air: dirt(s.pollution?.air), soil: dirt(s.pollution?.soil), water: Array.isArray(lakes) && lakes.length === fresh.length ? lakes.map(dirt) : fresh };
+    w.pollution = { air: dirt(s.pollution?.air), soil: dirt(s.pollution?.soil), water: Array.isArray(lakes) && lakes.length === fresh.length ? lakes.map(dirt) : fresh, heat: dirt(s.pollution?.heat) };
     w.weather = readWeather(s.weather);
     w.ice = new Uint8Array(count);
     w.pools = new Uint8Array(count);

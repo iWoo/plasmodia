@@ -387,6 +387,14 @@
     "defaultMessage": "Measuring oxygen in the water ... OK",
     "description": "Startup log, as above: the lake restorer."
   },
+  "boot.note.siphon.1": {
+    "defaultMessage": "Warming thermal siphon heat pipes ... OK",
+    "description": "Startup log, as above: the thermal siphon."
+  },
+  "boot.note.siphon.2": {
+    "defaultMessage": "Aiming siphon emitters at the sky ... OK",
+    "description": "Startup log, as above: the thermal siphon."
+  },
   "boot.note.battery.1": {
     "defaultMessage": "Balancing battery bank cell charge ... OK",
     "description": "Startup log, shown in capitals like an old computer console. Keep the \"... OK\" ending. The satellite checks a building: the battery bank."
@@ -591,6 +599,10 @@
     "defaultMessage": "Lake Restorer",
     "description": "Name of a building. Stands on a shore and cleans that lake or ocean. Also used inside sentences, without an article."
   },
+  "building.siphon.name": {
+    "defaultMessage": "Thermal Siphon",
+    "description": "Name of a building. Draws surplus heat out of warm ground and beams it into space. Also used inside sentences, without an article."
+  },
   "building.battery.name": {
     "defaultMessage": "Battery Bank",
     "description": "Name of a building. Stores energy. Also used inside sentences, without an article."
@@ -717,6 +729,14 @@
   },
   "tech.waterTreatment.effect": {
     "defaultMessage": "Unlocks the Lake Restorer, which cleans the lake it's built beside",
+    "description": "What that technology does, in a few words."
+  },
+  "tech.planetaryClimate.name": {
+    "defaultMessage": "Planetary Climate",
+    "description": "Name of a technology to research in the lab."
+  },
+  "tech.planetaryClimate.effect": {
+    "defaultMessage": "Unlocks the Thermal Siphon, which beams the planet's surplus heat into space",
     "description": "What that technology does, in a few words."
   },
   "tech.circulation.name": {
@@ -1399,6 +1419,10 @@
     "defaultMessage": "it's {now}° now, so keeping it at {target}° takes {energy} energy every {seconds}s",
     "description": "Tip while placing a Climate Regulator; follows place.here."
   },
+  "place.siphon": {
+    "defaultMessage": "it's {now}° now, so it would work at {strength} strength",
+    "description": "Tip while placing a Thermal Siphon; follows place.here. strength: a percentage, can be over 100%."
+  },
   "ground.mountains": {
     "defaultMessage": "{change}: {count, plural, one {# mountain sector} other {# mountain sectors}} next to it",
     "description": "What the ground does to a building. change: such as +15%."
@@ -1442,6 +1466,10 @@
   "build.hint.lakeRestorer": {
     "defaultMessage": "Built on a shore, it cleans up to {tiles} sectors of that lake or ocean each spin, less while the soil is dirty. The bigger the water, the longer it takes",
     "description": "Build button tooltip of the Lake Restorer. tiles: a number. A spin is a day on the planet."
+  },
+  "build.hint.siphon": {
+    "defaultMessage": "Beams {share} of the planet's surplus heat into space each spin from warm ground, less from cooler ground: Thermal View shows where. Dirty air traps heat, so siphons alone can't remove it all. With less heat, heatwaves and cold snaps get milder",
+    "description": "Build button tooltip of the Thermal Siphon. share: a percentage. A spin is a day on the planet."
   },
   "site.wreck": {
     "defaultMessage": "{wreck}: {tiles, plural, one {# sector} other {# sectors}} away",
@@ -1571,6 +1599,18 @@
     "defaultMessage": "Soil {now}. Dirty air slows this by {slow}",
     "description": "The Soil Remediator's card. now: a percentage of recovery. slow: a percentage."
   },
+  "card.siphon.does": {
+    "defaultMessage": "Beams {share} of the surplus heat into space each spin",
+    "description": "The Thermal Siphon's card. share: a percentage. A spin is a day on the planet."
+  },
+  "card.siphon.ground": {
+    "defaultMessage": "It's {now}° here, so it works at {strength} strength",
+    "description": "The Thermal Siphon's card: the warmer its ground, the stronger. strength: a percentage, can be over 100%."
+  },
+  "card.siphon.limit": {
+    "defaultMessage": "Temperature {now}. With the air as it is, it can reach {limit}",
+    "description": "The Thermal Siphon's card. now, limit: percentages of recovery, now and the most siphons can reach."
+  },
   "card.lake.does": {
     "defaultMessage": "Cleans {tiles} sectors of water each spin",
     "description": "The Lake Restorer's card. tiles: a number."
@@ -1685,6 +1725,10 @@
   },
   "upgrade.scrubs": {
     "defaultMessage": "Pollution taken a spin",
+    "description": "What an upgrade changes. The difference follows it, such as +5."
+  },
+  "upgrade.draws": {
+    "defaultMessage": "Surplus heat taken a spin",
     "description": "What an upgrade changes. The difference follows it, such as +5."
   },
   "upgrade.restores": {
@@ -2271,6 +2315,14 @@
     "defaultMessage": "build a Lake Restorer on the shore of a lake that's still dirty. A small one clears within a few spins.",
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
+  "recovery.advice.researchHeat": {
+    "defaultMessage": "the planet holds too much heat, which feeds its heatwaves and cold snaps. Research Planetary Climate in the lab, after Climate Engineering.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
+  "recovery.advice.buildHeat": {
+    "defaultMessage": "build a Thermal Siphon on warm ground to start on the heat. Thermal View shows where it's warmest.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
   "recovery.advice.heldBack": {
     "defaultMessage": "the air is as clean as the soil and water let it get. Work on those, and the scrubbers go on by themselves.",
     "description": "The Command Center's advice. Follows \"Next:\"."
@@ -2287,12 +2339,16 @@
     "defaultMessage": "the water is furthest behind. The largest still dirty has {tiles} sectors.",
     "description": "The Command Center's advice. tiles: a number. Follows \"Next:\"."
   },
+  "recovery.advice.moreHeat": {
+    "defaultMessage": "the temperature is furthest behind. More Thermal Siphons, higher tiers or warmer ground would help most.",
+    "description": "The Command Center's advice. Follows \"Next:\"."
+  },
   "recovery.advice.ocean": {
     "defaultMessage": "the largest ocean has {tiles} sectors. Cleaning it in one spin would take {count} Lake Restorers. Cleaner soil helps, but researching Circulation would change the sum.",
     "description": "The Command Center's advice, a sobering calculation. tiles, count: large numbers. Follows \"Next:\"."
   },
   "recovery.advice.done": {
-    "defaultMessage": "air, soil and water are clean. Temperature and biomass are still being studied.",
+    "defaultMessage": "air, soil, water and temperature are restored. Biomass is still being studied.",
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.bonus.air": {

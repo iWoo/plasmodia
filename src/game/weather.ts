@@ -61,6 +61,9 @@ export function updateWeather(w: World, dt: number) {
   if (c.enabled && w.weather.events.length < c.most) w.weather.events.push(newEvent(w));
 }
 
+/** How strong the weather is: milder as the planet's surplus heat goes (recovery.ts). */
+const calm = (w: World) => 1 - CONFIG.recovery.heat.extremes * (1 - w.pollution.heat);
+
 function newEvent(w: World): WeatherEvent {
   const c = CONFIG.weather;
   let tx = Math.floor(Math.random() * MAP_W);
@@ -73,7 +76,7 @@ function newEvent(w: World): WeatherEvent {
     ty = Math.max(0, Math.min(MAP_H - 1, Math.round(w.home.ty + Math.sin(a) * d)));
   }
   const kind: WeatherKind = Math.random() < c.heatShare ? 'heat' : 'cold';
-  return { kind, tx, ty, size: Math.round(between(c.size)), degrees: between(kind === 'heat' ? c.heat : c.cold), startedAt: w.time + c.warnSeconds + c.surveyWarn, hold: between(c.hold) };
+  return { kind, tx, ty, size: Math.round(between(c.size)), degrees: between(kind === 'heat' ? c.heat : c.cold) * calm(w), startedAt: w.time + c.warnSeconds + c.surveyWarn, hold: between(c.hold) };
 }
 
 /** How far an event has risen, 0 to 1: up, held, and back down. In steps, as the whole temperature map is worked out again for each. */

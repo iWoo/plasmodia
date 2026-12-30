@@ -107,6 +107,9 @@
     "building.lakeRestorer": {
       "file": "buildings/lake-restorer.png"
     },
+    "building.siphon": {
+      "file": "buildings/thermal-siphon.png"
+    },
     "building.battery": {
       "file": "buildings/battery-bank.png"
     },
@@ -160,6 +163,9 @@
     },
     "building.lakeRestorer.ruin": {
       "file": "buildings/ruins/lake-restorer.png"
+    },
+    "building.siphon.ruin": {
+      "file": "buildings/ruins/thermal-siphon.png"
     },
     "building.battery.ruin": {
       "file": "buildings/ruins/battery-bank.png"

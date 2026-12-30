@@ -1039,7 +1039,7 @@ function updateIce(w: World, dt: number) {
 // ---------- Heat and cold ----------
 
 /** The temperature where a building stands (degrees, freezing at 0). */
-export function temperatureAt(b: Building): number {
+export function temperatureAt(b: Pick<Building, 'type' | 'tx' | 'ty'>): number {
   const def = defOf(b.type);
   const i = tileIndex(b.tx + Math.floor((def.tilesWide - 1) / 2), b.ty + Math.floor((def.tilesHigh - 1) / 2));
   return i < 0 ? 0 : tileTemperature(i);

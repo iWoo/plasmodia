@@ -5,6 +5,11 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **The planet's temperature can be restored.** Research Planetary Climate (after Climate Engineering) and build Thermal Siphons, which beam the planet's surplus heat into space. The warmer the ground, the better they work: Thermal View shows where, and so does the tip while you place one. But the warmest ground is also where heatwaves do the most harm.
+- Dirty air traps heat, so the temperature can't recover fully until the air does.
+- **Calmer weather:** as the temperature recovers, new heatwaves and cold snaps get milder, down to half as strong.
+- Everything that restores the planet works 18% faster.
+
 ## v436 (2026-12-30)
 
 - Resources stay close together in the middle of the line along the top, on phones too. After a click on them, the income shows "/5s" only once, at the right, and a loss is in parentheses.

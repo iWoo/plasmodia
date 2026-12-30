@@ -10,12 +10,14 @@
 // - Water: each lake or ocean on its own, by restorers on its shore, the slower the more water it has, and slower while dirty
 //   soil washes into it. Research (Circulation) makes size matter far less. Ponds clear by themselves as air and soil do, and
 //   lakes slowly do too, once both are cleaner. Oceans never do.
+// - Heat: siphons beam a share of the surplus into space each spin, the warmer their ground the more. Dirty air traps heat, so it
+//   can't get lower than the air lets it (heatFloor). As it goes, heatwaves and cold snaps get milder (calm, used by weather.ts).
 
 import { CONFIG, type BuildingType, type RecoveryPart } from './config';
 import { tileIndex, tileOf } from './grid';
 import { TERRAIN } from './terrain';
 import { waterBodies } from './waterBodies';
-import { coldPace, defOf, working, type Building, type World } from './world';
+import { coldPace, defOf, temperatureAt, working, type Building, type World } from './world';
 
 /** What still pollutes the planet (see above). */
 export interface Pollution {
@@ -25,9 +27,11 @@ export interface Pollution {
   soil: number;
   /** Each body of water (waterBodies.ts), in their order. */
   water: number[];
+  /** Surplus heat, held in the ground and the air. */
+  heat: number;
 }
 
-export const newPollution = (terrain: Uint8Array): Pollution => ({ air: 1, soil: 1, water: waterBodies(terrain).sizes.map(() => 1) });
+export const newPollution = (terrain: Uint8Array): Pollution => ({ air: 1, soil: 1, water: waterBodies(terrain).sizes.map(() => 1), heat: 1 });
 
 /** The parts of the Recovery Index, in the order they're shown. */
 export const RECOVERY_PARTS: RecoveryPart[] = ['air', 'soil', 'water', 'heat', 'life'];
@@ -47,15 +51,19 @@ function waterLeft(w: World): number {
   return all ? sum / all : 0;
 }
 
-/** How recovered a part of the planet is: 0 to 1. (Heat and life: docs/plans/roadmap.md, step 2.) */
+/** How recovered a part of the planet is: 0 to 1. (Life: docs/plans/heat-and-life.md.) */
 export function recoveryOf(w: World, part: RecoveryPart): number {
   if (part === 'air') return 1 - w.pollution.air;
   if (part === 'soil') return 1 - w.pollution.soil;
+  if (part === 'heat') return 1 - w.pollution.heat;
   return part === 'water' ? 1 - waterLeft(w) : 0;
 }
 
 /** The Recovery Index, 0 to 1: the average of its parts. */
 export const recoveryIndex = (w: World) => RECOVERY_PARTS.reduce((sum, p) => sum + recoveryOf(w, p), 0) / RECOVERY_PARTS.length;
+
+/** How fast a part recovers on this planet, times what its buildings' definitions say. */
+export const paceOf = (part: RecoveryPart) => cfg.speed / cfg.work[part];
 
 /** How much a restoring building does at its tier, going by its type's number for tier 1 (0: another kind). `now`: as it works at this moment. */
 function strength(b: Building, each: number | undefined, now: boolean): number {
@@ -64,13 +72,33 @@ function strength(b: Building, each: number | undefined, now: boolean): number {
 }
 
 /** The share of the pollution above the floor that a scrubber takes out of the air in a spin. */
-export const scrubs = (b: Building, now = false) => strength(b, defOf(b.type).scrubs, now);
+export const scrubs = (b: Building, now = false) => strength(b, defOf(b.type).scrubs, now) * paceOf('air');
 
 /** The share of the pollution left in the soil that a remediator takes out in a spin (before the air slows it). */
-export const heals = (b: Building, now = false) => strength(b, defOf(b.type).heals, now);
+export const heals = (b: Building, now = false) => strength(b, defOf(b.type).heals, now) * paceOf('soil');
 
 /** How many sectors of a lake a restorer cleans in a spin (before the soil slows it). */
-export const restores = (b: Building, now = false) => strength(b, defOf(b.type).restores, now);
+export const restores = (b: Building, now = false) => strength(b, defOf(b.type).restores, now) * paceOf('water');
+
+/** How strong a siphon is on ground of this temperature (1 = its full strength; more in a heatwave). */
+export function warmth(degrees: number): number {
+  const steps = cfg.heat.warmth;
+  const k = steps.findIndex(([at]) => degrees < at);
+  if (k === 0) return steps[0][1];
+  if (k < 0) return steps[steps.length - 1][1];
+  const [[from, low], [to, high]] = [steps[k - 1], steps[k]];
+  return low + ((high - low) * (degrees - from)) / (to - from);
+}
+
+/** The share of the surplus heat above the floor that a siphon beams away in a spin, on its ground as warm as it is now. */
+export const draws = (b: Building, now = false) => {
+  const full = strength(b, defOf(b.type).draws, now);
+  return full && full * warmth(temperatureAt(b)) * paceOf('heat');
+};
+
+/** How far the heat can recover with the air as it is now: 0 to 1. */
+export const heatLimit = (w: World) => 1 - heatFloor(w);
+const heatFloor = (w: World) => cfg.heat.trapped * w.pollution.air;
 
 /** How clean the air can get as the soil and water are now: 0 to 1. */
 export const airLimit = (w: World) => 1 - airFloor(w);
@@ -111,13 +139,14 @@ export const lakeSize = (w: World, k: number) => waterBodies(w.terrain).sizes[k]
 export const lakeEffort = (w: World, k: number) => w.buildings.reduce((sum, b) => sum + (defOf(b.type).restores && lakeBeside(w, b.tx, b.ty) === k ? restores(b, true) : 0), 0) * waterPace(w);
 
 /** Restorers (tier 1) it would take to clean a body of water in one spin, as things are now. */
-export const restorersFor = (w: World, k: number) => Math.ceil((waterWork(w, lakeSize(w, k)) * w.pollution.water[k]) / ((CONFIG.buildings.lakeRestorer.restores ?? 1) * waterPace(w)));
+export const restorersFor = (w: World, k: number) => Math.ceil((waterWork(w, lakeSize(w, k)) * w.pollution.water[k]) / ((CONFIG.buildings.lakeRestorer.restores ?? 1) * paceOf('water') * waterPace(w)));
 
 /** A restoring building with nothing left to do for now: it uses no upkeep. */
 export function resting(w: World, b: Building): boolean {
   const def = defOf(b.type);
   if (def.scrubs) return w.pollution.air <= airFloor(w);
   if (def.heals) return w.pollution.soil <= 0;
+  if (def.draws) return w.pollution.heat <= heatFloor(w);
   if (!def.restores) return false;
   const k = lakeBeside(w, b.tx, b.ty);
   return k < 0 || w.pollution.water[k] <= 0;
@@ -132,10 +161,12 @@ export function updateRecovery(w: World, dt: number) {
   const spins = dt / CONFIG.day.length;
   let air = 0;
   let soil = 0;
+  let heat = 0;
   const work = new Map<number, number>();
   for (const b of w.buildings) {
     air += scrubs(b, true);
     soil += heals(b, true);
+    heat += draws(b, true);
     const water = restores(b, true);
     if (!water) continue;
     const k = lakeBeside(w, b.tx, b.ty);
@@ -152,13 +183,15 @@ export function updateRecovery(w: World, dt: number) {
   // Ponds: as dirty as the air and the ground round them, clean a little before those are.
   const pond = Math.max(0, ((p.air + p.soil) / 2 - cfg.pondsClearAt) / (1 - cfg.pondsClearAt));
   // Lakes: a little by themselves, more and more as the air and the ground clear.
-  const alone = cfg.lakesClear * (1 - (p.air + p.soil) / 2) ** 2 * spins;
+  const alone = cfg.lakesClear * paceOf('water') * (1 - (p.air + p.soil) / 2) ** 2 * spins;
   waterBodies(w.terrain).sizes.forEach((size, k) => {
     if (isPond(size)) p.water[k] = Math.min(p.water[k], pond);
     else if (size < cfg.ocean && alone && p.water[k] > 0) p.water[k] = less(p.water[k], alone);
   });
   const floor = airFloor(w);
   if (air && p.air > floor) p.air = floor + less(p.air - floor, air * spins);
+  const trapped = heatFloor(w);
+  if (heat && p.heat > trapped) p.heat = trapped + less(p.heat - trapped, heat * spins);
 }
 
 /** One's clean: says so, the first time with what the biggest one left would take. */
@@ -184,7 +217,7 @@ export function cleanLakes(w: World): { clean: number; all: number; biggest: num
 }
 
 /** The one thing the Command Center would do next (words: advice.recovery.* in the language files). */
-export type RecoveryAdvice = 'researchAir' | 'buildAir' | 'researchSoil' | 'buildSoil' | 'researchWater' | 'buildWater' | 'heldBack' | 'moreAir' | 'moreSoil' | 'moreWater' | 'ocean' | 'done';
+export type RecoveryAdvice = 'researchAir' | 'buildAir' | 'researchSoil' | 'buildSoil' | 'researchWater' | 'buildWater' | 'researchHeat' | 'buildHeat' | 'heldBack' | 'moreAir' | 'moreSoil' | 'moreWater' | 'moreHeat' | 'ocean' | 'done';
 export function recoveryAdvice(w: World): RecoveryAdvice {
   const p = w.pollution;
   const has = (t: BuildingType) => w.buildings.some((b) => b.type === t);
@@ -196,12 +229,16 @@ export function recoveryAdvice(w: World): RecoveryAdvice {
   if (p.soil > 0 && !has('soilRemediator')) return 'buildSoil';
   if (lakes.biggest >= 0 && !known('lakeRestorer')) return 'researchWater';
   if (lakes.biggest >= 0 && !w.buildings.some((b) => defOf(b.type).restores && !resting(w, b))) return 'buildWater';
+  if (p.heat > 0 && !known('siphon')) return 'researchHeat';
+  const heat = p.heat > heatFloor(w) ? p.heat : 0;
+  if (heat && !has('siphon')) return 'buildHeat';
   // The scrubbers have caught up: only soil and water can help the air now.
   if (p.air > 0 && p.air <= airFloor(w)) return 'heldBack';
   if (lakes.biggest >= 0 && !circulates(w) && lakes.clean >= cfg.lakesBeforeOcean) return 'ocean';
-  // Otherwise whichever is furthest behind.
-  const behind = Math.max(p.air, p.soil, waterLeft(w));
+  // Otherwise whichever is furthest behind (heat only while siphons can do something about it: after that it's up to the air).
+  const behind = Math.max(p.air, p.soil, waterLeft(w), heat);
   if (behind <= 0) return 'done';
+  if (behind === heat) return 'moreHeat';
   return behind === p.soil ? 'moreSoil' : behind === p.air ? 'moreAir' : 'moreWater';
 }
 

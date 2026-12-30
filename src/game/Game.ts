@@ -51,7 +51,7 @@ import { makeSaveFile, saveFileName, type ImportedGame } from './saveFile';
 import { PLANET_VERSION, fromSaveText, saves, toSaveText } from './save';
 import { newTerrain } from './jobs';
 import {
-  RECOVERY_PARTS, airLimit, cleanLakes, heals, lakeBeside, lakeEffort, lakeSize, recoveryAdvice, recoveryBonus, recoveryIndex, recoveryOf, restorersFor, restores, resting, scrubs, soilPace, waterPace, waterWork,
+  RECOVERY_PARTS, airLimit, cleanLakes, draws, heals, heatLimit, lakeBeside, lakeEffort, lakeSize, paceOf, recoveryAdvice, recoveryBonus, recoveryIndex, recoveryOf, restorersFor, restores, resting, scrubs, soilPace, warmth, waterPace, waterWork,
 } from './recovery';
 import { TEST_GAME } from './testGame';
 import { isWater, type PlanetTerrain } from './terrain';
@@ -2913,8 +2913,8 @@ export class Game {
       },
       hoverSlime: !!hover && !!w.slime[tileIndex(hover.tx, hover.ty)] && !buildingAt(w, hover.tx, hover.ty),
       placeTerrain:
-        hover && this.placing && (defOf(this.placing).terrain || defOf(this.placing).climate)
-          ? { name: buildingName(this.placing), notes: defOf(this.placing).climate ? [climateNote(this.placing, hover)] : terrainEffect(w, this.placing, hover.tx, hover.ty).notes.map(groundNote) }
+        hover && this.placing && (defOf(this.placing).terrain || defOf(this.placing).climate || defOf(this.placing).draws)
+          ? { name: buildingName(this.placing), notes: defOf(this.placing).climate ? [climateNote(this.placing, hover)] : defOf(this.placing).draws ? [siphonNote({ type: this.placing, ...hover })] : terrainEffect(w, this.placing, hover.tx, hover.ty).notes.map(groundNote) }
           : null,
       placeWarning: hover && this.placing ? placeProblem(w, this.placing, hover.tx, hover.ty) : null,
       placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
@@ -3218,6 +3218,12 @@ function climateNote(type: BuildingType, at: { tx: number; ty: number }): string
   return t('place.climate', { now: Math.round(climateOutside(at)), target: defOf(type).climate!.target, energy: plain(tenths(climateEnergy({ type, ...at, tier: 1 }))), seconds: cycleSeconds() });
 }
 
+/** How strong a Thermal Siphon would be at a spot, for the tip while it's being placed. */
+function siphonNote(at: Pick<Building, 'type' | 'tx' | 'ty'>): string {
+  const now = temperatureAt(at);
+  return t('place.siphon', { now: Math.round(now), strength: percent(Math.round(warmth(now) * 100)) });
+}
+
 /** A Climate Regulator's setting, for its card (null: another kind of building). */
 function climateView(b: Building) {
   const mode = climateMode(b);
@@ -3244,6 +3250,15 @@ function restoringView(w: World, b: Building): string[] | null {
   const rest = resting(w, b) ? [t('card.resting')] : [];
   if (def.scrubs) return [t('card.scrubber.does', { share: smallShare(scrubs(b)) }), t('card.scrubber.limit', { now: recovered(recoveryOf(w, 'air')), limit: percent(Math.floor(airLimit(w) * 100)) }), ...rest];
   if (def.heals) return [t('card.soil.does', { share: smallShare(heals(b) * soilPace(w)) }), t('card.soil.now', { now: recovered(recoveryOf(w, 'soil')), slow: percent(Math.round((1 - soilPace(w)) * 100)) }), ...rest];
+  if (def.draws) {
+    const now = temperatureAt(b);
+    return [
+      t('card.siphon.does', { share: smallShare(draws(b)) }),
+      t('card.siphon.ground', { now: Math.round(now), strength: percent(Math.round(warmth(now) * 100)) }),
+      t('card.siphon.limit', { now: recovered(recoveryOf(w, 'heat')), limit: percent(Math.floor(heatLimit(w) * 100)) }),
+      ...rest,
+    ];
+  }
   if (!def.restores) return null;
   const lake = lakeBeside(w, b.tx, b.ty);
   if (lake < 0) return rest;
@@ -3282,6 +3297,7 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   each((r) => t('upgrade.storage', { resource: resourceName(r) }), storageOf(w, b), storageOf(w, next), 1, Math.round);
   if (def.climate) add(t('upgrade.radius'), climateRadius(b), climateRadius(next), tenths, (n) => t('common.tiles', { number: figure(n) }));
   add(t('upgrade.scrubs'), (scrubs(b) + heals(b)) * 100, (scrubs(next) + heals(next)) * 100, hundredths, (n) => percent(plain(hundredths(n))));
+  add(t('upgrade.draws'), draws(b) * 100, draws(next) * 100, hundredths, (n) => percent(plain(hundredths(n))));
   add(t('upgrade.restores'), restores(b), restores(next), tenths, (n) => t('common.tiles', { number: figure(n) }));
   add(t('upgrade.hp'), maxHp(w, b), maxHp(w, next), Math.ceil, String);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
@@ -3311,9 +3327,10 @@ function buildHint(w: World, type: BuildingType): string {
   const def = defOf(type);
   if (def.onVent) return t('build.hint.vent');
   if (def.salvageRange) return t('build.hint.salvager', { tiles: Math.floor(droneRange(w, type)) });
-  if (def.scrubs) return t('build.hint.scrubber', { share: smallShare(def.scrubs) });
-  if (def.heals) return t('build.hint.soilRemediator', { share: smallShare(def.heals) });
-  if (def.restores) return t('build.hint.lakeRestorer', { tiles: figure(def.restores) });
+  if (def.scrubs) return t('build.hint.scrubber', { share: smallShare(def.scrubs * paceOf('air')) });
+  if (def.heals) return t('build.hint.soilRemediator', { share: smallShare(def.heals * paceOf('soil')) });
+  if (def.restores) return t('build.hint.lakeRestorer', { tiles: figure(Math.round(def.restores * paceOf('water'))) });
+  if (def.draws) return t('build.hint.siphon', { share: smallShare(def.draws * paceOf('heat')) });
   if (def.climate) {
     const c = def.climate;
     return t('build.hint.climate', { tiles: plain(c.radius), seconds: cycleSeconds(), energy: plain(c.energyPerDegree), target: c.target });

@@ -912,6 +912,23 @@ building('buildings/lake-restorer.png', (img) => {
   disc(img, 16, 14, 2, () => C('#4ae0b0'));
 });
 
+// Thermal Siphon: a ring of pale radiator fins round a glowing core, with heat pipes from the corners, warm in the ground and cooler inward.
+building('buildings/thermal-siphon.png', (img) => {
+  for (const [x, y, dx, dy] of [[4, 4, 1, 1], [27, 4, -1, 1], [4, 27, 1, -1], [27, 27, -1, -1]]) {
+    disc(img, x + dx, y + dy, 3, (nx, ny) => mix(C('#4a2a22'), C('#a05a3a'), topLight(nx, ny))); // where the pipes go into the ground
+    for (let n = 1; n < 8; n++) rect(img, x + dx * n, y + dy * n, 2, 2, mix(C('#ff8a3a'), C('#c86a7a'), n / 8));
+  }
+  disc(img, 16, 16, 11, (nx, ny, d) => {
+    if (d > 0.9) return mix(C('#3a424c'), C('#8a96a2'), topLight(nx, ny));
+    if (d > 0.45) {
+      const fin = Math.floor((Math.atan2(ny, nx) / Math.PI + 1) * 12) % 2;
+      return fin ? mix(C('#8a9aa8'), C('#eef6fc'), topLight(nx, ny)) : C('#2a323c');
+    }
+    return mix(C('#5a2a3a'), C('#ff9a5a'), 1 - d * 1.6); // the core
+  });
+  disc(img, 16, 16, 2, () => C('#ffe8c0'));
+});
+
 // ---------- Storage buildings ----------
 
 // Battery Bank: a low block of three cells with charge bars glowing yellow, and terminals.

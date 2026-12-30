@@ -64,7 +64,7 @@ Most likely one picture per water sector.
 
 | When | Build | Station | Conditions | Result |
 |---|---|---|---|---|
-| Dec 30 | v429 | 91 buildings, none lost | Full sharpness, Atmosphere at 33%; the two closest zooms watched as noon passed | 60 FPS at every zoom |
+| Dec 30 | v429 | 91 buildings, none lost: the same save as the December 30 measurements above | Full sharpness, Atmosphere at 33%; the two closest zooms watched as noon passed | 60 FPS at every zoom |
 
 This is what later additions (heat, plants) are compared with. Not tried there yet: a rainstorm, a screen full of water at Region, a much
 larger station.

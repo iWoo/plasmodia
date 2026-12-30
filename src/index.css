@@ -407,7 +407,10 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 /* The line along the top: each resource's icon and amount, over a bar with the next income, over what fits
    (or, after a click: how full it is, over its income). Sizes and colours of the bar: CONFIG.ui.resourceBar. */
 .drawer-line { position: relative; min-height: 3.25rem; box-sizing: border-box; padding-bottom: 0.25rem; }
-.resources { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 0.15em; font-variant-numeric: tabular-nums; user-select: none; }
+/* (Together in the middle, as close as when there are seven of them: previews/resource-bar/. The empty space at the right balances
+   the menu button, so the middle is the screen's; it gives way when there's no room.) */
+.drawer-line::after { content: ''; flex: 0 1000 calc(min(2.75rem, 11vw) - 0.3em); }
+.resources { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; gap: 0.1em; font-variant-numeric: tabular-nums; user-select: none; }
 .res { display: grid; width: 4.4em; padding: 0; background: none; border: none; font-size: inherit; line-height: 1.1; text-align: center; white-space: nowrap; }
 .res:hover:not(:disabled) { background: none; }
 /* (The icon hangs off the number's left side, so the number itself is centred over the limit.) */
@@ -426,9 +429,9 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .income-pips { position: absolute; left: 50%; bottom: 0.1875rem; transform: translateX(-50%); display: flex; gap: 0.25rem; pointer-events: none; }
 .income-pips i { width: 0.25rem; height: 0.1875rem; background: var(--income-pip-off, #2c3642); }
 .income-pips i.lit { background: var(--income-pip, #4ad0e0); }
-/* With room: together in the middle. */
+/* With room: larger. */
 @media (min-width: 600px) {
-  .resources { justify-content: center; gap: 2.5em; }
+  .resources { gap: 1.25em; }
   .res { width: 4.7em; }
   .res-held { font-size: 0.85em; }
   .res-held .res-icon { width: 1.25em; height: 1.25em; margin-right: 0.25em; }

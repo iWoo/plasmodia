@@ -5,6 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- Resources stay close together in the middle of the line along the top, on phones too.
 - The version you're playing stays at the bottom of the protocol when an update is available.
 
 ## v429 (2026-12-30)

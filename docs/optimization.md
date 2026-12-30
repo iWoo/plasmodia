@@ -55,9 +55,16 @@ Also done, without a number of its own: drawing only on change, chunks of land k
 frames a second to start with on phones.
 
 **What costs most now** (same save, Region and Area): the night layer (6-7 ms), the slime's glow at Region (6), haze (5), the
-detailed land at Area (5-9), water at Area (3-4), rain (2-3). Look here first if a phone is still slow.
+detailed land at Area (5-9), water at Area (3-4), rain (2-3). Look here first if a phone is slow.
 
 **To look into:** with a lot of water on screen, water at Region (16px) took 16.5 ms a frame, with over 2,000 drawings (late stage, afternoon, December 30).
 Most likely one picture per water sector.
 
-**Not confirmed yet:** the December 30 changes on a real iPhone.
+## On the real iPhone 13
+
+| When | Build | Station | Conditions | Result |
+|---|---|---|---|---|
+| Dec 30 | v429 | 91 buildings, none lost | Full sharpness, Atmosphere at 33%; the two closest zooms watched as noon passed | 60 FPS at every zoom |
+
+This is what later additions (heat, plants) are compared with. Not tried there yet: a rainstorm, a screen full of water at Region, a much
+larger station.

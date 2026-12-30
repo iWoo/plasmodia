@@ -287,6 +287,13 @@ export class PixelRenderer {
     this.glow.begin();
   }
 
+  /** Everything `draw` draws only makes what's under it brighter: a pixel darker than what's there changes nothing. For lights over darkness or fog. */
+  brightening(draw: () => void) {
+    this.ctx.globalCompositeOperation = 'lighten';
+    draw();
+    this.ctx.globalCompositeOperation = 'source-over';
+  }
+
   /** The seed for the next draw call (see `seeded`); used once, then back to 0. */
   private seed = 0;
 

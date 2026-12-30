@@ -31,6 +31,7 @@ import { farSlimeShown, forgetSlime, slimeLookChanged, slimeSpillSignature, slim
 import { rainSignature } from './rainRender';
 import { hazeSignature } from './haze';
 import { steamSignature } from './steamRender';
+import { modeLights } from './lightRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
 import { resonanceLevel, shotAt } from './resonance';
@@ -2747,7 +2748,7 @@ export class Game {
     for (const b of w.buildings) {
       const def = defOf(b.type);
       // The Salvagers' lights.
-      if (def.modeSprites) modes += !working(b) ? '-' : defending(w, b) ? 'd' : 's';
+      if (def.modeSprites) modes += modeLights(w, b)?.[0] ?? '-';
       const sprite = this.assets.get(def.sprite);
       if (isAnimated(sprite)) fps = Math.max(fps, sprite.fps);
       // Construction pies and health bars: change in small steps.

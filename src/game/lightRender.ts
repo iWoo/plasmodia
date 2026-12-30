@@ -1,4 +1,5 @@
-// The lights painted in the Salvagers' and their drones' pictures, kept bright at night: drawn again over the darkness.
+// The lights painted in the Salvagers' and their drones' pictures: which are on, and keeping them bright at night, by
+// drawing them again over the darkness (only ever brightening it: the dim pixels round a light would show as dark spots).
 // Which pixels they are is found by comparing two pictures of the same thing (lights on and off), so new art needs
 // nothing here. Each is found once and kept; none are drawn in daylight.
 
@@ -9,6 +10,27 @@ import { MAP_W, wrapX } from './grid';
 import { daylight } from './sun';
 import { droneLights } from './droneRender';
 import { defOf, defending, working, type Building, type World } from './world';
+
+/** Each Salvager's mode, and when it last had something to do (World.time). */
+const lastBusy = new WeakMap<Building, { defends: boolean; at: number }>();
+
+/** Whether a Salvager has something to do: a drone out, a wreck to strip and room for the metal, or slime to burn. */
+function busy(w: World, b: Building, defends: boolean): boolean {
+  if (b.drones?.some((d) => d.phase !== 'home')) return true;
+  // (Not known yet: it's looked for once a drone is home.)
+  return defends ? w.cache.defending.get(b)?.any !== false : w.cache.salvaging.has(b);
+}
+
+/** The lights a Salvager shows: its mode's, or none while it doesn't work or has had nothing to do for a while (drones.lightsOffAfter). */
+export function modeLights(w: World, b: Building): 'salvage' | 'defend' | null {
+  if (!working(b)) return null;
+  const defends = defending(w, b);
+  const last = lastBusy.get(b);
+  // (Just switched: they come on, to show the new mode. A time in the future: another game was loaded.)
+  if (!last || last.defends !== defends || last.at > w.time || busy(w, b, defends)) lastBusy.set(b, { defends, at: w.time });
+  else if (w.time - last.at >= CONFIG.drones.lightsOffAfter) return null;
+  return defends ? 'defend' : 'salvage';
+}
 
 const kept = new WeakMap<Sprite, Sprite>();
 
@@ -44,18 +66,21 @@ export function drawPaintedLights(r: PixelRenderer, assets: Assets, w: World, on
   const { onFrom, fade } = CONFIG.lights.painted;
   /** How far on they are at a column of the map (0: daylight). */
   const onAt = (tx: number) => Math.min(1, Math.max(0, (onFrom - daylight(w.dayPhase, wrapX(tx))) / fade));
-  for (const { b, off } of onScreen) {
-    const def = defOf(b.type);
-    if (!def.modeSprites || !working(b)) continue;
-    const on = onAt(b.tx + def.tilesWide / 2);
-    if (on <= 0) continue;
-    const lights = lightsIn(assets.get(def.modeSprites[defending(w, b) ? 'defend' : 'salvage']), assets.get(def.sprite));
-    r.drawSprite(lights, (b.tx + def.tilesWide / 2) * ts + off, (b.ty + def.tilesHigh / 2) * ts, 0, 0, on);
-  }
-  const salvage = assets.get('fx.drone');
-  const defend = assets.get('fx.drone.defend');
-  for (const d of droneLights()) {
-    const on = onAt((d.x / ts) % MAP_W);
-    if (on > 0) r.drawSprite(d.defends ? lightsIn(defend, salvage) : lightsIn(salvage, defend), d.x, d.y, 0, 0, on);
-  }
+  r.brightening(() => {
+    for (const { b, off } of onScreen) {
+      const def = defOf(b.type);
+      if (!def.modeSprites) continue;
+      const on = onAt(b.tx + def.tilesWide / 2);
+      const mode = on > 0 && modeLights(w, b);
+      if (!mode) continue;
+      const lights = lightsIn(assets.get(def.modeSprites[mode]), assets.get(def.sprite));
+      r.drawSprite(lights, (b.tx + def.tilesWide / 2) * ts + off, (b.ty + def.tilesHigh / 2) * ts, 0, 0, on);
+    }
+    const salvage = assets.get('fx.drone');
+    const defend = assets.get('fx.drone.defend');
+    for (const d of droneLights()) {
+      const on = onAt((d.x / ts) % MAP_W);
+      if (on > 0) r.drawSprite(d.defends ? lightsIn(defend, salvage) : lightsIn(salvage, defend), d.x, d.y, 0, 0, on);
+    }
+  });
 }

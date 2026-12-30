@@ -103,7 +103,8 @@ detailed land at Area (5-9), water at Area (3-4), rain (2-3). Look here first if
 
 ## How to measure
 
-Ask the user before running the game (`docs/testing.md`).
+The `/framerate` skill (`.claude/skills/framerate/`) has the scripts for this and the steps in order. Ask the user before running
+the game (`docs/testing.md`).
 
 1. **Use the worst case, not a new game:** a large station, or a copy of the player's save. By day, in the afternoon and at night, at
    each zoom: some costs only exist in one of them.

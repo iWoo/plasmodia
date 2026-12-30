@@ -13,6 +13,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
+import { drawPaintedLights } from './lightRender';
 import { canPlace, climateNow, climateRadius, climateWorks, defOf, defending, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { overgrowthSprite } from './overgrowth';
@@ -243,6 +244,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 
   // Night on the dark side, with the field station's lights (too small to see when zoomed far out).
   drawNight(r, w, !small);
+  if (!small) drawPaintedLights(r, assets, w, onScreen);
   // (After the night, so it glows in the dark.)
   if (slimeFar > 0) drawSlimeGlow(r, w, copies, slimeFar);
   // (After the night, so the beam glows in the dark.)

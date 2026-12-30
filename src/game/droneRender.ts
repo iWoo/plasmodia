@@ -29,6 +29,10 @@ let shown = false;
 /** Hot sparks drawn this frame (game pixels, with the map copy's offset; heat 1 = just thrown ... 0 = cold), for the night to light up. */
 let glowing: { x: number; y: number; heat: number; color: string }[] = [];
 
+/** Where drones were drawn this frame, and whether they're defending: their lights stay bright at night (lightRender.ts). */
+let lights: { x: number; y: number; defends: boolean }[] = [];
+export const droneLights = () => lights;
+
 /** The hot sparks drawn this frame (see nightRender.ts). */
 export function sparkGlow() {
   return glowing;
@@ -78,6 +82,7 @@ export function drawDrones(r: PixelRenderer, assets: Assets, w: World, copies: n
   lastTime = t;
   shown = false;
   glowing = [];
+  lights = [];
   // After a long gap (zoomed out, or time sped up a lot), the sparks start again.
   if (!on || dt > 5) {
     fleets.clear();
@@ -155,6 +160,7 @@ export function drawDrones(r: PixelRenderer, assets: Assets, w: World, copies: n
         r.fillRect(Math.round(x - 3 * k), Math.round(p.y - 1), Math.max(2, Math.round(6 * k)), 2, '#000000', 0.35 * k);
         for (const s of fired?.spots ?? []) drawBeam(r, x, p.y - p.z, deltaX(p.x, (s.tx + 0.5) * ts, MAP_PX_W), (s.ty + 0.5) * ts - p.y + p.z, 1 - (t - fired!.at) / beamSeconds, fired!.at);
         r.drawSprite(d.shots === undefined ? salvaging : defending, Math.round(x), Math.round(p.y - p.z), 0, t);
+        lights.push({ x: Math.round(x), y: Math.round(p.y - p.z), defends: d.shots !== undefined });
       }
       shown = true;
     }

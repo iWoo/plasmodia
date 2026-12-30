@@ -1,0 +1,61 @@
+// The lights painted in the Salvagers' and their drones' pictures, kept bright at night: drawn again over the darkness.
+// Which pixels they are is found by comparing two pictures of the same thing (lights on and off), so new art needs
+// nothing here. Each is found once and kept; none are drawn in daylight.
+
+import type { Assets, Sprite } from '../engine/assets';
+import type { PixelRenderer } from '../engine/renderer';
+import { CONFIG } from './config';
+import { MAP_W, wrapX } from './grid';
+import { daylight } from './sun';
+import { droneLights } from './droneRender';
+import { defOf, defending, working, type Building, type World } from './world';
+
+const kept = new WeakMap<Sprite, Sprite>();
+
+/** Only the pixels of `lit` that differ from `other` by at least lights.painted.differs. */
+function lightsIn(lit: Sprite, other: Sprite): Sprite {
+  let lights = kept.get(lit);
+  if (lights) return lights;
+  const { w, h } = lit.frames[0];
+  const read = (s: Sprite) => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    ctx.canvas.width = w;
+    ctx.canvas.height = h;
+    const f = s.frames[0];
+    ctx.drawImage(f.image, f.sx, f.sy, w, h, 0, 0, w, h);
+    return { ctx, img: ctx.getImageData(0, 0, w, h) };
+  };
+  const { ctx, img } = read(lit);
+  const base = read(other).img.data;
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const change = Math.max(Math.abs(d[i] - base[i]), Math.abs(d[i + 1] - base[i + 1]), Math.abs(d[i + 2] - base[i + 2]));
+    if (change < CONFIG.lights.painted.differs) d[i + 3] = 0;
+  }
+  ctx.putImageData(img, 0, 0);
+  lights = { frames: [{ image: ctx.canvas, sx: 0, sy: 0, w, h }], fps: 0, loop: true, anchorX: lit.anchorX, anchorY: lit.anchorY };
+  kept.set(lit, lights);
+  return lights;
+}
+
+/** Draws them over the night, coming on as it gets dark. (After drawNight.) */
+export function drawPaintedLights(r: PixelRenderer, assets: Assets, w: World, onScreen: { b: Building; off: number }[]) {
+  const ts = CONFIG.map.tileSize;
+  const { onFrom, fade } = CONFIG.lights.painted;
+  /** How far on they are at a column of the map (0: daylight). */
+  const onAt = (tx: number) => Math.min(1, Math.max(0, (onFrom - daylight(w.dayPhase, wrapX(tx))) / fade));
+  for (const { b, off } of onScreen) {
+    const def = defOf(b.type);
+    if (!def.modeSprites || !working(b)) continue;
+    const on = onAt(b.tx + def.tilesWide / 2);
+    if (on <= 0) continue;
+    const lights = lightsIn(assets.get(def.modeSprites[defending(w, b) ? 'defend' : 'salvage']), assets.get(def.sprite));
+    r.drawSprite(lights, (b.tx + def.tilesWide / 2) * ts + off, (b.ty + def.tilesHigh / 2) * ts, 0, 0, on);
+  }
+  const salvage = assets.get('fx.drone');
+  const defend = assets.get('fx.drone.defend');
+  for (const d of droneLights()) {
+    const on = onAt((d.x / ts) % MAP_W);
+    if (on > 0) r.drawSprite(d.defends ? lightsIn(defend, salvage) : lightsIn(salvage, defend), d.x, d.y, 0, 0, on);
+  }
+}

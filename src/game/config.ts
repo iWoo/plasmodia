@@ -436,6 +436,12 @@ export const CONFIG = {
       /** Switches on when the daylight drops below this (1 = full day). */
       onBelow: 0.3,
     },
+    /**
+     * The lights painted in the Salvagers' and drones' pictures, bright at night (lightRender.ts). They come on when the daylight
+     * drops below onFrom, over `fade` (both 1 = full day). differs: how much a pixel must differ between the lit and
+     * unlit pictures to count as light (of 255).
+     */
+    painted: { onFrom: 0.98, fade: 0.4, differs: 20 },
   },
 
   /** The planet seen from space, at the furthest zoom. */

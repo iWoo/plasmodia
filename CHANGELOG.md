@@ -3,9 +3,9 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v411 (2026-12-30)
 
-- **Smoother with a large field station,** above all on phones: the haze and the shadows between buildings take far less work to draw. Shadows falling on other buildings now show from the Station zoom and closer.
+- **Smoother with a large field station,** which should help phones most: the haze and the shadows between buildings take far less work to draw. Shadows falling on other buildings now show from the Station zoom and closer.
 - **Fixed:** in daylight, a climate building that was cooling could look as if it was heating.
 
 ## v406 (2026-12-30)

@@ -23,8 +23,15 @@ const sound = (what) => {
 
 for (const [id, { name }] of Object.entries(ENDINGS)) $('modemEnd').append(new Option(name, id));
 
-const controls = ['search', 'count', 'stands', 'back', 'modem', 'modemStart', 'modemEnd', 'modemLoud', ...Object.keys(MOMENTS).map((id) => `s-${id}`), 'size', 'player', 'times', 'then', 'apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map($);
+/** Only for "connection lost". */
+const LOST = ['dark', 'tear', 'pulse', 'glow', 'countdown', 'why'];
+const controls = ['view', ...LOST, 'search', 'count', 'stands', 'back', 'modem', 'modemStart', 'modemEnd', 'modemLoud', ...Object.keys(MOMENTS).map((id) => `s-${id}`), 'size', 'player', 'times', 'then', 'apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map($);
 const set = { ...keptLook(), player: 'new' };
+try {
+  set.view = JSON.parse(localStorage.getItem(KEPT) ?? '{}')?.view;
+} catch {
+  // The welcome screen, then.
+}
 const rings = createRings($('screen'), set, sound);
 const search = createSearch($('screen'), rings, set, sound);
 
@@ -41,7 +48,51 @@ async function makeEnding(original = false) {
   const next = await prepare(set.modemEnd, original ? {} : tuningOf(set.modemEnd));
   if (mine === making) ending = next;
 }
+/** The game behind "connection lost": one picture, with the glitch the planet loads in with (src/engine/glitch.ts), 24 times a second. */
+const picture = new Image();
+picture.src = './behind.webp';
+let torn = -1;
+function behind(now) {
+  const c = $('behind');
+  const step = Math.floor((now / 1000) * 24);
+  if (set.view !== 'lost' || step === torn || !picture.complete || !picture.naturalWidth) return;
+  torn = step;
+  const [w, h] = [c.clientWidth, c.clientHeight];
+  if (c.width !== w || c.height !== h) Object.assign(c, { width: w, height: h });
+  const g = c.getContext('2d');
+  const k = Math.max(w / picture.naturalWidth, h / picture.naturalHeight);
+  g.globalAlpha = 1;
+  g.drawImage(picture, (w - picture.naturalWidth * k) / 2, (h - picture.naturalHeight * k) / 2, picture.naturalWidth * k, picture.naturalHeight * k);
+  const strength = set.tear;
+  if (strength <= 0.01) return;
+  let s = (Math.imul(step, 2654435761) ^ 0x9e3779b9) >>> 0;
+  const rand = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
+  for (let i = Math.round(10 * strength * (0.5 + rand() * 0.5)); i > 0; i--) {
+    const tall = Math.max(1, Math.round(h * (0.004 + rand() * 0.05)));
+    const y = Math.floor(rand() * (h - tall));
+    const by = Math.round((rand() * 2 - 1) * 0.06 * w * strength);
+    if (!by) continue;
+    g.drawImage(c, 0, y, w, tall, by, y, w, tall);
+    g.drawImage(c, 0, y, w, tall, by - Math.sign(by) * w, y, w, tall);
+  }
+  g.globalCompositeOperation = 'screen';
+  for (let i = Math.round(4 * strength * rand()); i > 0; i--) {
+    const tall = Math.max(1, Math.round(h * (0.003 + rand() * 0.03)));
+    const y = Math.floor(rand() * (h - tall));
+    g.globalAlpha = 0.15 + 0.25 * strength * rand();
+    g.fillStyle = rand() < 0.5 ? '#00e5ff' : '#ff2bd6';
+    g.fillRect(0, y, w, tall);
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  for (let i = Math.round(8 * strength * rand()); i > 0; i--) {
+    const [bw, bh] = [Math.max(2, Math.round(w * (0.01 + rand() * 0.06))), Math.max(2, Math.round(h * (0.005 + rand() * 0.03)))];
+    const [sx, sy, dx, dy] = [w - bw, h - bh, w - bw, h - bh].map((v) => Math.floor(rand() * v));
+    g.drawImage(c, sx, sy, bw, bh, dx, dy, bw, bh);
+  }
+}
 function frame(now) {
+  behind(now);
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
   rings.step(now, dt);
@@ -68,14 +119,19 @@ function frame(now) {
 function restart() {
   frozen = false;
   rings.reset();
-  search.start();
+  if (set.view === 'lost') search.stop();
+  else search.start();
 }
 function changed() {
   $('screen').className = `screen ${$('size').value}`;
+  document.body.classList.toggle('lost', $('view').value === 'lost');
   for (const c of controls) {
     if (c.type === 'range') c.nextElementSibling.textContent = c.value;
     set[c.id] = c.type === 'range' ? Number(c.value) : c.value;
   }
+  // (The same hold as a returning player's.)
+  if (set.view === 'lost') set.player = 'back';
+  for (const [name, value] of Object.entries({ '--dark': set.dark, '--pulse': `${set.pulse}s`, '--glow': set.glow })) $('screen').style.setProperty(name, value);
 }
 let kept = {};
 try {
@@ -86,15 +142,17 @@ try {
 if (innerWidth < 640) $('size').value = 'phone';
 for (const c of controls) {
   if (typeof kept[c.id] === 'string') c.value = kept[c.id];
-  if (c.value === '' && c.id !== 'size') c.selectedIndex = 0;
+  if (c.value === '' && c.id !== 'size' && c.id !== 'why') c.selectedIndex = 0;
   c.addEventListener('input', () => {
     changed();
-    if (['search', 'count', 'stands', 'back', 'player', 'size', 'apart'].includes(c.id)) restart();
+    if (['search', 'count', 'stands', 'back', 'player', 'size', 'apart', 'countdown'].includes(c.id)) restart();
     try {
       localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(controls.map((x) => [x.id, x.value]))));
     } catch {
       // Not kept, then.
     }
+    // (The other screen has other words: made afresh.)
+    if (c.id === 'view') location.reload();
   });
 }
 changed();
@@ -143,7 +201,8 @@ $('leave').onclick = () => {
 $('copy').onclick = async () => {
   const picks = Object.keys(MOMENTS).map((id) => `${id}: ${$(`s-${id}`).selectedOptions[0].text}${$(`s-${id}`).value && ` [${$(`s-${id}`).value}]`}`).join('; ');
   const opening = LOOKS[set.search] ? `search ${$('search').selectedOptions[0].text}, ${set.count} signals, stands out ${set.stands}, returning player: ${$('back').selectedOptions[0].text}` : 'no search';
-  const text = `Welcome screen (previews/welcome-rings): ${opening}. While aligning: ${$('modem').selectedOptions[0].text}, starts with ${$('modemStart').selectedOptions[0].text} [${set.modemStart}], then ${$('modemEnd').selectedOptions[0].text} [${set.modemEnd}]${allTunings().length ? ` (tuned: ${allTunings().join('; ')})` : ''}, volume ${set.modemLoud}. Sounds: ${picks}. Two rings, times ${$('times').selectedOptions[0].text}, ${['apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map((id) => `${id} ${$(id).value}`).join(', ')}. Looked at last: ${$('size').selectedOptions[0].text}, ${$('player').selectedOptions[0].text}.`;
+  const ringsAre = ['apart', 'jitter', 'peaks', 'height', 'fit'].map((id) => `${id} ${$(id).value}`).join(', ');
+  const text = set.view === 'lost' ? `Connection lost (previews/welcome-rings): dark layer ${set.dark}, screen glitch ${set.tear}, orange pulse ${set.pulse} s, orange ${set.glow}, countdown ${set.countdown} s, reason "${set.why}". Rings (shared with the welcome screen): ${ringsAre}. Looked at last: ${$('size').selectedOptions[0].text}.` : `Welcome screen (previews/welcome-rings): ${opening}. While aligning: ${$('modem').selectedOptions[0].text}, starts with ${$('modemStart').selectedOptions[0].text} [${set.modemStart}], then ${$('modemEnd').selectedOptions[0].text} [${set.modemEnd}]${allTunings().length ? ` (tuned: ${allTunings().join('; ')})` : ''}, volume ${set.modemLoud}. Sounds: ${picks}. Two rings, times ${$('times').selectedOptions[0].text}, ${['apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map((id) => `${id} ${$(id).value}`).join(', ')}. Looked at last: ${$('size').selectedOptions[0].text}, ${$('player').selectedOptions[0].text}.`;
   try {
     await navigator.clipboard.writeText(text);
     $('copy').textContent = 'Copied!';

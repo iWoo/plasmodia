@@ -7,6 +7,7 @@ import { anyOf, buildingName, groundNote, resourceName, salvageName } from '../n
 import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { FrameRate } from '../engine/frameRate';
+import { drawGlitch } from '../engine/glitch';
 import { LoopMeter, startLoop } from '../engine/loop';
 import { Redraw } from '../engine/redraw';
 import { clamp } from '../engine/math';
@@ -945,11 +946,53 @@ export class Game {
     }
   }
 
+  /** This build is too old to go on with (ConnectionLost.tsx): nothing happens any more, and the last picture glitches. `picture`: that one, clean. */
+  private held: { picture: HTMLCanvasElement | null; step: number } | null = null;
+
+  /**
+   * Saves, then stands still until the page restarts. Gives the time of day at the field station (as Hud.welcome), or null,
+   * and plays on, if it couldn't be saved.
+   */
+  holdForUpdate(): number | null {
+    if (!this.held) {
+      // (From here on no save makes a backup: the build has a bad fault, and mustn't push out a backup from before it.)
+      this.held = { picture: null, step: -1 };
+      this.save();
+      if (this.saveFailed) {
+        this.held = null;
+        return null;
+      }
+    }
+    const w = this.world;
+    return timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx);
+  }
+
+  /** While held: the picture as it was, glitching as when the planet loads in. */
+  private renderHeld(held: NonNullable<Game['held']>) {
+    const { canvas } = this;
+    const ctx = canvas.getContext('2d')!;
+    const { picture } = held;
+    if (picture?.width !== canvas.width || picture.height !== canvas.height) {
+      // (The first time, or the screen has changed size: a clean picture first. Kept, so the game isn't drawn again for each step.)
+      held.picture = null;
+      this.drawFrame(0);
+      held.picture = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+      held.picture.getContext('2d')!.drawImage(canvas, 0, 0);
+      return;
+    }
+    const step = Math.floor((performance.now() / 1000) * CONFIG.glitch.rate);
+    if (step === held.step) return;
+    held.step = step;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(picture, 0, 0);
+    drawGlitch(ctx, canvas.width, canvas.height, CONFIG.globe.reveal.glitch * CONFIG.glitch.strength, step, CONFIG.glitch);
+  }
+
   /** Saves now, first making a backup of the previous save if one is due. */
   save() {
     if (this.erased) return;
     const now = Date.now();
-    const backupDue = now - this.lastBackupAt >= CONFIG.save.backupEveryMinutes * 60_000;
+    const backupDue = !this.held && now - this.lastBackupAt >= CONFIG.save.backupEveryMinutes * 60_000;
     if (backupDue) this.lastBackupAt = now;
     this.saveFailed = !saves.write(toSaveText(this.world, this.view, now, this.lastBackupAt), backupDue);
     if (!this.saveFailed) this.lastSavedAt = now;
@@ -1298,6 +1341,7 @@ export class Game {
   private loopMade = false;
 
   private update(dt: number) {
+    if (this.held) return;
     // Between expeditions (and before the first) the orbit's music; from the drop on, the expedition's.
     this.sounds.setStream(this.stage && this.stage !== 'dropping' ? 'music.orbit' : 'music.expedition');
     // In the Cortex, its own background, and the music through the orbiter's hull.
@@ -2589,6 +2633,11 @@ export class Game {
 
   private render(frameDt: number) {
     if (this.welcome) return this.updateHud(null);
+    if (this.held) return this.renderHeld(this.held);
+    this.drawFrame(frameDt);
+  }
+
+  private drawFrame(frameDt: number) {
     freeIdle(CONFIG.memory.idleSeconds);
     const w = this.world;
     this.animate(frameDt);

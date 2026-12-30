@@ -1478,9 +1478,16 @@ export const CONFIG = {
 
   newBuild: {
     /** Minutes between looks for a newer published build (it also looks when the player comes back to the page). */
-    lookEveryMinutes: 15,
+    lookEveryMinutes: 5,
     /** Seconds between saving and loading the new build: long enough to read that it's saving. */
     waitSeconds: 1,
+    /**
+     * This build is too old to go on with safely (critical-update.json): the game is saved and stands still behind the
+     * "connection lost" screen (ConnectionLost.tsx), then restarts. countdown: seconds until it does by itself. dark: how
+     * black the layer over the game is (0 to 1). The rings, how long the button is held (returningSeconds), the glitch
+     * and the orange pulse are those of ui.welcome, globe.reveal.glitch and ui.resourceBar (glow, pulseSeconds).
+     */
+    critical: { countdown: 30, dark: 0.5 },
   },
 
   /** The sets of chip pictures offered in Options, the usual one first. Each picture's manifest name is chip.<set>.<kind>. */

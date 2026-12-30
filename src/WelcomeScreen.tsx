@@ -12,9 +12,8 @@ import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
 import { plain, timeOfDay } from './format'
 import { t, type TextName } from './lang/text'
+import { PIXEL, centispins, clamp01, clearBehind, fitRings, mix, ring, ringRadius, smooth, wordsGap } from './welcomeRing'
 
-/** Screen points per pixel of the drawing. */
-const PIXEL = 2
 /** Letting go while they're white: how long the snap takes (seconds). */
 const SNAP_SECONDS = 0.12
 /** The found signal opening into the two rings (seconds). */
@@ -23,32 +22,6 @@ const OPEN_SECONDS = 0.9
 const HEAD_START = 0.3
 /** Connected: how long the words and clocks take to fade, as the name leaves (seconds). */
 const WORDS_FADE = 0.3
-
-const steady = (n: number) => {
-  const v = Math.sin(n * 127.1 + 11.7) * 43758.5453
-  return v - Math.floor(v)
-}
-const smooth = (t: number) => t * t * (3 - 2 * t)
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-const mix = (from: string, to: string, t: number) => {
-  const b = rgb(to)
-  return `rgb(${rgb(from).map((v, i) => Math.round(v + (b[i] - v) * t)).join(' ')})`
-}
-
-/** One ring: ragged dots, then (as `clean` goes to 1) a wave with peaks all the way round. */
-function ring(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, s: number, clean: number, seed: number) {
-  const look = CONFIG.ui.welcome
-  const steps = Math.ceil(r * 7)
-  const tick = Math.floor(s * 24)
-  for (let n = 0; n < steps; n++) {
-    const a = (n / steps) * Math.PI * 2
-    const loud = 0.3 + 0.7 * steady(Math.floor(n / 14) + tick * 13 + seed)
-    const wild = (steady(Math.floor(n / 3) * 3 + tick * 977 + seed) * 2 - 1) * 0.2 * loud * look.jitter * (1 - clean)
-    const at = r * (1 + wild + Math.sin(a * look.peaks + s * 2) * look.peakHeight * (0.35 + 0.65 * clean))
-    for (const thick of [0, 1]) g.fillRect(Math.round(cx + Math.cos(a) * (at + thick)), Math.round(cy + Math.sin(a) * (at + thick)), 1, 1)
-  }
-}
 
 interface Props {
   /** A new player, with no expedition yet: the button takes longer to bring the rings together. */
@@ -124,7 +97,7 @@ export function WelcomeScreen(props: Props) {
     let startedAt = -1 // when that was
     let sawLoading = false
     let starsAt = 0 // when the stars were last drawn
-    const radius = () => Math.min(root.clientWidth, root.clientHeight) * CONFIG.globe.radius * CONFIG.globe.far.scale
+    const radius = () => ringRadius(root.clientWidth, root.clientHeight)
     const rest = () => radius() * look.apart
     /** The rings can be moved. */
     const ready = () => !searching && opening < 0 && since < 0
@@ -268,14 +241,8 @@ export function WelcomeScreen(props: Props) {
       }
       wasNear = near()
 
-      // The rings. (The peaks' outer edge, two pixels thick, lies on the planet's edge.)
-      const r = Math.max(8, (R + look.ringOffset) / PIXEL - 2) / (1 + look.peakHeight) * (0.15 + 0.85 * open)
-      const W = Math.ceil((R / PIXEL) * 2.6) * 2
-      const H = Math.ceil((R / PIXEL) * 1.6) * 2
-      if (canvas.width !== W * 2 || canvas.height !== H) {
-        Object.assign(canvas, { width: W * 2, height: H })
-        Object.assign(canvas.style, { width: `${W * 2 * PIXEL}px`, height: `${H * PIXEL}px` })
-      }
+      const { r: whole, W, H } = fitRings(canvas, R)
+      const r = whole * (0.15 + 0.85 * open)
       g.clearRect(0, 0, canvas.width, H)
       if (!searching) {
         g.fillStyle = white ? '#ffffff' : mix(look.farColor, look.nearColor, aligned)
@@ -289,21 +256,15 @@ export function WelcomeScreen(props: Props) {
       const words = 1 - clamp01(titleFor / WORDS_FADE)
       hail.style.opacity = String(words)
       times.style.opacity = String(clamp01(open * 2 - 1) * words)
-      // (Cleared behind the clocks, so they stay readable.)
-      for (const e of times.children as unknown as HTMLElement[]) {
-        const cw = Math.round(e.offsetWidth / PIXEL + 3)
-        g.clearRect(Math.round(W - cw / 2), Math.round(H / 2 + (e.offsetTop - times.offsetHeight / 2) / PIXEL) - 1, cw, Math.round(e.offsetHeight / PIXEL) + 2)
-      }
+      clearBehind(g, times, W, H)
 
       const [station, local] = [times.children[0].lastElementChild!, times.children[2].lastElementChild!]
       station.textContent = timeOfDay(new Date())
-      // (Centispins: hundredths of a day, from midnight. 50.0 is noon.)
       if (now.current.time !== null) ({ time, base } = { time: now.current.time, base: now.current.base })
-      const spins = plain((((time + 0.5) % 1) * 100).toFixed(1))
+      const spins = plain(centispins(time))
       show(times.children[2].firstElementChild as HTMLElement, base ? 'welcome.localTime' : 'welcome.nadirTime')
       local.textContent = base ? t('welcome.onHold', { time: spins }) : spins
-      // The words above and below keep clear of the rings' jitter.
-      const gap = R * 1.12 + (h < 450 ? 4 : 20)
+      const gap = wordsGap(R, h)
       hail.style.bottom = `${h / 2 + gap}px`
       foot.style.top = `${h / 2 + gap}px`
       show(signal, ...signalLine(aligned))

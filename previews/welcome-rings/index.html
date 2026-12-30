@@ -28,6 +28,9 @@
       .screen { position: relative; width: 960px; height: 544px; overflow: hidden; background: #000; outline: 1px solid #3a4656; outline-offset: -1px; }
       .screen.phone { width: min(390px, 100%); height: 700px; } .screen.sideways { width: 844px; height: 390px; }
       .screen.fill { position: fixed; inset: 0; width: auto; height: auto; z-index: 1; }
+      body.lost .welcomeonly, body:not(.lost) .lostonly, body:not(.lost) #behind, body.lost .planet { display: none; }
+      #why { width: min(24rem, 70vw); font: inherit; font-size: 1rem; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; padding: 0.25rem 0.5rem; }
+      #behind { position: absolute; inset: 0; width: 100%; height: 100%; }
       .planet { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 40%, #6a4a3c, #3a2a26 55%, #100a10 90%); }
       #leave { position: absolute; z-index: 1; right: 0.5rem; top: 0.5rem; min-height: 2.75rem; } .screen:not(.fill) #leave { display: none; }
     </style>
@@ -43,12 +46,26 @@
     <p>Several weak signals flicker, somewhere else each time. Tap the strongest and it opens into two rings; a wrong one says what it was, and fades. Any tap turns the sound on, so the rings can be heard from the first touch.</p>
     <p>Drag the rings together (they can slide past each other), or hold the button. Let go while they're white and they snap into one, the size of the planet in far orbit. Let go any other time and they drift apart again.</p>
     <div class="line">
+      <label>Show <select id="view"><option value="welcome">Welcome screen</option><option value="lost">Connection lost (an urgent update)</option></select></label>
+    </div>
+    <div class="line lostonly">
+      <span>The game has been saved and stands still. It restarts after the countdown, or once the button has been held. The rings use the sliders further down.</span>
+    </div>
+    <div class="line lostonly">
+      <label>Dark layer <input id="dark" type="range" min="0" max="1" step="0.05" value="0.5" /><output></output></label>
+      <label>Screen glitch <input id="tear" type="range" min="0" max="1" step="0.05" value="0.15" /><output></output></label>
+      <label>Orange pulse, seconds <input id="pulse" type="range" min="0.3" max="4" step="0.1" value="1" /><output></output></label>
+      <label>Orange <input id="glow" type="color" value="#ffb050" /></label>
+      <label>Countdown, seconds <input id="countdown" type="range" min="5" max="60" step="5" value="30" /><output></output></label>
+      <label>Reason <input id="why" type="text" maxlength="160" value="A fault in this version can damage saved progress." /></label>
+    </div>
+    <div class="line welcomeonly">
       <label>Signals look like <select id="search"><option value="waves">small waves</option><option value="dots">pinging dots</option><option value="static" selected>static with a ring in it</option><option value="none">no search: straight to the rings</option></select></label>
       <label>How many <input id="count" type="range" min="2" max="9" step="1" value="6" /><output></output></label>
       <label>The real one stands out <input id="stands" type="range" min="0.1" max="1" step="0.1" value="0.3" /><output></output></label>
       <label>Returning player <select id="back"><option value="same">searches too</option><option value="one">sees only the real one</option></select></label>
     </div>
-    <div class="line">
+    <div class="line welcomeonly">
       <label>Wrong signal <select id="s-false"></select></label>
       <label>Found <select id="s-found"></select></label>
       <label>Rings picked up <select id="s-press"></select></label>
@@ -62,15 +79,15 @@
       <label>Modem volume <input id="modemLoud" type="range" min="0.1" max="1" step="0.1" value="0.5" /><output></output></label>
       <span id="blocked">(No sound until you tap or click.)</span>
     </div>
-    <div class="tuning folded" id="tuning">
+    <div class="tuning folded welcomeonly" id="tuning">
       <div class="line"><strong id="tuneName"></strong><span id="tuneNote" class="dim"></span><button id="hearTuned">▶ Tuned</button><button id="hearFirst">▶ Original</button><label><input id="repeat" type="checkbox" /> Repeat</label><button id="tuneReset">Reset</button><button id="tuneFold">Show sliders</button></div>
       <div class="knobs" id="knobs"></div>
     </div>
     <div class="line">
       <label>Screen <select id="size"><option value="">computer</option><option value="phone">phone</option><option value="sideways">phone, sideways</option><option value="fill">fill this window</option></select></label>
-      <label>Player <select id="player"><option value="new">first time</option><option value="back">returning</option></select></label>
+      <label class="welcomeonly">Player <select id="player"><option value="new">first time</option><option value="back">returning</option></select></label>
       <label>Times <select id="times"><option value="middle">together in the middle</option><option value="loops">a clock in each loop</option></select></label>
-      <label>Then <select id="then"><option value="glide">expedition under way: glide in</option><option value="stay" selected>between expeditions: stay</option></select></label>
+      <label class="welcomeonly">Then <select id="then"><option value="glide">expedition under way: glide in</option><option value="stay" selected>between expeditions: stay</option></select></label>
       <button id="again">Start again</button>
       <button id="copy">Copy my choice for Claude</button>
     </div>
@@ -87,6 +104,7 @@
     </div>
     <div class="window">
       <div class="screen" id="screen">
+        <canvas id="behind"></canvas>
         <div class="planet" id="planet"></div>
         <button id="leave">Close</button>
       </div>

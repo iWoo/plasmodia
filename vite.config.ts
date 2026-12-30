@@ -52,13 +52,19 @@ function labPages(): Plugin {
   }
 }
 
-/** Puts the build's number beside the published game (build.json), so a game that's still open can tell there's a newer one (src/newBuild.ts). */
+/** Puts the build's number beside the published game (build.json), so a game that's still open can tell there's a newer one, and
+ * whether the one it's running is too old to go on with (critical-update.json; src/newBuild.ts). */
 function buildFile(): Plugin {
   return {
     name: 'build-file',
     apply: 'build',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ build: buildNumber() }) })
+      const { safeFrom, why } = JSON.parse(readFileSync('critical-update.json', 'utf8'))
+      if (!Number.isInteger(safeFrom)) this.error('critical-update.json: safeFrom must be a build number (0: none).')
+      if (safeFrom > 0 && !(why?.en && why?.fr)) this.error('critical-update.json: "why" needs one sentence in English (en) and French (fr).')
+      // (Published like that, no build would be safe.)
+      if (process.env.CI && safeFrom > Number(buildNumber())) this.error(`critical-update.json: safeFrom is ${safeFrom}, but this is only build ${buildNumber()}.`)
+      this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ build: buildNumber(), ...(safeFrom > 0 && { safeFrom, why }) }) })
     },
   }
 }

@@ -25,6 +25,8 @@ const REVERT = 1.5;
 /** After the search (signals.js): one signal opening into the two rings (seconds). */
 const OPEN = 0.9;
 
+/** What a word shows while it comes clear, letter by letter. */
+const NOISE = '#%&*+=/<>?0123456789';
 const steady = (n) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return v - Math.floor(v);
@@ -49,12 +51,14 @@ export function keptLook() {
  * Puts the welcome screen over `screen`. `set`: the look (see LOOK) and `player` ('new' or 'back'), read every frame,
  * so it can be changed at any time. `on(what)` hears what happens: 'press' (picked up, or the button held), 'white'
  * (close enough to let go), 'apart' (let go too early) and 'link' (connected).
+ * With set.view 'lost', it's the "connection lost" screen of an urgent update instead: the same rings, over the game.
  */
 export function createRings(screen, set, on = () => {}) {
   const root = document.createElement('div');
-  root.className = 'rings';
+  const lost = set.view === 'lost';
+  root.className = `rings${lost ? ' lost' : ''}`;
   root.innerHTML = `<canvas></canvas>
-    <div class="rings-hail"><div><span>Restoration Program</span></div><div>Recovery Orbiter now holding</div><div>geostationary around <em>Plasmodia</em></div></div>
+    <div class="rings-hail"><div><span>Restoration Program</span></div>${lost ? '<div>Ansible connection has been lost</div><div>Progress saved. Recovery probability: <em class="chance"></em></div>' : '<div>Recovery Orbiter now holding</div><div>geostationary around <em>Plasmodia</em></div>'}</div>
     <div class="rings-time">Station time<b></b></div><div class="rings-time">Spin<b>${DAY / 60}h day cycle</b></div><div class="rings-time">Local time<b></b></div>
     <div class="rings-foot"><div class="rings-signal"></div><div class="rings-press"><button type="button"></button><label aria-hidden="true"><input type="checkbox" switch tabindex="-1" /></label></div></div>`;
   screen.append(root);
@@ -145,7 +149,9 @@ export function createRings(screen, set, on = () => {}) {
   function buzz() {
     if (!buzzed) buzzed = navigator.vibrate?.([18, 40, 30]) ?? false;
   }
+  let shown = 0; // seconds since it opened (connection lost: the countdown)
   function reset() {
+    shown = 0;
     d = drag = frozen = null;
     since = opening = -1;
     holding = buzzed = wasNear = false;
@@ -173,6 +179,8 @@ export function createRings(screen, set, on = () => {}) {
       d ??= rest();
       const move = (rest() / MERGE[set.player]) * dt;
       if (holding) d = Math.sign(d) * Math.max(0, Math.abs(d) - move);
+      // (Connection lost: no need to let go.)
+      if (lost && holding && d === 0) letGo();
       // (Let go: back to where they waited, on whichever side they are. The two look the same.)
       else if (!drag) {
         const side = d < 0 ? -1 : 1;
@@ -200,16 +208,21 @@ export function createRings(screen, set, on = () => {}) {
     }
     station.lastElementChild.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     // (Centispins: hundredths of a day, from midnight. 50.0 is noon. A made-up start.)
-    local.lastElementChild.textContent = (((0.314 + s / DAY) % 1) * 100).toFixed(1);
+    // (Connection lost: the game stands still, and it calls for attention.)
+    if (!lost) local.lastElementChild.textContent = (((0.314 + s / DAY) % 1) * 100).toFixed(1);
+    else if (!local.querySelector('.attention')) local.lastElementChild.innerHTML = '<span class="attention" data-text="72.3 · on hold">72.3 · on hold</span>';
 
     // The words above and below keep clear of the ring's jitter.
     const gap = R * 1.12 + (h < 450 ? 4 : 20);
     hail.style.bottom = `${h / 2 + gap}px`;
     foot.style.top = `${h / 2 + gap + (loops ? row * (h < 450 ? 0.9 : 1.1) * (1 - m) : 0)}px`;
     hail.style.opacity = foot.style.opacity = seen;
-    const text = `Ansible signal: ${searching ? 'searching' : `${since >= 0 ? 100 : Math.floor(m * 100)}%`}`;
+    shown += dt;
+    const left = Math.max(0, Math.ceil(set.countdown - shown));
+    if (lost) root.querySelector('.chance').textContent = [...'Very high'].map((letter, i) => (letter === ' ' || shown >= 1.35 + i * 0.09 ? letter : NOISE[Math.floor(steady(Math.floor(shown * 24) * 31 + i * 7) * NOISE.length)])).join('');
+    const text = lost ? `${set.why}\n${since >= 0 || left === 0 ? 'The page would load again now' : `Restarting in ${left} s`}` : `Ansible signal: ${searching ? 'searching' : `${since >= 0 ? 100 : Math.floor(m * 100)}%`}`;
     if (signal.textContent !== text) signal.textContent = text;
-    const says = near() ? 'Release to connect' : 'Hold to synchronize signal';
+    const says = lost ? 'Hold to restart now' : near() ? 'Release to connect' : 'Hold to synchronize signal';
     if (button.textContent !== says) button.textContent = says;
     button.className = since >= 0 ? 'gone' : near() ? 'ready' : '';
     button.style.setProperty('--held', `${m * 100}%`);
@@ -235,7 +248,7 @@ export function createRings(screen, set, on = () => {}) {
   // Dragging, anywhere on the screen: the ring on that side goes with the pointer, and the other mirrors it.
   // The button can be dragged from too: pressing it holds, and moving sideways turns that into a drag.
   root.onpointerdown = (e) => {
-    if (e.button || !e.isPrimary || since >= 0 || opening >= 0 || searching) return;
+    if (e.button || !e.isPrimary || since >= 0 || opening >= 0 || searching || (lost && !e.target.closest('label'))) return;
     if (frozen !== null) reset();
     root.setPointerCapture(e.pointerId);
     d = Math.abs(d ?? rest());
@@ -247,6 +260,7 @@ export function createRings(screen, set, on = () => {}) {
   };
   root.onpointermove = (e) => {
     if (e.pointerId !== drag?.id) return;
+    if (lost) return;
     if (drag.waits) {
       if (Math.abs(e.clientX - drag.x) < 10) return;
       drag = { ...drag, waits: false, x: e.clientX, from: d };

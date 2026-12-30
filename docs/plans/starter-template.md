@@ -24,6 +24,8 @@ Everything planned is separated.
 
 **Sounds (2026-12-27):** the template has the sound engine (`sound.ts`, `synth.ts`, `soundTune.ts`, `stream.ts`: the same files), the Sounds page with one example sound and the general sets, and `npm run check-sounds`, which compares the page's copies with the game's.
 
+**Speed (2026-12-30):** the template has the `/framerate` skill (`.claude/skills/framerate/`), its line in `CLAUDE.md`, and an empty `docs/optimization.md`. `SKILL.md`, `best-practices.md` and `measure.mjs` are the same files in both; `game.mjs` is each game's own.
+
 ## Still to do
 - Copy over the rest that `src/kit/` gained, above all the volume sliders.
 - Try it on a real phone. (Checked in a test browser at desktop and phone sizes, 2026-12-24: all passed.)

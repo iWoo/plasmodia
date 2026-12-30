@@ -71,6 +71,30 @@
     "defaultMessage": "Connected: Initiate startup",
     "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The rings have joined."
   },
+  "update.lost": {
+    "defaultMessage": "Ansible connection has been lost",
+    "description": "Screen shown when the player's version of the game has a serious fault and must restart with a new one, told as a lost connection. Large line at the top. Ansible: a science-fiction device for talking across space at once."
+  },
+  "update.saved": {
+    "defaultMessage": "Progress saved. Recovery probability: {chance}",
+    "description": "The same screen, the line under update.lost: the game has been saved, and will be back. chance: update.chance, which appears letter by letter."
+  },
+  "update.chance": {
+    "defaultMessage": "Very high",
+    "description": "The same screen, inside update.saved: how likely it is that the connection comes back."
+  },
+  "update.restarting": {
+    "defaultMessage": "Restarting in {seconds} s",
+    "description": "The same screen, under a sentence with the reason: the page loads again by itself. seconds: counts down from 30."
+  },
+  "update.notYet": {
+    "defaultMessage": "The update isn't here yet. Try again in a few minutes",
+    "description": "The same screen, instead of update.restarting: the page has restarted, but the website still gave the old version."
+  },
+  "update.hold": {
+    "defaultMessage": "Hold to restart now",
+    "description": "The same screen: button, held down until two rings have come together. Keep it short: it must fit on a phone."
+  },
   "search.several": {
     "defaultMessage": "Several signals. Tap the strongest.",
     "description": "Welcome screen, searching for the signal. What to do. One is a bit brighter than the others."

@@ -1,75 +1,20 @@
-// Measures the game's drawing at iPhone 13 size, in a test game of its own. How to use it: SKILL.md, beside this file.
+// Measures a game's drawing in a test browser. How to use it: SKILL.md, beside this file.
+// The same for every game: what's particular to this one (how to open it, its zooms, its layers) is in game.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { openGame, openPage, finish } from '../../../tools/game-test.mjs';
+import { VIEWS, open, show, freeze, still, close } from './game.mjs';
 
 const args = process.argv.slice(2);
-const option = (name, usual) => (args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? usual).split(',');
+const option = (name, usual) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? usual;
 const [what, ...rest] = args.filter((a) => !a.startsWith('--'));
-const zooms = option('zooms', '8px,16px,32px');
-const times = option('times', 'noon,afternoon,night');
-/** How far the sun's highest point is from the station (tiles; the planet is 800 round). */
-const NOON_FROM = { noon: 0, afternoon: -130, night: 400 };
+const zooms = option('zooms', VIEWS.zooms).split(',');
+const times = option('times', VIEWS.times).split(',');
+/** Where a run's numbers are kept in its folder, for compare. */
+const NUMBERS = 'layers.json';
 
-/** The test game, with a copy of the save if there is one. */
-async function open(save) {
-  const t = await openGame({ screen: 'phone', stage: save ? 'early' : 'late', conditions: save ? [] : ['slime', 'rain'] });
-  if (save) {
-    const done = await t.rules(['saveFile'], async ({ saveFile, g }, text) => {
-      const game = await saveFile.readSaveFile(text);
-      return !!game.loaded && g.importGame(game);
-    }, fs.readFileSync(save, 'utf8'));
-    t.need('the save opens', done);
-  }
-  console.log('buildings:', await t.page.evaluate(() => globalThis.__g.world.buildings.length));
-  return t;
-}
-
-/** Turns the planet to this time of day at the station, and looks at the station. */
-const look = (t, time) =>
-  t.rules(['sun'], ({ sun, g }, from) => {
-    const home = g.world.buildings.find((b) => b.type === 'command');
-    const away = (i) => Math.abs(((((sun.noonX(i / 800) - home.tx - from + 1200) % 800) + 800) % 800) - 400);
-    let best = 0;
-    for (let i = 1; i < 800; i++) if (away(i) < away(best)) best = i;
-    g.world.dayPhase = best / 800;
-    g.lastNoon = null;
-    g.camX = (home.tx + 6) * 32;
-    g.camY = (home.ty + 6) * 32;
-  }, NOON_FROM[time]);
-
-/** Has every layer that render.ts draws report to __layer, new ones too (in the test browser only). */
-async function wrapLayers() {
-  const launch = chromium.launch.bind(chromium);
-  const isLayer = (name) => /^(draw(?!World|Globe|Morph)|shadows|sunOn|prepareSlime|updateWires|slimeFront)/.test(name);
-  chromium.launch = async (o) => {
-    const browser = await launch(o);
-    const newContext = browser.newContext.bind(browser);
-    browser.newContext = async (size) => {
-      const context = await newContext(size);
-      await context.route(/\/src\/game\/render\.ts/, async (route) => {
-        const answer = await route.fetch();
-        const made = [];
-        let code = await answer.text();
-        code = code.replace(/import \{([^}]*)\} from/g, (_, names) => {
-          const list = names.split(',').map((n) => n.trim()).filter(Boolean);
-          return `import { ${list.map((n) => (isLayer(n) ? (made.push(n), `${n} as ${n}__`) : n)).join(', ')} } from`;
-        });
-        code = code.replace(/^function (\w+)\(/gm, (all, n) => (isLayer(n) ? (made.push(n), `function ${n}__(`) : all));
-        code += `\nglobalThis.__made = ${made.length};\n${made.map((n) => `function ${n}(...a) { return globalThis.__layer ? globalThis.__layer('${n}', ${n}__, a) : ${n}__(...a); }`).join('\n')}`;
-        await route.fulfill({ response: answer, body: code });
-      });
-      return context;
-    };
-    return browser;
-  };
-}
-
-async function layers(save) {
-  await wrapLayers();
-  const t = await open(save);
-  t.need('the layers are timed (has render.ts changed a lot?)', (await t.page.evaluate(() => globalThis.__made)) > 10);
+async function layers(folder, save) {
+  const t = await open(save, true);
   await t.page.evaluate(() => {
     const P = CanvasRenderingContext2D.prototype;
     const all = (globalThis.__all = {});
@@ -87,8 +32,10 @@ async function layers(save) {
         return was.apply(this, a);
       };
     }
+    globalThis.__frames = 0;
+    globalThis.__drew = () => globalThis.__frames++;
     globalThis.__layer = (name, draw, a) => {
-      const ctx = globalThis.__g.renderer.ctx;
+      const ctx = globalThis.__ctx();
       const outer = now;
       // (Reading a pixel back makes the browser finish painting first.)
       ctx.getImageData(0, 0, 1, 1);
@@ -100,65 +47,76 @@ async function layers(save) {
       get(name).ms += performance.now() - from;
       return result;
     };
-    const redraw = globalThis.__g.redraw.constructor.prototype;
-    const drawn = redraw.drawn;
-    redraw.drawn = function (u) {
-      globalThis.__frames++;
-      return drawn.call(this, u);
-    };
   });
+  const views = {};
   for (const time of times)
     for (const zoom of zooms) {
-      await t.zoom(zoom);
-      await look(t, time);
+      await show(t, zoom, time);
       await t.page.waitForTimeout(1500);
       const r = await t.page.evaluate(async () => {
         for (const k in globalThis.__all) delete globalThis.__all[k];
         globalThis.__frames = 0;
         const from = performance.now();
         await new Promise((done) => setTimeout(done, 2500));
-        return { all: structuredClone(globalThis.__all), frames: Math.max(1, globalThis.__frames), ms: performance.now() - from };
+        return { all: structuredClone(globalThis.__all), drawn: globalThis.__frames, ms: performance.now() - from };
       });
-      console.log(`\n${time}, ${zoom}: ${Math.round((r.frames / r.ms) * 1000)} frames a second`);
-      const rows = Object.entries(r.all).map(([name, l]) => ({ name, ms: l.ms / r.frames, draws: l.draws / r.frames, spare: l.spare / r.frames }));
-      for (const l of rows.filter((x) => x.ms > 0.25 || x.spare > 2).sort((a, b) => b.ms - a.ms)) console.log(`  ${l.name.padEnd(20)} ${l.ms.toFixed(1).padStart(5)} ms  ${l.draws.toFixed(0).padStart(4)} draws  ${l.spare.toFixed(0).padStart(4)} spare`);
+      const frames = Math.max(1, r.drawn);
+      const view = { fps: (r.drawn / r.ms) * 1000, layers: {} };
+      for (const [name, l] of Object.entries(r.all)) view.layers[name] = { ms: l.ms / frames, draws: l.draws / frames, spare: l.spare / frames };
+      views[`${time}, ${zoom}`] = view;
+      console.log(`\n${time}, ${zoom}: ${Math.round(view.fps)} frames a second`);
+      const rows = Object.entries(view.layers).filter(([, l]) => l.ms > 0.25 || l.spare > 2).sort((a, b) => b[1].ms - a[1].ms);
+      for (const [name, l] of rows) console.log(`  ${name.padEnd(20)} ${l.ms.toFixed(1).padStart(5)} ms  ${l.draws.toFixed(0).padStart(4)} draws  ${l.spare.toFixed(0).padStart(4)} spare`);
     }
-  await finish();
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, NUMBERS), JSON.stringify(views, null, 1));
+  await close();
 }
 
-/** Still pictures of the station: no clocks running, no rain. */
 async function pictures(folder, save) {
   fs.mkdirSync(folder, { recursive: true });
-  const t = await open(save);
-  await t.page.evaluate(() => {
-    globalThis.__g.stopLoop();
-    globalThis.__g.world.weather.storms.length = 0;
-    globalThis.__g.world.time = 20000;
-    performance.now = () => 50000;
-  });
+  const t = await open(save, false);
+  await freeze(t);
   for (const time of times)
     for (const zoom of zooms) {
-      await look(t, time);
-      const url = await t.rules(['render'], ({ render, g }, step) => {
-        const r = g.renderer;
-        r.farFrame = 1;
-        r.setZoom(step, true);
-        r.camX = g.camX;
-        r.camY = g.camY;
-        const pointer = { hover: null, placing: null, placeOk: false, selected: null, selectedSalvage: null };
-        for (let n = 0; n < 400; n++) if (!render.drawWorld(r, g.assets, g.world, pointer, 0.016, null).unfinished && n > 3) break;
-        return g.canvas.toDataURL('image/png');
-      }, parseFloat(zoom) / 32);
+      const url = await still(t, zoom, time);
       fs.writeFileSync(path.join(folder, `${time}-${zoom}.png`), Buffer.from(url.split(',')[1], 'base64'));
     }
-  await finish();
+  await close();
 }
 
-async function compare(before, after) {
-  const t = await openPage('/previews/pace/index.html');
-  for (const name of fs.readdirSync(before).filter((f) => f.endsWith('.png'))) {
+/** "-75%", or "same" when it's too small to tell from the usual wobble between two runs. */
+function change(before, after, wobble) {
+  if (Math.abs(after - before) < Math.max(wobble, before * 0.05)) return 'same';
+  if (before < wobble) return 'new';
+  const percent = Math.round((after / before - 1) * 100);
+  return `${percent > 0 ? '+' : '\u2212'}${Math.abs(percent)}%`;
+}
+
+/** Before and after, as a table to paste into the notes. Frames: more is better. The rest: less is better. */
+function compareNumbers(before, after) {
+  const [a, b] = [before, after].map((f) => JSON.parse(fs.readFileSync(path.join(f, NUMBERS), 'utf8')));
+  console.log('| View | What | Before | After | Change |\n|---|---|---|---|---|');
+  for (const view of Object.keys(a).filter((v) => b[v])) {
+    const row = (name, from, to, unit, digits, wobble) => console.log(`| ${view} | ${name} | ${from.toFixed(digits)} | ${to.toFixed(digits)}${unit} | ${change(from, to, wobble)} |`);
+    row('frames a second', a[view].fps, b[view].fps, '', 0, 1);
+    const none = { ms: 0, draws: 0, spare: 0 };
+    const names = [...new Set([...Object.keys(a[view].layers), ...Object.keys(b[view].layers)])];
+    const pairs = names.map((name) => [name, a[view].layers[name] ?? none, b[view].layers[name] ?? none]);
+    for (const [name, from, to] of pairs.sort((x, y) => Math.max(y[1].ms, y[2].ms) - Math.max(x[1].ms, x[2].ms))) {
+      if (Math.max(from.ms, to.ms) >= 0.5) row(name, from.ms, to.ms, ' ms', 1, 0.3);
+      if (Math.max(from.spare, to.spare) > 2) row(`${name}: spare pictures`, from.spare, to.spare, '', 0, 1);
+    }
+  }
+}
+
+/** How much of each still picture looks different. */
+async function comparePictures(before, after, names) {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const page = await browser.newPage();
+  for (const name of names) {
     const both = [before, after].map((f) => `data:image/png;base64,${fs.readFileSync(path.join(f, name)).toString('base64')}`);
-    const r = await t.page.evaluate(async (urls) => {
+    const r = await page.evaluate(async (urls) => {
       const [a, b] = await Promise.all(urls.map(async (url) => {
         const image = new Image();
         image.src = url;
@@ -166,23 +124,32 @@ async function compare(before, after) {
         const c = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
         const ctx = c.getContext('2d');
         ctx.drawImage(image, 0, 0);
-        return ctx.getImageData(0, 0, c.width, c.height).data;
+        return ctx.getImageData(0, 0, c.width, c.height);
       }));
+      if (a.width !== b.width || a.height !== b.height) return null;
       let seen = 0;
       let most = 0;
-      for (let i = 0; i < a.length; i += 4) {
-        const d = Math.max(...[0, 1, 2].map((k) => Math.abs(a[i + k] - b[i + k])));
+      for (let i = 0; i < a.data.length; i += 4) {
+        const d = Math.max(...[0, 1, 2].map((k) => Math.abs(a.data[i + k] - b.data[i + k])));
         if (d > 3) seen++;
         most = Math.max(most, d);
       }
-      return { share: (400 * seen) / a.length, most };
+      return { share: (400 * seen) / a.data.length, most };
     }, both);
-    console.log(`${name.padEnd(22)} ${r.share.toFixed(2)}% of the pixels differ (by up to ${r.most} of 255)`);
+    console.log(`${name.padEnd(22)} ${r ? `${r.share.toFixed(2)}% of the pixels differ (by up to ${r.most} of 255)` : 'not the same size'}`);
   }
-  await finish();
+  await browser.close();
 }
 
-if (what === 'layers') await layers(rest[0]);
+async function compare(before, after) {
+  const has = (name) => [before, after].every((f) => fs.existsSync(path.join(f, name)));
+  const names = fs.readdirSync(before).filter((f) => f.endsWith('.png') && has(f));
+  if (has(NUMBERS)) compareNumbers(before, after);
+  if (names.length) await comparePictures(before, after, names);
+  if (!has(NUMBERS) && !names.length) console.log('Nothing to compare: neither numbers nor pictures are in both folders.');
+}
+
+if (what === 'layers' && rest[0]) await layers(rest[0], rest[1]);
 else if (what === 'pictures' && rest[0]) await pictures(rest[0], rest[1]);
 else if (what === 'compare' && rest[1]) await compare(rest[0], rest[1]);
-else console.log('Use: layers [save] | pictures <folder> [save] | compare <before> <after>   (--zooms=8px,16px --times=noon,night)');
+else console.log('Use: layers <folder> [save] | pictures <folder> [save] | compare <before> <after>   (--zooms=8px,16px --times=noon,night)');

@@ -23,7 +23,8 @@ import { WelcomeScreen } from './WelcomeScreen'
 import type { Signal } from './game/sounds'
 import { t } from './lang/text'
 import { SignalConsole } from './SignalConsole'
-import { useNewBuild } from './newBuild'
+import { alreadyTried, noteTried, useNewBuild } from './newBuild'
+import { ConnectionLost } from './ConnectionLost'
 import { ZoomTether } from './ZoomTether'
 import { Drawer } from './kit/Drawer'
 import { useMedia } from './kit/useMedia'
@@ -181,6 +182,15 @@ export default function App() {
   // (In orbit it opens and closes on its own: on phones it starts closed there, so it doesn't cover the planet.)
   const [orbitProtocolOpen, setOrbitProtocolOpen] = useSavedSwitch('protocolOrbit', window.innerWidth > 700)
   const newBuild = useNewBuild()
+  // The running build is too old to go on with: saved and held still, behind the "connection lost" screen. (Not if it can't be
+  // saved: then the Protocol's line offers the update as usual, and it's tried again the next time a new build is looked for.)
+  const [lost, setLost] = useState<{ time: number; tried: boolean } | null>(null)
+  const ready = !!hud
+  useEffect(() => {
+    if (!newBuild?.critical || !ready) return
+    const time = game.current?.holdForUpdate() ?? null
+    if (time !== null) setLost((was) => was ?? { time, tried: alreadyTried(newBuild.build) })
+  }, [newBuild, ready])
   const [showFps, setShowFps] = useSavedSwitch('showFps', false)
   // The Command Center's console looks like an old tube screen (Options). (Saved as 'crt3': 'crt' and 'crt2' were a look for the
   // whole picture, off by default.)
@@ -266,6 +276,17 @@ export default function App() {
   return (
     <>
       <canvas ref={canvas} />
+      {lost && newBuild?.critical && (
+        <ConnectionLost
+          why={newBuild.critical.why}
+          tried={lost.tried}
+          time={lost.time}
+          restart={() => {
+            noteTried(newBuild.build)
+            window.location.reload()
+          }}
+        />
+      )}
       {hud && (hud.welcome || welcomeFading) && (
         <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} base={!!hud.welcome?.base} sound={playSignal} soundAwake={soundAwake} density={density} modem={tuneModem} boot={!hud.globeCamera ? 'left' : hud.boot ? 'loading' : 'loaded'} onConnect={connect} onGone={() => setWelcomeFading(false)} />
       )}
@@ -403,7 +424,7 @@ export default function App() {
           <Protocol
             protocol={hud.protocol}
             recovery={hud.recovery.advice}
-            newBuild={newBuild}
+            newBuild={newBuild?.build ?? null}
             game={game.current}
             open={onGlobe ? orbitProtocolOpen : protocolOpen}
             setOpen={onGlobe ? setOrbitProtocolOpen : setProtocolOpen}

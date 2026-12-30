@@ -3,6 +3,11 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Urgent updates:** if a version turns out to have a fault that can damage your progress, an open game now saves, stops, says why, and restarts on the fixed version after 30 seconds, or sooner if you hold the button.
+- The game now looks for a new build every 5 minutes instead of every 15.
+
 ## v411 (2026-12-30)
 
 - **Smoother with a large field station,** which should help phones most: the haze and the shadows between buildings take far less work to draw. Shadows falling on other buildings now show from the Station zoom and closer.

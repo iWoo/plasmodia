@@ -16,6 +16,13 @@
 .rings-press { position: relative; } .rings-press label { position: absolute; inset: 0; cursor: pointer; touch-action: none; } .rings-press label[hidden] { display: none; } .rings-press input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .rings-press button { min-height: 2.75rem; padding: 0.5rem 1.5rem; font: inherit; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.12em; color: #5ff4ff; border: 1px solid #5ff4ff; border-radius: 0.25rem; background: linear-gradient(90deg, #7a4a10 var(--held, 0%), #06222a var(--held, 0%)); }
 .rings-press button:focus-visible { outline: none; box-shadow: 0 0 12px rgba(60, 230, 255, 0.45); } .rings-press button.ready { color: #fff; border-color: #fff; background: #1c2a30; } .rings-press button.gone { visibility: hidden; }
+/* Connection lost: over the game, darkened (page.js draws it, glitching). The orange pulse is the game's own for a full resource. */
+.rings.lost { cursor: default; background: rgb(0 0 0 / var(--dark, 0.5)); }
+.rings.lost .rings-hail { padding: 0 0.75rem; text-wrap: balance; }
+.rings.lost .rings-signal { max-width: min(46rem, calc(100% - 1.5rem)); white-space: pre-line; text-wrap: balance; }
+.attention { position: relative; isolation: isolate; color: var(--glow, #ffb050); }
+.attention::after { content: attr(data-text); position: absolute; inset: 0; z-index: -1; color: transparent; text-shadow: 0 0 4px var(--glow, #ffb050), 0 0 9px var(--glow, #ffb050); animation: attention var(--pulse, 1s) ease-in-out infinite; }
+@keyframes attention { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.7; } }
 /* The search for a signal, before the rings (signals.js). */
 .rings.searching canvas, .rings.searching .rings-time, .rings.searching .rings-press { visibility: hidden; }
 .search { position: absolute; inset: 0; overflow: hidden; cursor: crosshair; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }

@@ -763,9 +763,11 @@ body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem)
   z-index: 4;
 }
 
-.res-number { position: relative; isolation: isolate; }
-/* Full: a soft glow pulses round it. (Only the copy's opacity changes, which costs phones next to nothing.) */
-.res.full .res-number::after {
+.res-number, .attention { position: relative; isolation: isolate; }
+/* Calls for attention: orange, with a soft glow pulsing round it. A full resource, and anything with the class "attention" (its text
+   in data-text too). Colour and pace: CONFIG.ui.resourceBar. (Only the copy's opacity changes, which costs phones next to nothing.) */
+.attention { color: var(--res-glow, #ffb050); }
+.res.full .res-number::after, .attention::after {
   content: attr(data-text);
   position: absolute;
   inset: 0;
@@ -815,6 +817,11 @@ body.ui-hidden .drag-ghost { visibility: hidden; }
 .welcome-press button.gone { visibility: hidden; }
 /* The planet's name on its way to above the planet (font size and place: WelcomeScreen.tsx). The padding evens out the last letter's spacing. */
 .welcome-title { position: fixed; left: 0; top: 0; z-index: 41; visibility: hidden; pointer-events: none; will-change: transform, opacity; white-space: nowrap; padding-left: 0.08em; font-family: ui-monospace, Consolas, monospace; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 0 0.12em rgba(60, 230, 255, 0.45); }
+/* The connection is lost (ConnectionLost.tsx): the same layout, over everything, with the game showing through. */
+.welcome.lost { z-index: 60; cursor: default; }
+.welcome.lost .welcome-hail { padding: 0 0.75rem; text-wrap: balance; }
+.welcome.lost .welcome-signal { max-width: min(46rem, calc(100% - 1.5rem)); white-space: pre-line; text-wrap: balance; }
+.welcome.lost .welcome-press button { touch-action: none; cursor: pointer; }
 /* The search for the signal, in front of the rings (welcomeSearch.ts). */
 .welcome.searching .welcome-rings, .welcome.searching .welcome-times, .welcome.searching .welcome-press { visibility: hidden; }
 .welcome-search { position: absolute; inset: 0; overflow: hidden; cursor: crosshair; }

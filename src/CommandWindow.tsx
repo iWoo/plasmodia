@@ -27,14 +27,14 @@ let hiddenLast: MessageGroup[] = []
 
 const NONE: readonly LogEntry[] = []
 
-/** `recovery`: what to do next to restore the planet. `openProtocol`: shows the restoration protocol's checklist (none: it's in view already). */
-export function CommandWindow({ game, sel, spin, recovery, crt, openProtocol }: {
+/** `recovery`: what to do next to restore the planet. `orbiterIcon`: beside the way to its rooms, the same as on the zoom line. */
+export function CommandWindow({ game, sel, spin, recovery, crt, orbiterIcon }: {
   game: Game | null
   sel: NonNullable<Hud['selected']>
   spin: Hud['spin']
   recovery: string
   crt: boolean
-  openProtocol?: () => void
+  orbiterIcon?: string
 }) {
   // (This one only once it's been seen happening.)
   const tips = game?.sawWither ? [...TIPS, () => t('tip.wither')] : TIPS
@@ -64,7 +64,7 @@ export function CommandWindow({ game, sel, spin, recovery, crt, openProtocol }: 
         <div>
           <div className="title">{sel.name}</div>
           <div className="dim">
-            {rich('card.hp', { hp: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span>, most: sel.maxHp })}
+            <span className="command-hp">{rich('card.hp', { hp: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span>, most: sel.maxHp })}</span>
             {spin && <span className="command-spin"> · {spinText(spin)}</span>}
           </div>
         </div>
@@ -116,16 +116,13 @@ export function CommandWindow({ game, sel, spin, recovery, crt, openProtocol }: 
             )}
           </div>
         )}
-        <div>
-          <div className="dim">{t('command.aboard')}</div>
-          <div className="command-rooms">
-            {ROOMS.map((r) => (
-              <button key={r} onClick={() => game?.openShip(r, { direct: true })}>
-                {t(`ship.room.${r}`)}{r === 'cortex' && <span className="key"> (C)</span>}
-              </button>
-            ))}
-            {openProtocol && <button className="command-protocol" onClick={openProtocol}>{t('command.protocol')}</button>}
-          </div>
+        <div className="command-orbiter">
+          {orbiterIcon && <img src={orbiterIcon} alt={t('command.aboard')} title={t('command.aboard')} draggable={false} />}
+          {ROOMS.map((r) => (
+            <button key={r} onClick={() => game?.openShip(r, { direct: true })}>
+              {t(`ship.room.${r}`)}{r === 'cortex' && <span className="key"> (C)</span>}
+            </button>
+          ))}
         </div>
       </div>
     </div>

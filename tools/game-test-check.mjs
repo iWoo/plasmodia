@@ -55,7 +55,7 @@ async function phone() {
   const t = await openGame({ screen: 'phone', name: 'phone', shots });
   await t.station();
   // (The open checklist lies over the station on a phone.)
-  if (await t.page.locator('.protocol-list').count()) await t.click('.protocol-head');
+  if (await t.page.locator('.protocol-drawer.open').count()) await t.click('.protocol-tab');
   const mine = await t.build('mine');
   await t.zoom('32px');
   await t.goTo(mine);

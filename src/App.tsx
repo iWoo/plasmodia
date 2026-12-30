@@ -185,8 +185,6 @@ export default function App() {
   const [sharp, setSharp] = useSavedSwitch('sharp', true)
   const [lookOpen, setLookOpen] = useState(false)
   // On computers the Look settings are a drawer with a tab on the right edge; elsewhere a window opened from Options.
-  // (A building's card covers the restoration checklist there: index.css hides it, by the same sizes.)
-  const phone = useMedia('(max-width: 700px), (max-height: 500px)')
   const lookTab = useMedia('(hover: hover) and (pointer: fine) and (min-width: 701px)')
   const lookChanged = useCallback((path: string) => (/^(ui|console)\./.test(path) ? applyUiLook() : game.current?.lookChanged(path)), [])
   // (The same switch as in Options, handy for comparing before and after.)
@@ -542,7 +540,7 @@ export default function App() {
           spin={hud?.spin ?? null}
           recovery={hud?.recovery.advice ?? ''}
           crt={crt}
-          openProtocol={protocolOpen && !phone ? undefined : () => { setProtocolOpen(true); if (phone) game.current?.closeCard() }}
+          orbiterIcon={hud?.zoom.icons.orbiter}
         />
       )}
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}

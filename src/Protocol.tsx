@@ -1,6 +1,5 @@
 // The restoration protocol (game/protocol.ts): a checklist of a new player's first buildings, and the planet's first
-// scans, at the top left while the map shows. Its title folds it away; once everything's done, folding it puts it away
-// until it's opened again from the Command Center's window (CommandWindow.tsx).
+// scans, in a drawer at the top left while the map shows. Its tab on the left edge slides it in and out.
 
 import { useState } from 'react'
 import type { Hud } from './game/Game'
@@ -13,15 +12,12 @@ export function Protocol({ protocol, open, setOpen }: { protocol: NonNullable<Hu
   const [picked, setPicked] = useState<Scan | '' | null>(null)
   const done = steps.filter((s) => s.done).length + scans.filter((s) => s.share >= 1).length
   const all = steps.length + scans.length
-  if (!open && done === all) return null
   const next = steps.find((s) => !s.done)
   const shown = picked ?? scans.filter((s) => s.share >= 1).at(-1)?.id
   return (
-    <div className="panel protocol">
-      <button className="protocol-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>{t('protocol.title')}</span> <span className="dim">{done}/{all} {open ? '▴' : '▾'}</span>
-      </button>
-      {open && (
+    <div className={`protocol-drawer${open ? ' open' : ''}`}>
+      <div className="panel protocol">
+        <div className="protocol-head"><span>{t('protocol.title')}</span> <span className="dim">{done}/{all}</span></div>
         <div className="protocol-list">
           {steps.map((s) => (
             <div key={s.id} className={s.done ? 'protocol-done' : ''}>
@@ -51,7 +47,19 @@ export function Protocol({ protocol, open, setOpen }: { protocol: NonNullable<Hu
             </div>
           ))}
         </div>
-      )}
+      </div>
+      <button
+        className="protocol-tab"
+        aria-expanded={open}
+        title={t('protocol.title')}
+        onClick={(e) => {
+          setOpen(!open)
+          // (Not left selected: the space bar would press it again.)
+          e.currentTarget.blur()
+        }}
+      >
+        {t('protocol.tab')}{done < all && <span className="dim"> {done}/{all}</span>}
+      </button>
     </div>
   )
 }

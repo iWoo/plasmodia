@@ -10,8 +10,11 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
+  /* (Between and beside what's in it, the map can be clicked.) */
+  pointer-events: none;
 }
 .top-left > .panel { position: static; }
+.top-left > .panel:not(.fast-forward), .protocol, .protocol-tab { pointer-events: auto; }
 /* What a building on the build bar uses up while it works. */
 .build-button .upkeep { color: #8a96a2; font-size: 0.75rem; }
 .problems {
@@ -120,12 +123,18 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
   .alerts:not(.far) { top: calc(var(--top-bar) + 3rem); }
   .announcements { top: calc(var(--top-bar) + 8.5rem); left: 50%; right: auto; transform: translateX(-50%); align-items: center; width: max-content; max-width: calc(100vw - 6rem); }
 }
-/* The restoration protocol's checklist, top left (Protocol.tsx): folded, only its title. */
-.protocol { padding: 0; max-width: min(17rem, calc(100vw - 0.75rem)); font-size: 0.8125rem; line-height: 1.35; background: #10141cf2; }
-.protocol button { width: 100%; padding: 0.375rem 0.625rem; font-size: inherit; background: none; border: 0; }
-.protocol-head { display: flex; justify-content: space-between; gap: 0.75rem; font-weight: bold; color: #4ad0e0; }
+/* The restoration protocol's checklist, top left (Protocol.tsx): it slides in from the left edge, with its tab at its right like the Look settings' (devtools/look.css). */
+.protocol-drawer { --w: 17rem; display: flex; align-items: flex-start; transform: translateX(calc(-1 * var(--w) - 0.375rem)); transition: transform 0.25s ease-out; }
+.protocol-drawer.open { transform: none; }
+/* (Hidden once it has slid away, so the Tab key skips what's in it.) */
+.protocol { position: static; width: var(--w); padding: 0; font-size: 0.8125rem; line-height: 1.35; background: #10141cf2; visibility: hidden; transition: visibility 0.25s; }
+.protocol-drawer.open .protocol { visibility: inherit; }
+.protocol-tab { flex: none; padding: 0.75rem 0.3rem; writing-mode: vertical-rl; font-size: 0.75rem; background: #10141ce8; border-left: none; border-radius: 0 0.375rem 0.375rem 0; }
+.protocol-drawer.open .protocol-tab { color: #ffd24a; }
+.protocol button { width: 100%; font-size: inherit; background: none; border: 0; }
+.protocol-head { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.375rem 0.625rem; font-weight: bold; color: #4ad0e0; }
 .protocol-head .dim { font-weight: normal; }
-.protocol-list { width: 17rem; max-width: 100%; box-sizing: border-box; padding: 0 0.625rem 0.5rem; max-height: calc(100dvh - var(--top-bar) - var(--build-clear, 5rem) - 3.5rem); overflow-y: auto; }
+.protocol-list { box-sizing: border-box; padding: 0 0.625rem 0.5rem; max-height: calc(100dvh - var(--top-bar) - var(--build-clear, 5rem) - 3.5rem); overflow-y: auto; }
 .protocol-line { display: flex; align-items: center; gap: 0.375rem; min-height: 1.5rem; }
 .protocol-line > span:nth-child(2) { flex: 1; }
 .protocol button.protocol-line { padding: 0; }
@@ -138,11 +147,12 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .protocol-flag { color: #d8f070; }
 /* On narrow screens the warnings, and the announcements over them, move to above the build bar while it's open, so its first lines can be read (unless a card is there). */
 @media (max-width: 700px) {
-  /* (Room for the Recovery Index, temperature and clock beside it.) */
-  .protocol { max-width: calc(100vw - 12.5rem); }
-  .protocol .protocol-head { white-space: normal; text-align: left; }
-  body:has(.protocol-list):not(:has(.selected)) .alerts:not(.far) { top: auto; bottom: calc(var(--build-clear, 5rem) + 0.5rem); }
-  body:has(.protocol-list):not(:has(.selected)) .announcements { top: auto; bottom: calc(var(--build-clear, 5rem) + 6.375rem); }
+  /* (Room for the Recovery Index, temperature and clock beside it, and its tab under them.) */
+  .protocol-drawer { --w: min(17rem, 100vw - 12.5rem); }
+  .protocol-tab { margin-top: 2.5rem; }
+  .protocol-head { white-space: normal; }
+  body:has(.protocol-drawer.open):not(:has(.selected)) .alerts:not(.far) { top: auto; bottom: calc(var(--build-clear, 5rem) + 0.5rem); }
+  body:has(.protocol-drawer.open):not(:has(.selected)) .announcements { top: auto; bottom: calc(var(--build-clear, 5rem) + 6.375rem); }
 }
 /* Not much wider (a phone held sideways): below the room for three warnings too. */
 @media (min-width: 701px) and (max-width: 1000px) { .announcements { top: calc(var(--top-bar) + 6.25rem); } }
@@ -257,7 +267,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .command-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; background: #10141c; }
 .command-head img { width: 2rem; height: 2rem; image-rendering: pixelated; }
 .command-head > div { flex: 1; }
-.command-spin { white-space: nowrap; }
+.command-hp, .command-spin { white-space: nowrap; }
 .command-head .hurt { color: #ffa030; }
 /* The squares: as big as the pod on the zoom line. */
 .console-filters { display: flex; flex-wrap: wrap; gap: 0 0.875rem; margin-bottom: 0.375rem; }
@@ -290,6 +300,8 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .command-tip button { font-size: 0.75rem; }
 .command-laser { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; }
 .command-laser .climate-mode { margin: 0; }
+.command-orbiter { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.375rem; }
+.command-orbiter img { width: 1.375rem; margin-right: 0.25rem; image-rendering: pixelated; }
 .command-advice p { margin: 0.25rem 0 0; }
 .command-advice .command-rooms { margin-top: 0.5rem; }
 /* Its tabs: folders along a line, the open one joined to the page below. */
@@ -572,8 +584,8 @@ body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem)
 }
 /* Phone held upright: a little higher, clear of the statistics under the planet in far orbit. */
 @media (max-width: 700px) and (min-height: 501px) { .zoom-tether { top: calc(50% - 2.75rem); } }
-/* On phones a building's card reaches all the way across: over this, and over the restoration checklist. (The same sizes as `phone` in App.tsx.) */
-@media (max-width: 700px), (max-height: 500px) { body:has(.selected, .command-window) :is(.zoom-tether, .protocol) { visibility: hidden; } }
+/* On phones a building's card reaches all the way across: over this, and over the restoration checklist. */
+@media (max-width: 700px), (max-height: 500px) { body:has(.selected, .command-window) :is(.zoom-tether, .protocol-drawer, .protocol-drawer .protocol) { visibility: hidden; } }
 /* The Command Center's window too, and its console has the announcements already. */
 @media (max-width: 700px), (max-height: 500px) { body:has(.command-window) .announcements { visibility: hidden; } }
 @media (max-width: 700px), (max-height: 500px) {

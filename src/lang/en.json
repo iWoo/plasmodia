@@ -1765,11 +1765,7 @@
   },
   "command.aboard": {
     "defaultMessage": "Aboard the orbiter",
-    "description": "The Command Center's window. Over the buttons to the orbiter's rooms."
-  },
-  "command.protocol": {
-    "defaultMessage": "Protocol",
-    "description": "The Command Center's window. A button that shows the restoration protocol's checklist again. Short: it shares a line with two others."
+    "description": "The Command Center's window. Tooltip of the orbiter's picture, beside the buttons to its rooms."
   },
   "console.title": {
     "defaultMessage": "Console",
@@ -1905,7 +1901,11 @@
   },
   "protocol.title": {
     "defaultMessage": "Restoration protocol",
-    "description": "Title of the checklist at the top left, and a button in the Command Center's window."
+    "description": "Title of the checklist at the top left, and the tooltip of its tab."
+  },
+  "protocol.tab": {
+    "defaultMessage": "Protocol",
+    "description": "On the tab at the left edge of the screen that slides the restoration protocol's checklist in and out (written downwards). One short word."
   },
   "protocol.step.solar": {
     "defaultMessage": "Build two Solar Panels",

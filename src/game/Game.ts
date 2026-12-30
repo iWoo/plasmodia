@@ -814,7 +814,7 @@ export class Game {
   /** While the rings are heard (held on the welcome screen, or shown for a newer build): how well they line up (0 to 1). Null: silent. Call it every frame. */
   tuneModem(aligned: number | null) {
     const live = this.sounds.live;
-    if ((!this.welcome && !this.held) || !live || (!this.modem && aligned === null)) return;
+    if ((!this.welcome && !this.held && !this.choosing) || !live || (!this.modem && aligned === null)) return;
     this.modem ??= createModem(live.ctx, live.out, () => this.modemNotes);
     // (0.4: as on the preview page, where the volume was picked.)
     this.modem.set(aligned ?? 0, aligned === null ? 0 : CONFIG.ui.welcome.modemVolume * 0.4);
@@ -946,44 +946,50 @@ export class Game {
     }
   }
 
-  /**
-   * Standing still for a newer build (ConnectionLost.tsx). `critical`: this one is too old to go on with, and the last picture
-   * glitches; otherwise the player may go on (resume). `picture`: the last one, clean.
-   */
-  private held: { critical: boolean; picture: HTMLCanvasElement | null; step: number } | null = null;
+  /** This build is too old to go on with (ConnectionLost.tsx): nothing happens any more, and the last picture glitches. `picture`: that one, clean. */
+  private held: { picture: HTMLCanvasElement | null; step: number } | null = null;
+  /** A newer build is out, but this one is still safe: the player is choosing (the same screen). The game goes on behind it. */
+  private choosing = false;
 
-  /**
-   * Saves, then stands still until the page restarts, or resume (not if it's critical). Gives the time of day at the field
-   * station (as Hud.welcome), or null, and plays on, if it couldn't be saved.
-   */
-  holdForUpdate(critical: boolean): number | null {
-    if (!this.held || (critical && !this.held.critical)) {
-      const before = this.held;
-      if (critical) this.log({ kind: 'desync' });
-      // (From here on no save makes a backup: a build with a bad fault mustn't push out a backup from before it.)
-      this.held = { critical, picture: null, step: -1 };
-      this.save();
-      if (this.saveFailed) {
-        this.held = before;
-        return null;
-      }
-      // (For its sound: let go of after the welcome screen.)
-      if (!this.modemNotes) void makeModemNotes().then((notes) => (this.modemNotes = notes)).catch(() => {});
-    }
-    const w = this.world;
-    return timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx);
+  /** Saves, then stands still until the page restarts. Returns false, and plays on, if it couldn't be saved. */
+  holdForUpdate(): boolean {
+    if (this.held) return true;
+    this.log({ kind: 'desync' });
+    // (From here on no save makes a backup: the build has a bad fault, and mustn't push out a backup from before it.)
+    this.held = { picture: null, step: -1 };
+    this.save();
+    if (this.saveFailed) this.held = null;
+    else this.makeNotes();
+    return !!this.held;
+  }
+
+  /** The player looks at the choice between restarting with a newer build and going on: saves. Returns false if it couldn't be saved. */
+  offerUpdate(): boolean {
+    this.save();
+    this.choosing = !this.saveFailed;
+    if (this.choosing) this.makeNotes();
+    return this.choosing;
   }
 
   /** The player goes on with this build. */
-  resume() {
-    if (!this.held || this.held.critical) return;
-    this.held = null;
+  declineUpdate() {
+    this.choosing = false;
     this.modem?.close();
     this.modem = null;
     this.modemNotes = null;
     this.announced = this.announced.filter((a) => a.notice.kind !== 'newBuild');
-    this.redraw.ask();
     this.hudAt = 0;
+  }
+
+  /** The notes of the rings' sound (let go of after the welcome screen). */
+  private makeNotes() {
+    if (!this.modemNotes) void makeModemNotes().then((notes) => (this.modemNotes = notes)).catch(() => {});
+  }
+
+  /** The time of day at the field station (0 noon, 0.5 midnight), or where the next one will land. */
+  get localTime(): number {
+    const w = this.world;
+    return timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx);
   }
 
   /** The newest build the player has been told about. */
@@ -1010,7 +1016,7 @@ export class Game {
   /** Messages for the console from when nobody was there to note them: on the welcome screen, or between expeditions. */
   private owed: UpdateMessage[] = [];
 
-  /** While held: the picture as it was, glitching if it's critical, as when the planet loads in. */
+  /** While held: the picture as it was, glitching as when the planet loads in. */
   private renderHeld(held: NonNullable<Game['held']>) {
     const { canvas } = this;
     const ctx = canvas.getContext('2d')!;
@@ -1023,7 +1029,6 @@ export class Game {
       held.picture.getContext('2d')!.drawImage(canvas, 0, 0);
       return;
     }
-    if (!held.critical) return;
     const step = Math.floor((performance.now() / 1000) * CONFIG.glitch.rate);
     if (step === held.step) return;
     held.step = step;
@@ -2925,7 +2930,7 @@ export class Game {
         ? { mode: this.globeCamera, icons: { station: this.fileFor('icon.camera.geostationary'), space: this.fileFor('icon.camera.orbit') } }
         : null,
       boot: this.globe && revealPlaying(),
-      welcome: this.welcome && { first: this.welcome.first, base: !this.stage, time: Math.round(timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx) * 1000) / 1000 },
+      welcome: this.welcome && { first: this.welcome.first, base: !this.stage, time: Math.round(this.localTime * 1000) / 1000 },
       protocol: this.protocolView(),
       temperature: this.temperatureReading(),
       recovery: {

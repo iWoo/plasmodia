@@ -226,8 +226,14 @@ export function createRings(screen, set, on = () => {}) {
     station.lastElementChild.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     // (Centispins: hundredths of a day, from midnight. 50.0 is noon. A made-up start.)
     // (Connection lost: the game stands still, and it calls for attention.)
-    if (!lost) local.lastElementChild.textContent = (((0.314 + s / DAY) % 1) * 100).toFixed(1);
+    const reading = (((0.314 + s / DAY) % 1) * 100).toFixed(1);
+    if (!lost) local.lastElementChild.textContent = reading;
     else if (!local.querySelector('.attention')) local.lastElementChild.innerHTML = '<span class="attention" data-text="72.3 · on hold">72.3 · on hold</span>';
+    // (An update that can wait: the game goes on, and so does its clock.)
+    if (choice) {
+      const pulsing = local.querySelector('.attention');
+      if (pulsing.dataset.text !== reading) pulsing.dataset.text = pulsing.textContent = reading;
+    }
 
     // The words above and below keep clear of the ring's jitter.
     const gap = R * 1.12 + (h < 450 ? 4 : 20);

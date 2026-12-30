@@ -1,8 +1,7 @@
-// A newer build of the game is out (newBuild.ts), told as trouble with the connection. The game has been saved and stands
-// still behind it (Game.holdForUpdate). The welcome screen's layout, rings and sound (its styles too).
-// - Critical: this build is too old to go on with safely. A warning first, then the connection is lost: the game dark and
-//   glitching, and it restarts by itself after a countdown, or once the button has been held.
-// - Otherwise it's the player's choice (they clicked the announcement): the rings waver, nearly in line, and there's a
+// A newer build of the game is out (newBuild.ts), told as trouble with the connection. The game has been saved. The welcome screen's layout, rings and sound (its styles too).
+// - Critical: this build is too old to go on with safely. A warning first, then the connection is lost: the game stands
+//   still, dark and glitching (Game.holdForUpdate), and it restarts by itself after a countdown, or once the button has been held.
+// - Otherwise it's the player's choice (they clicked the announcement): the game goes on behind it, the rings waver, nearly in line, and there's a
 //   button to go on.
 // Its numbers: CONFIG.newBuild. Tried out in previews/welcome-rings/ ("Connection lost", "Out of sync").
 
@@ -20,8 +19,8 @@ interface Props {
    * and got an old build again: no countdown this time.
    */
   critical: { why: Record<string, string>; tried: boolean } | null
-  /** The time of day at the field station (0 noon, 0.5 midnight), standing still. */
-  time: number
+  /** The time of day at the field station now (0 noon, 0.5 midnight). */
+  time: () => number
   /** Every frame: how well the rings line up (0 to 1), for their sound, or null (silent). */
   modem: (aligned: number | null) => void
   restart: () => void
@@ -30,7 +29,7 @@ interface Props {
 }
 
 export function ConnectionLost(props: Props) {
-  const { critical, time } = props
+  const { critical } = props
   const rootRef = useRef<HTMLDivElement>(null)
   const now = useRef(props)
   useEffect(() => {
@@ -43,6 +42,7 @@ export function ConnectionLost(props: Props) {
     const canvas = find<HTMLCanvasElement>('.welcome-rings')
     const g = canvas.getContext('2d')!
     const [hail, foot, times, says, button] = ['.welcome-hail', '.welcome-foot', '.welcome-times', '.welcome-signal', 'button.restart'].map((what) => find(what))
+    const local = find('.attention')
     const chance = root.querySelector<HTMLElement>('.lost-chance')
     const look = CONFIG.ui.welcome
     const { countdown, warnSeconds } = CONFIG.newBuild.critical
@@ -102,6 +102,12 @@ export function ConnectionLost(props: Props) {
       const { wait, digit } = CONFIG.bootConsole.decode
       if (chance) put(chance, [...veryHigh].map((letter, i) => (letter === ' ' || s >= 1 + wait + i * digit ? letter : noiseAt(s, 0, i))).join(''))
       put(times.children[0].lastElementChild as HTMLElement, timeOfDay(new Date()))
+      if (!critical) {
+        // (The game goes on, and so does its clock.)
+        const reading = plain(centispins(now.current.time()))
+        put(local, reading)
+        local.dataset.text = reading
+      }
       const left = Math.min(countdown, Math.max(0, Math.ceil(countdown - s)))
       put(says, critical ? `${reason}\n${tried ? t('update.notYet') : t('update.restarting', { seconds: left })}` : t('update.signal', { share: Math.floor(aligned * 100) / 100 }))
       const gap = wordsGap(R, h)
@@ -145,7 +151,6 @@ export function ConnectionLost(props: Props) {
     }
   }, [critical])
 
-  const local = t('welcome.onHold', { time: plain(centispins(time)) })
   // (Its place in the sentence is up to the language.)
   const [before, after] = t('update.saved', { chance: '\u0001' }).split('\u0001')
   return (
@@ -160,7 +165,7 @@ export function ConnectionLost(props: Props) {
       <div className="welcome-times">
         <div>{t('welcome.stationTime')}<b /></div>
         <div>{t('welcome.spin')}<b>{t('welcome.dayLength', { minutes: plain(Math.round((CONFIG.day.length / 60) * 10) / 10) })}</b></div>
-        <div>{t('welcome.localTime')}<b><span className="attention" data-text={local}>{local}</span></b></div>
+        <div>{t('welcome.localTime')}<b><LocalTime time={props.time} onHold={!!critical} /></b></div>
       </div>
       <div className="welcome-foot">
         <div className="welcome-signal" />
@@ -185,4 +190,13 @@ function LostWarning() {
       <div className="panel warning desync"><span className="warning-title">⚠ {consoleLine({ kind: 'desync' })}</span></div>
     </div>
   )
+}
+
+/** As it is when the screen opens. (Not critical: kept up to date by the drawing above.) */
+function LocalTime({ time, onHold }: { time: () => number; onHold: boolean }) {
+  const [text] = useState(() => {
+    const reading = plain(centispins(time()))
+    return onHold ? t('welcome.onHold', { time: reading }) : reading
+  })
+  return <span className="attention" data-text={text}>{text}</span>
 }

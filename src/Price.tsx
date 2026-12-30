@@ -4,8 +4,12 @@ import { figure, fmt, price as cost, roughTime, wait } from './format'
 import { t } from './lang/text'
 import { resourceName } from './names'
 
-/** A price as resource icons and whole numbers, with the resources the field station is short of in red. */
-export function Price({ price }: { price: PriceLine[] }) {
+/** A price as resource icons and whole numbers, with the resources the field station is short of in red. With `short` (what's missing): a line under each, as long as the share of it that's there. */
+export function Price({ price, short }: { price: PriceLine[]; short?: ShortLine[] }) {
+  const share = (p: PriceLine) => {
+    const l = short?.find((s) => s.resource === p.resource)
+    return l ? Math.min(100, (l.have / Math.max(1, l.need)) * 100) : 100
+  }
   return (
     <span className="price">
       {price.map((p) => (
@@ -16,6 +20,7 @@ export function Price({ price }: { price: PriceLine[] }) {
         >
           <img className="res-icon" src={p.icon} alt={resourceName(p.resource)} />
           {cost(p.amount)}
+          {!!short?.length && <i className="price-bar"><i style={{ width: `${share(p)}%` }} /></i>}
         </span>
       ))}
     </span>
@@ -44,6 +49,25 @@ export function ShortageNote({ shortage: s }: { shortage: ShortageLine | null })
   return <div className="shortage">⚠ {s.perCycle < 0 ? t('price.runsOut', { ...values, amount: fmt(s.perCycle), seconds: CONFIG.income.cycleSeconds }) : t('price.runsOutAtNight', values)}</div>
 }
 
+/** In short, beside a price: how long until there's enough of everything that's on its way (the slowest one), and what won't come by waiting. */
+export function ShortNotes({ lines }: { lines: ShortLine[] }) {
+  const coming = lines.filter((l) => !l.overCap && l.seconds !== null).sort((a, b) => b.seconds! - a.seconds!).slice(0, 1)
+  const stuck = lines.filter((l) => l.overCap || l.seconds === null)
+  if (!lines.length) return null
+  return (
+    <div className="short-notes">
+      {[...coming, ...stuck].map((l) => (
+        <div key={l.resource}>
+          <img className="res-icon" src={l.icon} alt={resourceName(l.resource)} />
+          <span>{shortWait(l)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const shortWait = (l: ShortLine) => (l.overCap ? t('price.needsStorage') : l.seconds === null ? t('price.noIncome') : wait(l.seconds))
+
 /** Each resource there isn't enough of: how much there is and has to be, and how long until there is. */
 export function ShortLines({ lines }: { lines: ShortLine[] }) {
   return lines.map((l) => (
@@ -55,7 +79,7 @@ export function ShortLines({ lines }: { lines: ShortLine[] }) {
       <div className="place-short-bar">
         <div style={{ width: `${Math.min(100, (l.have / Math.max(1, l.need)) * 100)}%` }} />
       </div>
-      <div className="place-short-time">{l.overCap ? t('price.needsStorage') : l.seconds === null ? t('price.noIncome') : wait(l.seconds)}</div>
+      <div className="place-short-time">{shortWait(l)}</div>
     </div>
   ))
 }

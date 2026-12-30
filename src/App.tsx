@@ -11,7 +11,7 @@ import { LookDrawer, LookPanel } from './devtools/LookPanel'
 import { LOOK } from './tuning/look'
 import { rich } from './lang/rich'
 import { amounts } from './names'
-import { Price, ShortageNote, ShortLines, Upkeep } from './Price'
+import { Price, ShortageNote, ShortLines, ShortNotes, Upkeep } from './Price'
 import { OptionsPanel } from './OptionsPanel'
 import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting } from './engine/settings'
@@ -122,6 +122,7 @@ export default function App() {
     setWelcomeFading(true)
     game.current?.connect()
   }
+  const localTime = useCallback(() => game.current?.localTime ?? 0, [])
   const bootReport = useCallback(() => game.current?.bootReport() ?? null, [])
   // While the planet loads in and the boot console runs, the other panels are hidden (body.booting
   // in index.css, on from the start in index.html), then fade in. Only the console shows meanwhile
@@ -185,20 +186,20 @@ export default function App() {
   // The running build is too old to go on with: saved and held still, behind the "connection lost" screen. (Not if it can't be
   // saved: then the Protocol's line offers the update as usual, and it's tried again the next time a new build is looked for.)
   // One that's still safe is only announced; clicking that opens the same screen, with a choice (`critical` null).
-  const [lost, setLost] = useState<{ time: number; critical: { why: Record<string, string>; tried: boolean } | null } | null>(null)
+  const [lost, setLost] = useState<{ critical: { why: Record<string, string>; tried: boolean } | null } | null>(null)
   const ready = !!hud
   useEffect(() => {
     if (!newBuild || !ready) return
     if (!newBuild.critical) return game.current?.announceBuild(newBuild.build)
     const { why } = newBuild.critical
-    const time = game.current?.holdForUpdate(true) ?? null
-    if (time !== null) setLost((was) => (was?.critical ? was : { time, critical: { why, tried: alreadyTried(newBuild.build) } }))
+    if (game.current?.holdForUpdate()) setLost((was) => (was?.critical ? was : { critical: { why, tried: alreadyTried(newBuild.build) } }))
   }, [newBuild, ready])
-  const offerUpdate = () => {
-    const time = game.current?.holdForUpdate(false) ?? null
-    if (time !== null) setLost({ time, critical: null })
-    // (It couldn't be saved: the line at the bottom of the Protocol says so, and tries again.)
-    else (onGlobe ? setOrbitProtocolOpen : setProtocolOpen)(true)
+  // (It couldn't be saved: the line at the bottom of the Protocol offers it again, and says if it still can't.)
+  const updateFailed = () => (onGlobe ? setOrbitProtocolOpen : setProtocolOpen)(true)
+  const offerUpdate = () => (game.current?.offerUpdate() ? setLost({ critical: null }) : updateFailed())
+  const declineUpdate = () => {
+    game.current?.declineUpdate()
+    setLost(null)
   }
   // The first time a build runs here after another one.
   useEffect(() => {
@@ -294,16 +295,19 @@ export default function App() {
         <ConnectionLost
           key={lost.critical ? 'critical' : 'optional'}
           critical={lost.critical}
-          time={lost.time}
+          time={localTime}
           modem={tuneModem}
           restart={() => {
-            if (lost.critical) noteTried(newBuild.build)
-            window.location.reload()
+            if (lost.critical) {
+              noteTried(newBuild.build)
+              window.location.reload()
+            // (The game went on meanwhile, so it's saved again first.)
+            } else if (!game.current?.saveAndReload()) {
+              declineUpdate()
+              updateFailed()
+            }
           }}
-          resume={() => {
-            game.current?.resume()
-            setLost(null)
-          }}
+          resume={declineUpdate}
         />
       )}
       {/* (Not behind the lost connection: they have the same rings.) */}
@@ -552,10 +556,9 @@ export default function App() {
             <div className="selected-upgrade">
               <div className="upgrade-buy">
                 <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>
-                  {t('card.tier', { tier: sel.tier })} {'->'} {t('card.tier', { tier: sel.tier + 1 })}<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
+                  {t('card.tier', { tier: sel.tier })} {'->'} {t('card.tier', { tier: sel.tier + 1 })}<span className="key"> (U)</span> <Price price={sel.upgrade.price} short={sel.upgrade.short} />
                 </button>
-                {/* (As in the build bar's tooltip.) */}
-                {sel.upgrade.short.length > 0 && <div className="upgrade-short"><ShortLines lines={sel.upgrade.short} /></div>}
+                <ShortNotes lines={sel.upgrade.short} />
               </div>
               <div className="upgrade-changes">
                 {sel.upgrade.changes.map((c) => (

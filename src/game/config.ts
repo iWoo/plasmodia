@@ -1474,6 +1474,13 @@ export const CONFIG = {
     backupsKept: 3,
   },
 
+  newBuild: {
+    /** Minutes between looks for a newer published build (it also looks when the player comes back to the page). */
+    lookEveryMinutes: 15,
+    /** Seconds between saving and loading the new build: long enough to read that it's saving. */
+    waitSeconds: 1,
+  },
+
   /** The sets of chip pictures offered in Options, the usual one first. Each picture's manifest name is chip.<set>.<kind>. */
   chipPictures: ['molecules', 'icons', 'curves'] as ChipPictures[],
 

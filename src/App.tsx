@@ -395,7 +395,7 @@ export default function App() {
       <div className="top-left">
         {showFps && <FpsMeter game={game.current} cap={frameCap} />}
         {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
-        {hud?.protocol && <Protocol protocol={hud.protocol} open={protocolOpen} setOpen={setProtocolOpen} />}
+        {hud?.protocol && <Protocol protocol={hud.protocol} game={game.current} open={protocolOpen} setOpen={setProtocolOpen} />}
       </div>
       {announcements}
 

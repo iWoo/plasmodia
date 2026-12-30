@@ -127,14 +127,14 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .protocol-drawer { --w: 17rem; display: flex; align-items: flex-start; transform: translateX(calc(-1 * var(--w) - 0.375rem)); transition: transform 0.25s ease-out; }
 .protocol-drawer.open { transform: none; }
 /* (Hidden once it has slid away, so the Tab key skips what's in it.) */
-.protocol { position: static; width: var(--w); padding: 0; font-size: 0.8125rem; line-height: 1.35; background: #10141cf2; visibility: hidden; transition: visibility 0.25s; }
+.protocol { position: static; display: flex; flex-direction: column; width: var(--w); max-height: calc(100dvh - var(--top-bar) - var(--build-clear, 5rem) - 0.875rem); padding: 0; font-size: 0.8125rem; line-height: 1.35; background: #10141cf2; visibility: hidden; transition: visibility 0.25s; }
 .protocol-drawer.open .protocol { visibility: inherit; }
 .protocol-tab { flex: none; padding: 0.75rem 0.3rem; writing-mode: vertical-rl; font-size: 0.75rem; background: #10141ce8; border-left: none; border-radius: 0 0.375rem 0.375rem 0; }
 .protocol-drawer.open .protocol-tab { color: #ffd24a; }
 .protocol button { width: 100%; font-size: inherit; background: none; border: 0; }
 .protocol-head { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.375rem 0.625rem; font-weight: bold; color: #4ad0e0; }
 .protocol-head .dim { font-weight: normal; }
-.protocol-list { box-sizing: border-box; padding: 0 0.625rem 0.5rem; max-height: calc(100dvh - var(--top-bar) - var(--build-clear, 5rem) - 3.5rem); overflow-y: auto; }
+.protocol-list { box-sizing: border-box; padding: 0 0.625rem 0.5rem; min-height: 0; overflow-y: auto; }
 .protocol-line { display: flex; align-items: center; gap: 0.375rem; min-height: 1.5rem; }
 .protocol-line > span:nth-child(2) { flex: 1; }
 .protocol button.protocol-line { padding: 0; }
@@ -145,6 +145,11 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .protocol-bar { flex: none; width: 5.5rem; height: 0.375rem; border-radius: 2px; overflow: hidden; background: #202a36; }
 .protocol-bar span { display: block; height: 100%; background: #4ad0e0; transition: width 0.3s linear; }
 .protocol-flag { color: #d8f070; }
+.protocol .protocol-build { flex: none; padding: 0 0.625rem 0.375rem; font-size: 0.625rem; color: #8a96a2; }
+.protocol .protocol-build.new { padding: 0.375rem 0.625rem; text-align: left; white-space: normal; color: #ffb050; }
+/* (Closed, a dot on the tab says there's a newer build.) */
+.protocol-tab.new-build { position: relative; }
+.protocol-tab.new-build::after { content: ''; position: absolute; top: 0.1875rem; right: 0.1875rem; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: #ffb050; }
 /* On narrow screens the warnings, and the announcements over them, move to above the build bar while it's open, so its first lines can be read (unless a card is there). */
 @media (max-width: 700px) {
   /* (Room for the Recovery Index, temperature and clock beside it, and its tab under them.) */

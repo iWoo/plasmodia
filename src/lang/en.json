@@ -1907,6 +1907,22 @@
     "defaultMessage": "Protocol",
     "description": "On the tab at the left edge of the screen that slides the restoration protocol's checklist in and out (written downwards). One short word."
   },
+  "protocol.build": {
+    "defaultMessage": "Build {build}",
+    "description": "Small grey line at the bottom of the checklist: the number of the game's version that's running."
+  },
+  "protocol.newBuild": {
+    "defaultMessage": "New build: V{build}. Click to save and update",
+    "description": "Orange line at the bottom of the checklist: a newer version of the game is out. Clicking saves the game and loads it."
+  },
+  "protocol.updating": {
+    "defaultMessage": "Saving…",
+    "description": "In place of protocol.newBuild once it's clicked, until the page loads again."
+  },
+  "protocol.updateFailed": {
+    "defaultMessage": "The game couldn't be saved, so it wasn't updated. Click to try again",
+    "description": "In place of protocol.newBuild when saving failed."
+  },
   "protocol.step.solar": {
     "defaultMessage": "Build two Solar Panels",
     "description": "A step in the checklist. Short."

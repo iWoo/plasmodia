@@ -946,6 +946,15 @@ export class Game {
     this.saveIn = CONFIG.save.autosaveEvery;
   }
 
+  /** Saves, then loads the page again, for a newer build. Returns false (and stays) if it couldn't be saved. */
+  saveAndReload(): boolean {
+    this.save();
+    if (this.saveFailed) return false;
+    // (The save is complete already. As the page closes it saves once more, so nothing done meanwhile is lost.)
+    setTimeout(() => window.location.reload(), CONFIG.newBuild.waitSeconds * 1000);
+    return true;
+  }
+
   /**
    * Erases everything played so far (the save, its backups, the orbiter's upgrades and Telemetry
    * in them, and the expedition log) and loads the game again as for a new player. Display and sound

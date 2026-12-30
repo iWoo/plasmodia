@@ -52,6 +52,17 @@ function labPages(): Plugin {
   }
 }
 
+/** Puts the build's number beside the published game (build.json), so a game that's still open can tell there's a newer one (src/newBuild.ts). */
+function buildFile(): Plugin {
+  return {
+    name: 'build-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ build: buildNumber() }) })
+    },
+  }
+}
+
 /**
  * The language files (src/lang/): takes the notes for translators out of the English, so players don't download
  * them, and makes the test language from it (docs/plans/localization.md).
@@ -85,7 +96,7 @@ function languages(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), pageBuild(), labPages(), languages()],
+  plugins: [react(), pageBuild(), buildFile(), labPages(), languages()],
   // The game, the tuning page and the localization page.
   build: { rollupOptions: { input: ['index.html', 'tuning.html', 'localization.html'] } },
   // Relative paths, so the built game works at any web address.

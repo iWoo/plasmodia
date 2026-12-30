@@ -56,28 +56,48 @@ function answer() {
   return `Speed ${speed}. ${total}.`;
 }
 
+/** The table's rows, made once (so a slider isn't replaced while it's being dragged): what to fill in, by line. */
+const cells = {};
+function makeTable() {
+  const heads = [['Work', 'work'], [''], ['Half recovered, spin', 'half'], ['100%, spin'], ['Real time', 'time'], ['Saved by half the work']];
+  const rows = LINES.map((id) => {
+    const c = (cells[id] = { half: el('td', { className: 'half' }), at: el('td'), time: el('td', { className: 'time' }), saved: el('td') });
+    const work = el('td', { className: 'work' });
+    if (id !== 'index') work.append(slider(id));
+    return el('tr', {}, work, nameOf(el('th', { scope: 'row' }), id), c.half, c.at, c.time, c.saved);
+  });
+  byId('table').append(el('table', {}, el('thead', {}, el('tr', {}, ...heads.map(([textContent, className = '']) => el('th', { scope: 'col', className, textContent })))), el('tbody', {}, ...rows)));
+}
+
 function table() {
   const { lines, done, saved, end } = shown;
-  const half = (id) => {
-    const s = lines[id].findIndex((x) => x >= 0.5);
-    return s < 0 ? '–' : s;
-  };
   const most = Math.max(...Object.values(saved).filter(Number.isFinite), 0);
-  const row = (id) => {
-    const at = id === 'index' ? end : done[id];
+  for (const id of LINES) {
+    const c = cells[id];
+    const half = lines[id].findIndex((x) => x >= 0.5);
+    const at = id === 'index' ? end : (done[id] ?? Infinity);
     const less = saved[id];
-    return el(
-      'tr',
-      {},
-      nameOf(el('th', { scope: 'row' }), id),
-      el('td', { textContent: half(id) }),
-      el('td', { textContent: at && at < Infinity ? at : '–' }),
-      el('td', { className: 'time', textContent: at && at < Infinity ? hours(at) : '–' }),
-      el('td', { className: less > 0 && less === most ? 'most' : '', textContent: id === 'index' || !Number.isFinite(less) ? '' : Math.max(0, less) }),
-    );
-  };
-  const heads = ['', 'Half recovered, spin', '100%, spin', 'Real time', 'Saved by half the work'];
-  byId('table').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ...heads.map((h, n) => el('th', { scope: 'col', className: n === 3 ? 'time' : '', textContent: h })))), el('tbody', {}, ...LINES.map(row))));
+    c.half.textContent = half < 0 ? '–' : half;
+    c.at.textContent = at < Infinity ? at : '–';
+    c.time.textContent = at < Infinity ? hours(at) : '–';
+    c.saved.textContent = Number.isFinite(less) ? Math.max(0, less) : '';
+    c.saved.className = less > 0 && less === most ? 'most' : '';
+  }
+}
+
+/** A choice's slider, with its value beside it (choices.js leaves out the ones marked `own`). */
+const sliders = [];
+function slider(id) {
+  const { title, min, max, step, unit } = CHOICES[id];
+  const input = el('input', { type: 'range', min, max, step, ariaLabel: title });
+  const value = el('output');
+  input.oninput = () => choices.set(id, Number(input.value));
+  sliders.push((now) => {
+    input.value = now[id];
+    value.textContent = `${now[id]}${unit}`;
+    input.setAttribute('aria-valuetext', value.textContent);
+  });
+  return el('span', { className: 'slide' }, input, value);
 }
 
 function nameOf(e, id) {
@@ -162,25 +182,29 @@ view.onkeydown = (e) => {
 
 // ---------- The choices ----------
 
-const weight = (title) => ({ title, first: 1, min: 0.25, max: 5, step: 0.25, unit: 'x' });
+const weight = (title) => ({ title, first: 1, min: 0.25, max: 5, step: 0.25, unit: 'x', own: true });
+const CHOICES = {
+  goal: { title: 'Goal: the whole planet in', first: 240, min: 60, max: 960, step: 10, unit: ' spins', own: true },
+  air: weight('Work for the Atmosphere (1 = Plasmodia)'),
+  soil: weight('Work for the Soil'),
+  water: weight('Work for the Water'),
+  heat: weight('Work for the Temperature'),
+  life: weight('Work for the Biomass'),
+  speed: { title: 'Speed', first: 'found', options: { found: 'The one that meets the goal', today: "Today's (1), to compare" } },
+  station: { title: 'Size the station grows to', first: 'large', options: Object.fromEntries(Object.entries(STATIONS).map(([id, s]) => [id, s.name])) },
+  growth: { title: 'How quickly it grows', first: 100, min: 50, max: 200, step: 10, unit: '%' },
+  ground: { title: 'Thermal Siphons stand on', first: 'warm', options: { warm: 'The warmest ground', mild: 'Mild ground', cold: 'Cold ground' } },
+  landings: { title: 'Places Seeders have sowed from', first: 1, min: 1, max: 6, step: 1 },
+};
 byId('legend').append(...LINES.map((id) => nameOf(el('li'), id)));
-makeChoices({
+byId('goal').append(el('span', { textContent: CHOICES.goal.title }), slider('goal'));
+makeTable();
+const choices = makeChoices({
   title: 'Pace',
   folder: 'previews/pace',
-  choices: {
-    goal: { title: 'Goal: the whole planet in', first: 240, min: 60, max: 960, step: 10, unit: ' spins' },
-    air: weight('Work for the Atmosphere (1 = Plasmodia)'),
-    soil: weight('Work for the Soil'),
-    water: weight('Work for the Water'),
-    heat: weight('Work for the Temperature'),
-    life: weight('Work for the Biomass'),
-    speed: { title: 'Speed', first: 'found', options: { found: 'The one that meets the goal', today: "Today's (1), to compare" } },
-    station: { title: 'Size the station grows to', first: 'large', options: Object.fromEntries(Object.entries(STATIONS).map(([id, s]) => [id, s.name])) },
-    growth: { title: 'How quickly it grows', first: 100, min: 50, max: 200, step: 10, unit: '%' },
-    ground: { title: 'Thermal Siphons stand on', first: 'warm', options: { warm: 'The warmest ground', mild: 'Mild ground', cold: 'Cold ground' } },
-    landings: { title: 'Places Seeders have sowed from', first: 1, min: 1, max: 6, step: 1 },
-  },
+  choices: CHOICES,
   changed: (now) => {
+    for (const f of sliders) f(now);
     shown = work(now);
     byId('answer').textContent = answer();
     table();

@@ -22,7 +22,7 @@ import {
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
 import { DISCOVERIES, GOAL_STAGES, discovered, goalDone, goalStage, lowestPart, markGoals, type Discovery, type GoalStage } from './goals';
 import { PROTOCOL_STEPS, SCANS, scanShare, stepCount, type Goal, type ProtocolStep, type Scan } from './protocol';
-import { START_PHASE, noonX, spinAt, timeAt } from './sun';
+import { START_PHASE, noonX, timeAt } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetCells } from './farCells';
 import { iceLookChanged } from './iceRender';
@@ -40,7 +40,7 @@ import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Spoke, t
 import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
-  productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
+  productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World,
 } from './world';
@@ -354,8 +354,8 @@ export interface Hud {
     failed: boolean;
     /** Something to tell the player about loading (e.g. a damaged save), or ''. */
     notice: string;
-    /** Backups, newest first: which one and when it was saved (Date.now() style). */
-    backups: { n: number; savedAt: number }[];
+    /** Backups, newest first: which one, when it was saved (Date.now() style), and what it says about itself (save.ts readAbout). */
+    backups: { n: number; savedAt: number; about?: unknown }[];
   };
   expeditionLog: {
     open: boolean;
@@ -2294,12 +2294,7 @@ export class Game {
   }
 
   private spinReading(): Hud['spin'] {
-    const w = this.world;
-    const command = commandOf(w);
-    if (!command || this.stage) return null;
-    const x = command.tx + defOf(command.type).tilesWide / 2;
-    // (Rounded down, so it never says 100.0.)
-    return { day: spinAt(w.dayPhase, x, w.time - w.stats.startedAt), time: Math.floor(((timeAt(w.dayPhase, x) + 0.5) % 1) * 1000) / 10 };
+    return this.stage ? null : spinNow(this.world);
   }
 
   private clockReading(): Hud['clock'] {

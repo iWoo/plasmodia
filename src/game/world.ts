@@ -17,7 +17,7 @@ import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, 
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { updateProtocol } from './protocol';
 import { lakeBeside, newPollution, recoveryBonus, recoveryOf, resting, updateRecovery, type Pollution } from './recovery';
-import { START_PHASE, daylight, daylightColumns, noonX } from './sun';
+import { START_PHASE, daylight, daylightColumns, noonX, spinAt, timeAt } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
 export interface Building {
@@ -647,6 +647,15 @@ export function cycleSeconds(): number {
 
 /** The Command Center, while it stands. */
 export const commandOf = (w: World) => w.buildings.find((b) => b.type === CONFIG.startBuilding);
+
+/** The expedition's spin, and the time of day at its Command Center (0 to 99.9, 50 at noon). Null: there's none. */
+export function spinNow(w: World): { day: number; time: number } | null {
+  const command = commandOf(w);
+  if (!command) return null;
+  const x = command.tx + defOf(command.type).tilesWide / 2;
+  // (Rounded down, so it never says 100.0.)
+  return { day: spinAt(w.dayPhase, x, w.time - w.stats.startedAt), time: Math.floor(((timeAt(w.dayPhase, x) + 0.5) % 1) * 1000) / 10 };
+}
 
 /** Whether a building is finished and working (not being built, not overgrown, not switched off for want of upkeep). */
 export function working(b: Building) {

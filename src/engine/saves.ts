@@ -7,7 +7,8 @@
 //                    them. <shared>.<id>.copy is a second copy, in case the first is lost or damaged
 //
 // To use shared things, call them e.g. "land", and have each save's text (JSON) name its one as
-// "landId":"..." within its first 400 characters. For the backups' dates, it needs a "savedAt" (ms).
+// "landId":"..." within its first 400 characters. For the backups' dates, it needs a "savedAt" (ms);
+// an "about" (anything) is handed over as it is, for the game to say more about each backup.
 
 import { textId } from './pack';
 import { storage } from './storage';
@@ -173,13 +174,14 @@ export class SaveStore<T extends object> {
     return null;
   }
 
-  /** The backups that exist, newest first: which one (1 = newest) and when it was saved. */
-  listBackups(): { n: number; savedAt: number }[] {
+  /** The backups that exist, newest first: which one (1 = newest), when it was saved, and what it says about itself. */
+  listBackups(): { n: number; savedAt: number; about?: unknown }[] {
     return this.names().slice(1).flatMap((name, i) => {
       const text = read(name);
       if (!text) return [];
       try {
-        return [{ n: i + 1, savedAt: Number(JSON.parse(text).savedAt) || 0 }];
+        const { savedAt, about } = JSON.parse(text);
+        return [{ n: i + 1, savedAt: Number(savedAt) || 0, about }];
       } catch {
         // Damaged: not offered.
         return [];

@@ -3,6 +3,11 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **PlasmOS:** the system you work with now has a name. It's beside the version number in the protocol, the startup log and the update notices.
+- **Backups** in Options now say which version made them, and the spin and local time they're from. (Backups made before this version show only the date and time.)
+
 ## v419 (2026-12-30)
 
 - **Urgent updates:** if a version turns out to have a fault that can damage your progress, an open game now saves, stops, says why, and restarts on the fixed version after 30 seconds, or sooner if you hold the button.

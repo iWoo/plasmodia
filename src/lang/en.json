@@ -168,8 +168,8 @@
     "description": "Welcome screen, searching for the signal. For screen readers: the right signal. number: 1, 2, 3 ..."
   },
   "boot.version": {
-    "defaultMessage": "Recovery OS {version} - cold boot",
-    "description": "Startup log, shown in capitals like an old computer console. The first line. version: such as v274. Cold boot: starting a computer that was off."
+    "defaultMessage": "PlasmOS {version} - cold boot",
+    "description": "Startup log, shown in capitals like an old computer console. The first line. PlasmOS: the name of our own system, on every planet; not translated. version: such as v274. Cold boot: starting a computer that was off."
   },
   "boot.memory": {
     "defaultMessage": "Core memory check {share, number, percent}",
@@ -1204,8 +1204,8 @@
     "description": "Announcement title: a newer version of the game is out, told as the connection to the station. Very short. Also a line in the Command Center's console."
   },
   "notice.newBuild.text": {
-    "defaultMessage": "v{build} available",
-    "description": "Announcement, after its title. build: the newer version's number."
+    "defaultMessage": "PlasmOS v{build} available",
+    "description": "Announcement, after its title. PlasmOS: the name of our own system, not translated. build: the newer version's number."
   },
   "notice.newBuild.hint": {
     "defaultMessage": "Click to continue or reload",
@@ -1216,8 +1216,8 @@
     "description": "Announcement title: the game has just been updated. Very short. Also a line in the Command Center's console."
   },
   "notice.resync.text": {
-    "defaultMessage": "v{from} → v{to}",
-    "description": "Announcement, after its title: the version played before, and the one running now."
+    "defaultMessage": "PlasmOS v{from} → v{to}",
+    "description": "Announcement, after its title: the version played before, and the one running now. PlasmOS: the name of our own system, not translated."
   },
   "notice.resync.hint": {
     "defaultMessage": "The game has been updated",
@@ -1996,12 +1996,12 @@
     "description": "On the tab at the left edge of the screen that slides the restoration protocol's checklist in and out (written downwards). One short word."
   },
   "protocol.build": {
-    "defaultMessage": "Build {build}",
-    "description": "Small grey line at the bottom of the checklist: the number of the game's version that's running."
+    "defaultMessage": "PlasmOS v{build}",
+    "description": "Small grey line at the bottom of the checklist: the number of the game's version that's running, as if it were our own system's. PlasmOS isn't translated."
   },
   "protocol.newBuild": {
-    "defaultMessage": "New build: V{build}. Click to save and update",
-    "description": "Orange line at the bottom of the checklist: a newer version of the game is out. Clicking saves the game and loads it."
+    "defaultMessage": "PlasmOS v{build} available. Click to save and update",
+    "description": "Orange line at the bottom of the checklist: a newer version of the game is out. Clicking saves the game and loads it. PlasmOS: the name of our own system, not translated."
   },
   "protocol.updating": {
     "defaultMessage": "Saving…",
@@ -2903,9 +2903,17 @@
     "defaultMessage": "No backups yet. One is made every {minutes} minutes.",
     "description": "Options menu."
   },
-  "options.backupFrom": {
-    "defaultMessage": "Backup from {when}",
-    "description": "Options menu. when: a date and time."
+  "options.backup": {
+    "defaultMessage": "v{build} : {date}, {time} | {spin}",
+    "description": "Options menu, a line in the list of backups. build: the version that made it; date and time: when; spin: spin.now, the expedition's day and time of day."
+  },
+  "options.backupBetween": {
+    "defaultMessage": "v{build} : {date}, {time}",
+    "description": "The same, for one made between expeditions (there's no spin)."
+  },
+  "options.backupOld": {
+    "defaultMessage": "{date}, {time}",
+    "description": "The same, for one from before versions were noted: only when it was made."
   },
   "options.load": {
     "defaultMessage": "Load",

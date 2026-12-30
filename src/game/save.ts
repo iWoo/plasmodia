@@ -12,7 +12,7 @@ import { GAME_ID } from '../engine/settings';
 import { isRuns, packRuns, unpackRuns } from '../engine/pack';
 import { SaveStore } from '../engine/saves';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
-import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
+import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, spinNow, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
 import { readLog } from './messages';
 import { readOrbiter } from './orbiter';
 import { newPollution } from './recovery';
@@ -55,6 +55,19 @@ export interface View {
   tileSize?: number;
 }
 
+/** What the list of backups says about a save: the build that made it, and the expedition's spin and time of day (none between expeditions). */
+export interface SaveAbout {
+  build: number;
+  spin: { day: number; time: number } | null;
+}
+
+/** That, as read from a stored save, or null if it isn't there. */
+export function readAbout(about: unknown): SaveAbout | null {
+  const { build, spin } = (about ?? {}) as Partial<SaveAbout>;
+  if (!Number.isFinite(build)) return null;
+  return { build: build!, spin: spin && Number.isFinite(spin.day) && Number.isFinite(spin.time) ? spin : null };
+}
+
 /** What goes into storage. */
 interface SaveData {
   version: number;
@@ -66,6 +79,8 @@ interface SaveData {
   savedAt: number;
   /** When the last backup was made. */
   lastBackupAt: number;
+  /** For the list of backups. Saves up to v419: none. */
+  about?: SaveAbout;
   /** The planet's land, stored apart (see Land). Older saves, or if it couldn't be stored: none, and it's in `world` instead. (Kept before `world`, near the start: SaveStore looks for it there.) */
   landId?: string;
   view: View;
@@ -178,6 +193,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
     savedAt,
     lastBackupAt,
     ...(landId && { landId }),
+    about: { build: Number(__BUILD__), spin: w.landing ? null : spinNow(w) },
     view: { ...view, tileSize: CONFIG.map.tileSize },
     world: {
       time: w.time,

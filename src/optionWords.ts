@@ -1,8 +1,17 @@
 // The words of the Options menu's ready-made parts (kit/options.tsx), in the chosen language.
 
 import type { OptionWordList } from './kit/optionWords'
-import { dateTime, percent, plain, since } from './format'
+import { readAbout } from './game/save'
+import { dateOnly, dateTime, percent, plain, since, spinText, timeOfDay } from './format'
 import { t } from './lang/text'
+
+/** A line in the list of backups: v420 : 30/12/2026, 14:05 | Spin 12 · 46.2 (less for older ones, which don't say). */
+export function backupLine(b: { savedAt: number; about?: unknown }): string {
+  const when = { date: dateOnly(b.savedAt), time: timeOfDay(new Date(b.savedAt)) }
+  const about = readAbout(b.about)
+  if (!about) return t('options.backupOld', when)
+  return about.spin ? t('options.backup', { build: about.build, ...when, spin: spinText(about.spin) }) : t('options.backupBetween', { build: about.build, ...when })
+}
 
 export const optionWords = (): OptionWordList => ({
   options: t('options.title'),
@@ -28,7 +37,7 @@ export const optionWords = (): OptionWordList => ({
   controls: t('controls.title'),
   backups: t('options.backups'),
   noBackups: (minutes) => t('options.noBackups', { minutes }),
-  backupFrom: (when) => t('options.backupFrom', { when }),
+  backupFrom: (when) => when,
   load: t('options.load'),
   loadQuestion: t('options.loadQuestion'),
   move: t('file.title'),

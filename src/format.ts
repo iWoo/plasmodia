@@ -42,6 +42,9 @@ export const percent = (n: number | string) => styled().percent.join(String(n))
 /** A date and time, as the player's device writes them. */
 export const dateTime = (ms: number) => new Date(ms).toLocaleString(styled().place)
 
+/** The date alone, as the player's device writes it. */
+export const dateOnly = (ms: number) => new Date(ms).toLocaleDateString(styled().place)
+
 /** The time of day, as the player's device writes it: 16:16. */
 export const timeOfDay = (when: Date) => when.toLocaleTimeString(styled().place, { hour: '2-digit', minute: '2-digit' })
 

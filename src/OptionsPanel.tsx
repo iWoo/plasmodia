@@ -11,7 +11,7 @@ import { Backups, Controls, DangerButton, FrameRateLimit, InterfaceSize, MoveSav
 import { OptionWords } from './kit/optionWords'
 import { dateTime } from './format'
 import { t } from './lang/text'
-import { optionWords } from './optionWords'
+import { backupLine, optionWords } from './optionWords'
 
 /** The controls, listed in Options: what to press, and what it does. */
 const keys = (): [string, string][] => [
@@ -116,7 +116,7 @@ export function OptionsPanel({
           )}
           <Sharpness lighter={CONFIG.lighterSharpness} full={sharp} setFull={setSharp} />
           <Controls keys={keys()} touch={touch()} />
-          <Backups backups={save.backups} minutes={CONFIG.save.backupEveryMinutes} restore={(n) => game?.restoreBackup(n)} />
+          <Backups backups={save.backups} minutes={CONFIG.save.backupEveryMinutes} restore={(n) => game?.restoreBackup(n)} line={backupLine} />
           <MoveSave name={FILE_GAME} make={() => game?.exportGame() ?? null} read={(text) => readGame(text, game)} />
           <LanguageChoice save={() => game?.save()} />
           {import.meta.env.DEV && <StageJump save={() => game?.save()} />}

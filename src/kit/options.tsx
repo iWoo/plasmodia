@@ -218,8 +218,8 @@ export function Controls({ keys, touch }: { keys: [string, string][]; touch: [st
   )
 }
 
-/** The backups to go back to. `minutes`: how often one is made. */
-export function Backups({ backups, minutes, restore }: { backups: { n: number; savedAt: number }[]; minutes: number; restore: (n: number) => void }) {
+/** The backups to go back to. `minutes`: how often one is made. `line`: what to say about each (none: when it's from). */
+export function Backups<B extends { n: number; savedAt: number }>({ backups, minutes, restore, line }: { backups: B[]; minutes: number; restore: (n: number) => void; line?: (backup: B) => string }) {
   const words = useContext(OptionWords)
   return (
     <section className="options-group">
@@ -229,7 +229,7 @@ export function Backups({ backups, minutes, restore }: { backups: { n: number; s
       ) : (
         backups.map((b) => (
           <div key={b.n} className="save-line">
-            <span>{words.backupFrom(words.dateTime(b.savedAt))}</span>
+            <span>{line?.(b) ?? words.backupFrom(words.dateTime(b.savedAt))}</span>
             <button
               onClick={() => {
                 if (window.confirm(words.loadQuestion)) restore(b.n)

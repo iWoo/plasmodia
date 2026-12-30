@@ -1,4 +1,7 @@
 {
-  "safeFrom": 0,
-  "why": { "en": "", "fr": "" }
+  "safeFrom": 419,
+  "why": {
+    "en": "Critical update system test.",
+    "fr": "Test du système de mise à jour critique."
+  }
 }

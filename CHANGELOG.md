@@ -3,9 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v419 (2026-12-30)
 
 - **Urgent updates:** if a version turns out to have a fault that can damage your progress, an open game now saves, stops, says why, and restarts on the fixed version after 30 seconds, or sooner if you hold the button.
+- **This version is marked as urgent, only to test that system.** Nothing is wrong with your progress. Games still open on v411 or older can't restart by themselves yet, so please reload the page once.
 - **Updates that can wait:** when a new version is out, a notice stays on screen until you click it. It opens a screen where you can restart on the new version, or continue as you were. The game goes on behind it. After an update, a notice says which version you came from. All of these are in the Command Center's console too.
 - **Upgrading a building:** a line under each resource in the button shows how much of it you have, and beside the button is how long until you have enough, or what's in the way.
 - **What an upgrade changes** is shorter: one line for income and one for upkeep, with only the difference. More upkeep is red and in parentheses.

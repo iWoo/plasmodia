@@ -673,10 +673,22 @@
     "typedTokens": 4728
   },
   "2026-12-30": {
-    "commits": 7,
-    "added": 157,
-    "removed": 75,
+    "commits": 15,
+    "added": 1009,
+    "removed": 312,
     "versions": [
+      {
+        "name": "v419",
+        "date": "2026-12-30",
+        "titles": [
+          "Urgent updates",
+          "This version is marked as urgent, only to test that system.",
+          "Updates that can wait",
+          "Upgrading a building",
+          "What an upgrade changes",
+          "Salvagers have a new look, with lights that show what they're doing"
+        ]
+      },
       {
         "name": "v411",
         "date": "2026-12-30",
@@ -697,13 +709,13 @@
         ]
       }
     ],
-    "changes": 8,
-    "messages": 12,
-    "words": 554,
-    "letters": 3248,
-    "claudeTokens": 125347,
-    "activeMinutes": 84,
-    "lines": 34324,
-    "typedTokens": 812
+    "changes": 15,
+    "messages": 21,
+    "words": 1624,
+    "letters": 9432,
+    "claudeTokens": 277926,
+    "activeMinutes": 138,
+    "lines": 34939,
+    "typedTokens": 2358
   }
 }

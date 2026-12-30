@@ -263,10 +263,14 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const bh = def.tilesHigh * ts;
     const y = b.ty * ts;
     const x = b.tx * ts + off;
-    // One small dot per tier above 1, in a row on the bottom edge of its tile (over the night, so they can be read).
-    if (b.status === 'ok') {
-      const left = x + Math.round((bw - (b.tier - 1) * 3 + 1) / 2);
-      for (let i = 0; i < b.tier - 1; i++) r.fillRect(left + i * 3, y + bh - 3, 2, 2, b.tier >= def.maxTier ? COLORS.topTierPip : COLORS.tierPip);
+    // Its tier, in a row on the bottom edge of its tile (over the night, so it can be read): one
+    // small dot per tier, every five joined into a bar as long as they were. Tier 1 shows nothing.
+    if (b.status === 'ok' && b.tier > 1) {
+      const left = x + Math.round((bw - (b.tier * 3 - 1)) / 2);
+      const color = b.tier >= def.maxTier ? COLORS.topTierPip : COLORS.tierPip;
+      const bars = Math.floor(b.tier / 5);
+      for (let i = 0; i < bars; i++) r.fillRect(left + i * 15, y + bh - 3, 14, 2, color);
+      for (let i = bars * 5; i < b.tier; i++) r.fillRect(left + i * 3, y + bh - 3, 2, 2, color);
     }
     // Being built: a pie timer over it. The slice that's left starts at the top and shrinks
     // back counterclockwise, revealing the building as the work gets done.

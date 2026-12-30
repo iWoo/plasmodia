@@ -201,7 +201,7 @@
   "chip.capacitor.name": "Puce condensateur",
   "chip.sentinel.name": "Puce sentinelle",
   "chip.capacitor.effect": "Récupérateurs seulement : drones {faster, number, percent} plus rapides, et +{shots} {shots, plural, one {tir} other {tirs}} par vol en défense",
-  "chip.sentinel.effect": "Récupérateurs seulement, une au plus : les drones de chaque Récupérateur peuvent défendre la station contre le blob",
+  "chip.sentinel.effect": "Récupérateurs seulement : leurs drones peuvent défendre contre le blob",
   "wreck.ship.name": "Vaisseau écrasé",
   "wreck.mech.name": "Épave de robot de combat",
   "wreck.factory.name": "Usine en ruine",

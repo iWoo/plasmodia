@@ -808,7 +808,7 @@
     "description": "What a chip does. shots: usually 1."
   },
   "chip.sentinel.effect": {
-    "defaultMessage": "Salvagers only, one at most: each Salvager can switch its drones to defending against the slime",
+    "defaultMessage": "Salvagers only: their drones can defend against the slime",
     "description": "What a chip does."
   },
   "wreck.ship.name": {

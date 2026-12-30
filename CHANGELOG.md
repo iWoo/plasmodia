@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Research Laboratory:** wider cards, two to a row, and a chip's cost now shows even before you can research it.
+
 ## v384 (2026-12-29)
 
 - **A smoother globe:** the planet's surface, seen from orbit, is brought up to date in small steps instead of all at once.

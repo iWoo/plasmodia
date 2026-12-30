@@ -47,13 +47,10 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
             <div>
               <div className="title">{chipName(o.kind)}</div>
               <div className="dim">{chipEffect(o.kind, o.strength)}</div>
-              {o.needs ? (
+              <div className="dim">{clock(o.time)}</div>
+              <Price price={o.price} />
+              {o.needs && (
                 <div className="needs">{t('chips.needs', { burned: fmt(Math.min(o.needs.burned, o.needs.ofBurned)), ofBurned: price(o.needs.ofBurned), expeditions: Math.min(o.needs.expeditions, o.needs.ofExpeditions), ofExpeditions: o.needs.ofExpeditions })}</div>
-              ) : (
-                <>
-                  <div className="dim">{clock(o.time)}</div>
-                  <Price price={o.price} />
-                </>
               )}
             </div>
           </button>

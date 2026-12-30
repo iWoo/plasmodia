@@ -201,7 +201,7 @@
   "chip.capacitor.name": "Capacitor Chip",
   "chip.sentinel.name": "Sentinel Chip",
   "chip.capacitor.effect": "Salvagers only: drones fly {faster, number, percent} faster, and get +{shots} {shots, plural, one {shot} other {shots}} a flight when defending",
-  "chip.sentinel.effect": "Salvagers only, one at most: each Salvager can switch its drones to defending against the slime",
+  "chip.sentinel.effect": "Salvagers only: their drones can defend against the slime",
   "wreck.ship.name": "Crashed Ship",
   "wreck.mech.name": "Wrecked Battle Mech",
   "wreck.factory.name": "Ruined Factory",

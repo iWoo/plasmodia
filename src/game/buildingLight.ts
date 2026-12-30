@@ -105,45 +105,79 @@ export function shadowsOnGround(r: PixelRenderer, assets: Assets, w: World, onSc
   return casts;
 }
 
-/** Shadows that fall on other buildings, drawn over them (after they're drawn), moved back by their height. */
+/** The shade on a building: the shadows falling on it, cut to its shape, in its picture's own pixels. */
+interface Shade {
+  /** What it was made from (see shadowsOnBuildings). */
+  key: string;
+  ctx: CanvasRenderingContext2D;
+}
+const shades = new WeakMap<Building, Shade>();
+
+/**
+ * Shadows that fall on other buildings, drawn over them (after they're drawn), moved back by their height.
+ * Each building's shade is kept, and made again only when a shadow on it has moved by a pixel: painting a small
+ * picture and then drawing it, over and over in one frame, is very slow on phones.
+ */
 export function shadowsOnBuildings(r: PixelRenderer, assets: Assets, w: World, casts: Cast[]) {
   const ts = CONFIG.map.tileSize;
+  const ws = r.worldScale;
+  // The shadows on each building, for each copy of it on screen (by its picture's left edge).
+  const shaded = new Map<Building, Map<number, Cast[]>>();
+  for (const c of casts) {
+    const hit = new Set<Building>();
+    forTilesUnder(c, (_tx, _ty, i) => {
+      const other = w.tiles[i];
+      if (other && other !== c.p.b && defOf(other.type).light) hit.add(other);
+    });
+    for (const other of hit) {
+      const def = defOf(other.type);
+      // (The other building's copy of the map nearest this one's.)
+      const left = c.p.b.tx * ts + c.p.off + deltaX(c.p.b.tx, other.tx) * ts + (def.tilesWide * ts) / 2 - assets.get(def.sprite).anchorX;
+      let copies = shaded.get(other);
+      if (!copies) shaded.set(other, (copies = new Map()));
+      const list = copies.get(left);
+      if (list) list.push(c);
+      else copies.set(left, [c]);
+    }
+  }
   r.drawRaw((ctx) => {
-    for (const c of casts) {
-      const hit = new Set<Building>();
-      forTilesUnder(c, (_tx, _ty, i) => {
-        const other = w.tiles[i];
-        if (other && other !== c.p.b && defOf(other.type).light) hit.add(other);
-      });
-      for (const other of hit) {
-        const def = defOf(other.type);
-        const sprite = assets.get(def.sprite);
-        const f = sprite.frames[0];
-        // (The other building's copy of the map nearest this one's.)
-        const left = c.p.b.tx * ts + c.p.off + deltaX(c.p.b.tx, other.tx) * ts + (def.tilesWide * ts) / 2 - sprite.anchorX;
-        const top = other.ty * ts + (def.tilesHigh * ts) / 2 - sprite.anchorY;
-        const up = def.light!.height + Math.max(0, w.height[tileIndex(other.tx, other.ty)] - w.height[tileIndex(c.p.b.tx, c.p.b.ty)]) * CONFIG.sunlight.terraceHeight;
-        const ws = r.worldScale;
+    ctx.imageSmoothingEnabled = ws < 1;
+    for (const [other, copies] of shaded) {
+      const def = defOf(other.type);
+      const sprite = assets.get(def.sprite);
+      const f = sprite.frames[0];
+      const top = other.ty * ts + (def.tilesHigh * ts) / 2 - sprite.anchorY;
+      for (const [left, list] of copies) {
+        // Where each shadow goes on its picture.
+        const parts = list.map((c) => {
+          const up = def.light!.height + Math.max(0, w.height[tileIndex(other.tx, other.ty)] - w.height[tileIndex(c.p.b.tx, c.p.b.ty)]) * CONFIG.sunlight.terraceHeight;
+          return { shape: c.shape, x: Math.round(c.x - c.dx * up - left), y: Math.round(c.y - c.dy * up - top) };
+        });
+        const key = `${def.sprite}|${parts.map((s) => `${s.shape.key},${s.x},${s.y}`).join('|')}`;
+        let shade = shades.get(other);
+        if (shade?.key !== key) {
+          shade = { key, ctx: shade?.ctx ?? document.createElement('canvas').getContext('2d')! };
+          shades.set(other, shade);
+          paintShade(shade.ctx, f, parts);
+        }
         const at = r.toFrame(left, top);
-        const tw = Math.max(1, Math.ceil(f.w * ws));
-        const th = Math.max(1, Math.ceil(f.h * ws));
-        // Only on the building itself, not the ground showing round it: the shadow is cut to its shape.
-        const t = scratch(tw, th);
-        t.globalCompositeOperation = 'source-over';
-        t.globalAlpha = 1;
-        t.imageSmoothingEnabled = ws < 1;
-        t.clearRect(0, 0, tw, th);
-        t.drawImage(f.image, f.sx, f.sy, f.w, f.h, 0, 0, f.w * ws, f.h * ws);
-        t.globalCompositeOperation = 'source-atop';
-        t.globalAlpha = c.alpha;
-        const sx = (c.x - c.dx * up - left) * ws;
-        const sy = (c.y - c.dy * up - top) * ws;
-        t.drawImage(c.shape.canvas, Math.round(sx), Math.round(sy), c.shape.canvas.width * ws, c.shape.canvas.height * ws);
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(t.canvas, 0, 0, tw, th, Math.round(at.x), Math.round(at.y), tw, th);
+        ctx.globalAlpha = Math.max(...list.map((c) => c.alpha));
+        ctx.drawImage(shade.ctx.canvas, Math.round(at.x), Math.round(at.y), f.w * ws, f.h * ws);
       }
     }
   });
+}
+
+/** Paints a building's shade: solid where a shadow falls (however many do), and only on the building, not the ground showing round it. */
+function paintShade(ctx: CanvasRenderingContext2D, f: Frame, parts: { shape: Shape; x: number; y: number }[]) {
+  const { canvas } = ctx;
+  // (Setting its size also clears it.)
+  canvas.width = f.w;
+  canvas.height = f.h;
+  for (const s of parts) ctx.drawImage(s.shape.canvas, s.x, s.y);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(maskOf(f), 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 /** Calls `fn` for each map tile a shadow's shape covers. */
@@ -179,6 +213,8 @@ function clipToTiles(r: PixelRenderer, ctx: CanvasRenderingContext2D, tiles: num
 }
 
 interface Shape {
+  /** Its building, direction and length. */
+  key: string;
   canvas: HTMLCanvasElement;
   /** Where its top-left is, from the building picture's top-left (art pixels). */
   x: number;
@@ -219,7 +255,7 @@ function shadowShape(type: BuildingType, sprite: Sprite, ox: number, oy: number)
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] >= 128 ? 255 : 0;
   ctx.putImageData(img, 0, 0);
-  shape = { canvas, x: x0, y: y0 };
+  shape = { key, canvas, x: x0, y: y0 };
   shapes.set(key, shape);
   return shape;
 }
@@ -238,18 +274,6 @@ function maskOf(f: Frame): HTMLCanvasElement {
   ctx.fillRect(0, 0, f.w, f.h);
   masks.set(f, m);
   return m;
-}
-
-let scratchCtx: CanvasRenderingContext2D | null = null;
-/** A spare canvas at least w x h, for putting a picture together before drawing it. */
-function scratch(w: number, h: number): CanvasRenderingContext2D {
-  if (!scratchCtx) scratchCtx = document.createElement('canvas').getContext('2d')!;
-  const c = scratchCtx.canvas;
-  if (c.width < w || c.height < h) {
-    c.width = Math.max(c.width, w);
-    c.height = Math.max(c.height, h);
-  }
-  return scratchCtx;
 }
 
 // ---------- Highlights and glints ----------

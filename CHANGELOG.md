@@ -3,6 +3,11 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **Smoother with a large field station,** above all on phones: the haze and the shadows between buildings take far less work to draw.
+- **Fixed:** in daylight, a climate building that was cooling could look as if it was heating.
+
 ## v406 (2026-12-30)
 
 - **The Command Center has its own window**, with a console that keeps its last 200 messages: finished research and chips, Resonance, slime, weather, buildings switched off, lakes made clean. Each has the spin and time it came, and the cogwheel at the top slides in its settings: which kinds of messages show, and the CRT look.

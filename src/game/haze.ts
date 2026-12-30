@@ -145,13 +145,22 @@ export function flatHazeNow(w: World): FlatHaze | null {
 export function drawFlatHaze(r: PixelRenderer, w: World, copies: number[]) {
   if (!flatHazeNow(w)) return;
   const ts = CONFIG.map.tileSize;
-  r.drawRaw((ctx) => {
+  r.drawRaw((ctx, fw, fh) => {
     ctx.imageSmoothingEnabled = true;
+    // (It's soft already: 'high' looks the same and takes several times longer.)
+    ctx.imageSmoothingQuality = 'low';
     for (const off of copies) {
       const a = r.toFrame(off, 0);
       const z = r.toFrame(off + MAP_W * ts, MAP_H * ts);
       const x = Math.round(a.x);
-      ctx.drawImage(flat, x, a.y, Math.round(z.x) - x, z.y - a.y);
+      // Only the part on screen, with 2 of its pixels to spare all round for the smoothing.
+      const kx = (Math.round(z.x) - x) / flat.width;
+      const ky = (z.y - a.y) / flat.height;
+      const x0 = Math.max(0, Math.floor(-x / kx) - 2);
+      const y0 = Math.max(0, Math.floor(-a.y / ky) - 2);
+      const pw = Math.min(flat.width, Math.ceil((fw - x) / kx) + 2) - x0;
+      const ph = Math.min(flat.height, Math.ceil((fh - a.y) / ky) + 2) - y0;
+      if (pw > 0 && ph > 0) ctx.drawImage(flat, x0, y0, pw, ph, x + x0 * kx, a.y + y0 * ky, pw * kx, ph * ky);
     }
   });
 }

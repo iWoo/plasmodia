@@ -1,4 +1,5 @@
-// The restoration protocol: a new player's first buildings, and the first look at a planet. Rules only, no drawing.
+// The restoration protocol: a new player's first buildings, and the first look at a planet. Rules only, no drawing. (The
+// goals after those: goals.ts.)
 //
 // - Steps (CONFIG.protocol.steps): buildings to put up. Each is done for good, the first time ever, in any order:
 //   they belong to the player (Orbiter.protocol).
@@ -12,6 +13,10 @@ export type ProtocolStep = keyof typeof CONFIG.protocol.steps;
 export const PROTOCOL_STEPS = Object.keys(CONFIG.protocol.steps) as ProtocolStep[];
 export type Scan = keyof typeof CONFIG.protocol.scans;
 export const SCANS = Object.keys(CONFIG.protocol.scans) as Scan[];
+
+/** A goal of the protocol (goals.ts; seal: not a goal, but noted the same way when it happens). */
+export const GOALS = [...PROTOCOL_STEPS, 'assess', 'lab', 'learn', 'allocate', 'slime', 'begin', 'lake', 'quarter', 'half', 'most', 'seal'] as const;
+export type Goal = (typeof GOALS)[number];
 
 const LONGEST = Math.max(...Object.values(CONFIG.protocol.scans));
 

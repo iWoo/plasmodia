@@ -19,7 +19,8 @@ import {
   BUILDABLE, RESTORING, RECOVERY_ICON, CHIP_KINDS, CHIP_TYPES, CONFIG, STORAGE, TECH_KINDS, type TechKind, RESOURCES, RESOURCE_ICONS, TEMPERATURE_ICON, type Amounts, type BuildingType, type ChipKind, type ChipPictures, type ClimateMode, type RecoveryPart, type Resource,
 } from './config';
 import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileIndex, wrapX } from './grid';
-import { PROTOCOL_STEPS, SCANS, scanShare, stepCount, type ProtocolStep, type Scan } from './protocol';
+import { DISCOVERIES, GOAL_STAGES, discovered, goalDone, goalStage, lowestPart, markGoals, type Discovery, type GoalStage } from './goals';
+import { PROTOCOL_STEPS, SCANS, scanShare, stepCount, type Goal, type ProtocolStep, type Scan } from './protocol';
 import { START_PHASE, noonX, spinAt, timeAt } from './sun';
 import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
 import { forgetCells } from './farCells';
@@ -194,8 +195,19 @@ export interface Hud {
   commandIcon: { x: number; y: number; icon: string } | null;
   /** The day of this expedition (0 = the one it landed on), and the time at the Command Center in hundredths of a day from midnight (50 = noon). Null without one. */
   spin: { day: number; time: number } | null;
-  /** The restoration protocol's checklist (protocol.ts), while the flat map shows and there's a field station. */
-  protocol: { steps: { id: ProtocolStep; count: number; most: number; done: boolean }[]; scans: { id: Scan; share: number }[] } | null;
+  /**
+   * The restoration protocol (goals.ts), but for the first landing ever and the moments between expeditions when something plays.
+   * goals: the current stage's (count of most: buildings; share: percents, for the goals about how far the planet is).
+   * advice: what the Command Center says about a stalemate. telemetry: held, while waiting to deploy (otherwise 0).
+   */
+  protocol: {
+    stage: GoalStage;
+    goals: { id: Goal; done: boolean; count: number; most: number; share: number | null }[];
+    scans: { id: Scan; share: number }[];
+    advice: Advice | null;
+    discoveries: Discovery[];
+    telemetry: number;
+  } | null;
   /** The welcome screen is up (null: the player has connected): whether they're new, and the time of day at the field station, or where the next one would be (0 noon, 0.5 midnight). */
   /** `base`: a base is down there (it waits, so its clock stands still); without one, the time is the one straight below the ship, and runs. */
   welcome: { first: boolean; time: number; base: boolean } | null;
@@ -272,7 +284,6 @@ export interface Hud {
     resonance: { level: number; burned: number; next: number | null; energy: number } | null;
     /** The Command Center: whether its laser is on (null: it has none), and what it says about a stalemate (null: nothing). */
     laser: { on: boolean } | null;
-    advice: Advice | null;
     tier: number;
     maxTier: number;
     hp: number;
@@ -326,7 +337,7 @@ export interface Hud {
   /** The field station's sensors saw slime grow near a building: how near (null otherwise). `toward`, in each warning: from the middle of the screen to its spot. */
   slimeAlert: { text: string; toward: { x: number; y: number } } | null;
   /** Things finished or earned, newest first (see Game.goToAnnouncement). */
-  announcements: { id: number; title: string; text: string; icon: string; hint: string }[];
+  announcements: { id: number; title: string; text: string; icon: string; hint: string; /** Clicking it shows the restoration protocol. */ protocol: boolean }[];
   /** A heatwave or cold snap about to harm the field station, or harming it now (null: neither). */
   weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain'; toward?: { x: number; y: number } } | null;
   /** Buildings switched off for want of upkeep, or about to be (null: neither). */
@@ -2046,7 +2057,7 @@ export class Game {
 
   private quartersAt = 0;
 
-  /** A message each time a part of the planet's recovery passes another quarter. Looked at once a second. */
+  /** A message each time a part of the planet's recovery passes another quarter, or a goal is reached. Looked at once a second. */
   private logRecovery() {
     const at = performance.now();
     if (at < this.quartersAt) return;
@@ -2058,6 +2069,8 @@ export class Game {
       RECOVERY_PARTS.forEach((part, i) => {
         if (now[i] > before.reached[i]) this.log({ kind: 'recovered', part, percent: now[i] * 25 });
       });
+    // Goals too (some are reached between expeditions: they're noted once there's a Command Center to note them).
+    if (this.spinReading()) for (const goal of markGoals(w)) if (goal !== 'seal') this.log({ kind: 'goal', goal });
     // (After a setback, the same quarter isn't news again.)
     this.quarters = { of: w, reached: before?.of === w ? now.map((q, i) => Math.max(q, before.reached[i])) : now };
   }
@@ -2074,16 +2087,15 @@ export class Game {
       for (const a of this.announced) a.until = now + seconds * 1000;
       return [];
     }
-    // (The Command Center's advice stays until its card is opened, or it's out of date.)
-    const reading = this.selected?.type === CONFIG.startBuilding;
-    this.announced = this.announced.filter((a) => (a.notice.kind === 'stalemate' ? !reading && a.notice.step === this.world.stats.advice : now < a.until)).slice(0, Math.max(1, most));
+    // (The Command Center's advice stays until it's clicked, or out of date.)
+    this.announced = this.announced.filter((a) => (a.notice.kind === 'stalemate' ? a.notice.step === this.world.stats.advice : now < a.until)).slice(0, Math.max(1, most));
     return this.announced.map(({ id, notice: n }) => {
       const words = messageWords(messageOf(this.world, n));
       if (n.kind === 'lake' && n.first) {
         const { biggest } = cleanLakes(this.world);
         if (biggest >= 0) words.text = t('notice.lake.ocean', { tiles: figure(n.size), ocean: figure(lakeSize(this.world, biggest)), count: figure(restorersFor(this.world, biggest)) });
       }
-      return { id, ...words, ...this.announcementLook(n) };
+      return { id, ...words, ...this.announcementLook(n), protocol: n.kind === 'stalemate' };
     });
   }
 
@@ -2093,7 +2105,7 @@ export class Game {
     switch (n.kind) {
       case 'slot': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
       case 'resonance': return { icon: this.fileFor(spokes.laser.icon), hint: t('notice.resonance.hint') };
-      case 'stalemate': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.resonance.hint') };
+      case 'stalemate': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.stalemate.hint') };
       case 'lake': return { icon: this.fileFor(defOf('lakeRestorer').sprite), hint: t('notice.sealed.hint') };
       case 'wither': return { icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
       case 'rescued': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
@@ -2103,7 +2115,7 @@ export class Game {
     }
   }
 
-  /** Clicking an announcement: goes to the lab and opens it, up to the Cortex for a new slot, to the Command Center for Resonance, or to where a vent was sealed. */
+  /** Clicking an announcement: goes to the lab and opens it, up to the Cortex for a new slot, to the Command Center for Resonance (a stalemate's only goes away: its advice is in the restoration protocol), or to where a vent was sealed. */
   goToAnnouncement(id: number) {
     const found = this.announced.find((a) => a.id === id);
     if (!found || this.stage) return;
@@ -2112,7 +2124,9 @@ export class Game {
     const { notice: n } = found;
     const w = this.world;
     if (n.kind === 'lake' || n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
-    const command = n.kind === 'resonance' || n.kind === 'stalemate';
+    // (The advice is in the restoration protocol: App.tsx opens it. On phones a card would hide it.)
+    if (n.kind === 'stalemate') return this.closeCard();
+    const command = n.kind === 'resonance';
     const b = command ? commandOf(w) : labOf(w);
     if (n.kind === 'slot') return this.openShip('cortex', { side: n.type });
     this.placing = null;
@@ -2745,7 +2759,6 @@ export class Game {
         console: s.type === CONFIG.startBuilding ? { version: this.logVersion, icon: this.fileFor(defOf(s.type).sprite), stripes: this.fileFor('ui.crt-mask') } : null,
         resonance: s.type === CONFIG.startBuilding ? this.resonanceReading() : null,
         laser: s.type === CONFIG.startBuilding && fitted(w, 'laser') ? { on: !s.laserOff } : null,
-        advice: s.type === CONFIG.startBuilding ? this.adviceView() : null,
         tier: s.tier,
         maxTier: defOf(s.type).maxTier,
         hp: Math.ceil(s.hp),
@@ -2809,12 +2822,7 @@ export class Game {
         : null,
       boot: this.globe && revealPlaying(),
       welcome: this.welcome && { first: this.welcome.first, base: !this.stage, time: Math.round(timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx) * 1000) / 1000 },
-      protocol: this.globe || this.stage
-        ? null
-        : {
-            steps: PROTOCOL_STEPS.map((id) => ({ id, count: stepCount(w, id), most: CONFIG.protocol.steps[id], done: w.orbiter.protocol.includes(id) })),
-            scans: SCANS.map((id) => ({ id, share: scanShare(w, id) })),
-          },
+      protocol: this.protocolView(),
       temperature: this.temperatureReading(),
       recovery: {
         index: tenths(recoveryIndex(w) * 100),
@@ -2872,6 +2880,30 @@ export class Game {
   }
 
   /** What the Command Center has to say about a stalemate (stalemate.ts), in words. */
+  private protocolView(): Hud['protocol'] {
+    const w = this.world;
+    const waiting = this.stage === 'waiting';
+    // (A new player's first landing has a welcome of its own.)
+    if (this.stage && (!waiting || w.expeditionCount === 1)) return null;
+    const stage = goalStage(w);
+    const isStep = (g: Goal): g is ProtocolStep => (PROTOCOL_STEPS as Goal[]).includes(g);
+    return {
+      stage,
+      // (The assessment isn't a line of its own: its scans are.)
+      goals: GOAL_STAGES[stage].filter((g) => g !== 'assess').map((id: Goal) => ({
+        id,
+        done: goalDone(w, id),
+        count: isStep(id) ? stepCount(w, id) : 0,
+        most: isStep(id) ? CONFIG.protocol.steps[id] : 1,
+        share: id in CONFIG.protocol.marks ? Math.floor(lowestPart(w) * 100) : null,
+      })),
+      scans: SCANS.map((id) => ({ id, share: scanShare(w, id) })),
+      advice: waiting ? null : this.adviceView(),
+      discoveries: DISCOVERIES.filter((d) => discovered(w, d)),
+      telemetry: waiting ? w.orbiter.telemetry : 0,
+    };
+  }
+
   private adviceView(): Advice | null {
     const w = this.world;
     const { advice } = w.stats;
@@ -2881,7 +2913,7 @@ export class Game {
     // (Another thought each expedition.)
     const thoughts = [() => t('advice.stubborn', { foe }), () => t('advice.farAway'), () => t('advice.data'), () => t('advice.learned')];
     const thought = thoughts[(w.orbiter.expeditions + w.expeditionCount - 1) % thoughts.length]();
-    return { ends: true, title: t('notice.stalemate.title'), lines: [t('advice.stalemate', { foe }), t('advice.ending', { telemetry: awardFor(w).total, ready: w.rack.filter((p) => p >= 1).length }), thought] };
+    return { ends: true, title: t('notice.stalemate.title'), lines: [t('advice.stalemate', { foe }), t('advice.ending', { telemetry: awardFor(w).total, ready: w.rack.filter((p) => p >= 1).length }), t('advice.allocate'), thought] };
   }
 
   private defendView(b: Building): NonNullable<Hud['selected']>['defend'] {

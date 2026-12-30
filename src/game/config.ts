@@ -1560,6 +1560,9 @@ export const CONFIG = {
   protocol: {
     steps: { solar: 2, salvager: 1, depot: 1 },
     scans: { bio: 60, air: 120, land: 180, water: 240 },
+    /** Goals for air, soil and water together (goals.ts; 0.25 = 25% restored): when they count as begun, and the marks after that. */
+    begun: 0.01,
+    marks: { quarter: 0.25, half: 0.5, most: 0.75 },
   },
 
   /**

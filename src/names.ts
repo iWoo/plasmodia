@@ -4,10 +4,32 @@
 import { fmt, percent, plain, price } from './format'
 import { CONFIG, type BuildingType, type ChipKind, type Resource, type TechKind } from './game/config'
 import { levelsOf, type Spoke, type Waits } from './game/orbiter'
+import type { Goal } from './game/protocol'
 import { defOf, type GroundNote, type Salvage, type SlotLock } from './game/world'
 import { t, type TextName } from './lang/text'
 
 export const buildingName = (type: BuildingType) => t(`building.${type}.name`)
+/** A goal of the restoration protocol (game/goals.ts). */
+export function goalName(goal: Goal): string {
+  switch (goal) {
+    case 'solar': case 'salvager': case 'depot': return t(`protocol.step.${goal}`)
+    case 'quarter': case 'half': case 'most': return t('protocol.goal.mark', { percent: CONFIG.protocol.marks[goal] * 100 })
+    // (Never shown as a goal.)
+    case 'seal': return t('protocol.found.seal')
+    default: return t(`protocol.goal.${goal}`)
+  }
+}
+
+/** The line under it. */
+export function goalHint(goal: Goal): string {
+  switch (goal) {
+    case 'solar': case 'salvager': case 'depot': return t(`protocol.why.${goal}`)
+    case 'quarter': case 'half': case 'most': return t('protocol.hint.mark')
+    case 'assess': case 'seal': return ''
+    default: return t(`protocol.hint.${goal}`)
+  }
+}
+
 export const techName = (kind: TechKind) => t(`tech.${kind}.name`)
 export const techEffect = (kind: TechKind) => t(`tech.${kind}.effect`)
 export const chipName = (kind: ChipKind) => t(`chip.${kind}.name`)

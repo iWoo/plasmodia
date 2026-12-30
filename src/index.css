@@ -131,7 +131,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .protocol-drawer.open .protocol { visibility: inherit; }
 .protocol-tab { flex: none; padding: 0.75rem 0.3rem; writing-mode: vertical-rl; font-size: 0.75rem; background: #10141ce8; border-left: none; border-radius: 0 0.375rem 0.375rem 0; }
 .protocol-drawer.open .protocol-tab { color: #ffd24a; }
-.protocol button { width: 100%; font-size: inherit; background: none; border: 0; }
+.protocol :is(button.protocol-line, button.protocol-scans, button.protocol-build, button.protocol-telemetry) { width: 100%; font-size: inherit; background: none; border: 0; }
 .protocol-head { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.375rem 0.625rem; font-weight: bold; color: #4ad0e0; }
 .protocol-head .dim { font-weight: normal; }
 .protocol-list { box-sizing: border-box; padding: 0 0.625rem 0.5rem; min-height: 0; overflow-y: auto; }
@@ -141,15 +141,25 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .protocol-line i { flex: none; width: 0.875rem; height: 0.875rem; box-sizing: border-box; border: 1px solid #5a6878; border-radius: 2px; font-style: normal; font-size: 0.6875rem; line-height: 0.75rem; text-align: center; color: #7dff8a; }
 .protocol-done { color: #8a96a2; }
 .protocol-note { padding: 0 0 0.25rem 1.25rem; font-size: 0.75rem; color: #aab6c6; white-space: normal; }
-.protocol-scans { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid #3a4656; color: #8a96a2; }
+.protocol .protocol-scans { margin-top: 0.375rem; padding: 0.375rem 0 0; border-top: 1px solid #3a4656; border-radius: 0; text-align: left; white-space: normal; color: #8a96a2; }
+.protocol-stage { color: #a0f0ff; }
+.protocol-found { padding: 0.125rem 0; font-size: 0.75rem; color: #aab6c6; white-space: normal; }
+.protocol-list .recovery-advice { font-size: 0.75rem; }
+.protocol .protocol-telemetry { padding: 0 0 0.375rem; text-align: left; white-space: normal; color: #ffd24a; }
+/* The Command Center's advice in a stalemate, above everything else. */
+.protocol-advice { margin-bottom: 0.5rem; padding: 0.375rem 0.5rem 0.5rem; border: 1px solid #ffb050; border-radius: 0.25rem; white-space: normal; }
+.protocol-advice .announcement-title { color: #ffb050; }
+.protocol-advice p { margin: 0.25rem 0 0; font-size: 0.75rem; }
+.protocol-buttons { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
+.protocol-buttons button { padding: 0.25rem 0.5rem; font-size: 0.75rem; white-space: normal; }
 .protocol-bar { flex: none; width: 5.5rem; height: 0.375rem; border-radius: 2px; overflow: hidden; background: #202a36; }
 .protocol-bar span { display: block; height: 100%; background: #4ad0e0; transition: width 0.3s linear; }
 .protocol-flag { color: #d8f070; }
 .protocol .protocol-build { flex: none; padding: 0 0.625rem 0.375rem; font-size: 0.625rem; color: #8a96a2; }
 .protocol .protocol-build.new { padding: 0.375rem 0.625rem; text-align: left; white-space: normal; color: #ffb050; }
-/* (Closed, a dot on the tab says there's a newer build.) */
-.protocol-tab.new-build { position: relative; }
-.protocol-tab.new-build::after { content: ''; position: absolute; top: 0.1875rem; right: 0.1875rem; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: #ffb050; }
+/* (A dot on the tab says there's advice, or a newer build.) */
+.protocol-tab.news { position: relative; }
+.protocol-tab.news::after { content: ''; position: absolute; top: 0.1875rem; right: 0.1875rem; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: #ffb050; }
 /* On narrow screens the warnings, and the announcements over them, move to above the build bar while it's open, so its first lines can be read (unless a card is there). */
 @media (max-width: 700px) {
   /* (Room for the Recovery Index, temperature and clock beside it, and its tab under them.) */
@@ -299,7 +309,6 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .command-parts > div + div { border-top: 1px solid #2a3442; }
 .command-parts > div:last-child { padding-bottom: 0; }
 .command-parts .dim { font-size: inherit; }
-.command-rooms { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.25rem; }
 .command-tip { display: flex; gap: 0.5rem; align-items: center; min-height: 3.25rem; box-sizing: border-box; color: #aab6c6; }
 .command-tip span { flex: 1; }
 .command-tip button { font-size: 0.75rem; }
@@ -307,8 +316,6 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .command-laser .climate-mode { margin: 0; }
 .command-orbiter { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.375rem; }
 .command-orbiter img { width: 1.375rem; margin-right: 0.25rem; image-rendering: pixelated; }
-.command-advice p { margin: 0.25rem 0 0; }
-.command-advice .command-rooms { margin-top: 0.5rem; }
 /* Its tabs: folders along a line, the open one joined to the page below. */
 .lab-tabs { display: flex; gap: 0.25rem; margin: 0.625rem 0 0.5rem; border-bottom: 1px solid #3a4656; }
 .lab-tabs button { margin-bottom: -1px; padding: 0.375rem 0.75rem; border-color: transparent; border-radius: 0.375rem 0.375rem 0 0; background: none; color: #8a96a2; }

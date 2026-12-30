@@ -12,6 +12,7 @@ import { settleIce } from './ice';
 import { newTerrain } from './jobs';
 import { recordExpedition } from './expeditionLog';
 import { FIRSTS, SPOKES, levelsOf, newOrbiter, payAward } from './orbiter';
+import { markGoals } from './goals';
 import { PROTOCOL_STEPS } from './protocol';
 import { saves, toSaveText } from './save';
 import { timeAt } from './sun';
@@ -107,6 +108,7 @@ export function makeStage({ stage, conditions }: TestGame, terrain: PlanetTerrai
     w.stats.gathered += caps[r] * s.minutes * 0.2;
   }
   if (has('between')) endExpedition(w);
+  markGoals(w);
   w.notices = [];
   w.sounds = [];
   w.shutdowns = [];

@@ -5,6 +5,7 @@
 // A planet's land (its terrain, heights and cold pattern) never changes, so it's stored once, apart
 // (in two copies), and the saves and backups on that planet only name it (landId).
 
+import { markGoals } from './goals';
 import { PROTOCOL_STEPS } from './protocol';
 import { START_PHASE } from './sun';
 import { GAME_ID } from '../engine/settings';
@@ -489,6 +490,8 @@ export function fromSaveText(text: string): Loaded | null {
       w.pools = unpackBits(String(s.pools ?? ''), count);
       prepareIce(w, climateOf(w));
     } else settleIce(w, climateOf(w));
+    // (Older saves: the goals reached long ago aren't news.)
+    if (!Array.isArray(s.orbiter?.goals)) markGoals(w);
     return { world: w, view, savedAt: num(data.savedAt, 0), lastBackupAt: num(data.lastBackupAt, Date.now()), planetVersion: num(data.planetVersion ?? data.run, 1) };
   } catch {
     return null;

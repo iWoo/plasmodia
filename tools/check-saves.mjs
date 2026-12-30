@@ -21,7 +21,7 @@ try {
   const whats = [
     { kind: 'deployed' }, { kind: 'slime', tiles: 4, paused: false }, { kind: 'heat', count: 3, seconds: 0 }, { kind: 'cold', count: 1, seconds: 60 }, { kind: 'rain' },
     { kind: 'off', type: 'mine', count: 2, resources: ['water'] }, { kind: 'runsOut', type: 'solar', resource: 'energy', seconds: 30 }, { kind: 'recovered', part: 'air', percent: 25 },
-    { kind: 'lakes', clean: 3, all: 41 }, { kind: 'chip', chip: 'cluster' }, { kind: 'tech', tech: 'geothermal' }, { kind: 'slot', type: 'solar' }, { kind: 'resonance', level: 3 },
+    { kind: 'goal', goal: 'slime' }, { kind: 'lakes', clean: 3, all: 41 }, { kind: 'chip', chip: 'cluster' }, { kind: 'tech', tech: 'geothermal' }, { kind: 'slot', type: 'solar' }, { kind: 'resonance', level: 3 },
     { kind: 'sealed' }, { kind: 'wither' }, { kind: 'rescued', type: 'mine', count: 2 }, { kind: 'stalemate', step: 1, share: 0.62 },
   ];
   w.log = [...whats, { kind: 'unknown' }].map((what, i) => ({ spin: 1, time: i, what }));

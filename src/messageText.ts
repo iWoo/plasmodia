@@ -5,7 +5,7 @@ import { CONFIG } from './game/config'
 import type { LogEntry, Message } from './game/messages'
 import { ADVICE } from './game/stalemate'
 import { t } from './lang/text'
-import { anyOf, buildingName, chipName, resourceName, techName } from './names'
+import { anyOf, buildingName, chipName, goalName, resourceName, techName } from './names'
 
 /** What it's about, and what there is to say (none: the title says it all). */
 export function messageWords(m: Message): { title: string; text: string } {
@@ -23,6 +23,7 @@ export function messageWords(m: Message): { title: string; text: string } {
         text: m.count === 1 ? t('alert.upkeep.offOne', { building: buildingName(m.type) }) : t('alert.upkeep.offMany', { count: m.count }),
       }
     case 'runsOut': return { title: t('alert.upkeep.runsOut', { resource: resourceName(m.resource), seconds: m.seconds }), text: t('alert.upkeep.first', { building: buildingName(m.type) }) }
+    case 'goal': return { title: t('console.goal'), text: goalName(m.goal) }
     case 'recovered': return { title: t(`recovery.${m.part}`), text: t('console.restored', { percent: m.percent }) }
     case 'lakes': return { title: t('notice.lake.title'), text: t('notice.lake.text', { clean: m.clean, all: m.all }) }
     case 'chip': return { title: t('notice.chip.title'), text: chipName(m.chip) }

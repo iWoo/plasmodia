@@ -1139,6 +1139,10 @@
     "defaultMessage": "The Command Center has a recommendation",
     "description": "Announcement, after its title: Stalemate."
   },
+  "notice.stalemate.hint": {
+    "defaultMessage": "Click to read it in the restoration protocol",
+    "description": "Tooltip of the announcement about a stalemate."
+  },
   "notice.tech.title": {
     "defaultMessage": "Research complete",
     "description": "Announcement at the edge of the screen. The technology's name follows it."
@@ -1795,6 +1799,10 @@
     "defaultMessage": "{percent}% restored",
     "description": "Message in the Command Center's console, after the name of a part of the Recovery Index. For example: Atmosphere: 25% restored."
   },
+  "console.goal": {
+    "defaultMessage": "Goal reached",
+    "description": "Message in the Command Center's console, before the name of a goal of the restoration protocol. For example: Goal reached: Study the slime."
+  },
   "console.empty": {
     "defaultMessage": "No messages yet.",
     "description": "Shown in the Command Center's console when there's nothing in it."
@@ -1865,19 +1873,23 @@
   },
   "advice.observed": {
     "defaultMessage": "Shots at the slime take {share}% of our energy, and nothing new has been built for a while.",
-    "description": "The Command Center's window: what it has noticed. A calm scientific observation."
+    "description": "The restoration protocol, in a stalemate: what it has noticed. A calm scientific observation."
   },
   "advice.wayOut": {
     "defaultMessage": "Solar Panels cost only metal. The laser can also be paused while we save up.",
-    "description": "The Command Center's window, after advice.observed: two ways out."
+    "description": "The restoration protocol, in a stalemate, after advice.observed: two ways out."
   },
   "advice.stalemate": {
     "defaultMessage": "Neither we nor {foe} can gain ground here. I recommend ending this expedition.",
-    "description": "The Command Center's window. foe: foe.slime. The Command Center speaks."
+    "description": "The restoration protocol, in a stalemate. foe: foe.slime. The Command Center speaks."
   },
   "advice.ending": {
     "defaultMessage": "Our data is worth {telemetry} Telemetry, and {ready, plural, =0 {the next Command Center is still being printed} one {# Command Center is ready} other {# Command Centers are ready}}. Our research and chips are safe aboard the orbiter.",
-    "description": "The Command Center's window: what ending the expedition brings, and what's kept. ready: always more than one."
+    "description": "The restoration protocol, in a stalemate: what ending the expedition brings, and what's kept. ready: always more than one."
+  },
+  "advice.allocate": {
+    "defaultMessage": "Telemetry can be allocated before the next Command Center deploys.",
+    "description": "In a stalemate, after advice.ending: a reminder that the orbiter can be upgraded between expeditions."
   },
   "advice.stubborn": {
     "defaultMessage": "Good thing we're more stubborn than {foe}.",
@@ -1947,9 +1959,101 @@
     "defaultMessage": "More room for metal, so none of it is lost.",
     "description": "Under the step to build a Metal Depot."
   },
+  "protocol.stage.establish": {
+    "defaultMessage": "Establish",
+    "description": "In the restoration protocol (the checklist at the top left). The first group of goals: the first buildings. One short word."
+  },
+  "protocol.stage.understand": {
+    "defaultMessage": "Understand",
+    "description": "In the restoration protocol (the checklist at the top left). The second group of goals: research, and what expeditions teach. One short word."
+  },
+  "protocol.stage.restore": {
+    "defaultMessage": "Restore",
+    "description": "In the restoration protocol (the checklist at the top left). The third group of goals: cleaning the planet. One short word."
+  },
+  "protocol.goal.assess": {
+    "defaultMessage": "Assess the planet",
+    "description": "In the restoration protocol (the checklist at the top left). A goal: the four scans are finished. It's shown in the Command Center's console when reached."
+  },
+  "protocol.goal.lab": {
+    "defaultMessage": "Run a Research Laboratory",
+    "description": "In the restoration protocol (the checklist at the top left). A goal. Short."
+  },
+  "protocol.goal.learn": {
+    "defaultMessage": "Learn from an expedition",
+    "description": "In the restoration protocol (the checklist at the top left). A goal: an expedition has ended, however it ended, and brought back data. Short."
+  },
+  "protocol.goal.allocate": {
+    "defaultMessage": "Allocate Telemetry",
+    "description": "In the restoration protocol (the checklist at the top left). A goal: the player has put Telemetry into an upgrade of the orbiter. Short."
+  },
+  "protocol.goal.slime": {
+    "defaultMessage": "Study the slime",
+    "description": "In the restoration protocol (the checklist at the top left). A goal. It doesn't say how, on purpose. Short."
+  },
+  "protocol.goal.begin": {
+    "defaultMessage": "Begin on the air, the soil and the water",
+    "description": "In the restoration protocol (the checklist at the top left). A goal: all three have started to recover."
+  },
+  "protocol.goal.lake": {
+    "defaultMessage": "Restore a first lake",
+    "description": "In the restoration protocol (the checklist at the top left). A goal: one lake is clean. Short."
+  },
+  "protocol.goal.mark": {
+    "defaultMessage": "Air, soil and water at {percent}%",
+    "description": "In the restoration protocol (the checklist at the top left). A goal: all three are restored this far (25, 50 or 75). Short."
+  },
+  "protocol.hint.lab": {
+    "defaultMessage": "There's more to learn here than we can carry.",
+    "description": "In the restoration protocol (the checklist at the top left). Under the goal to run a lab. A hint, never an instruction."
+  },
+  "protocol.hint.learn": {
+    "defaultMessage": "However it ends, the data comes home with us.",
+    "description": "In the restoration protocol (the checklist at the top left). Under the goal to learn from an expedition. A hint, never an instruction."
+  },
+  "protocol.hint.allocate": {
+    "defaultMessage": "The orbiter can be improved between expeditions.",
+    "description": "In the restoration protocol (the checklist at the top left). Under the goal to allocate Telemetry. A hint, never an instruction."
+  },
+  "protocol.hint.slime": {
+    "defaultMessage": "It reacts to us. Watch what it does.",
+    "description": "In the restoration protocol (the checklist at the top left). Under the goal to study the slime. A hint, never an instruction: it mustn't give away how."
+  },
+  "protocol.hint.begin": {
+    "defaultMessage": "They feed each other: none recovers alone.",
+    "description": "In the restoration protocol (the checklist at the top left). Under the goal to begin on air, soil and water. A hint, never an instruction."
+  },
+  "protocol.hint.lake": {
+    "defaultMessage": "Start small.",
+    "description": "In the restoration protocol (the checklist at the top left). Under the goal to restore a first lake. A hint, never an instruction."
+  },
+  "protocol.hint.mark": {
+    "defaultMessage": "The one furthest behind sets the pace.",
+    "description": "In the restoration protocol (the checklist at the top left). Under the goals to restore air, soil and water to 25, 50 and 75%. A hint, never an instruction."
+  },
+  "protocol.observed": {
+    "defaultMessage": "Observed",
+    "description": "In the restoration protocol (the checklist at the top left). Heading over what the player has found out by themselves. Very short."
+  },
+  "protocol.found.resonance": {
+    "defaultMessage": "The more slime we burn, the less energy each shot needs.",
+    "description": "In the restoration protocol (the checklist at the top left). Under Observed, once it has happened."
+  },
+  "protocol.found.wither": {
+    "defaultMessage": "Cut off from its vent, slime withers.",
+    "description": "In the restoration protocol (the checklist at the top left). Under Observed, once it has happened."
+  },
+  "protocol.found.seal": {
+    "defaultMessage": "A vent can be sealed, but there's slime below.",
+    "description": "In the restoration protocol (the checklist at the top left). Under Observed, once it has happened."
+  },
+  "protocol.telemetry": {
+    "defaultMessage": "{count} Telemetry can be allocated before we deploy.",
+    "description": "In the restoration protocol (the checklist at the top left). Between expeditions. Click to open the orbiter's upgrades."
+  },
   "protocol.scans": {
     "defaultMessage": "Planetary assessment",
-    "description": "In the checklist, above four scans that run by themselves."
+    "description": "In the restoration protocol, above four scans that run by themselves. Click it to fold them away."
   },
   "protocol.scan.bio": {
     "defaultMessage": "Biological",
@@ -2061,7 +2165,7 @@
   },
   "recovery.advice": {
     "defaultMessage": "Next: {advice}",
-    "description": "Tooltip of the Recovery Index, and the Command Center's window. advice: one of the recovery.advice texts, whole sentences."
+    "description": "Tooltip of the Recovery Index, and the restoration protocol. advice: one of the recovery.advice texts, whole sentences."
   },
   "recovery.advice.researchAir": {
     "defaultMessage": "the air is full of industrial pollutants. Air Chemistry, in the lab after Geothermal Power, is the way to filter them out.",

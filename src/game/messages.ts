@@ -2,6 +2,7 @@
 // numbers only (its words are made when it's shown: messageText.ts), so an old message reads right in either language.
 
 import { CHIP_KINDS, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type RecoveryPart, type Resource, type TechKind } from './config';
+import { GOALS, type Goal } from './protocol';
 import { cleanLakes, RECOVERY_PARTS } from './recovery';
 import type { Notice, World } from './world';
 
@@ -15,6 +16,7 @@ export type Message =
   | { kind: 'off'; type: BuildingType; count: number; resources: Resource[] }
   | { kind: 'runsOut'; type: BuildingType; resource: Resource; seconds: number }
   | { kind: 'recovered'; part: RecoveryPart; percent: number }
+  | { kind: 'goal'; goal: Goal }
   | { kind: 'lakes'; clean: number; all: number }
   | { kind: 'chip'; chip: ChipKind }
   | { kind: 'tech'; tech: TechKind }
@@ -40,7 +42,7 @@ const GROUP_OF: Record<Message['kind'], MessageGroup> = {
   chip: 'research', tech: 'research', slot: 'research',
   recovered: 'recovery', lakes: 'recovery',
   heat: 'weather', cold: 'weather', rain: 'weather',
-  deployed: 'station', off: 'station', runsOut: 'station', rescued: 'station',
+  deployed: 'station', goal: 'station', off: 'station', runsOut: 'station', rescued: 'station',
 };
 const WARNINGS: Message['kind'][] = ['slime', 'heat', 'cold', 'off', 'runsOut', 'stalemate'];
 
@@ -91,6 +93,7 @@ function isMessage(what: unknown): what is Message {
     case 'off': return building() && isNumber(m.count) && Array.isArray(m.resources) && m.resources.every(resource);
     case 'runsOut': return building() && resource(m.resource) && isNumber(m.seconds);
     case 'recovered': return RECOVERY_PARTS.includes(m.part as RecoveryPart) && isNumber(m.percent);
+    case 'goal': return GOALS.includes(m.goal as Goal);
     case 'lakes': return isNumber(m.clean) && isNumber(m.all);
     case 'chip': return CHIP_KINDS.includes(m.chip as ChipKind);
     case 'tech': return TECH_KINDS.includes(m.tech as TechKind);

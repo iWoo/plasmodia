@@ -1,13 +1,12 @@
-// The Command Center's window: its console, where every brief message can be read again, then a tip, what to do next, the laser
-// and the way to the orbiter's rooms. In a stalemate its advice takes the place of the first two (game/stalemate.ts).
+// The Command Center's window: its console, where every brief message can be read again, then a tip, the laser and the way
+// to the orbiter's rooms. (What to do next, and its advice in a stalemate, are in the restoration protocol: Protocol.tsx.)
 // Tried out in previews/command-center/; its numbers are CONFIG.console.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { clock, fmt, price, spinText } from './format'
-import { CONFIG, PLANET_NAME } from './game/config'
+import { CONFIG } from './game/config'
 import { ROOMS, type Game, type Hud } from './game/Game'
 import { groupOf, isWarning, MESSAGE_GROUPS, type LogEntry, type MessageGroup } from './game/messages'
-import { DangerButton } from './kit/options'
 import { rich } from './lang/rich'
 import { t } from './lang/text'
 import { consoleLine, consoleStamp } from './messageText'
@@ -27,12 +26,11 @@ let hiddenLast: MessageGroup[] = []
 
 const NONE: readonly LogEntry[] = []
 
-/** `recovery`: what to do next to restore the planet. `orbiterIcon`: beside the way to its rooms, the same as on the zoom line. */
-export function CommandWindow({ game, sel, spin, recovery, crt, orbiterIcon }: {
+/** `orbiterIcon`: beside the way to its rooms, the same as on the zoom line. */
+export function CommandWindow({ game, sel, spin, crt, orbiterIcon }: {
   game: Game | null
   sel: NonNullable<Hud['selected']>
   spin: Hud['spin']
-  recovery: string
   crt: boolean
   orbiterIcon?: string
 }) {
@@ -43,7 +41,7 @@ export function CommandWindow({ game, sel, spin, recovery, crt, orbiterIcon }: {
   useEffect(() => {
     nextTip = tip + 1
   }, [tip])
-  const { advice, laser, resonance } = sel
+  const { laser, resonance } = sel
   // What else there is to say about it, now and then.
   const troubles = [
     sel.status === 'overgrown' && t('card.overgrown', { time: clock(sel.statusLeft) }),
@@ -80,26 +78,10 @@ export function CommandWindow({ game, sel, spin, recovery, crt, orbiterIcon }: {
             {notes.map((line) => <div key={line} className="dim">{line}</div>)}
           </div>
         )}
-        {advice ? (
-          <div className="command-advice">
-            <div className="announcement-title">{advice.title}</div>
-            {advice.lines.map((line) => <p key={line}>{line}</p>)}
-            {advice.ends && (
-              <div className="command-rooms">
-                <DangerButton question={t('options.endQuestion', { planet: PLANET_NAME })} onSure={() => game?.endExpedition()}>{t('options.endExpedition')}</DangerButton>
-                <button onClick={() => game?.declineAdvice()}>{t('advice.keepGoing')}</button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="command-tip">
-              <span>{t('tip.line', { tip: tips[tip]() })}</span>
-              <button onClick={() => setTip(tip + 1)}>{t('tip.next')}</button>
-            </div>
-            <div className="recovery-advice">{recovery}</div>
-          </>
-        )}
+        <div className="command-tip">
+          <span>{t('tip.line', { tip: tips[tip]() })}</span>
+          <button onClick={() => setTip(tip + 1)}>{t('tip.next')}</button>
+        </div>
         {(laser || resonance) && (
           <div className="command-laser">
             {laser && (

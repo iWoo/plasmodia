@@ -5,7 +5,7 @@
 // Upgrades are bought between expeditions (see buyUpgrade in world.ts, and OrbiterWindow.tsx).
 
 import { CONFIG, LIFEFORMS, type Lifeform } from './config';
-import { PROTOCOL_STEPS, type ProtocolStep } from './protocol';
+import { GOALS, PROTOCOL_STEPS, type Goal, type ProtocolStep } from './protocol';
 import type { World } from './world';
 
 /** The kinds of upgrade: each is a spoke of the wheel, in the order they go round it (clockwise from the top). */
@@ -27,6 +27,8 @@ export interface Orbiter {
   firsts: First[];
   /** Steps of the restoration protocol done (protocol.ts). */
   protocol: ProtocolStep[];
+  /** Goals of the protocol reached (goals.ts). */
+  goals: Goal[];
   /** What's been burned of each lifeform, in all expeditions together, and how many Command Centers it took that taught something (resonance.ts). */
   resonance: Record<Lifeform, number>;
   losses: Record<Lifeform, number>;
@@ -50,7 +52,7 @@ const noLife = () => Object.fromEntries(LIFEFORMS.map((l) => [l, 0])) as Record<
 
 export function newOrbiter(): Orbiter {
   const none = () => Object.fromEntries(SPOKES.map((s) => [s, 0])) as Record<Spoke, number>;
-  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [], resonance: noLife(), losses: noLife(), expeditions: 0, sawWither: false };
+  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [], goals: [], resonance: noLife(), losses: noLife(), expeditions: 0, sawWither: false };
 }
 
 export const levelsOf = (spoke: Spoke): readonly SpokeLevel[] => CONFIG.orbiter.spokes[spoke].levels;
@@ -127,7 +129,7 @@ export function payAward(w: World): Award {
  */
 export function readOrbiter(saved: unknown, techs: unknown[], past: number): Orbiter {
   const o = newOrbiter();
-  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown; resonance?: Record<string, unknown>; losses?: Record<string, unknown>; expeditions?: unknown; sawWither?: unknown };
+  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown; goals?: unknown; resonance?: Record<string, unknown>; losses?: Record<string, unknown>; expeditions?: unknown; sawWither?: unknown };
   const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
   o.telemetry = count(s.telemetry);
   o.expeditions = count(s.expeditions ?? past);
@@ -145,5 +147,6 @@ export function readOrbiter(saved: unknown, techs: unknown[], past: number): Orb
   }
   if (Array.isArray(s.firsts)) o.firsts = FIRSTS.filter((f) => (s.firsts as unknown[]).includes(f));
   if (Array.isArray(s.protocol)) o.protocol = PROTOCOL_STEPS.filter((p) => (s.protocol as unknown[]).includes(p));
+  if (Array.isArray(s.goals)) o.goals = GOALS.filter((g) => (s.goals as unknown[]).includes(g));
   return o;
 }

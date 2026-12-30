@@ -23,6 +23,7 @@ import { WelcomeScreen } from './WelcomeScreen'
 import type { Signal } from './game/sounds'
 import { t } from './lang/text'
 import { SignalConsole } from './SignalConsole'
+import { useNewBuild } from './newBuild'
 import { ZoomTether } from './ZoomTether'
 import { Drawer } from './kit/Drawer'
 import { useMedia } from './kit/useMedia'
@@ -177,6 +178,9 @@ export default function App() {
     game.current?.setFrameCap(frameCap)
   }, [frameCap])
   const [protocolOpen, setProtocolOpen] = useSavedSwitch('protocol', true)
+  // (In orbit it opens and closes on its own: on phones it starts closed there, so it doesn't cover the planet.)
+  const [orbitProtocolOpen, setOrbitProtocolOpen] = useSavedSwitch('protocolOrbit', window.innerWidth > 700)
+  const newBuild = useNewBuild()
   const [showFps, setShowFps] = useSavedSwitch('showFps', false)
   // The Command Center's console looks like an old tube screen (Options). (Saved as 'crt3': 'crt' and 'crt2' were a look for the
   // whole picture, off by default.)
@@ -249,7 +253,7 @@ export default function App() {
   const announcements = !booting && !!hud?.announcements.length && (
     <div className="announcements" role="status">
       {hud.announcements.map((a) => (
-        <button key={a.id} className="panel announcement" title={a.hint} onClick={() => game.current?.goToAnnouncement(a.id)} onWheel={wheelOver}>
+        <button key={a.id} className="panel announcement" title={a.hint} onClick={() => { if (a.protocol) (onGlobe ? setOrbitProtocolOpen : setProtocolOpen)(true); game.current?.goToAnnouncement(a.id) }} onWheel={wheelOver}>
           {a.icon && <img src={a.icon} alt="" draggable={false} />}
           <span>
             <span className="announcement-title">{a.title}</span> · {a.text}
@@ -395,7 +399,16 @@ export default function App() {
       <div className="top-left">
         {showFps && <FpsMeter game={game.current} cap={frameCap} />}
         {hud?.fastForward && <div className="panel fast-forward">{CONFIG.devFastForward}x speed (F to stop)</div>}
-        {hud?.protocol && <Protocol protocol={hud.protocol} game={game.current} open={protocolOpen} setOpen={setProtocolOpen} />}
+        {hud?.protocol && !hud.room && (
+          <Protocol
+            protocol={hud.protocol}
+            recovery={hud.recovery.advice}
+            newBuild={newBuild}
+            game={game.current}
+            open={onGlobe ? orbitProtocolOpen : protocolOpen}
+            setOpen={onGlobe ? setOrbitProtocolOpen : setProtocolOpen}
+          />
+        )}
       </div>
       {announcements}
 
@@ -538,7 +551,6 @@ export default function App() {
           game={game.current}
           sel={sel}
           spin={hud?.spin ?? null}
-          recovery={hud?.recovery.advice ?? ''}
           crt={crt}
           orbiterIcon={hud?.zoom.icons.orbiter}
         />

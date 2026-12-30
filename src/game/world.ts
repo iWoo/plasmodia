@@ -158,6 +158,13 @@ export interface ExpeditionTally {
   advisedAt: number;
 }
 
+/** A chip or technology a lab is making. left: seconds. line: which line of the labs' pictures shows it (0: the top one). */
+export interface Project {
+  kind: ChipKind | TechKind;
+  left: number;
+  line: number;
+}
+
 export interface World {
   time: number;
   /** Time of day: 0 -> 1 over each day (see sun.ts). */
@@ -203,8 +210,8 @@ export interface World {
   chips: Chip[];
   /** Each building type's chip slots (null = empty). Chips affect every building of that type. */
   sockets: Partial<Record<BuildingType, (Chip | null)[]>>;
-  /** What the lab is making, if anything: a chip, or a technology. */
-  research: { kind: ChipKind | TechKind; left: number } | null;
+  /** What the labs are making: chips and technologies, oldest first. */
+  research: Project[];
   /** Technologies researched (each once). */
   techs: TechKind[];
   /** Geothermal vents on the map. */
@@ -337,7 +344,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     nextVentIn: CONFIG.slime.newVentEvery,
     chips: [],
     sockets: Object.fromEntries(CHIP_TYPES.map((t) => [t, new Array(CONFIG.startChipSlots).fill(null)])),
-    research: null,
+    research: [],
     researched: { cluster: 0, learning: 0, armoured: 0, efficient: 0, insulated: 0, heatshield: 0, capacitor: 0, sentinel: 0 },
     madeBy: {},
     techs: [],
@@ -816,8 +823,12 @@ export function countOf(w: World, type: BuildingType) {
 
 /** Whether the field station already has as many of this kind as it may. */
 export function atLimit(w: World, type: BuildingType) {
-  const max = defOf(type).maxCount;
-  return max !== undefined && countOf(w, type) >= max;
+  return countOf(w, type) >= mostOf(w, type);
+}
+
+/** How many of this kind the field station may have (labs: more with the orbiter's Laboratories). */
+export function mostOf(w: World, type: BuildingType) {
+  return (defOf(type).maxCount ?? Infinity) + (type === 'lab' ? fitted(w, 'labs') : 0);
 }
 
 export function canAfford(w: World, cost: Amounts) {
@@ -2221,7 +2232,7 @@ export function newExpedition(w: World) {
   clearGround(w);
   w.wakesToday = 0;
   // Everything made is gone; what was learned stays.
-  w.research = null;
+  w.research = [];
   w.income = newIncome();
   w.stats = newStats(w.time);
   w.expeditionCount++;
@@ -2388,10 +2399,17 @@ export function labOf(w: World) {
   return w.buildings.find((b) => b.type === 'lab');
 }
 
-/** Whether there's a lab that works (not overgrown by slime). */
-export function labWorks(w: World) {
-  const lab = labOf(w);
-  return !!lab && working(lab);
+/** The labs that work (not overgrown by slime, still being built, or without upkeep). Each runs one project. */
+export const workingLabs = (w: World) => w.buildings.filter((b) => b.type === 'lab' && working(b));
+
+/** Whether another project can start: a working lab without one. */
+export const labFree = (w: World) => w.research.length < workingLabs(w).length;
+
+/** Starts a project, on the first free line of the labs' pictures. */
+function startProject(w: World, kind: ChipKind | TechKind) {
+  let line = 0;
+  while (w.research.some((p) => p.line === line)) line++;
+  w.research.push({ kind, left: researchTime(kind), line });
 }
 
 /** The chips of one kind in a building type's slots. */
@@ -2491,11 +2509,14 @@ export function chipNeeds(w: World, kind: ChipKind) {
   return { burned: resonance.slime, ofBurned: needs.burned, expeditions, ofExpeditions: needs.expeditions };
 }
 
-/** Whether there are already as many chips of this kind as can ever be fitted. */
+/** How many chips of this kind the labs are making right now. */
+const beingMade = (w: World, kind: ChipKind) => w.research.filter((p) => p.kind === kind).length;
+
+/** Whether there are already as many chips of this kind as can ever be fitted (with those being made). */
 export function enoughOf(w: World, kind: ChipKind) {
   const { limit, only } = chipDef(kind);
   if (!limit) return false;
-  const made = w.chips.filter((c) => c.kind === kind).length + CHIP_TYPES.reduce((n, type) => n + chipsOf(w, type, kind).length, 0);
+  const made = beingMade(w, kind) + w.chips.filter((c) => c.kind === kind).length + CHIP_TYPES.reduce((n, type) => n + chipsOf(w, type, kind).length, 0);
   return made >= limit * (only ?? CHIP_TYPES).length;
 }
 
@@ -2505,18 +2526,18 @@ export function chipFits(kind: ChipKind, type: BuildingType, others: ChipKind[])
   return (!only || only.includes(type)) && others.filter((k) => k === kind).length < limit;
 }
 
-/** The price of researching the next chip of this kind. */
+/** The price of researching the next chip of this kind (those being made count already). */
 export function researchCost(w: World, kind: ChipKind): Amounts {
-  return scale(chipDef(kind).researchCost, CONFIG.researchCostGrowth ** w.researched[kind], true);
+  return scale(chipDef(kind).researchCost, CONFIG.researchCostGrowth ** (w.researched[kind] + beingMade(w, kind)), true);
 }
 
-/** Pays for and starts making a chip. Returns false if it can't (no working lab, already busy, or too expensive). */
+/** Pays for and starts making a chip. Returns false if it can't (no free lab, or too expensive). */
 export function tryResearch(w: World, kind: ChipKind) {
   const cost = researchCost(w, kind);
   if (chipNeeds(w, kind) || enoughOf(w, kind)) return false;
-  if (!labWorks(w) || w.research || !canAfford(w, cost)) return false;
+  if (!labFree(w) || !canAfford(w, cost)) return false;
   pay(w, cost);
-  w.research = { kind, left: chipDef(kind).researchTime };
+  startProject(w, kind);
   return true;
 }
 
@@ -2526,28 +2547,30 @@ export const techDef = (kind: TechKind): TechDef => CONFIG.techs[kind];
 /** Seconds a piece of research takes. */
 export const researchTime = (kind: ChipKind | TechKind) => (isTech(kind) ? techDef(kind).researchTime : chipDef(kind).researchTime);
 
-/** Pays for and starts researching a technology. Returns false if it can't (no working lab, busy, done already, or too expensive). */
+/** Pays for and starts researching a technology. Returns false if it can't (no free lab, done or under way already, or too expensive). */
 export function tryResearchTech(w: World, kind: TechKind) {
   const cost = techDef(kind).researchCost;
   const needs = techDef(kind).needs;
-  if (!labWorks(w) || w.research || w.techs.includes(kind) || (needs && !w.techs.includes(needs)) || !canAfford(w, cost)) return false;
+  if (!labFree(w) || w.techs.includes(kind) || w.research.some((p) => p.kind === kind) || (needs && !w.techs.includes(needs)) || !canAfford(w, cost)) return false;
   pay(w, cost);
-  w.research = { kind, left: techDef(kind).researchTime };
+  startProject(w, kind);
   return true;
 }
 
-/** How far the lab's current research has got (0 to 1; 0 when there's none). */
-export function labProgress(w: World) {
-  const r = w.research;
-  return r ? Math.min(1, Math.max(0, 1 - r.left / Math.max(0.01, researchTime(r.kind)))) : 0;
+/** How far a project has got (0 to 1). */
+export const projectProgress = (p: Project) => Math.min(1, Math.max(0, 1 - p.left / Math.max(0.01, researchTime(p.kind))));
+
+/** Each working lab moves one project on, the oldest first: with fewer labs than projects, the newest wait. */
+function updateResearch(w: World, dt: number) {
+  if (!w.research.length) return;
+  const labs = workingLabs(w);
+  w.research.slice(0, labs.length).forEach((p, i) => {
+    p.left -= dt * coldPace(labs[i]);
+    if (p.left <= 0) finishProject(w, p);
+  });
 }
 
-/** Research only moves on while the lab works. */
-function updateResearch(w: World, dt: number) {
-  const r = w.research;
-  if (!r || !labWorks(w)) return;
-  r.left -= dt * coldPace(labOf(w)!);
-  if (r.left > 0) return;
+function finishProject(w: World, r: Project) {
   if (isTech(r.kind)) {
     if (!w.techs.includes(r.kind)) w.techs.push(r.kind);
     w.notices.push({ kind: 'tech', tech: r.kind });
@@ -2559,7 +2582,7 @@ function updateResearch(w: World, dt: number) {
     w.notices.push({ kind: 'chip', chip: r.kind });
     w.sounds.push('sfx.chip');
   }
-  w.research = null;
+  w.research = w.research.filter((p) => p !== r);
 }
 
 /** Moves a chip from the store into a slot. A chip already in that slot goes back to the store. */

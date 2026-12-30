@@ -80,6 +80,7 @@ export function upgradeEffect(spoke: Spoke, n: number): string {
       if (!n) return t('orbiter.drone.first', { tiles: orbiter.droneRange })
       return value < 1 ? t('orbiter.drone.more', { share: value / first - 1 }) : t('orbiter.drone.full')
     case 'fabrication': return n ? t('orbiter.fabrication.faster', { minutes: Math.round((rack.printSeconds * value) / 60) }) : t('orbiter.fabrication.closed')
+    case 'labs': return t('orbiter.labs.effect', { count: (defOf('lab').maxCount ?? 0) + value })
     case 'survey': return n ? t('orbiter.survey.sites', { count: value }) : t('orbiter.survey.warnings', { tiles: orbiter.surveyAlert })
   }
 }

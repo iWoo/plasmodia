@@ -35,7 +35,7 @@ export function updateStalemate(w: World, dt: number, made: number, most: number
   c.made = c.made * keep + made;
   c.shots = 0;
   // (Research under way is progress too.)
-  if (w.research) return progressed(w);
+  if (w.research.length) return progressed(w);
   c.still += dt;
   const { stats } = w;
   if (stats.advice >= ADVICE.recommended || c.still < cfg.stillSeconds) return;

@@ -876,7 +876,7 @@
     "description": "Lab window. Its title."
   },
   "lab.overgrown": {
-    "defaultMessage": "The lab is overgrown by slime: research has stopped.",
+    "defaultMessage": "{labs, plural, one {The lab is overgrown by slime} other {The labs are overgrown by slime}}: research has stopped.",
     "description": "Lab window. A warning."
   },
   "lab.fabrication": {
@@ -894,6 +894,14 @@
   "lab.pick": {
     "defaultMessage": "Pick a chip to make. The lab makes one at a time.",
     "description": "Lab window. When it has nothing to do."
+  },
+  "lab.waits": {
+    "defaultMessage": "Paused: waits for a lab to work again",
+    "description": "Lab window: under a chip or technology being made, when there are fewer working labs than projects."
+  },
+  "lab.free": {
+    "defaultMessage": "{free} of {labs} labs free. Pick a chip or a technology.",
+    "description": "Lab window, with 2 or 3 labs. Each lab makes one thing at a time."
   },
   "lab.install": {
     "defaultMessage": "Install or modify chips",
@@ -1311,9 +1319,9 @@
     "defaultMessage": "{change}: next to water",
     "description": "What the ground does to a building. change: such as +40%."
   },
-  "build.onlyOne": {
-    "defaultMessage": "Only one allowed",
-    "description": "Build button's tooltip: the station already has it."
+  "build.most": {
+    "defaultMessage": "{count, plural, one {Only one allowed} other {Only # allowed}}",
+    "description": "Build button's tooltip: the station already has as many as it may."
   },
   "build.uses": {
     "defaultMessage": "Uses {upkeep} while working",
@@ -2211,6 +2219,10 @@
     "defaultMessage": "Fabrication",
     "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
   },
+  "orbiter.labs.name": {
+    "defaultMessage": "Laboratories",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
   "orbiter.survey.name": {
     "defaultMessage": "Survey",
     "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
@@ -2310,6 +2322,10 @@
   "orbiter.fabrication.faster": {
     "defaultMessage": "A Command Center prints in {minutes} minutes",
     "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.labs.effect": {
+    "defaultMessage": "Build up to {count} Research Laboratories, each making one chip or technology at a time",
+    "description": "Orbiter window: what an upgrade does. count: 2 or 3."
   },
   "orbiter.survey.warnings": {
     "defaultMessage": "Slime is reported from {tiles} sectors further away, and dangerous weather a minute sooner",

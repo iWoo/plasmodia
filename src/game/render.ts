@@ -13,7 +13,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
-import { canPlace, climateNow, climateRadius, climateWorks, defOf, buildRadius, droneRange, labProgress, maxHp, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, climateNow, climateRadius, climateWorks, defOf, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { overgrowthSprite } from './overgrowth';
 import { drawSteam, type SteamSource } from './steamRender';
@@ -202,16 +202,18 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const picture = doing === 'off' ? def.climate!.offSprite : doing === 'cool' ? def.climate!.coolSprite : def.sprite;
     r.drawSprite(assets.get(picture), x + bw / 2, y + bh / 2, 0, w.time, b.unpaid ? 0.55 : 1);
     if (b.unpaid) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
-    // The lab's research progress, filling the bars in its picture one after another.
-    if (def.progressBars && w.research && b.type === 'lab' && working(b)) {
+    // The labs' projects: each has a line of its own in the picture, the same in every lab.
+    if (def.progressBars && w.research.length && b.type === 'lab' && working(b)) {
       const sprite = assets.get(def.sprite);
       const left = x + bw / 2 - sprite.anchorX;
       const top = y + bh / 2 - sprite.anchorY;
-      const done = labProgress(w) * def.progressBars.length;
-      def.progressBars.forEach(([bx, by, pw, ph], i) => {
-        const fill = Math.round(Math.min(1, Math.max(0, done - i)) * pw);
+      for (const p of w.research) {
+        const bar = def.progressBars[p.line];
+        if (!bar) continue;
+        const [bx, by, pw, ph] = bar;
+        const fill = Math.round(projectProgress(p) * pw);
         if (fill > 0) r.fillRect(left + bx, top + by, fill, ph, def.progressColor ?? '#5aff6a');
-      });
+      }
     }
   }
   if (lit) {

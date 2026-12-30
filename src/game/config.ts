@@ -1764,6 +1764,14 @@ export const CONFIG = {
           { cost: 25, value: 1 / 6 },
         ],
       },
+      // value: how many more Research Laboratories a field station may have (on top of maxCount). Each runs one project.
+      labs: {
+        icon: 'icon.orbiter.labs',
+        levels: [
+          { cost: 35, value: 1 },
+          { cost: 150, value: 2 },
+        ],
+      },
       // value: how many landing sites there are to choose from.
       survey: {
         icon: 'icon.orbiter.survey',

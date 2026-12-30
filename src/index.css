@@ -276,6 +276,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .chip-pictures span { display: flex; gap: 0.25rem; }
 .chip-pictures img { width: 1.75rem; height: 1.75rem; }
 .researching { display: flex; gap: 0.5rem; align-items: center; }
+.researching + .researching, .researching + .dim { margin-top: 0.375rem; }
 .bar { width: min(18.75rem, 50vw); height: 0.5rem; background: #202030; margin-top: 0.25rem; border-radius: 2px; }
 .bar div { height: 100%; background: #7dff8a; border-radius: 2px; }
 /* The chip following the finger or mouse while dragging. */

@@ -392,7 +392,8 @@ export function fromSaveText(text: string): Loaded | null {
       // (The weather chips used to protect, and save a tenth of the upkeep: their strength means something else now.)
       if ((c?.kind === 'heatshield' || c?.kind === 'insulated') && c.strength === 0.1) c.strength = CONFIG.chips[c.kind].strength;
     }
-    if (s.research) s.research.kind = kindNow(s.research.kind) as ChipKind | TechKind;
+    // (Older saves: the one project of the only lab, or null.)
+    const projects = (Array.isArray(s.research) ? s.research : [s.research]).filter((p) => p && typeof p === 'object').map((p) => ({ ...p, kind: kindNow(p.kind) as ChipKind | TechKind }));
     const isChip = (c: unknown): c is Chip =>
       !!c && typeof c === 'object' && CHIP_KINDS.includes((c as Chip).kind) && typeof (c as Chip).id === 'number';
     w.chips = (s.chips ?? []).filter(isChip);
@@ -413,10 +414,10 @@ export function fromSaveText(text: string): Loaded | null {
       if (made > 0) w.madeBy[type] = made;
     }
     const known = (k: unknown): k is ChipKind | TechKind => CHIP_KINDS.includes(k as ChipKind) || TECH_KINDS.includes(k as TechKind);
-    w.research = s.research && known(s.research.kind) ? { kind: s.research.kind, left: num(s.research.left, 0) } : null;
+    w.research = projects.filter((p) => known(p.kind)).map((p, i) => ({ kind: p.kind, left: num(p.left, 0), line: num(p.line, i) }));
     w.techs = (Array.isArray(s.techs) ? s.techs : []).filter((k): k is TechKind => TECH_KINDS.includes(k as TechKind));
     // (Research under way on one of the kinds that moved to the orbiter counts as done: it was paid for.)
-    w.orbiter = readOrbiter(s.orbiter, [...(Array.isArray(s.techs) ? s.techs : []), s.research?.kind], w.expeditionCount - 1);
+    w.orbiter = readOrbiter(s.orbiter, [...(Array.isArray(s.techs) ? s.techs : []), ...projects.map((p) => p.kind)], w.expeditionCount - 1);
     // (Older saves: a player past the first ten minutes doesn't need the protocol's first steps.)
     if (!Array.isArray(s.orbiter?.protocol) && (w.time > 600 || w.expeditionCount > 1)) w.orbiter.protocol = [...PROTOCOL_STEPS];
     w.scanned = Math.max(0, num(s.scanned, 0));

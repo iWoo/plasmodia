@@ -632,7 +632,7 @@ export default function App() {
               <span className="key">{b.key}. </span>
               {b.name}
             </div>
-            {b.limitReached ? <div className="dim">{t('build.onlyOne')}</div> : (
+            {b.limitReached ? <div className="dim">{t('build.most', { count: b.most })}</div> : (
               <>
                 {b.price.some((p) => p.enough) && <div className="tip-costs"><Price price={b.price.filter((p) => p.enough)} /></div>}
                 <ShortLines lines={b.short} />

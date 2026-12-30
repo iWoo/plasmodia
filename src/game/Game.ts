@@ -36,9 +36,9 @@ import { ADVICE, declineAdvice, shotShare } from './stalemate';
 import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, labWorks, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
-  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, labProgress, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
+  investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
@@ -91,10 +91,13 @@ export interface ChipView {
 /** What the lab window shows. */
 export interface LabHud {
   open: boolean;
-  /** The lab works (not overgrown by slime). */
-  works: boolean;
-  /** The chip or technology being made, if any. */
-  research: { kind: ChipKind | TechKind; icon: string; left: number; total: number } | null;
+  /** How many labs there are, and how many of them work (not overgrown by slime). Each runs one project. */
+  labs: number;
+  works: number;
+  /** Another project can start. */
+  free: boolean;
+  /** The chips and technologies being made, oldest first. waits: for a lab to work again. */
+  research: { kind: ChipKind | TechKind; icon: string; left: number; total: number; line: number; waits: boolean }[];
   /** needs: what it still waits for before it can be made (null: nothing). */
   options: { kind: ChipKind; icon: string; strength: number; time: number; price: PriceLine[]; affordable: boolean; needs: ReturnType<typeof chipNeeds> }[];
   /** Technologies not researched yet. */
@@ -242,6 +245,8 @@ export interface Hud {
     active: boolean;
     /** The field station already has as many as it may. */
     limitReached: boolean;
+    /** ...and how many that is. */
+    most: number;
     /** Where it can go, if that's limited (a tooltip). */
     hint: string;
     /** What it uses up while it works (empty: nothing). */
@@ -2621,8 +2626,8 @@ export class Game {
       hazeSignature(w),
       droneSignature(w),
       laserSignature(w),
-      // (The lab's progress bars: one step per pixel they fill.)
-      Math.floor(labProgress(w) * 21),
+      // (The labs' progress lines, 7 pixels each: they fill a pixel halfway through each seventh.)
+      w.research.map((p) => `${p.line}:${Math.floor(projectProgress(p) * 14)}`).join(),
       wireSignature(),
       thermalStamp(),
       tick,
@@ -2687,6 +2692,7 @@ export class Game {
           affordable: this.affords(cost),
           active: this.placing === type,
           limitReached: atLimit(w, type),
+          most: mostOf(w, type),
           short: this.shortLines(cost, rates, caps),
           saved: savedShare(cost, this.shown.amount),
           hint: buildHint(w, type),
@@ -2853,19 +2859,23 @@ export class Game {
   private labHud(price: (cost: Amounts) => PriceLine[]): LabHud {
     const w = this.world;
     const icon = (kind: ChipKind) => this.chipPicture(kind);
-    const r = w.research;
+    const working = workingLabs(w).length;
     const techIcon = (kind: TechKind) => this.fileFor(techDef(kind).sprite);
     return {
       open: this.labOpen,
-      works: labWorks(w),
-      research: r && {
-        kind: r.kind,
-        icon: isTech(r.kind) ? techIcon(r.kind) : icon(r.kind),
-        left: Math.ceil(r.left),
-        total: researchTime(r.kind),
-      },
-      // (Not done yet, and any it needs done first.)
-      techs: TECH_KINDS.filter((kind) => !w.techs.includes(kind) && (!techDef(kind).needs || w.techs.includes(techDef(kind).needs!))).map((kind) => {
+      labs: w.buildings.filter((b) => b.type === 'lab').length,
+      works: working,
+      free: labFree(w),
+      research: w.research.map((p, i) => ({
+        kind: p.kind,
+        icon: isTech(p.kind) ? techIcon(p.kind) : icon(p.kind),
+        left: Math.ceil(p.left),
+        total: researchTime(p.kind),
+        line: p.line,
+        waits: i >= working,
+      })),
+      // (Not done or under way yet, and any it needs done first.)
+      techs: TECH_KINDS.filter((kind) => !w.techs.includes(kind) && !w.research.some((p) => p.kind === kind) && (!techDef(kind).needs || w.techs.includes(techDef(kind).needs!))).map((kind) => {
         const def = techDef(kind);
         return { kind, icon: techIcon(kind), time: def.researchTime, price: price(def.researchCost), affordable: this.affords(def.researchCost) };
       }),

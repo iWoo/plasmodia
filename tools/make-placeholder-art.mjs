@@ -1808,6 +1808,25 @@ icon('icons/orbiter-fabrication.png', [
   '.oooooooooooooo.',
   '................',
 ], { o: '#20242c', m: '#b8c4d0', d: '#7a8696', y: '#ffb050', w: '#eef2f8', g: '#4ad0e0' });
+// Laboratories: a flask, half full.
+icon('icons/orbiter-labs.png', [
+  '................',
+  '.....oooooo.....',
+  '......owwo......',
+  '......owwo......',
+  '......owwo......',
+  '......owwo......',
+  '.....owwwwo.....',
+  '.....owwwwo.....',
+  '....owwwwwwo....',
+  '....oggggggo....',
+  '...oggbgggggo...',
+  '...oggggbgggo...',
+  '..oggggggggggo..',
+  '..oggbgggggbgo..',
+  '..oooooooooooo..',
+  '................',
+], { o: '#7a8696', w: '#2a3644', g: '#4ad0e0', b: '#e8fcff' });
 // Survey: a target over the ground.
 icon('icons/orbiter-survey.png', [
   '.......rr.......',

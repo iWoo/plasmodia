@@ -341,6 +341,9 @@
     "icon.orbiter.fabrication": {
       "file": "icons/orbiter-fabrication.png"
     },
+    "icon.orbiter.labs": {
+      "file": "icons/orbiter-labs.png"
+    },
     "icon.orbiter.survey": {
       "file": "icons/orbiter-survey.png"
     },

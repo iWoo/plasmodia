@@ -17,30 +17,34 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
           {t('common.close')}<span className="key"> (L)</span>
         </button>
       </div>
-      {!lab.works && <div className="problem">{t('lab.overgrown')}</div>}
+      {!lab.works && <div className="problem">{t('lab.overgrown', { labs: lab.labs })}</div>}
 
       <h3>{t('lab.fabrication')}</h3>
-      {lab.research ? (
-        <div className="researching">
-          <ChipIcon icon={lab.research.icon} />
+      {lab.research.map((p) => (
+        <div className="researching" key={p.line}>
+          <ChipIcon icon={p.icon} />
           <div>
-            {isTech(lab.research.kind)
-              ? t('lab.researching', { tech: techName(lab.research.kind), time: clock(lab.research.left) })
-              : t('lab.making', { chip: chipName(lab.research.kind), time: clock(lab.research.left) })}
+            {isTech(p.kind)
+              ? t('lab.researching', { tech: techName(p.kind), time: clock(p.left) })
+              : t('lab.making', { chip: chipName(p.kind), time: clock(p.left) })}
             <div className="bar">
-              <div style={{ width: `${100 * (1 - lab.research.left / lab.research.total)}%` }} />
+              <div style={{ width: `${100 * (1 - p.left / p.total)}%` }} />
             </div>
+            {p.waits && lab.works > 0 && <div className="problem">{t('lab.waits')}</div>}
           </div>
         </div>
+      ))}
+      {lab.labs > 1 && lab.free ? (
+        <div className="dim">{t('lab.free', { free: lab.works - lab.research.length, labs: lab.labs })}</div>
       ) : (
-        <div className="dim">{t('lab.pick')}</div>
+        !lab.research.length && <div className="dim">{t('lab.pick')}</div>
       )}
       <div className="row">
         {lab.options.map((o) => (
           <button
             key={o.kind}
             className="chip-button"
-            disabled={!!o.needs || !o.affordable || !!lab.research || !lab.works}
+            disabled={!!o.needs || !o.affordable || !lab.free}
             onClick={() => game?.research(o.kind)}
           >
             <ChipIcon icon={o.icon} />
@@ -71,7 +75,7 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
               <button
                 key={tech.kind}
                 className="chip-button"
-                disabled={!tech.affordable || !!lab.research || !lab.works}
+                disabled={!tech.affordable || !lab.free}
                 onClick={() => game?.researchTech(tech.kind)}
               >
                 <ChipIcon icon={tech.icon} />

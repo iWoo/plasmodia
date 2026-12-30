@@ -14,7 +14,7 @@ const LOG = [
   [18, 31.2, 'station', 'Command Center deployed', 'Centre de contrôle déployé'],
   [18, 44.0, 'research', 'Chip finished: Cluster Chip', 'Puce terminée : Puce de réseau'],
   [18, 71.9, 'defence', 'Slime: 4 sectors', 'Blob : 4 secteurs', 1],
-  [19, 2.6, 'defence', 'Resonance 2: 17 energy a shot', "Résonance 2 : 17 d'énergie par tir"],
+  [19, 2.6, 'defence', 'Resonance 2: 600 energy a shot, 1 in 4 hits twice', "Résonance 2 : 600 d'énergie par tir, 1 sur 4 touche double"],
   [19, 20.3, 'research', 'Research complete: Geothermal Power', 'Recherche terminée : Énergie géothermique'],
   [19, 38.8, 'weather', 'Heatwave: 3 buildings overheating', 'Canicule : 3 bâtiments en surchauffe', 1],
   [19, 60.1, 'station', 'Not enough Water: 2 buildings off', "Réserve vide : Eau. 2 bâtiments à l'arrêt", 1],
@@ -28,7 +28,7 @@ const LOG = [
   [21, 58.6, 'recovery', "A lake is clean again: 3 of the planet's 41 lakes and oceans are clean", 'Un lac est redevenu propre : 3 des 41 lacs et océans de la planète sont propres'],
   [21, 90.3, 'defence', 'Stalemate: the slime takes 62% of our energy', 'Impasse : le blob absorbe 62 % de notre énergie', 1],
   [22, 11.7, 'research', 'Chip finished: Capacitor Chip', 'Puce terminée : Puce condensateur'],
-  [22, 40.5, 'defence', 'Resonance 3: 14 energy a shot', "Résonance 3 : 14 d'énergie par tir"],
+  [22, 40.5, 'defence', 'Resonance 3: 450 energy a shot, 1 in 4 hits twice', "Résonance 3 : 450 d'énergie par tir, 1 sur 4 touche double"],
   [22, 72.3, 'recovery', 'Atmosphere 25% restored', 'Atmosphère rétablie à 25 %'],
 ];
 const MORE = [
@@ -41,7 +41,7 @@ const MORE = [
 const WORDS = {
   en: {
     name: 'Command Center', close: 'Close', hp: 'Hit points 350/350', spin: 'Spin', short: 'S', point: '.',
-    resonance: 'Slime resonance 3 · 312/450 · 14 energy a shot', laser: 'Laser:', on: 'on', off: 'paused',
+    resonance: 'Slime resonance 3 · 312/800 · 450 energy a shot', laser: 'Laser:', on: 'on', off: 'paused',
     aboard: 'Aboard the orbiter', rooms: ['Telemetry', 'Cortex'], protocol: 'Protocol',
     next: 'Next: build a Lake Restorer on the shore of a lake that\'s still dirty. A small one clears within a few spins.',
     tip: 'Tip:', another: 'Next tip', tips: ['Daylight stops the slime from spreading.', 'Only a Climate Regulator protects buildings from heatwaves and cold snaps.', "The planet's recovery, research, chips and opened slots are kept, however an expedition ends."],
@@ -50,7 +50,7 @@ const WORDS = {
   },
   fr: {
     name: 'Centre de contrôle', close: 'Fermer', hp: 'Points de vie 350/350', spin: 'Rotation', short: 'R', point: ',',
-    resonance: "Résonance blob 3 · 312/450 · 14 d'énergie par tir", laser: 'Laser :', on: 'actif', off: 'en pause',
+    resonance: "Résonance blob 3 · 312/800 · 450 d'énergie par tir", laser: 'Laser :', on: 'actif', off: 'en pause',
     aboard: "À bord de l'orbiteur", rooms: ['Télémétrie', 'Cortex'], protocol: 'Protocole',
     next: "Prochaine étape : construire un Assainisseur de lac au bord d'un lac encore pollué. Un petit lac se nettoie en quelques rotations.",
     tip: 'Conseil :', another: 'Autre conseil', tips: ["La lumière du jour empêche le blob de s'étendre.", 'Seul un Régulateur climatique protège les bâtiments des canicules et des vagues de froid.', "Le rétablissement de la planète, les recherches, les puces et les emplacements ouverts sont conservés, quelle que soit la fin d'une expédition."],

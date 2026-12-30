@@ -41,7 +41,7 @@ import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Spoke, t
 import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
-  productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
+  productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, isIdle, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World,
 } from './world';
@@ -2878,7 +2878,7 @@ export class Game {
         output: perCycle(outputOf(w, s)),
         cycle,
         stores: list(storageOf(w, s)),
-        terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes.map(groundNote), ...recoveryNote(w, s.type), ...chipNotes(w, s)],
+        terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes.map(groundNote), ...recoveryNote(w, s.type), ...chipNotes(w, s), ...(isIdle(s) ? [t('card.idle')] : [])],
         upkeep: this.upkeepLines(upkeepOf(w, s, true), cycle),
         unpaid: s.unpaid,
         decays: fitted(w, 'standby', 1) > 0,
@@ -3283,8 +3283,8 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   add(t('upgrade.hp'), maxHp(w, b), maxHp(w, next), Math.ceil, String);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 1, 2, Math.round);
-  // (Switched off, a Climate Regulator uses nothing: what it would use when on.)
-  const running = (x: Building): Building => (climateMode(x) === 'off' ? { ...x, mode: 'on' } : x);
+  // (A Climate Regulator that's off, or an idle Salvager, uses nothing: what it would use when working.)
+  const running = (x: Building): Building => ({ ...x, mode: climateMode(x) === 'off' ? 'on' : x.mode, idle: 0 });
   each((r) => t('upgrade.upkeep', { resource: resourceName(r), seconds: cycle }), upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, 'upkeep');
   return out;
 }

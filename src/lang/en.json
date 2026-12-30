@@ -1587,6 +1587,10 @@
     "defaultMessage": "Nothing to clean for now: it uses no upkeep",
     "description": "The card of a building that cleans the air, soil or water."
   },
+  "card.idle": {
+    "defaultMessage": "Idle: it uses no upkeep until there's work",
+    "description": "Card of a Salvager with nothing to do: metal storage is full, or there's nothing in range. Like card.resting."
+  },
   "card.climate.on": {
     "defaultMessage": "Keeps everything within {tiles} sectors at {target}°, safe from heat and cold. Outside it's {now}°.",
     "description": "Climate Regulator's card, switched on."

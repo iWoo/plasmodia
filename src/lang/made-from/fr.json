@@ -396,6 +396,7 @@
   "card.lake.now": "This water: {tiles} sectors, {now} clean",
   "card.lake.left": "Clean in about {spins, plural, one {# spin} other {# spins}}",
   "card.resting": "Nothing to clean for now: it uses no upkeep",
+  "card.idle": "Idle: it uses no upkeep until there's work",
   "card.climate.on": "Keeps everything within {tiles} sectors at {target}°, safe from heat and cold. Outside it's {now}°.",
   "card.climate.off": "Switched off: protects nothing and uses no energy. Outside it's {now}°.",
   "card.climate.control": "Climate control: {mode}",

@@ -9,27 +9,12 @@ import { CONFIG } from './config';
 import { MAP_W, wrapX } from './grid';
 import { daylight } from './sun';
 import { droneLights } from './droneRender';
-import { defOf, defending, working, type Building, type World } from './world';
+import { defOf, defending, isIdle, working, type Building, type World } from './world';
 
-/** Each Salvager's mode, and when it last had something to do (World.time). */
-const lastBusy = new WeakMap<Building, { defends: boolean; at: number }>();
-
-/** Whether a Salvager has something to do: a drone out, a wreck to strip and room for the metal, or slime to burn. */
-function busy(w: World, b: Building, defends: boolean): boolean {
-  if (b.drones?.some((d) => d.phase !== 'home')) return true;
-  // (Not known yet: it's looked for once a drone is home.)
-  return defends ? w.cache.defending.get(b)?.any !== false : w.cache.salvaging.has(b);
-}
-
-/** The lights a Salvager shows: its mode's, or none while it doesn't work or has had nothing to do for a while (drones.lightsOffAfter). */
+/** The lights a Salvager shows: its mode's, or none while it doesn't work or is idle. */
 export function modeLights(w: World, b: Building): 'salvage' | 'defend' | null {
-  if (!working(b)) return null;
-  const defends = defending(w, b);
-  const last = lastBusy.get(b);
-  // (Just switched: they come on, to show the new mode. A time in the future: another game was loaded.)
-  if (!last || last.defends !== defends || last.at > w.time || busy(w, b, defends)) lastBusy.set(b, { defends, at: w.time });
-  else if (w.time - last.at >= CONFIG.drones.lightsOffAfter) return null;
-  return defends ? 'defend' : 'salvage';
+  if (!working(b) || isIdle(b)) return null;
+  return defending(w, b) ? 'defend' : 'salvage';
 }
 
 const kept = new WeakMap<Sprite, Sprite>();

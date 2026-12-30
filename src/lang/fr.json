@@ -396,6 +396,7 @@
   "card.lake.now": "Cette étendue d'eau : {tiles} secteurs, propre à {now}",
   "card.lake.left": "Propre dans environ {spins, plural, one {# rotation} other {# rotations}}",
   "card.resting": "Rien à nettoyer pour l'instant : aucun entretien",
+  "card.idle": "En veille : aucun entretien tant qu'il n'y a rien à faire",
   "card.climate.on": "Maintient tout à {target}° à {tiles} secteurs à la ronde, à l'abri de la chaleur et du froid. Dehors, il fait {now}°.",
   "card.climate.off": "À l'arrêt : ne protège rien et ne consomme pas d'énergie. Dehors, il fait {now}°.",
   "card.climate.control": "Régulation du climat : {mode}",

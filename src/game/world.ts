@@ -45,6 +45,8 @@ export interface Building {
   spent: number;
   /** A Salvager's drones (made when first needed; see updateDrones). */
   drones?: Drone[];
+  /** A Salvager: seconds with nothing to do (see isIdle). */
+  idle?: number;
 }
 
 /**
@@ -519,6 +521,7 @@ export function updateWorld(w: World, dt: number) {
     updateResearch(w, SLOW_STEP);
     updateSalvage(w);
     updateDefending(w);
+    updateIdle(w, SLOW_STEP);
     countMade(w, SLOW_STEP);
     openChipSlots(w);
     updateLearning(w, SLOW_STEP);
@@ -572,10 +575,10 @@ export function updateWorld(w: World, dt: number) {
   w.stats.peakRate = Math.max(w.stats.peakRate, total);
 }
 
-/** What a building uses up per second just now: nothing unless it's finished, not overgrown and switched on. */
+/** What a building uses up per second just now: nothing unless it's finished, not overgrown, switched on and has something to do. */
 export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
-  if ((!def.upkeep && !def.climate) || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff) || resting(w, b)) return {};
+  if ((!def.upkeep && !def.climate) || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff) || resting(w, b) || isIdle(b)) return {};
   if (def.climate) return perSecond({ energy: climateEnergy(b) });
   const bio = biopower(w, b);
   const uses: Amounts = bio ? { ...def.upkeep, water: (def.upkeep?.water ?? 0) + CONFIG.orbiter.biopower.water } : def.upkeep ?? {};
@@ -1894,7 +1897,29 @@ export const defending = (w: World, b: Building) => !!b.defend && canDefend(w, b
 
 /** Switches a Salvager between salvaging and defending. (Drones already out finish what they're doing.) */
 export function switchDefend(w: World, b: Building) {
-  if (canDefend(w, b.type)) b.defend = !b.defend;
+  if (!canDefend(w, b.type)) return;
+  b.defend = !b.defend;
+  // (Awake for a moment, to show the new mode and look for work.)
+  b.idle = 0;
+  w.cache.defending.delete(b);
+  w.cache.rates = null;
+}
+
+/** Whether a Salvager has had nothing to do for a while: it uses no upkeep, and its lights are off. */
+export const isIdle = (b: Building) => (b.idle ?? 0) >= CONFIG.drones.idleAfter;
+
+/**
+ * Counts how long each Salvager has had nothing to do: its drones home, and no wreck to strip or no room for the metal
+ * (or, defending, no slime in range). Not while it's switched off for want of upkeep: else going idle, which is free, would switch it on again.
+ */
+function updateIdle(w: World, dt: number) {
+  for (const b of w.buildings) {
+    if (!defOf(b.type).salvageRange) continue;
+    const was = isIdle(b);
+    const busy = !working(b) || b.drones?.some((d) => d.phase !== 'home') || (defending(w, b) ? w.cache.defending.get(b)?.any !== false : w.cache.salvaging.has(b));
+    b.idle = busy ? 0 : (b.idle ?? 0) + dt;
+    if (isIdle(b) !== was) w.cache.rates = null;
+  }
 }
 
 /** Shots a drone has on one charge. */

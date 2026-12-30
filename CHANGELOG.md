@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Salvagers' lights go out** after 5 seconds with nothing to do: metal storage is full, or there's nothing in range.
+- **Idle Salvagers use no energy.** After 5 seconds with nothing to do (metal storage is full, or there's nothing in range), their lights go out and they cost nothing until there's work again.
 - **Fixed:** dark spots around a Salvager's lights at dusk and in haze.
 - **PlasmOS:** the system you work with now has a name. It's beside the version number in the protocol, the startup log and the update notices.
 - **Backups** in Options now say which version made them, and the spin and local time they're from. (Backups made before this version show only the date and time.)

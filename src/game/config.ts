@@ -821,8 +821,8 @@ export const CONFIG = {
     carry: 120,
     workSeconds: 2.5,
     restSeconds: 1,
-    /** A Salvager's lights go out once its drones have been home this long with nothing to do (seconds). Only looks. */
-    lightsOffAfter: 5,
+    /** A Salvager goes idle once its drones have been home this long with nothing to do (seconds): lights off, no upkeep. */
+    idleAfter: 5,
     /**
      * Range research (TechDef.droneRange): the first step adds rangeGrowth (0.8 = 80%) to the
      * Salvager's salvageRange; each step after adds rangeFalloff times what the one before added.

@@ -2,15 +2,19 @@
 
 import type { OptionWordList } from './kit/optionWords'
 import { readAbout } from './game/save'
-import { dateOnly, dateTime, percent, plain, since, spinText, timeOfDay } from './format'
+import { dateTime, percent, plain, since } from './format'
+import { stamp } from './messageText'
 import { t } from './lang/text'
 
-/** A line in the list of backups: v420 : 30/12/2026, 14:05 | Spin 12 · 46.2 (less for older ones, which don't say). */
+/** A line in the list of backups: v420 : 2026-12-30, 13:05  [S12 · 46.2] (less for older ones, which don't say). */
 export function backupLine(b: { savedAt: number; about?: unknown }): string {
-  const when = { date: dateOnly(b.savedAt), time: timeOfDay(new Date(b.savedAt)) }
+  const when = dateTime(b.savedAt)
   const about = readAbout(b.about)
-  if (!about) return t('options.backupOld', when)
-  return about.spin ? t('options.backup', { build: about.build, ...when, spin: spinText(about.spin) }) : t('options.backupBetween', { build: about.build, ...when })
+  if (!about) return when
+  if (!about.spin) return t('options.backupBetween', { build: about.build, when })
+  // (Kept in one piece, if the line has to break.)
+  const spin = stamp(about.spin.day, about.spin.time).replace(/ /g, '\u00a0')
+  return t('options.backup', { build: about.build, when, spin })
 }
 
 export const optionWords = (): OptionWordList => ({

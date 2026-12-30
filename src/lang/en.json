@@ -2908,16 +2908,12 @@
     "description": "Options menu."
   },
   "options.backup": {
-    "defaultMessage": "v{build} : {date}, {time} | {spin}",
-    "description": "Options menu, a line in the list of backups. build: the version that made it; date and time: when; spin: spin.now, the expedition's day and time of day."
+    "defaultMessage": "v{build} : {when}  [{spin}]",
+    "description": "Options menu, a line in the list of backups. build: the version that made it; when: the date and time on the player's device; spin: console.stamp. Two spaces before the bracket."
   },
   "options.backupBetween": {
-    "defaultMessage": "v{build} : {date}, {time}",
+    "defaultMessage": "v{build} : {when}",
     "description": "The same, for one made between expeditions (there's no spin)."
-  },
-  "options.backupOld": {
-    "defaultMessage": "{date}, {time}",
-    "description": "The same, for one from before versions were noted: only when it was made."
   },
   "options.load": {
     "defaultMessage": "Load",
@@ -3118,5 +3114,9 @@
   "time.date": {
     "defaultMessage": "{year}/{month}/{day} {time}",
     "description": "When an expedition ended, in the expedition log. time: such as 16:16."
+  },
+  "time.clock": {
+    "defaultMessage": "{hours}:{minutes}",
+    "description": "The time of day on the player's device, on a 24-hour clock, everywhere in the game. Both have two digits: 09:05."
   }
 }

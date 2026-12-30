@@ -726,9 +726,8 @@
   "options.sharpnessLighter": "Allégée ({times}x)",
   "options.backups": "Copies de secours",
   "options.noBackups": "Aucune copie pour l'instant. Une copie est faite toutes les {minutes} minutes.",
-  "options.backup": "v{build} : {date}, {time} | {spin}",
-  "options.backupBetween": "v{build} : {date}, {time}",
-  "options.backupOld": "{date}, {time}",
+  "options.backup": "v{build} : {when}  [{spin}]",
+  "options.backupBetween": "v{build} : {when}",
   "options.load": "Charger",
   "options.loadQuestion": "Revenir à cette copie ? La partie actuelle sera conservée comme copie de secours la plus récente.",
   "options.startOver": "Tout recommencer",
@@ -778,5 +777,6 @@
   "time.hoursMinutes": "{hours}h {minutes}m",
   "time.long": "{days}j {hours}h {minutes}m",
   "time.every": "/{seconds} s",
-  "time.date": "{day}/{month}/{year} {time}"
+  "time.date": "{day}/{month}/{year} {time}",
+  "time.clock": "{hours}h{minutes}"
 }

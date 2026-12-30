@@ -12,21 +12,17 @@ interface Style {
   percent: string[]
   /** Around a short amount: nothing, thousands, millions ... */
   units: string[][]
-  /** For dates: the language as the player's device has it (British or American English), if it's the same one. */
-  place: string
 }
 let style: Style | null = null
 function styled(): Style {
   const now = language()
   if (style?.language === now) return style
   const around = (text: string) => text.split('0')
-  const base = (l: string) => l.split('-')[0]
   return (style = {
     language: now,
     point: new Intl.NumberFormat(now).format(1.5).replace(/\d/g, ''),
     percent: around(new Intl.NumberFormat(now, { style: 'percent' }).format(0)),
     units: [['', ''], ...(['number.thousand', 'number.million', 'number.billion', 'number.trillion'] as const).map((unit) => around(t(unit, { number: '0' })))],
-    place: (typeof navigator === 'undefined' ? [] : navigator.languages).find((l) => base(l) === base(now)) ?? now,
   })
 }
 
@@ -39,14 +35,19 @@ export const spinText = ({ day, time }: { day: number; time: number }) => t('spi
 /** A share as percents, already multiplied by 100 (text: a number with decimals, from plain): 45%, 3.4%. */
 export const percent = (n: number | string) => styled().percent.join(String(n))
 
-/** A date and time, as the player's device writes them. */
-export const dateTime = (ms: number) => new Date(ms).toLocaleString(styled().place)
+const two = (n: number) => String(n).padStart(2, '0')
 
-/** The date alone, as the player's device writes it. */
-export const dateOnly = (ms: number) => new Date(ms).toLocaleDateString(styled().place)
+/** The time of day on the player's device, always on a 24-hour clock: 13:05, or 13h05 in French. */
+export const timeOfDay = (when: Date) => t('time.clock', { hours: two(when.getHours()), minutes: two(when.getMinutes()) })
 
-/** The time of day, as the player's device writes it: 16:16. */
-export const timeOfDay = (when: Date) => when.toLocaleTimeString(styled().place, { hour: '2-digit', minute: '2-digit' })
+/** A date, the same in every language: 2026-12-30. */
+export const dateOnly = (when: Date) => `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}`
+
+/** A date and time: 2026-12-30, 13:05. */
+export const dateTime = (ms: number) => {
+  const when = new Date(ms)
+  return `${dateOnly(when)}, ${timeOfDay(when)}`
+}
 
 /** How long ago, in its largest unit only: 59s, 4m, 2h, 3d. */
 export function since(seconds: number) {
@@ -79,7 +80,6 @@ export function roughTime(seconds: number) {
 /** A long time in days, hours and minutes: 00d 02h 05m. */
 export function longTime(seconds: number) {
   const m = Math.max(0, Math.floor(seconds / 60))
-  const two = (n: number) => String(n).padStart(2, '0')
   return t('time.long', { days: two(Math.floor(m / 1440)), hours: two(Math.floor(m / 60) % 24), minutes: two(m % 60) })
 }
 

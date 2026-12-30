@@ -726,9 +726,8 @@
   "options.sharpnessLighter": "Lighter ({times}x)",
   "options.backups": "Backups",
   "options.noBackups": "No backups yet. One is made every {minutes} minutes.",
-  "options.backup": "v{build} : {date}, {time} | {spin}",
-  "options.backupBetween": "v{build} : {date}, {time}",
-  "options.backupOld": "{date}, {time}",
+  "options.backup": "v{build} : {when}  [{spin}]",
+  "options.backupBetween": "v{build} : {when}",
   "options.load": "Load",
   "options.loadQuestion": "Go back to this backup? Your current game will be kept as the newest backup.",
   "options.startOver": "Start over",
@@ -778,5 +777,6 @@
   "time.hoursMinutes": "{hours}h {minutes}m",
   "time.long": "{days}d {hours}h {minutes}m",
   "time.every": "/{seconds}s",
-  "time.date": "{year}/{month}/{day} {time}"
+  "time.date": "{year}/{month}/{day} {time}",
+  "time.clock": "{hours}:{minutes}"
 }

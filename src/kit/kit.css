@@ -84,7 +84,8 @@ button.active { border-color: #7dff8a; background: #1e3226; }
 .save-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
 /* (With switches, or Save and Options: always one line.) */
 .options-line, .save-line:has(.toggle) { flex-wrap: nowrap; }
-.save-line span { flex: 1; }
+/* (Two spaces in a row stay two.) */
+.save-line span { flex: 1; white-space: pre-wrap; }
 .backups { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .danger { border-color: #ff6060; }
 .options-head { margin-top: 0.5rem; }

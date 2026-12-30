@@ -55,5 +55,8 @@ export function consoleLine(m: Message) {
   return t(upkeep ? 'console.upkeepLine' : sentences ? 'console.sentences' : 'console.line', { title, text })
 }
 
-/** When it came, short: S22 · 72.3 */
-export const consoleStamp = (e: LogEntry) => t('console.stamp', { spin: e.spin, time: plain(e.time.toFixed(1)) })
+/** A spin and its time of day, short: S22 · 72.3 */
+export const stamp = (spin: number, time: number) => t('console.stamp', { spin, time: plain(time.toFixed(1)) })
+
+/** When a message came. */
+export const consoleStamp = (e: LogEntry) => stamp(e.spin, e.time)

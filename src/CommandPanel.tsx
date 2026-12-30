@@ -31,7 +31,7 @@ export function CommandPanel({ game, advice, recovery, openProtocol }: { game: G
       <div className="dim">{t('command.aboard')}</div>
       <div className="command-rooms">
         {ROOMS.map((r) => (
-          <button key={r} onClick={() => game?.openShip(r)}>
+          <button key={r} onClick={() => game?.openShip(r, { direct: true })}>
             {t(`ship.room.${r}`)}{r === 'cortex' && <span className="key"> (C)</span>}
           </button>
         ))}

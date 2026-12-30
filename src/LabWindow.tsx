@@ -1,6 +1,7 @@
-// The Research Lab's window: make chips (Chip Fabrication) and research technologies. Chips
-// are fitted in the Cortex (its button here goes up to it).
+// The Research Lab's window: what the labs are making, then three tabs: make chips, research technologies, and what's
+// been learned. Chips are fitted in the Cortex (its button here goes up to it).
 
+import { useState } from 'react'
 import type { Game, LabHud } from './game/Game'
 import { clock, fmt, price } from './format'
 import { isTech } from './game/world'
@@ -8,7 +9,16 @@ import { t } from './lang/text'
 import { chipEffect, chipName, techEffect, techName } from './names'
 import { Price } from './Price'
 
+const TABS = ['chips', 'techs', 'learned'] as const
+/** The tab it opens at: the last one looked at. */
+let lastTab: (typeof TABS)[number] = 'chips'
+
 export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
+  const [tab, setTab] = useState(lastTab)
+  const open = (next: typeof tab) => {
+    lastTab = next
+    setTab(next)
+  }
   return (
     <div className="panel lab">
       <div className="lab-head">
@@ -19,7 +29,6 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
       </div>
       {!lab.works && <div className="problem">{t('lab.overgrown', { labs: lab.labs })}</div>}
 
-      <h3>{t('lab.fabrication')}</h3>
       {lab.research.map((p) => (
         <div className="researching" key={p.line}>
           <ChipIcon icon={p.icon} />
@@ -34,42 +43,51 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
           </div>
         </div>
       ))}
-      {lab.labs > 1 && lab.free ? (
-        <div className="dim">{t('lab.free', { free: lab.works - lab.research.length, labs: lab.labs })}</div>
-      ) : (
-        !lab.research.length && <div className="dim">{t('lab.pick')}</div>
-      )}
-      <div className="row">
-        {lab.options.map((o) => (
-          <button
-            key={o.kind}
-            className="chip-button"
-            disabled={!!o.needs || !o.affordable || !lab.free}
-            onClick={() => game?.research(o.kind)}
-          >
-            <ChipIcon icon={o.icon} />
-            <div>
-              <div className="title">{chipName(o.kind)}</div>
-              <div className="cost">
-                <Price price={o.price} />
-                <span className="dim">{clock(o.time)}</span>
-              </div>
-              <div className="dim">{chipEffect(o.kind, o.strength)}</div>
-              {o.needs && (
-                <div className="needs">{t('chips.needs', { burned: fmt(Math.min(o.needs.burned, o.needs.ofBurned)), ofBurned: price(o.needs.ofBurned), expeditions: Math.min(o.needs.expeditions, o.needs.ofExpeditions), ofExpeditions: o.needs.ofExpeditions })}</div>
-              )}
-            </div>
+      {lab.labs > 1 && lab.free && <div className="dim">{t('lab.free', { free: lab.works - lab.research.length, labs: lab.labs })}</div>}
+
+      <div className="lab-tabs" role="tablist">
+        {TABS.map((id) => (
+          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => open(id)}>
+            {t(`lab.tab.${id}`)}
           </button>
         ))}
       </div>
-      <button className="chips-link" onClick={() => game?.openShip('cortex')}>
-        {t('lab.install')}<span className="key"> (C)</span>
-      </button>
 
-      {lab.techs.length > 0 && (
+      {tab === 'chips' && (
         <>
-          <h3>{t('lab.techs')}</h3>
-          <div className="dim">{t('lab.techsNote')}</div>
+          <div className="dim">{t('lab.pick')}</div>
+          <div className="row">
+            {lab.options.map((o) => (
+              <button
+                key={o.kind}
+                className="chip-button"
+                disabled={!!o.needs || !o.affordable || !lab.free}
+                onClick={() => game?.research(o.kind)}
+              >
+                <ChipIcon icon={o.icon} />
+                <div>
+                  <div className="title">{chipName(o.kind)}</div>
+                  <div className="cost">
+                    <Price price={o.price} />
+                    <span className="dim">{clock(o.time)}</span>
+                  </div>
+                  <div className="dim">{chipEffect(o.kind, o.strength)}</div>
+                  {o.needs && (
+                    <div className="needs">{t('chips.needs', { burned: fmt(Math.min(o.needs.burned, o.needs.ofBurned)), ofBurned: price(o.needs.ofBurned), expeditions: Math.min(o.needs.expeditions, o.needs.ofExpeditions), ofExpeditions: o.needs.ofExpeditions })}</div>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+          <button className="chips-link" onClick={() => game?.openShip('cortex')}>
+            {t('lab.install')}<span className="key"> (C)</span>
+          </button>
+        </>
+      )}
+
+      {tab === 'techs' && (
+        <>
+          <div className="dim">{t(lab.techs.length ? 'lab.techsNote' : 'lab.techsNone')}</div>
           <div className="row">
             {lab.techs.map((tech) => (
               <button
@@ -93,6 +111,22 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
         </>
       )}
 
+      {tab === 'learned' && (
+        <>
+          <div className="dim">{t(lab.learned.length ? 'lab.learnedNote' : 'lab.learnedNone')}</div>
+          <div className="row">
+            {lab.learned.map((l) => (
+              <div key={l.kind} className="chip-button learned">
+                <ChipIcon icon={l.icon} />
+                <div>
+                  <div className="title">{isTech(l.kind) ? techName(l.kind) : chipName(l.kind)}</div>
+                  <div className="dim">{isTech(l.kind) ? techEffect(l.kind) : chipEffect(l.kind, l.strength)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }

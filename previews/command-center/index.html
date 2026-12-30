@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Command Center window: preview</title>
+    <!-- The Command Center's own window, with its console. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Command Center</p>
+    <h1>The Command Center's window</h1>
+    <p>Its console keeps every brief message, to read again. Scroll it, press the squares to show or hide a kind of message, and try the buttons. Nothing here changes the game until you copy your choices to Claude.</p>
+    <div id="sides">
+      <div>
+        <div id="view"></div>
+        <div class="try">
+          <button type="button" id="message">Send a new message</button>
+          <button type="button" id="again">Close the window and see how it opens</button>
+        </div>
+      </div>
+      <div>
+        <h2>Order in the window</h2>
+        <ol id="order"></ol>
+        <div id="choices"></div>
+      </div>
+    </div>
+  </body>
+</html>

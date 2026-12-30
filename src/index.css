@@ -259,6 +259,12 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 }
 .lab h3 { margin: 0.875rem 0 0.375rem; font-size: 0.9375rem; color: #a0f0ff; }
 .lab-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+/* Its tabs: folders along a line, the open one joined to the page below. */
+.lab-tabs { display: flex; gap: 0.25rem; margin: 0.625rem 0 0.5rem; border-bottom: 1px solid #3a4656; }
+.lab-tabs button { margin-bottom: -1px; padding: 0.375rem 0.75rem; border-color: transparent; border-radius: 0.375rem 0.375rem 0 0; background: none; color: #8a96a2; }
+.lab-tabs button.active { border-color: #3a4656; border-bottom-color: #10141c; color: #a0f0ff; }
+/* (Finished: looks like the other cards, but there's nothing to press.) */
+.learned { padding: 0.375rem 0.625rem; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; }
 .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.375rem; }
 /* (Four costs don't fit beside each other there: they go on to a second line.) */
 .row .price { flex-wrap: wrap; row-gap: 0.125rem; }

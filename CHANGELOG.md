@@ -5,8 +5,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Research Laboratory:** wider cards, two to a row, with the cost right under the title. A chip's cost now shows even before you can research it.
+- **Research Laboratory:** three tabs, Chips, Technologies and Learned, which keeps all your finished research. Wider cards, two to a row, with the cost right under the title. A chip's cost now shows even before you can research it.
 - **More Research Laboratories:** two new Telemetry upgrades (35 and 150) allow a second and a third. Each lab you add makes one more chip or technology at the same time, and the lines on the building show how far each has got.
+- The Command Center's Telemetry and Cortex buttons now take you there at once. Closing them still zooms back down to where you were.
 
 ## v384 (2026-12-29)
 

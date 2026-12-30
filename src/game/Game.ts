@@ -100,6 +100,8 @@ export interface LabHud {
   research: { kind: ChipKind | TechKind; icon: string; left: number; total: number; line: number; waits: boolean }[];
   /** needs: what it still waits for before it can be made (null: nothing). */
   options: { kind: ChipKind; icon: string; strength: number; time: number; price: PriceLine[]; affordable: boolean; needs: ReturnType<typeof chipNeeds> }[];
+  /** Finished for good: technologies, newest first, then chips there can be no more of. */
+  learned: { kind: ChipKind | TechKind; icon: string; strength: number }[];
   /** Technologies not researched yet. */
   techs: { kind: TechKind; icon: string; time: number; price: PriceLine[]; affordable: boolean }[];
 }
@@ -664,9 +666,9 @@ export class Game {
 
   /**
    * Goes to a room of the orbiter: from another one straight away, from far orbit too, and from anywhere
-   * else by flying up first. leaveShip comes back to where the view was. `side`: the building type the Cortex opens at.
+   * else by flying up first (`direct`: at once, without the flight). leaveShip comes back to where the view was. `side`: the building type the Cortex opens at.
    */
-  openShip(room: Room, side = this.selected?.type) {
+  openShip(room: Room, { side = this.selected?.type, direct = false }: { side?: BuildingType; direct?: boolean } = {}) {
     if (room === this.room || this.climbing || (this.stage && this.stage !== 'waiting')) return;
     // (Not over the welcome screen, nor while the planet loads in.)
     if (this.welcome || (this.globe && revealPlaying()) || (this.stage && this.animating)) return;
@@ -679,7 +681,17 @@ export class Game {
     }
     const { selected, camX, camY, zoomIndex, globeTilt, far } = this;
     this.closePanels();
-    this.shipFrom = far ? null : { selected, camX, camY, zoomIndex, globeTilt };
+    const from = { selected, camX, camY, zoomIndex, globeTilt };
+    if (direct && !far && !this.animating) {
+      this.setView({ camX, camY, zoomIndex: 0 });
+      this.far = true;
+      this.farT = 1;
+      this.shipFrom = from;
+      this.room = room;
+      this.sounds.play('sfx.door', { volume: CONFIG.ui.ship.doorVolume });
+      return;
+    }
+    this.shipFrom = far ? null : from;
     this.climbing = room;
     if (!far) this.zoomWant = -1;
     this.climb();
@@ -2081,7 +2093,7 @@ export class Game {
     if (n.kind === 'lake' || n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
     const command = n.kind === 'resonance' || n.kind === 'stalemate';
     const b = command ? commandOf(w) : labOf(w);
-    if (n.kind === 'slot') return this.openShip('cortex', n.type);
+    if (n.kind === 'slot') return this.openShip('cortex', { side: n.type });
     this.placing = null;
     this.selectedSalvage = null;
     if (b) {
@@ -2879,6 +2891,10 @@ export class Game {
         const def = techDef(kind);
         return { kind, icon: techIcon(kind), time: def.researchTime, price: price(def.researchCost), affordable: this.affords(def.researchCost) };
       }),
+      learned: [
+        ...[...w.techs].reverse().map((kind) => ({ kind, icon: techIcon(kind), strength: 0 })),
+        ...CHIP_KINDS.filter((kind) => enoughOf(w, kind) && w.researched[kind] > 0 && !w.research.some((p) => p.kind === kind)).map((kind) => ({ kind, icon: icon(kind), strength: chipDef(kind).strength })),
+      ],
       options: CHIP_KINDS.filter((kind) => !enoughOf(w, kind)).map((kind) => {
         const cost = researchCost(w, kind);
         const def = chipDef(kind);

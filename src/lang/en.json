@@ -879,9 +879,29 @@
     "defaultMessage": "{labs, plural, one {The lab is overgrown by slime} other {The labs are overgrown by slime}}: research has stopped.",
     "description": "Lab window. A warning."
   },
-  "lab.fabrication": {
-    "defaultMessage": "Chip Fabrication",
-    "description": "Lab window. Heading."
+  "lab.tab.chips": {
+    "defaultMessage": "Chips",
+    "description": "Lab window: a tab. Keep it short."
+  },
+  "lab.tab.techs": {
+    "defaultMessage": "Technologies",
+    "description": "Lab window: a tab. Keep it short."
+  },
+  "lab.tab.learned": {
+    "defaultMessage": "Learned",
+    "description": "Lab window: a tab, with all finished research. Keep it short."
+  },
+  "lab.techsNone": {
+    "defaultMessage": "No technologies left to start right now.",
+    "description": "Lab window, Technologies tab: the list is empty."
+  },
+  "lab.learnedNote": {
+    "defaultMessage": "Finished research. It stays aboard the orbiter, however an expedition ends.",
+    "description": "Lab window, Learned tab."
+  },
+  "lab.learnedNone": {
+    "defaultMessage": "Nothing yet: finished research is kept here.",
+    "description": "Lab window, Learned tab: the list is empty."
   },
   "lab.making": {
     "defaultMessage": "Making: {chip} ({time} left)",
@@ -892,7 +912,7 @@
     "description": "Lab window. tech: a technology's name. time: such as 0:45."
   },
   "lab.pick": {
-    "defaultMessage": "Pick a chip to make. The lab makes one at a time.",
+    "defaultMessage": "Pick a chip to make. Each lab makes one at a time.",
     "description": "Lab window. When it has nothing to do."
   },
   "lab.waits": {
@@ -906,10 +926,6 @@
   "lab.install": {
     "defaultMessage": "Install or modify chips",
     "description": "Lab window. Button that opens the Cortex."
-  },
-  "lab.techs": {
-    "defaultMessage": "Technologies",
-    "description": "Lab window. Heading."
   },
   "lab.techsNote": {
     "defaultMessage": "Researched once, to unlock something new.",

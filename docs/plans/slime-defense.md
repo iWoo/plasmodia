@@ -21,7 +21,7 @@ Sectors of slime burned, by anything, in all expeditions together. Kept per life
 | 2,000 | 200 | |
 
 - **Losing teaches too** (confirmed 2026-12-28): a Command Center lost to slime counts as 15 burned, for the first 5 losses (the first numbers are suggestions). Works without owning the laser.
-- Shown on the Command Center's card ("Slime resonance 2 · 140/300"); each milestone is announced.
+- Shown on the Command Center's window ("Slime resonance 2 · 140/300"); each milestone is announced.
 
 ## Telemetry: Targeting
 Built (2026-12-28). A spoke of its own (French: Ciblage): the laser's range, 5 sectors, then 6, 7, 8 and 9. Costs 6, 16, 36, 75. Needs the Laser's first level.
@@ -49,7 +49,7 @@ Built (2026-12-28; the user's idea, in place of a Wide Beam chip and a Cortex si
 ## Stalemates and the laser's switch
 Built (2026-12-28; the user's idea, in place of changing the balance). `stalemate.ts`, `CONFIG.stalemate`, `Building.laserOff`.
 - **Why:** in simulated play a longer reach (Targeting) made the laser fire almost all the time, about half of all energy or more in the first 20 minutes. Saving up for anything dearer than a shot was hardly possible. Building Solar Panels (only metal) gets out of it.
-- **Switch:** pauses the laser, on the Command Center's card. It's the first building switch a player meets, before Sentinel's. The slime warning says when it's paused; a new Command Center starts with it on.
+- **Switch:** pauses the laser, on the Command Center's window. It's the first building switch a player meets, before Sentinel's. The slime warning says when it's paused; a new Command Center starts with it on.
 - **Advice:** nothing built, upgraded or researched for 6 minutes, shots at half the energy or more, and storage under half full: an observation, with two ways out. Still so 5 minutes later: it recommends ending the expedition, with what that brings. (Research and chips are kept either way since the same day, so following it is never worse than losing.) Progress takes it back; "Keep going" ends it for this expedition; pausing the laser starts the 6 minutes again.
 - Simulated: players who were stuck got it after 10 to 14 minutes, those who kept building never did.
 - An automatic energy reserve was simulated too: it hardly changed anything, since slime in the laser's reach is nearly always close to a building.

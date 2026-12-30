@@ -1,6 +1,6 @@
 // The restoration protocol (game/protocol.ts): a checklist of a new player's first buildings, and the planet's first
 // scans, at the top left while the map shows. Its title folds it away; once everything's done, folding it puts it away
-// until it's opened again from the Command Center's card (CommandPanel.tsx).
+// until it's opened again from the Command Center's window (CommandWindow.tsx).
 
 import { useState } from 'react'
 import type { Hud } from './game/Game'

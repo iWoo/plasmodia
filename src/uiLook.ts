@@ -1,4 +1,4 @@
-// Puts CONFIG.ui (how the interface looks) into CSS variables, which index.css and kit/kit.css use. Called
+// Puts CONFIG.ui and CONFIG.console (how the interface looks) into CSS variables, which index.css and kit/kit.css use. Called
 // once at start, and again whenever Look settings → Interface changes a value.
 
 import { CONFIG } from './game/config'
@@ -48,6 +48,19 @@ export function applyUiLook() {
   s.setProperty('--chip-clock-opacity', `${CONFIG.ui.chipClock.opacity}`)
   s.setProperty('--odo-seconds', `${CONFIG.ui.odometer.seconds}s`)
   s.setProperty('--ui-fade', `${CONFIG.ui.idleHide.fadeSeconds}s`)
+  const c = CONFIG.console
+  s.setProperty('--console-width', rem(c.width))
+  s.setProperty('--console-lines', `${c.lines}`)
+  s.setProperty('--console-font', rem(c.font))
+  s.setProperty('--console-solid', `${c.solid}`)
+  s.setProperty('--console-color', c.color)
+  s.setProperty('--console-warn', c.warnColor)
+  s.setProperty('--crt-scan', `${c.crt.scanlines}`)
+  s.setProperty('--crt-stripes', `${c.crt.stripes}`)
+  s.setProperty('--crt-glow', rem(c.crt.glow))
+  s.setProperty('--crt-fringe', `${c.crt.fringe}px`)
+  s.setProperty('--crt-corners', `${c.crt.corners}`)
+  s.setProperty('--crt-band', `${c.crt.band}`)
   const hex = Math.round(Math.min(1, Math.max(0, t.opacity)) * 255).toString(16).padStart(2, '0')
   s.setProperty('--tip-bg', t.background + hex)
 }

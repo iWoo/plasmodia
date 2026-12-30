@@ -1,0 +1,55 @@
+// The words of the Command Center's messages (game/messages.ts), for its console and for the announcements on screen.
+
+import { plain, price } from './format'
+import { CONFIG } from './game/config'
+import type { LogEntry, Message } from './game/messages'
+import { ADVICE } from './game/stalemate'
+import { t } from './lang/text'
+import { anyOf, buildingName, chipName, resourceName, techName } from './names'
+
+/** What it's about, and what there is to say (none: the title says it all). */
+export function messageWords(m: Message): { title: string; text: string } {
+  switch (m.kind) {
+    case 'deployed': return { title: t('console.deployed'), text: '' }
+    case 'slime': return { title: t('alert.slime.title'), text: t(m.paused ? 'alert.slime.paused' : 'alert.slime.text', { sectors: m.tiles }) }
+    case 'heat': case 'cold':
+      return m.seconds
+        ? { title: t(`alert.${m.kind}.coming`, { seconds: m.seconds }), text: t('alert.unprotected', { count: m.count }) }
+        : { title: t(`alert.${m.kind}.title`), text: t(`alert.${m.kind}.text`, { count: m.count }) }
+    case 'rain': return { title: t('alert.rain.title'), text: t('alert.rain.text') }
+    case 'off':
+      return {
+        title: t('alert.upkeep.short', { resources: anyOf(m.resources) }),
+        text: m.count === 1 ? t('alert.upkeep.offOne', { building: buildingName(m.type) }) : t('alert.upkeep.offMany', { count: m.count }),
+      }
+    case 'runsOut': return { title: t('alert.upkeep.runsOut', { resource: resourceName(m.resource), seconds: m.seconds }), text: t('alert.upkeep.first', { building: buildingName(m.type) }) }
+    case 'recovered': return { title: t(`recovery.${m.part}`), text: t('console.restored', { percent: m.percent }) }
+    case 'lakes': return { title: t('notice.lake.title'), text: t('notice.lake.text', { clean: m.clean, all: m.all }) }
+    case 'chip': return { title: t('notice.chip.title'), text: chipName(m.chip) }
+    case 'tech': return { title: t('notice.tech.title'), text: techName(m.tech) }
+    case 'slot': return { title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(m.type) }) }
+    case 'resonance': {
+      const { energy, doubleEvery } = CONFIG.resonance.levels[m.level]
+      return { title: t('notice.resonance.title', { level: m.level }), text: t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { energy: price(energy), every: doubleEvery }) }
+    }
+    case 'sealed': return { title: t('notice.sealed.title'), text: t('notice.sealed.text') }
+    case 'wither': return { title: t('notice.wither.title'), text: t('notice.wither.text') }
+    case 'rescued': return { title: t('notice.rescued.title', { count: m.count }), text: t('notice.rescued.text', { building: buildingName(m.type), more: m.count - 1 }) }
+    case 'stalemate':
+      return m.step === ADVICE.observed
+        ? { title: t('notice.wither.title'), text: t('notice.stalemate.observed', { share: Math.round(m.share * 100) }) }
+        : { title: t('notice.stalemate.title'), text: t('notice.stalemate.text') }
+  }
+}
+
+/** A message as one line of the console. */
+export function consoleLine(m: Message) {
+  const { title, text } = messageWords(m)
+  if (!text) return title
+  const upkeep = m.kind === 'off' || m.kind === 'runsOut'
+  const sentences = m.kind === 'sealed' || m.kind === 'wither' || m.kind === 'rescued' || m.kind === 'stalemate'
+  return t(upkeep ? 'console.upkeepLine' : sentences ? 'console.sentences' : 'console.line', { title, text })
+}
+
+/** When it came, short: S22 · 72.3 */
+export const consoleStamp = (e: LogEntry) => t('console.stamp', { spin: e.spin, time: plain(e.time.toFixed(1)) })

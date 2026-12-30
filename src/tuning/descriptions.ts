@@ -22,8 +22,9 @@ const DESCRIPTIONS: Record<string, string> = {
   'sky.nebula.shape.seed': 'Any whole number: each gives a different nebula with the same settings.',
 
   // ---- CRT screen ----
-  'crt.bloomColor': 'The colour the glow leans toward (how much is set by Bloom tint).',
-  'crt.liftColor': 'The colour the blacks are lifted toward (how much is set by Black lift).',
+  'console.font': "The size of the console's text, in pixels.",
+  'console.color': 'The colour of the messages.',
+  'console.warnColor': 'The colour of the warnings.',
 
   // ---- Sun & lens ----
   'sun.size': "How many times bigger the sun's picture is drawn; its glow and flares grow with it. Whole numbers keep its pixels even.",
@@ -293,7 +294,8 @@ export const SECTIONS: Record<string, string> = {
   'sky.nebula.gas': 'The glowing gas.',
   'sky.nebula.dust': 'The dark dust in front of the gas.',
   'sky.nebula.shape': 'The shapes of the clouds, dust lanes and wisps.',
-  crt: 'The old tube-screen look over the whole picture.',
+  console: "The Command Center's window, and the list of messages in it.",
+  'console.crt': "The old tube-screen look over the console's text.",
   sun: 'The sun, seen from space.',
   'sun.glow': 'The soft glow round the sun.',
   'sun.flares': "Small flares rising off the sun's surface.",

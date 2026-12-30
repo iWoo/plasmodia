@@ -22,9 +22,9 @@ export const LOOK = lookSettings({
       parts: ['sky.nebula'],
     },
     {
-      title: 'CRT screen',
-      note: 'The old-TV look. Switch it on to see these.',
-      parts: ['crt'],
+      title: 'Console',
+      note: 'The Command Center\'s console: click the Command Center to see it. Its old-TV look (CRT) shows while the switch is on.',
+      parts: ['console'],
     },
     {
       title: 'Sun & lens',

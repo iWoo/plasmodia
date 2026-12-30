@@ -2,14 +2,14 @@
 
 import { dateTime, figure, fmt, percent, plain, price } from '../format';
 import { t, type TextName } from '../lang/text';
-import { anyOf, buildingName, chipName, groundNote, resourceName, salvageName, techName } from '../names';
+import { messageWords } from '../messageText';
+import { anyOf, buildingName, groundNote, resourceName, salvageName } from '../names';
 import { ASSET_ROOT, Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { FrameRate } from '../engine/frameRate';
 import { LoopMeter, startLoop } from '../engine/loop';
 import { Redraw } from '../engine/redraw';
 import { clamp } from '../engine/math';
-import { CrtFilter } from '../engine/crt';
 import { PixelRenderer } from '../engine/renderer';
 import { Sounds, type SoundKind, type SoundLevel } from '../engine/sound';
 import { loadSetting, saveSetting } from '../engine/settings';
@@ -32,6 +32,7 @@ import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
 import { resonanceLevel, shotAt } from './resonance';
+import { messageOf, remember, type LogEntry, type Message } from './messages';
 import { ADVICE, declineAdvice, shotShare } from './stalemate';
 import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
@@ -265,6 +266,8 @@ export interface Hud {
     name: string;
     isLab: boolean;
     isCommand: boolean;
+    /** The Command Center only: goes up with each message in its console, its picture, and the stripes of the old tube screen look. */
+    console: { version: number; icon: string; stripes: string } | null;
     /** The Command Center: what its laser knows about the slime (null: it has no laser, and nothing's been learned). next: sectors for the next milestone (null: it knows everything). energy: what a shot uses. */
     resonance: { level: number; burned: number; next: number | null; energy: number } | null;
     /** The Command Center: whether its laser is on (null: it has none), and what it says about a stalemate (null: nothing). */
@@ -533,7 +536,6 @@ export class Game {
     this.input = new Input(canvas);
     this.input.pinchStep = CONFIG.camera.pinchStep;
     this.renderer = new PixelRenderer(canvas);
-    this.setupCrt(canvas);
     // The sky's nebula is made in the background, ready for the first zoom out.
     prepareSky();
     this.renderer.setZoom(CONFIG.camera.zoomSteps[this.zoomIndex], true);
@@ -1120,6 +1122,7 @@ export class Game {
     this.stage = null;
     this.shipOffset = 1;
     this.redraw.ask();
+    this.log({ kind: 'deployed' });
     this.centerOnCommand();
   }
 
@@ -1354,10 +1357,16 @@ export class Game {
     if (!labOf(this.world)) this.labOpen = false;
     for (const name of this.world.sounds) this.sounds.play(name);
     this.world.sounds.length = 0;
-    for (const notice of this.world.notices) this.announced.unshift({ id: this.nextAnnouncement++, notice, until: performance.now() + CONFIG.ui.announcements.seconds * 1000 });
+    for (const notice of this.world.notices) {
+      this.announced.unshift({ id: this.nextAnnouncement++, notice, until: performance.now() + CONFIG.ui.announcements.seconds * 1000 });
+      this.log(messageOf(this.world, notice));
+    }
+    this.logRecovery();
     this.world.notices.length = 0;
     if (this.world.shutdowns.length) {
-      this.shutdowns.push(...this.world.shutdowns);
+      const off = this.world.shutdowns;
+      this.log({ kind: 'off', type: off[0].building.type, count: new Set(off.map((s) => s.building)).size, resources: [...new Set(off.map((s) => s.resource))] });
+      this.shutdowns.push(...off);
       this.shutdownsUntil = performance.now() + CONFIG.upkeep.alertSeconds * 1000;
       this.upkeepAlertAt = 0;
       this.world.shutdowns.length = 0;
@@ -1545,7 +1554,7 @@ export class Game {
         this.zoomWant = null;
         this.flyTo((tile.tx + 0.5) * CONFIG.map.tileSize, (tile.ty + 0.5) * CONFIG.map.tileSize, this.zoomForTilePx(CONFIG.camera.selectTilePx));
       }
-      // Clicking the lab opens its window. (The Command Center's card has the way to the orbiter's rooms.)
+      // Clicking the lab opens its window. (The Command Center's window has the way to the orbiter's rooms.)
       if (this.selected?.type === 'lab') this.toggleLab(true);
     }
   }
@@ -1919,38 +1928,11 @@ export class Game {
     return this.zoomsShown().reduce((best, i) => (Math.abs(steps[i] - want) < Math.abs(steps[best] - want) ? i : best), 0);
   }
 
-  /** The CRT screen effect (engine/crt.ts), with its stripe picture (ui.crt-mask). Off until setCrt turns it on. */
-  private setupCrt(canvas: HTMLCanvasElement) {
-    // (The art is packed into one big picture: the stripes are copied out on their own.)
-    const f = this.assets.get('ui.crt-mask').frames[0];
-    const mask = document.createElement('canvas');
-    mask.width = f.w;
-    mask.height = f.h;
-    mask.getContext('2d')!.drawImage(f.image, f.sx, f.sy, f.w, f.h, 0, 0, f.w, f.h);
-    const filter = new CrtFilter(canvas, mask);
-    // On phones and tablets (touch screens) at half resolution: much cheaper, and it's soft anyway.
-    if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) filter.resolution = 0.5;
-    this.renderer.crt = { filter, params: { ...CONFIG.crt, enabled: false } };
-  }
-
-  /** Switches the CRT screen effect on or off (Options). */
-  setCrt(on: boolean) {
-    if (!this.renderer.crt) return;
-    this.renderer.crt.params.enabled = on;
-    this.redraw.ask();
-  }
-
-  /** Whether this browser can show the CRT effect (it needs WebGL 2). */
-  get crtSupported() {
-    return !!this.renderer.crt?.filter.supported;
-  }
-
   /**
    * A look setting was changed live (the Look window, src/LookPanel.tsx): passes it on where
-   * the game keeps its own copy (the CRT's settings, the nebula's shapes) and draws again.
+   * the game keeps its own copy (the nebula's shapes) and draws again.
    */
   lookChanged(path: string) {
-    if (path.startsWith('crt.') && this.renderer.crt) this.renderer.crt.params = { ...CONFIG.crt, enabled: this.renderer.crt.params.enabled };
     if (path.startsWith('sky.nebula.shape.')) remakeNebula();
     forgetCells();
     if (path.startsWith('ice.look.')) iceLookChanged(this.world);
@@ -2034,6 +2016,43 @@ export class Game {
     if (spot) this.goTo(spot.tx, spot.ty);
   }
 
+  /** Goes up with each message, so the screen knows there's a new one. */
+  private logVersion = 0;
+
+  /** The Command Center's messages, oldest first. */
+  get messages(): readonly LogEntry[] {
+    return this.world.log;
+  }
+
+  /** Notes a message for the Command Center's console (between expeditions nobody's there to note it). */
+  private log(what: Message) {
+    const now = this.spinReading();
+    if (!now) return;
+    remember(this.world, { spin: now.day, time: now.time, what });
+    this.logVersion++;
+  }
+
+  /** How many quarters of each part of the planet's recovery have been reached, and on which planet. */
+  private quarters: { of: World; reached: number[] } | null = null;
+
+  private quartersAt = 0;
+
+  /** A message each time a part of the planet's recovery passes another quarter. Looked at once a second. */
+  private logRecovery() {
+    const at = performance.now();
+    if (at < this.quartersAt) return;
+    this.quartersAt = at + 1000;
+    const w = this.world;
+    const now = RECOVERY_PARTS.map((p) => Math.floor(recoveryOf(w, p) * 4));
+    const before = this.quarters;
+    if (before?.of === w)
+      RECOVERY_PARTS.forEach((part, i) => {
+        if (now[i] > before.reached[i]) this.log({ kind: 'recovered', part, percent: now[i] * 25 });
+      });
+    // (After a setback, the same quarter isn't news again.)
+    this.quarters = { of: w, reached: before?.of === w ? now.map((q, i) => Math.max(q, before.reached[i])) : now };
+  }
+
   /** The announcements on screen, newest first (until: in ms). */
   private announced: { id: number; notice: Notice; until: number }[] = [];
   private nextAnnouncement = 1;
@@ -2050,36 +2069,29 @@ export class Game {
     const reading = this.selected?.type === CONFIG.startBuilding;
     this.announced = this.announced.filter((a) => (a.notice.kind === 'stalemate' ? !reading && a.notice.step === this.world.stats.advice : now < a.until)).slice(0, Math.max(1, most));
     return this.announced.map(({ id, notice: n }) => {
-      if (n.kind === 'slot')
-        return { id, title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(n.type) }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
-      if (n.kind === 'resonance') {
-        const { energy, doubleEvery } = CONFIG.resonance.levels[n.level];
-        const text = t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { energy: price(energy), every: doubleEvery });
-        return { id, title: t('notice.resonance.title', { level: n.level }), text, icon: this.fileFor(CONFIG.orbiter.spokes.laser.icon), hint: t('notice.resonance.hint') };
+      const words = messageWords(messageOf(this.world, n));
+      if (n.kind === 'lake' && n.first) {
+        const { biggest } = cleanLakes(this.world);
+        if (biggest >= 0) words.text = t('notice.lake.ocean', { tiles: figure(n.size), ocean: figure(lakeSize(this.world, biggest)), count: figure(restorersFor(this.world, biggest)) });
       }
-      if (n.kind === 'stalemate') {
-        const first = n.step === ADVICE.observed;
-        return {
-          id, title: t(first ? 'notice.wither.title' : 'notice.stalemate.title'),
-          text: first ? t('notice.stalemate.observed', { share: Math.round(n.share * 100) }) : t('notice.stalemate.text'),
-          icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.resonance.hint'),
-        };
-      }
-      if (n.kind === 'lake') {
-        const { clean, all, biggest } = cleanLakes(this.world);
-        const text = n.first && biggest >= 0
-          ? t('notice.lake.ocean', { tiles: figure(n.size), ocean: figure(lakeSize(this.world, biggest)), count: figure(restorersFor(this.world, biggest)) })
-          : t('notice.lake.text', { clean, all });
-        return { id, title: t('notice.lake.title'), text, icon: this.fileFor(defOf('lakeRestorer').sprite), hint: t('notice.sealed.hint') };
-      }
-      if (n.kind === 'wither') return { id, title: t('notice.wither.title'), text: t('notice.wither.text'), icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
-      if (n.kind === 'rescued') return { id, title: t('notice.rescued.title', { count: n.count }), text: t('notice.rescued.text', { building: buildingName(n.type), more: n.count - 1 }), icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
-      if (n.kind === 'sealed')
-        return { id, title: t('notice.sealed.title'), text: t('notice.sealed.text'), icon: this.fileFor(CONFIG.orbiter.spokes.targeting.icon), hint: t('notice.sealed.hint') };
-      if (n.kind === 'tech')
-        return { id, title: t('notice.tech.title'), text: techName(n.tech), icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
-      return { id, title: t('notice.chip.title'), text: chipName(n.chip), icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
+      return { id, ...words, ...this.announcementLook(n) };
     });
+  }
+
+  /** An announcement's picture, and what clicking it does. */
+  private announcementLook(n: Notice): { icon: string; hint: string } {
+    const { spokes } = CONFIG.orbiter;
+    switch (n.kind) {
+      case 'slot': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
+      case 'resonance': return { icon: this.fileFor(spokes.laser.icon), hint: t('notice.resonance.hint') };
+      case 'stalemate': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.resonance.hint') };
+      case 'lake': return { icon: this.fileFor(defOf('lakeRestorer').sprite), hint: t('notice.sealed.hint') };
+      case 'wither': return { icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
+      case 'rescued': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
+      case 'sealed': return { icon: this.fileFor(spokes.targeting.icon), hint: t('notice.sealed.hint') };
+      case 'tech': return { icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
+      case 'chip': return { icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
+    }
   }
 
   /** Clicking an announcement: goes to the lab and opens it, up to the Cortex for a new slot, to the Command Center for Resonance, or to where a vent was sealed. */
@@ -2268,6 +2280,7 @@ export class Game {
       return;
     }
     this.warned.set(key, { tiles, at: now });
+    this.log({ kind: 'slime', tiles, paused: laserPaused(this.world) });
     this.alert = { key, tiles, until: now + seconds * 1000, tx, ty };
     this.pointAt(key, tx, ty);
     if (now >= this.slimeHeard + CONFIG.slime.alert.soundEvery * 1000) {
@@ -2301,16 +2314,17 @@ export class Game {
     const hot = harm.filter((s) => s === 'hot').length;
     const cold = harm.filter((s) => s === 'cold').length;
     // Its spot: the first building it harms.
-    const spot = (key: string, b: Building | undefined) => {
+    const spot = (key: string, b: Building | undefined, what: Message) => {
       const old = this.weatherSpot;
       // (The same warning, perhaps after a short break, isn't pointed at again.)
       if (old?.key === key && now - old.seenAt < 30_000) old.seenAt = now;
       else if (b) {
         this.weatherSpot = { key, tx: b.tx, ty: b.ty, seenAt: now };
+        this.log(what);
         if (key !== 'rain') this.pointAt('weather', b.tx, b.ty);
       }
     };
-    if (hot) spot('hot', list[harm.indexOf('hot')]);
+    if (hot) spot('hot', list[harm.indexOf('hot')], { kind: 'heat', count: hot, seconds: 0 });
     if (hot) return (this.weatherShown = { kind: 'heat', title: t('alert.heat.title'), text: t('alert.heat.text', { count: hot }) });
     const lead = c.warnSeconds + (fitted(w, 'survey') ? c.surveyWarn : 0);
     const coming = w.weather.events.filter((e) => e.startedAt > w.time && e.startedAt - w.time <= lead).sort((a, b) => a.startedAt - b.startedAt);
@@ -2321,19 +2335,19 @@ export class Game {
       const harmed = list.filter((b, k) => suffersAt(b, temperatureWith(tiles[k], degrees[k])) === (e.kind === 'heat' ? 'hot' : 'cold'));
       const n = harmed.length;
       if (!n) continue;
-      spot(`coming ${e.startedAt}`, harmed[0]);
+      const left = Math.max(5, Math.ceil((e.startedAt - w.time) / 5) * 5);
+      spot(`coming ${e.startedAt}`, harmed[0], { kind: e.kind, count: n, seconds: left });
       // (Once for each event, however often its warning comes and goes.)
       if (e.startedAt > this.weatherHeard) {
         this.weatherHeard = e.startedAt;
         this.sounds.play('sfx.weather');
       }
-      const left = Math.max(5, Math.ceil((e.startedAt - w.time) / 5) * 5);
       return (this.weatherShown = { kind: e.kind, title: t(`alert.${e.kind}.coming`, { seconds: left }), text: t('alert.unprotected', { count: n }) });
     }
-    if (cold) spot('cold', list[harm.indexOf('cold')]);
+    if (cold) spot('cold', list[harm.indexOf('cold')], { kind: 'cold', count: cold, seconds: 0 });
     if (cold) return (this.weatherShown = { kind: 'cold', title: t('alert.cold.title'), text: t('alert.cold.text', { count: cold }) });
     const wet = list.find((b) => rainingOn(w, b));
-    if (wet) spot('rain', wet);
+    if (wet) spot('rain', wet, { kind: 'rain' });
     if (wet) return (this.weatherShown = { kind: 'rain', title: t('alert.rain.title'), text: t('alert.rain.text') });
     return null;
   }
@@ -2376,7 +2390,9 @@ export class Game {
       const first = [...w.buildings].reverse().find((b) => upkeepOf(w, b)[next.resource]);
       if (!first) return null;
       this.upkeepSpot = first;
-      this.upkeepShown = { title: t('alert.upkeep.runsOut', { resource: resourceName(next.resource), seconds: Math.max(5, Math.ceil(next.seconds / 5) * 5) }), text: t('alert.upkeep.first', { building: buildingName(first.type) }) };
+      const seconds = Math.max(5, Math.ceil(next.seconds / 5) * 5);
+      this.upkeepShown = { title: t('alert.upkeep.runsOut', { resource: resourceName(next.resource), seconds }), text: t('alert.upkeep.first', { building: buildingName(first.type) }) };
+      if (!before) this.log({ kind: 'runsOut', type: first.type, resource: next.resource, seconds });
     }
     if (!before) {
       this.pointAt('upkeep', this.upkeepSpot.tx, this.upkeepSpot.ty);
@@ -2717,6 +2733,7 @@ export class Game {
         name: buildingName(s.type),
         isLab: s.type === 'lab',
         isCommand: s.type === CONFIG.startBuilding,
+        console: s.type === CONFIG.startBuilding ? { version: this.logVersion, icon: this.fileFor(defOf(s.type).sprite), stripes: this.fileFor('ui.crt-mask') } : null,
         resonance: s.type === CONFIG.startBuilding ? this.resonanceReading() : null,
         laser: s.type === CONFIG.startBuilding && fitted(w, 'laser') ? { on: !s.laserOff } : null,
         advice: s.type === CONFIG.startBuilding ? this.adviceView() : null,
@@ -2932,7 +2949,6 @@ export class Game {
   }
 
   destroy() {
-    this.renderer.crt?.filter.destroy();
     this.save();
     this.stopLoop();
     this.input.destroy();

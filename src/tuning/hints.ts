@@ -8,15 +8,15 @@ const fractions = list(
   'masterVolume strength lessOutput wakeChance shiftChance mountainShare lakeShare sparkleShare craterChance rockChance',
   'terrain.stepShift.* terrain.detail cornerRound edgeShadow edgeLight nightStrength shadowDarkness northSun highlight highlightSize',
   'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle maxShift dim fillAlpha',
-  'sky.layers.*.brightness curvature bloom bloomThreshold bloomTint mask scanlines vignette blackLift softness noise flicker rollBand edgeShare',
-  'laneFrom laneSoftness',
+  'sky.layers.*.brightness edgeShare',
+  'laneFrom laneSoftness console.solid console.crt.scanlines console.crt.stripes console.crt.corners console.crt.band',
 );
 /** Exceptions to `fractions` that can go above 1. */
 const aboveOne = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength sun.glow.radius');
 /** Take decimals even when they're whole numbers now (otherwise a whole number is taken to be a count, in whole steps). */
 const decimals = list(
-  'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.* aberration bloomRadius',
-  'maskSize overviewTilePx selectTilePx minTilePx pulseSeconds rippleFps basinDepth buildCostGrowth upgradeCostGrowth outputGrowth researchCostGrowth',
+  'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.*',
+  'overviewTilePx selectTilePx minTilePx pulseSeconds rippleFps basinDepth buildCostGrowth upgradeCostGrowth outputGrowth researchCostGrowth',
   'perMountain nextToWater perStepUp damagePerSecond downhillCost creepSeconds pull paintSeconds clearSeconds blackSeconds pulseSeconds decayPerSecond',
   'wispScale wispSharpness laneScale hotScale cloudScale swirl wisps tileScale secondScale',
 );
@@ -25,6 +25,12 @@ const signed = list('offsetX offsetY perStepUp');
 /** Hand-picked slider ranges, where the usual guess is too wide or too coarse (whole paths, * for any one word). */
 const ranges: SliderHints['ranges'] = {
   // Thermal View: temperatures from Neptune to Venus; colour numbers along the list.
+  'console.keep': { min: 20, max: 500, step: 10 },
+  'console.width': { min: 480, max: 900, step: 20 },
+  'console.lines': { min: 5, max: 24, step: 1 },
+  'console.font': { min: 9, max: 18, step: 1 },
+  'console.crt.glow': { min: 0, max: 16, step: 1 },
+  'console.crt.fringe': { min: 0, max: 2, step: 0.1 },
   'ui.orbitStats.font': { min: 6, max: 32, step: 1 },
   'ui.orbitStats.lineHeight': { min: 1, max: 3, step: 0.05 },
   'ui.tally.seconds': { min: 2, max: 30, step: 0.5 },

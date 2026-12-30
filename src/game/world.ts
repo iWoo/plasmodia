@@ -1,5 +1,6 @@
 // The game's rules. No drawing, sound or keyboard here, so they can be tested alone.
 
+import type { LogEntry } from './messages';
 import { besideCut, findCutOff, maySplit } from './wither';
 import { countBurned, learnFromLoss, shotAt } from './resonance';
 import { progressed, updateStalemate } from './stalemate';
@@ -298,6 +299,8 @@ export interface World {
   slowTime: number;
   /** Sounds to play, by name (sounds.ts). Game.ts plays and clears them. */
   sounds: string[];
+  /** The Command Center's messages, oldest first, in all of this planet's expeditions. Game.ts adds them (messages.ts). */
+  log: LogEntry[];
   /** Good news to announce on screen. Game.ts takes and clears it. */
   notices: Notice[];
   /** Buildings that just switched off, and the resource that ran out. Game.ts takes and clears it. */
@@ -368,6 +371,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     version: 0,
     slowTime: 0,
     sounds: [],
+    log: [],
     notices: [],
     shutdowns: [],
   };

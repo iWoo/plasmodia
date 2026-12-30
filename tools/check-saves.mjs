@@ -17,9 +17,20 @@ try {
   const english = (await vite.ssrLoadModule('/src/lang/en.json')).default;
 
   const w = makeStage({ stage: 'late', conditions: ['heat', 'slime'] }, makeTerrain());
+  // One of each kind of message in the Command Center's console (game/messages.ts), and one no game knows: it must be left out.
+  const whats = [
+    { kind: 'deployed' }, { kind: 'slime', tiles: 4, paused: false }, { kind: 'heat', count: 3, seconds: 0 }, { kind: 'cold', count: 1, seconds: 60 }, { kind: 'rain' },
+    { kind: 'off', type: 'mine', count: 2, resources: ['water'] }, { kind: 'runsOut', type: 'solar', resource: 'energy', seconds: 30 }, { kind: 'recovered', part: 'air', percent: 25 },
+    { kind: 'lakes', clean: 3, all: 41 }, { kind: 'chip', chip: 'cluster' }, { kind: 'tech', tech: 'geothermal' }, { kind: 'slot', type: 'solar' }, { kind: 'resonance', level: 3 },
+    { kind: 'sealed' }, { kind: 'wither' }, { kind: 'rescued', type: 'mine', count: 2 }, { kind: 'stalemate', step: 1, share: 0.62 },
+  ];
+  w.log = [...whats, { kind: 'unknown' }].map((what, i) => ({ spin: 1, time: i, what }));
   const save = JSON.parse(toSaveText(w, { camX: 0, camY: 0, zoomIndex: 0, zoomStep: 1, tileSize: 1 }, 0, 0, true));
   for (const how of ['lost', 'ended', 'update']) log.recordExpedition(w, how);
   const expeditions = log.loadExpeditions();
+  const { fromSaveText } = await load('save');
+  const read = fromSaveText(JSON.stringify(save))?.world.log ?? [];
+  if (JSON.stringify(read) !== JSON.stringify(w.log.slice(0, -1))) throw new Error(`The console's messages come back from a save changed (${read.length} of ${whats.length}).`);
   if (save.world.buildings.length < 20 || !Object.values(save.world.sockets).flat().length || expeditions.length !== 3) throw new Error('The late game was not set up as expected: this check needs updating.');
 
   // Words the game shows: the language file's, and the names and descriptions still in config.ts.

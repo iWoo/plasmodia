@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, type BuildingType, PLANET_NAME } from './game/config'
-import { clock, fmt, price, roughTime, spinText } from './format'
+import { clock, fmt, roughTime } from './format'
 import { LabWindow } from './LabWindow'
-import { CommandPanel } from './CommandPanel'
+import { CommandWindow } from './CommandWindow'
 import { Protocol } from './Protocol'
 import { Warning } from './Warning'
 import { ShipRooms } from './ShipRooms'
@@ -178,14 +178,9 @@ export default function App() {
   }, [frameCap])
   const [protocolOpen, setProtocolOpen] = useSavedSwitch('protocol', true)
   const [showFps, setShowFps] = useSavedSwitch('showFps', false)
-  // The CRT screen effect (Options): off unless the player switched it on. (Saved as 'crt2':
-  // the old 'crt' was saved for everyone when it started on, so the new default reaches them all.)
-  const [crt, setCrt] = useSavedSwitch('crt2', CONFIG.crt.enabled)
-  const crtNow = useRef(crt)
-  useEffect(() => {
-    crtNow.current = crt
-    game.current?.setCrt(crt)
-  }, [crt])
+  // The Command Center's console looks like an old tube screen (Options). (Saved as 'crt3': 'crt' and 'crt2' were a look for the
+  // whole picture, off by default.)
+  const [crt, setCrt] = useSavedSwitch('crt3', CONFIG.console.crt.enabled)
   // Sharpness (Options, on very sharp screens): full unless the player chose lighter.
   const [sharp, setSharp] = useSavedSwitch('sharp', true)
   const [lookOpen, setLookOpen] = useState(false)
@@ -193,9 +188,9 @@ export default function App() {
   // (A building's card covers the restoration checklist there: index.css hides it, by the same sizes.)
   const phone = useMedia('(max-width: 700px), (max-height: 500px)')
   const lookTab = useMedia('(hover: hover) and (pointer: fine) and (min-width: 701px)')
-  const lookChanged = useCallback((path: string) => (path.startsWith('ui.') ? applyUiLook() : game.current?.lookChanged(path)), [])
+  const lookChanged = useCallback((path: string) => (/^(ui|console)\./.test(path) ? applyUiLook() : game.current?.lookChanged(path)), [])
   // (The same switch as in Options, handy for comparing before and after.)
-  const lookExtras = useMemo(() => ({ 'CRT screen': <Switch on={crt} set={setCrt}>CRT screen on</Switch> }), [crt, setCrt])
+  const lookExtras = useMemo(() => ({ Console: <Switch on={crt} set={setCrt}>CRT screen on</Switch> }), [crt, setCrt])
   const sharpNow = useRef(sharp)
   useEffect(() => {
     sharpNow.current = sharp
@@ -211,7 +206,6 @@ export default function App() {
           game.current = g
           g.topBar = topBar.current
           g.setFrameCap(frameCapNow.current)
-          g.setCrt(crtNow.current)
           g.setSharpness(sharpNow.current)
           g.setGlobeCamera(globeCameraNow.current, false)
         }
@@ -450,24 +444,11 @@ export default function App() {
         )}
       </div>
 
-      {sel && (
-        <div className={`panel selected${sel.advice ? ' advising' : ''}`} ref={cardRef}>
+      {sel && !sel.isCommand && (
+        <div className="panel selected" ref={cardRef}>
           <div className="selected-info">
           <div className="title">{sel.name} {t('card.tier', { tier: sel.tier })}<span className="dim">/{sel.maxTier}</span></div>
           <div>{rich('card.hp', { hp: <span className={sel.hp < sel.maxHp ? 'hurt' : ''}>{sel.hp}</span>, most: sel.maxHp })}</div>
-          {sel.isCommand && hud?.spin && <div className="dim">{spinText(hud.spin)}</div>}
-          {sel.resonance && (
-            <div className="dim">
-              {sel.resonance.next === null
-                ? t('card.resonance.full', { level: sel.resonance.level, burned: fmt(sel.resonance.burned), energy: price(sel.resonance.energy) })
-                : t('card.resonance', { level: sel.resonance.level, burned: fmt(sel.resonance.burned), next: price(sel.resonance.next), energy: price(sel.resonance.energy) })}
-            </div>
-          )}
-          {sel.laser && (
-            <button className={`climate-mode ${sel.laser.on ? 'on' : 'off'}`} title={t(sel.laser.on ? 'card.laser.pause' : 'card.laser.resume')} onClick={() => game.current?.switchLaser()}>
-              {rich('card.laser.control', { mode: <span>{t(sel.laser.on ? 'card.laser.on' : 'card.laser.paused')}</span> })}
-            </button>
-          )}
           {sel.buildLeft > 0 && <div className="dim">{t('card.building', { time: clock(sel.buildLeft) })}</div>}
           {sel.status === 'overgrown' && (
             <div className="problem">{t('card.overgrown', { time: clock(sel.statusLeft) })}</div>
@@ -490,7 +471,7 @@ export default function App() {
             </>
           )}
           {sel.restores?.map((line) => <div key={line}>{line}</div>)}
-          {!sel.isLab && !sel.isCommand && !sel.climate && !sel.restores && sel.stores.length === 0 && <div>
+          {!sel.isLab && !sel.climate && !sel.restores && sel.stores.length === 0 && <div>
             {sel.status !== 'ok'
               ? t('card.makesNothingOff')
               : sel.output.length
@@ -515,7 +496,6 @@ export default function App() {
           {sel.weather === 'rain' && <div className="dim">{t('card.rain')}</div>}
           {sel.weather === 'cold' && <div className="problem">{t('card.cold', { pace: CONFIG.weather.harm.coldPace })}</div>}
           </div>
-          {sel.isCommand && <CommandPanel game={game.current} advice={sel.advice} recovery={hud?.recovery.advice ?? ''} openProtocol={protocolOpen && !phone ? undefined : () => { setProtocolOpen(true); if (phone) game.current?.closeCard() }} />}
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">
               <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>
@@ -555,6 +535,16 @@ export default function App() {
 
       {hud?.expeditionLog.open && <ExpeditionLog log={hud.expeditionLog} game={game.current} />}
 
+      {sel?.isCommand && !hud?.lab.open && !hud?.expeditionLog.open && (
+        <CommandWindow
+          game={game.current}
+          sel={sel}
+          spin={hud?.spin ?? null}
+          recovery={hud?.recovery.advice ?? ''}
+          crt={crt}
+          openProtocol={protocolOpen && !phone ? undefined : () => { setProtocolOpen(true); if (phone) game.current?.closeCard() }}
+        />
+      )}
       {hud?.lab.open && <LabWindow lab={hud.lab} game={game.current} />}
       {lookTab ? (
         <LookDrawer open={lookOpen} setOpen={setLookOpen} title="Look settings">

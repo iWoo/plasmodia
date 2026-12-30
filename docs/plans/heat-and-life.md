@@ -58,7 +58,7 @@ The drones share the Salvager's flying code, with their own look and payload, so
 
 **Where nothing grows:** water, ice and the highest peaks. They don't count toward 100%.
 
-**Biomes and species.** The Recovery Index's tooltip and the Command Center's card show "Biomes 4 of 5" and "Assessed major species 214".
+**Biomes and species.** The Recovery Index's tooltip and the Command Center's window show "Biomes 4 of 5" and "Assessed major species 214".
 - **The planet's total is rolled once, when it's made: 280 to 920.** It's saved and never changes. A planet saved before this gets its number when it's next opened. Later it comes from the planet's code (`planet-seeds.md`).
 - Each biome on each continent adds species as it grows, so new places count for more than more of the same.
 - The total isn't shown until the planet is newly restored: until then, nobody knows how many there are.

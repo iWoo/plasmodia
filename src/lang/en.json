@@ -1397,15 +1397,15 @@
   },
   "card.resonance": {
     "defaultMessage": "Slime resonance {level} · {burned}/{next} · {energy} energy a shot",
-    "description": "The Command Center's card. Resonance: how well its laser is tuned to the slime. level: from 0 up; burned/next: slime sectors burned in all, and how many the next level needs. Keep it short."
+    "description": "The Command Center's window. Resonance: how well its laser is tuned to the slime. level: from 0 up; burned/next: slime sectors burned in all, and how many the next level needs. Keep it short."
   },
   "card.resonance.full": {
     "defaultMessage": "Slime resonance {level} · {burned} · {energy} energy a shot",
-    "description": "The Command Center's card, at the last level: like card.resonance, without a next level."
+    "description": "The Command Center's window, at the last level: like card.resonance, without a next level."
   },
   "card.laser.control": {
     "defaultMessage": "Laser: {mode}",
-    "description": "Button on the Command Center's card. mode: card.laser.on or paused."
+    "description": "Button on the Command Center's window. mode: card.laser.on or paused."
   },
   "card.laser.on": {
     "defaultMessage": "on",
@@ -1765,19 +1765,79 @@
   },
   "command.aboard": {
     "defaultMessage": "Aboard the orbiter",
-    "description": "The Command Center's card. Over the buttons to the orbiter's rooms."
+    "description": "The Command Center's window. Over the buttons to the orbiter's rooms."
   },
   "command.protocol": {
     "defaultMessage": "Protocol",
-    "description": "The Command Center's card. A button that shows the restoration protocol's checklist again. Short: it shares a line with two others."
+    "description": "The Command Center's window. A button that shows the restoration protocol's checklist again. Short: it shares a line with two others."
+  },
+  "console.title": {
+    "defaultMessage": "Console",
+    "description": "Name of the Command Center's list of messages, for screen readers."
+  },
+  "console.stamp": {
+    "defaultMessage": "S{spin} · {time}",
+    "description": "When a message came, in the Command Center's console: S is short for Spin (a day on the planet), then the time of day from 0 to 100. As short as possible."
+  },
+  "console.line": {
+    "defaultMessage": "{title}: {text}",
+    "description": "One message in the Command Center's console: what it's about, then the rest. For example: Chip finished: Cluster Chip."
+  },
+  "console.sentences": {
+    "defaultMessage": "{title}. {text}",
+    "description": "One message in the Command Center's console whose second part is a sentence of its own. For example: Slime vent sealed. The outlet is closed, but there's slime below."
+  },
+  "console.upkeepLine": {
+    "defaultMessage": "{title}: {text}",
+    "description": "One message in the Command Center's console about a resource running out. For example: Not enough Water: 2 buildings off. (Of its own, because the first part may already have a colon in it.)"
+  },
+  "console.deployed": {
+    "defaultMessage": "Command Center deployed",
+    "description": "Message in the Command Center's console: an expedition has begun."
+  },
+  "console.restored": {
+    "defaultMessage": "{percent}% restored",
+    "description": "Message in the Command Center's console, after the name of a part of the Recovery Index. For example: Atmosphere: 25% restored."
+  },
+  "console.empty": {
+    "defaultMessage": "No messages yet.",
+    "description": "Shown in the Command Center's console when there's nothing in it."
+  },
+  "console.none": {
+    "defaultMessage": "No messages of these kinds.",
+    "description": "Shown in the Command Center's console when the filters hide every message."
+  },
+  "console.newer": {
+    "defaultMessage": "{count} new ▾",
+    "description": "Button in the Command Center's console while it's scrolled up: how many messages came since. Click to go down to them. Keep it short."
+  },
+  "console.group.defence": {
+    "defaultMessage": "Defense",
+    "description": "Filter above the Command Center's console: messages about the slime."
+  },
+  "console.group.research": {
+    "defaultMessage": "Research",
+    "description": "Filter above the Command Center's console: finished research and chips."
+  },
+  "console.group.recovery": {
+    "defaultMessage": "Recovery",
+    "description": "Filter above the Command Center's console: how far the planet is restored."
+  },
+  "console.group.weather": {
+    "defaultMessage": "Weather",
+    "description": "Filter above the Command Center's console: heatwaves, cold snaps and rain."
+  },
+  "console.group.station": {
+    "defaultMessage": "Station",
+    "description": "Filter above the Command Center's console: buildings."
   },
   "tip.line": {
     "defaultMessage": "Tip: {tip}",
-    "description": "The Command Center's card. tip: one of the tips, a whole sentence."
+    "description": "The Command Center's window. tip: one of the tips, a whole sentence."
   },
   "tip.next": {
     "defaultMessage": "Next tip",
-    "description": "The Command Center's card. A small button."
+    "description": "The Command Center's window. A small button."
   },
   "tip.dawn": {
     "defaultMessage": "Deploy in the morning: the planet keeps turning, and Solar Panels make little in the dark.",
@@ -1809,19 +1869,19 @@
   },
   "advice.observed": {
     "defaultMessage": "Shots at the slime take {share}% of our energy, and nothing new has been built for a while.",
-    "description": "The Command Center's card: what it has noticed. A calm scientific observation."
+    "description": "The Command Center's window: what it has noticed. A calm scientific observation."
   },
   "advice.wayOut": {
     "defaultMessage": "Solar Panels cost only metal. The laser can also be paused while we save up.",
-    "description": "The Command Center's card, after advice.observed: two ways out."
+    "description": "The Command Center's window, after advice.observed: two ways out."
   },
   "advice.stalemate": {
     "defaultMessage": "Neither we nor {foe} can gain ground here. I recommend ending this expedition.",
-    "description": "The Command Center's card. foe: foe.slime. The Command Center speaks."
+    "description": "The Command Center's window. foe: foe.slime. The Command Center speaks."
   },
   "advice.ending": {
     "defaultMessage": "Our data is worth {telemetry} Telemetry, and {ready, plural, =0 {the next Command Center is still being printed} one {# Command Center is ready} other {# Command Centers are ready}}. Our research and chips are safe aboard the orbiter.",
-    "description": "The Command Center's card: what ending the expedition brings, and what's kept. ready: always more than one."
+    "description": "The Command Center's window: what ending the expedition brings, and what's kept. ready: always more than one."
   },
   "advice.stubborn": {
     "defaultMessage": "Good thing we're more stubborn than {foe}.",
@@ -1845,7 +1905,7 @@
   },
   "protocol.title": {
     "defaultMessage": "Restoration protocol",
-    "description": "Title of the checklist at the top left, and a button in the Command Center's card."
+    "description": "Title of the checklist at the top left, and a button in the Command Center's window."
   },
   "protocol.step.solar": {
     "defaultMessage": "Build two Solar Panels",
@@ -1985,7 +2045,7 @@
   },
   "recovery.advice": {
     "defaultMessage": "Next: {advice}",
-    "description": "Tooltip of the Recovery Index, and the Command Center's card. advice: one of the recovery.advice texts, whole sentences."
+    "description": "Tooltip of the Recovery Index, and the Command Center's window. advice: one of the recovery.advice texts, whole sentences."
   },
   "recovery.advice.researchAir": {
     "defaultMessage": "the air is full of industrial pollutants. Air Chemistry, in the lab after Geothermal Power, is the way to filter them out.",
@@ -2069,7 +2129,7 @@
   },
   "spin.now": {
     "defaultMessage": "Spin {spin} · {time}",
-    "description": "The Command Center's card and the clock's tooltip. The day of this expedition (a day on this planet is a Spin; 0 is the day it landed) and the time in hundredths of a day (50.0 is noon): Spin 12 · 46.2. In French, the same word as 'Spin' on the welcome screen."
+    "description": "The Command Center's window and the clock's tooltip. The day of this expedition (a day on this planet is a Spin; 0 is the day it landed) and the time in hundredths of a day (50.0 is noon): Spin 12 · 46.2. In French, the same word as 'Spin' on the welcome screen."
   },
   "clock.tip": {
     "defaultMessage": "Time of day at the Command Center.",
@@ -2608,7 +2668,7 @@
     "description": "Options menu. Switch: the look of an old television."
   },
   "options.crtTip": {
-    "defaultMessage": "An old tube screen look: glow, scanlines, colour stripes, curved glass",
+    "defaultMessage": "An old tube screen look for the Command Center's console: glow, scanlines, colour stripes, dark corners",
     "description": "Options menu. Tooltip."
   },
   "options.look": {

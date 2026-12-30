@@ -12,6 +12,7 @@ import { isRuns, packRuns, unpackRuns } from '../engine/pack';
 import { SaveStore } from '../engine/saves';
 import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingType, type ChipKind, type TechKind } from './config';
 import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
+import { readLog } from './messages';
 import { readOrbiter } from './orbiter';
 import { newPollution } from './recovery';
 import { readWeather } from './weather';
@@ -131,6 +132,8 @@ interface SaveData {
     orbiter?: World['orbiter'];
     /** Seconds this planet has been scanned for (older saves: none, so the scans start). */
     scanned?: number;
+    /** The Command Center's messages (older saves: none). */
+    log?: World['log'];
     /** How big a unit of resource is (older saves: 1; since amounts were made whole numbers, RESOURCE_UNITS). */
     units?: number;
     /** Each resource's income cycle. Older saves don't have it. */
@@ -211,6 +214,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       sites: w.sites,
       orbiter: w.orbiter,
       scanned: w.scanned,
+      log: w.log,
       units: RESOURCE_UNITS,
       income: w.income,
     },
@@ -421,6 +425,7 @@ export function fromSaveText(text: string): Loaded | null {
     // (Older saves: a player past the first ten minutes doesn't need the protocol's first steps.)
     if (!Array.isArray(s.orbiter?.protocol) && (w.time > 600 || w.expeditionCount > 1)) w.orbiter.protocol = [...PROTOCOL_STEPS];
     w.scanned = Math.max(0, num(s.scanned, 0));
+    w.log = readLog(s.log);
     w.sites = w.landing && Array.isArray(s.sites) ? s.sites.map((p) => ({ tx: num(p?.tx, -1), ty: num(p?.ty, -1) })).filter((p) => tileIndex(p.tx, p.ty) >= 0) : [];
     // (A building may have had more hit points when it was saved than its type has now.)
     for (const b of w.buildings) b.hp = Math.min(b.hp, maxHp(w, b));

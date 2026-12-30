@@ -1491,48 +1491,38 @@ export const CONFIG = {
   frameBoost: { fps: 30, seconds: 1 },
 
   /**
-   * The CRT screen effect: an old tube screen look over the whole picture (engine/crt.ts).
-   * Switched on and off in Options. Sizes are in pixels of a 1080-pixel-tall screen.
-   * (Grain, flicker and the rolling band move by themselves, so they keep the screen redrawing
-   * every frame: they start at 0.)
+   * The Command Center's console (CommandWindow.tsx; tried out in previews/command-center/): its list of messages. Sizes are
+   * pixels at 100% interface size.
    */
-  crt: {
-    /** Starts off (the player's choice in Options is remembered). */
-    enabled: false,
-    /** Stripes and dark corners over the menus too, from a page overlay (not set up: keep false). */
-    hud: false,
-    /** How much the glass bulges (0 = flat). */
-    curvature: 0.05,
-    /** Colour fringes toward the edges, in pixels. */
-    aberration: 0.8,
-    /** Glow around bright things (0 = none). */
-    bloom: 0.3,
-    /** How far the glow spreads, in pixels. */
-    bloomRadius: 8,
-    /** How bright something must be to glow (0-1). */
-    bloomThreshold: 0.55,
-    /** How much the glow takes on bloomColor (0 = its own colour). */
-    bloomTint: 0.3,
-    bloomColor: '#ffc890',
-    /** How strong the colour stripes are (0-1). */
-    mask: 0.4,
-    /** Width of each stripe, in pixels. */
-    maskSize: 2,
-    /** How dark the scanlines are (0-1). */
-    scanlines: 0.2,
-    /** Darker corners (0-1). */
-    vignette: 0.45,
-    /** Lifts the blacks toward liftColor, like a tube that's never quite black (0-1). */
-    blackLift: 0.04,
-    liftColor: '#20143a',
-    /** Softens the pixels a little (0 = crisp, 1 = soft). */
-    softness: 0.25,
-    /** Grain: each pixel brighter or darker at random by up to half this (0-1; 0.03 = subtle, 1 = static). */
-    noise: 0.03,
-    /** Flicker: the whole screen brighter or darker at random by up to this, 30 times a second (0-1; 0.02 = gentle). */
-    flicker: 0.02,
-    /** A band rolling slowly down the screen, this much brighter (0-1; 0.05 = faint). */
-    rollBand: 0.05,
+  console: {
+    /** The most messages kept (the oldest go first). */
+    keep: 200,
+    /** How wide the window is, on computers. */
+    width: 680,
+    /** How many lines are in view. */
+    lines: 16,
+    font: 11,
+    /** How solid the console's background is (0 = see-through, 1 = solid): the planet shows through the rest. */
+    solid: 0.7,
+    color: '#5ff4ff',
+    warnColor: '#ffb050',
+    /** The old tube screen look over the console's text, switched on and off in Options. */
+    crt: {
+      /** Starts on (the player's choice in Options is remembered). */
+      enabled: true,
+      /** How dark the scanlines are (0-1). */
+      scanlines: 0.14,
+      /** How strong the colour stripes are (0-1; the picture ui.crt-mask). */
+      stripes: 0.2,
+      /** How far the letters glow, in pixels. */
+      glow: 5,
+      /** Red and blue fringes beside the letters, in pixels. */
+      fringe: 0.4,
+      /** Darker corners (0-1). */
+      corners: 0.65,
+      /** A band rolling slowly down the screen, this much brighter (0-1). */
+      band: 0.08,
+    },
   },
 
   /**

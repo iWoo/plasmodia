@@ -100,9 +100,7 @@ export function OptionsPanel({
             <Volume name={t('options.music')} level={sound.music} set={(change) => game?.setSound('music', change)} />
           </OptionsSection>
           <FrameRateLimit caps={CONFIG.frameCaps} cap={frameCap} setCap={setFrameCap} boost={CONFIG.frameBoost.fps} showFps={showFps} setShowFps={setShowFps}>
-            {game?.crtSupported !== false && (
-              <Switch on={crt} set={setCrt} title={t('options.crtTip')}>{t('options.crt')}</Switch>
-            )}
+            <Switch on={crt} set={setCrt} title={t('options.crtTip')}>{t('options.crt')}</Switch>
           </FrameRateLimit>
           {openLook && (
             <OptionsSection title={t('options.look')} note={t('options.lookNote')}>

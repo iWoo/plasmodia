@@ -55,8 +55,14 @@
       details { margin-top: 0.5rem; } summary { cursor: pointer; color: #8a96a2; }
       @media (max-width: 40rem) { .versions { grid-template-columns: repeat(2, 1fr); } }
     </style>
+    <style>
+      /* (Where this page is, at the top left.) */
+      .home { margin: 0 0 0.75rem; font-size: 0.875rem; color: #c0cad6; }
+      .home a { color: #4ad0e0; }
+    </style>
   </head>
   <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Sounds<!--build--></p>
     <!-- The sound preview page: hear the sounds in recipes.js and pick. It uses nothing from the game: synth.js and stream.js are copies of the ones in src/engine. -->
     <div id="sounds"></div>
     <script type="module" src="./page.js"></script>

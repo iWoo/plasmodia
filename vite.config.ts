@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execFileSync, execSync } from 'node:child_process'
-import { cpSync, existsSync, readFileSync, readdirSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 /** The game's build number: how many commits the project has (so it goes up with every commit). */
@@ -13,9 +13,18 @@ function buildNumber() {
   }
 }
 
+/** The end of the line at the top of every preview page (Lab / Page · Build 384): the page only holds a mark where it goes. */
+const withBuild = (html: string) => html.replace('<!--build-->', () => ` · Build ${buildNumber()}`)
+
+/** ...while developing. (labPages does it for the published ones.) */
+function pageBuild(): Plugin {
+  return { name: 'page-build', apply: 'serve', transformIndexHtml: withBuild }
+}
+
 /**
  * Publishes the Research Lab and the preview pages with the game, as they are (they're plain HTML and JavaScript), at lab/ and
- * previews/. The build stops if one doesn't ask search engines to stay away, or if the lab doesn't list a preview.
+ * previews/. The build stops if one doesn't ask search engines to stay away, or if the lab doesn't list a preview, or if a
+ * preview has no line at its top that leads back to the lab.
  */
 function labPages(): Plugin {
   return {
@@ -32,6 +41,12 @@ function labPages(): Plugin {
         for (const page of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html')))
           if (!/<meta name="robots" content="noindex/.test(readFileSync(`${folder}/${page}`, 'utf8'))) this.error(`${folder}/${page} has no robots "noindex" tag (copy it from lab/index.html).`)
         cpSync(folder, `${dir}/${folder}`, { recursive: true })
+      }
+      for (const { name } of readdirSync('previews', { withFileTypes: true }).filter((f) => f.isDirectory())) {
+        const page = `previews/${name}/index.html`
+        const html = readFileSync(page, 'utf8')
+        if (!/<p class="home"><a href="..\/..\/lab\/index.html">Lab<\/a> \/ [^<]+<!--build--><\/p>/.test(html)) this.error(`${page} has no line back to the lab at its top (copy it from previews/zoom-control/index.html).`)
+        writeFileSync(`${dir}/${page}`, withBuild(html))
       }
     },
   }
@@ -70,7 +85,7 @@ function languages(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), labPages(), languages()],
+  plugins: [react(), pageBuild(), labPages(), languages()],
   // The game, the tuning page and the localization page.
   build: { rollupOptions: { input: ['index.html', 'tuning.html', 'localization.html'] } },
   // Relative paths, so the built game works at any web address.

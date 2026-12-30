@@ -399,6 +399,8 @@ export const CONFIG = {
     glintFrame: 6,
     /** Shadows, highlights and glints only show at this many screen pixels per tile or more. */
     minTilePx: 8,
+    /** Shadows falling on other buildings only show from this zoom step in (one of camera.zoomSteps; 1 = Station): too small to notice further out. */
+    onBuildingsZoom: 1,
   },
 
   /** Building lights at night. */

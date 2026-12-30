@@ -119,6 +119,8 @@ const shades = new WeakMap<Building, Shade>();
  * picture and then drawing it, over and over in one frame, is very slow on phones.
  */
 export function shadowsOnBuildings(r: PixelRenderer, assets: Assets, w: World, casts: Cast[]) {
+  // (Compared as they land on this screen. A little early, so it's there before the zoom stops.)
+  if (r.scales.screen < r.scaleForStep(CONFIG.sunlight.onBuildingsZoom) * 0.9) return;
   const ts = CONFIG.map.tileSize;
   const ws = r.worldScale;
   // The shadows on each building, for each copy of it on screen (by its picture's left edge).

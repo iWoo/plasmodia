@@ -826,7 +826,7 @@ export function atLimit(w: World, type: BuildingType) {
   return countOf(w, type) >= mostOf(w, type);
 }
 
-/** How many of this kind the field station may have (labs: more with the orbiter's Laboratories). */
+/** How many of this kind the field station may have (labs: more with the orbiter's Labs). */
 export function mostOf(w: World, type: BuildingType) {
   return (defOf(type).maxCount ?? Infinity) + (type === 'lab' ? fitted(w, 'labs') : 0);
 }

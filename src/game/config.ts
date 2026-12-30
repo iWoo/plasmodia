@@ -2118,7 +2118,7 @@ export const CONFIG = {
       hitPoints: 150,
       light: { height: 10, highlights: [[16, 20, 6]], glints: [[22, 9]] },
       progressBars: [[6, 7, 7, 1], [6, 10, 7, 1], [6, 13, 7, 1]],
-      progressColor: '#5aff6a',
+      progressColor: '#b0ffb8',
       buildTime: 30,
       maxCount: 1,
     },

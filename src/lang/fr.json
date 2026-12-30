@@ -558,7 +558,7 @@
   "orbiter.biopower.name": "Bioénergie",
   "orbiter.drone.name": "Drone récupérateur",
   "orbiter.fabrication.name": "Fabrication",
-  "orbiter.labs.name": "Laboratoires",
+  "orbiter.labs.name": "Labos",
   "orbiter.survey.name": "Relevés",
   "orbiter.hull.effect": "Les Centres de contrôle ont {hp, number} points de vie",
   "orbiter.repair.faster": "À {tiles} secteurs à la ronde du Centre de contrôle, les bâtiments se réparent {share, number, percent} plus vite",

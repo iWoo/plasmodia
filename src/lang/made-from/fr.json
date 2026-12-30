@@ -558,7 +558,7 @@
   "orbiter.biopower.name": "Biopower",
   "orbiter.drone.name": "Salvage drone",
   "orbiter.fabrication.name": "Fabrication",
-  "orbiter.labs.name": "Laboratories",
+  "orbiter.labs.name": "Labs",
   "orbiter.survey.name": "Survey",
   "orbiter.hull.effect": "Command Centers have {hp, number} hit points",
   "orbiter.repair.faster": "Buildings within {tiles} sectors of the Command Center mend {share, number, percent} faster",

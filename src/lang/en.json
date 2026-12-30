@@ -2236,7 +2236,7 @@
     "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
   },
   "orbiter.labs.name": {
-    "defaultMessage": "Laboratories",
+    "defaultMessage": "Labs",
     "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
   },
   "orbiter.survey.name": {

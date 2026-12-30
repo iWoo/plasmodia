@@ -65,6 +65,12 @@
       "frames": 2,
       "fps": 24
     },
+    "fx.drone.defend": {
+      "file": "fx/drone-defend.png",
+      "frameWidth": 9,
+      "frames": 2,
+      "fps": 24
+    },
     "terrain.sparkle": {
       "file": "terrain/sparkle.png",
       "frameWidth": 7,
@@ -115,6 +121,12 @@
     },
     "building.salvager": {
       "file": "buildings/salvager.png"
+    },
+    "building.salvager.metal": {
+      "file": "buildings/salvager-metal.png"
+    },
+    "building.salvager.defend": {
+      "file": "buildings/salvager-defend.png"
     },
     "building.command.ruin": {
       "file": "buildings/ruins/command-module.png"

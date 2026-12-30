@@ -112,6 +112,8 @@ export interface BuildingDef {
    * Its usual picture is for warming; coolSprite and offSprite: for cooling, and for off or nothing to do.
    */
   climate?: { target: number; radius: number; radiusPerTier: number; edge: number; energyPerDegree: number; savesPerTier: number; coolSprite: string; offSprite: string };
+  /** A Salvager's pictures while it works: its lights on, in each mode's colour. (Its usual picture is for when it doesn't: lights off.) */
+  modeSprites?: { salvage: string; defend: string };
 }
 
 /** The parts of the planet's Recovery Index (recovery.ts). */
@@ -794,7 +796,7 @@ export const CONFIG = {
   },
 
   /**
-   * Salvage drones (rules in world.ts updateDrones; drawn by droneRender.ts; art fx.drone).
+   * Salvage drones (rules in world.ts updateDrones; drawn by droneRender.ts; art fx.drone, fx.drone.defend).
    * Each working Salvager has `perSalvager` little quadcopters that fly round trips to the
    * nearest wreck or ruin in range: a gently curved path (`curve`: how far it bows sideways, a
    * share of the distance), speeding up and slowing down (`speed`: top speed, game pixels a
@@ -1487,13 +1489,13 @@ export const CONFIG = {
      * black the layer over the game is (0 to 1). warnSeconds: how long the warning shows first, over the game. The rings, how long the button is held (returningSeconds), the glitch
      * and the orange pulse are those of ui.welcome, globe.reveal.glitch and ui.resourceBar (glow, pulseSeconds).
      */
-    critical: { countdown: 30, dark: 0.8, warnSeconds: 4 },
+    critical: { countdown: 30, dark: 0.9, warnSeconds: 4 },
     /**
      * A newer build, but this one is still safe: an announcement that stays, and opens the same screen without the glitch,
      * with a button to go on. low, high: how well the rings line up (0 to 1; within 0.6 to 0.85 only the notes of
      * modem.ts are heard), drifting to somewhere new every driftSeconds or so.
      */
-    optional: { dark: 0.2, low: 0.68, high: 0.82, driftSeconds: 1.2 },
+    optional: { dark: 0.7, low: 0.68, high: 0.82, driftSeconds: 1.2 },
   },
 
   /** The sets of chip pictures offered in Options, the usual one first. Each picture's manifest name is chip.<set>.<kind>. */
@@ -2113,6 +2115,7 @@ export const CONFIG = {
       tilesHigh: 1,
       produces: {},
       upkeep: { energy: 10 },
+      modeSprites: { salvage: 'building.salvager.metal', defend: 'building.salvager.defend' },
       salvageRange: 10,
       storesPerTier: { metal: 400 },
       hitPointsPerTier: 0.25,
@@ -2120,7 +2123,7 @@ export const CONFIG = {
       upgradeCost: { energy: 600, metal: 200 },
       maxTier: 10,
       hitPoints: 100,
-      light: { height: 7, glints: [[20, 10]] },
+      light: { height: 7, glints: [[22, 7]] },
       buildTime: 8,
     },
     lab: {

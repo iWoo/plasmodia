@@ -9,6 +9,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Updates that can wait:** when a new version is out, a notice stays on screen until you click it. It opens a screen where you can restart on the new version, or continue as you were. The game goes on behind it. After an update, a notice says which version you came from. All of these are in the Command Center's console too.
 - **Upgrading a building:** a line under each resource in the button shows how much of it you have, and beside the button is how long until you have enough, or what's in the way.
 - **What an upgrade changes** is shorter: one line for income and one for upkeep, with only the difference. More upkeep is red and in parentheses.
+- **Salvagers have a new look, with lights that show what they're doing:** cyan for salvaging, orange for defending, dark without power. Each drone has a light too, for the trip it's on.
 - The game now looks for a new build every 5 minutes instead of every 15.
 
 ## v411 (2026-12-30)

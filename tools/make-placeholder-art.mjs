@@ -1454,17 +1454,20 @@ cameraIcon('icons/camera-orbit.png', true);
       '.r.....r.',
     ],
   ];
-  const colors = { k: '#1c1a22', a: '#4a5160', b: '#6b7484', h: '#a9b4c2', l: '#ffb347' };
-  const sheet = new Img(18, 9);
-  frames.forEach((rows, n) =>
-    rows.forEach((row, y) =>
-      [...row].forEach((c, x) => {
-        if (c === 'r') sheet.set(n * 9 + x, y, C('#d6dee8', 110));
-        else if (colors[c]) sheet.set(n * 9 + x, y, C(colors[c]));
-      }),
-    ),
-  );
-  save('fx/drone.png', sheet);
+  // Its light: cyan fetching metal, orange defending (the colours in the Salvager's own pictures).
+  for (const [file, light] of [['fx/drone.png', '#00ffff'], ['fx/drone-defend.png', '#ffd24a']]) {
+    const colors = { k: '#1c1a22', a: '#4a5160', b: '#6b7484', h: '#a9b4c2', l: light };
+    const sheet = new Img(18, 9);
+    frames.forEach((rows, n) =>
+      rows.forEach((row, y) =>
+        [...row].forEach((c, x) => {
+          if (c === 'r') sheet.set(n * 9 + x, y, C('#d6dee8', 110));
+          else if (colors[c]) sheet.set(n * 9 + x, y, C(colors[c]));
+        }),
+      ),
+    );
+    save(file, sheet);
+  }
 }
 
 // ---------- Ice crystals on the camera's lens (fx.lensfrost) ----------

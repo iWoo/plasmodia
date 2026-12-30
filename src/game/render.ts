@@ -13,7 +13,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
-import { canPlace, climateNow, climateRadius, climateWorks, defOf, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, climateNow, climateRadius, climateWorks, defOf, defending, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { overgrowthSprite } from './overgrowth';
 import { drawSteam, type SteamSource } from './steamRender';
@@ -199,7 +199,9 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
     // (Switched off for want of upkeep: dimmed, with a red mark in its top-right corner.)
     const doing = climateNow(b);
-    const picture = doing === 'off' ? def.climate!.offSprite : doing === 'cool' ? def.climate!.coolSprite : def.sprite;
+    // (A Salvager's lights: its mode, while it works.)
+    const usual = def.modeSprites && working(b) ? def.modeSprites[defending(w, b) ? 'defend' : 'salvage'] : def.sprite;
+    const picture = doing === 'off' ? def.climate!.offSprite : doing === 'cool' ? def.climate!.coolSprite : usual;
     r.drawSprite(assets.get(picture), x + bw / 2, y + bh / 2, 0, w.time, b.unpaid ? 0.55 : 1);
     if (b.unpaid) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
     // The labs' projects: each has a line of its own in the picture, the same in every lab.

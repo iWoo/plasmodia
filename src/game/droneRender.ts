@@ -1,4 +1,4 @@
-// Salvage drones, drawn where the game's rules have them (world.ts updateDrones; art fx.drone):
+// Salvage drones, drawn where the game's rules have them (world.ts updateDrones; art fx.drone, fx.drone.defend):
 // lifting off, flying a gently curved path (speeding up and slowing down), landing, cutting with
 // showers of sparks that arc, bounce, dim and fade, then flying home. Defending ones hover near slime and fire at it. The sparks are only looks:
 // nothing here changes the game. CONFIG.drones has the numbers.
@@ -85,7 +85,9 @@ export function drawDrones(r: PixelRenderer, assets: Assets, w: World, copies: n
   }
   const v = r.view;
   const margin = ts * 12;
-  const drone = assets.get('fx.drone');
+  // (Its light shows what this trip is for, even if its Salvager has been switched since.)
+  const salvaging = assets.get('fx.drone');
+  const defending = assets.get('fx.drone.defend');
 
   const seen = new Set<Building>();
   for (const b of w.buildings) {
@@ -152,7 +154,7 @@ export function drawDrones(r: PixelRenderer, assets: Assets, w: World, copies: n
         const k = 1 - Math.min(0.5, p.z / (cfg.height * 2));
         r.fillRect(Math.round(x - 3 * k), Math.round(p.y - 1), Math.max(2, Math.round(6 * k)), 2, '#000000', 0.35 * k);
         for (const s of fired?.spots ?? []) drawBeam(r, x, p.y - p.z, deltaX(p.x, (s.tx + 0.5) * ts, MAP_PX_W), (s.ty + 0.5) * ts - p.y + p.z, 1 - (t - fired!.at) / beamSeconds, fired!.at);
-        r.drawSprite(drone, Math.round(x), Math.round(p.y - p.z), 0, t);
+        r.drawSprite(d.shots === undefined ? salvaging : defending, Math.round(x), Math.round(p.y - p.z), 0, t);
       }
       shown = true;
     }

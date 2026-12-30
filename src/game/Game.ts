@@ -2748,8 +2748,11 @@ export class Game {
     let tick = 0;
     let fps = w.vents.length ? this.assets.get('slime.vent').fps : 0;
     let moving = 0;
+    let modes = '';
     for (const b of w.buildings) {
       const def = defOf(b.type);
+      // The Salvagers' lights.
+      if (def.modeSprites) modes += !working(b) ? '-' : defending(w, b) ? 'd' : 's';
       const sprite = this.assets.get(def.sprite);
       if (isAnimated(sprite)) fps = Math.max(fps, sprite.fps);
       // Construction pies and health bars: change in small steps.
@@ -2792,6 +2795,7 @@ export class Game {
       thermalStamp(),
       tick,
       moving,
+      modes,
     ].join('|');
   }
 

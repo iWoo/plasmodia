@@ -1,0 +1,1111 @@
+/* A copy of the game's own styles (src/kit/kit.css, then src/index.css), as they were when this page was made, for a computer. */
+/*
+  The look of the reusable interface parts (this folder). A game loads this first, then its own
+  styles, which can change anything here. Settings it can change, as CSS variables:
+    --ui           interface size, 1 = normal (useSaved.ts sets it)
+    --odo-seconds  how long a rolling number takes
+    --ui-fade      how long the interface takes to fade out
+*/
+
+/* ---------- Basics ---------- */
+/*
+  Sizes are in rem: 1rem = 16px × the interface size setting (--ui, set from Options),
+  so the whole interface grows or shrinks together.
+  env(safe-area-inset-*) keeps things clear of a phone's notch and rounded corners.
+*/
+html {
+  font-size: calc(16px * var(--ui, 1));
+  /* No double-tap zoom on phones (the game has its own zoom). */
+  touch-action: manipulation;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #000;
+  color: #e8eef4;
+  font: 1rem monospace;
+  /* No text selection or long-press pop-ups when touching the game. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+canvas {
+  display: block;
+  /* The game handles every touch on the map itself (drag, pinch). */
+  touch-action: none;
+}
+/* Screen effects (engine/crt.ts, glow.ts) draw on their own canvases laid exactly over the
+   game's: clicks and touches go through them to the game. */
+.crt-canvas, .glow-canvas {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.panel {
+  position: fixed;
+  background: #10141c80;
+  border: 1px solid #3a4656;
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  box-sizing: border-box;
+}
+button {
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.875rem;
+  color: inherit;
+  background: #1e2632;
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  padding: 0.375rem 0.625rem;
+  cursor: pointer;
+  text-align: left;
+}
+@media (min-width: 0) {
+  button:hover:not(:disabled) { background: #2a3444; }
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.active { border-color: #7dff8a; background: #1e3226; }
+.title { font-weight: bold; }
+.dim { color: #8a96a2; }
+.small { font-size: 0.75rem; margin-top: 0.5rem; }
+.problem { color: #ff8080; }
+
+/* ---------- Options menu ---------- */
+.save-panel {
+  max-width: 22.5rem;
+  font-size: 0.8125rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.save-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
+/* (With switches, or Save and Options: always one line.) */
+.options-line, .save-line:has(.toggle) { flex-wrap: nowrap; }
+.save-line span { flex: 1; }
+.backups { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.danger { border-color: #ff6060; }
+.options-head { margin-top: 0.5rem; }
+/* (Digits all as wide, so the button doesn't wobble as the seconds go by.) */
+.save-button { font-variant-numeric: tabular-nums; }
+/* Closed: just the Save and Options buttons. */
+.options-line { margin-top: 0; justify-content: flex-end; }
+.save-panel.closed { padding: 0; border: none; background: none; align-self: flex-end; flex: none; }
+/* The controls list in Options: one per line, the key on the left. */
+.keys { margin: 0.25rem 0 0; }
+.keys > div { display: flex; justify-content: space-between; gap: 1rem; padding: 1px 0; }
+.keys dt { color: #ffd24a; white-space: nowrap; }
+.keys dd { margin: 0; color: #c8d0d8; text-align: right; }
+.toggle { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; cursor: pointer; }
+/* A volume slider with its mute button (Volume in options.tsx). */
+.volume, .volume label { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.volume { flex: 1 0 100%; }
+.volume label { flex: 1; }
+.volume svg { display: block; width: 1.25em; height: 1.25em; }
+.volume button.muted { opacity: 0.6; }
+.save-line .volume span { flex: none; width: 8.5em; }
+.save-line .volume .volume-number { width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.volume input { flex: 1; min-width: 0; height: 2em; margin: 0; accent-color: #ffb050; cursor: pointer; touch-action: pan-y; }
+.save-line:has(.volume) { flex-wrap: wrap; }
+/* Touch screens get the touch controls instead of the keyboard ones. */
+.help-touch-block { display: none; }
+@media (max-width: 0) {
+  .help-mouse-block { display: none; }
+  .help-touch-block { display: block; }
+}
+
+/* ---------- Drawer along the top (Drawer.tsx) ---------- */
+.drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: #10141ccc;
+  border-bottom: 1px solid #3a4656;
+  z-index: 5;
+}
+.drawer.open { height: var(--drawer-height, 75dvh); background: #10141cf5; animation: drawer-open 0.25s ease-out; }
+@keyframes drawer-open { from { height: calc(3rem + env(safe-area-inset-top)); } }
+/* (Swipes on it are the drawer's own. The text shrinks on narrow phones, so it always fits on one line.) */
+.drawer-line { flex: none; display: flex; align-items: center; gap: 0.3em; padding-right: 0.3em; font-size: min(0.8125rem, 3.3vw); touch-action: none; }
+.drawer-button { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; width: min(2.75rem, 11vw); height: min(2.75rem, 44px); padding: 0 min(0.6875rem, 2.75vw); background: none; border: none; }
+.drawer-button:hover:not(:disabled) { background: none; }
+.drawer-button span { display: block; height: 2px; border-radius: 1px; background: currentColor; }
+/* Its contents scroll by themselves, and never move the page or the game. */
+.drawer-inside { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0.25rem 0.75rem 1rem; font-size: 0.8125rem; }
+.drawer-note { padding: 0 0.75rem 0.375rem; font-size: 0.75rem; color: #ff8080; }
+/* The groups of settings side by side, as many columns as fit. */
+.options-group { display: flex; flex-direction: column; gap: 0.25rem; }
+.drawer-options .backups { display: block; columns: 20rem; column-gap: 2rem; }
+.drawer-options .options-group { break-inside: avoid; padding-bottom: 0.75rem; }
+.drawer-options .options-head { margin-top: 0; }
+/* Bigger screens: only as tall as what's in it. */
+@media (min-width: 701px) and (min-height: 501px) {
+  .drawer.open { height: auto; max-height: var(--drawer-height, 75dvh); animation-name: drawer-open-tall; }
+}
+@keyframes drawer-open-tall { from { max-height: calc(3rem + env(safe-area-inset-top)); } }
+.drawer-options .options-line { justify-content: flex-start; margin-top: 0.75rem; }
+/* The rest of the screen, dimmed: a tap there closes it, and does nothing to the game. */
+.drawer-outside { position: fixed; inset: 0; z-index: 5; background: #0006; touch-action: none; }
+
+/* ---------- Rolling numbers ---------- */
+/* A digit rolling up to its new value (Odometer.tsx). The new digit keeps its place, unseen; over it, a
+   window onto a wheel of the digits on the way there. */
+.odo { position: relative; display: inline-block; }
+.odo-space { visibility: hidden; }
+.odo-window { position: absolute; inset: 0; overflow: hidden; }
+.odo-wheel { display: block; transform: translateY(var(--odo-end)); animation: odo-roll var(--odo-seconds, 0.6s) cubic-bezier(0.2, 0.7, 0.3, 1); }
+.odo-wheel > span { display: block; }
+@keyframes odo-roll { from { transform: translateY(0); } }
+
+/* ---------- Hiding the interface ---------- */
+/* Hiding the interface (useIdleUi.ts, UiSwitch.tsx): what's inside .ui fades out slowly while <body> has
+   the class ui-hidden, and comes back quickly. Speed: --ui-fade. */
+.ui, .ui-switch { transition: opacity 0.3s ease-out, visibility 0.3s; }
+body.ui-hidden .ui, .ui-switch.faded { opacity: 0; visibility: hidden; transition-duration: var(--ui-fade, 1.5s); }
+/* The switch itself (bottom left): a white circle that slides over an orange track. See-through as a whole. */
+.ui-switch {
+  position: fixed;
+  left: calc(0.25rem + env(safe-area-inset-left));
+  bottom: calc(0.25rem + env(safe-area-inset-bottom));
+  /* (Bigger than it looks, to be easy to tap.) */
+  padding: 0.625rem;
+  background: none;
+  border: none;
+  opacity: 0.5;
+  animation: kit-fade-in 0.4s ease-out;
+}
+.ui-switch:hover:not(:disabled) { background: none; }
+.ui-switch-track { display: block; position: relative; box-sizing: border-box; width: 2.25rem; height: 1.125rem; border: 1px solid #fff; border-radius: 1rem; overflow: hidden; }
+/* The orange reaches from the left end to under the circle, so the circle covers it all when it slides left. */
+.ui-switch-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0.5rem; background: #ff9a30; transition: width 0.2s ease-out; }
+.ui-switch-knob { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; border-radius: 50%; background: #fff; transition: transform 0.2s ease-out; }
+.ui-switch.on .ui-switch-fill { width: 1.625rem; }
+.ui-switch.on .ui-switch-knob { transform: translateX(1.125rem); }
+@keyframes kit-fade-in { from { opacity: 0; } }
+/* This game's own styles. The basics (text, panels, buttons), the Options menu, rolling numbers and hiding
+   the interface are in kit/kit.css, the Look window in devtools/look.css: both load first (main.tsx). */
+
+/* Top left, under the line along the top (--top-bar: its bottom edge, measured live by Drawer.tsx). */
+.top-left {
+  position: fixed;
+  top: calc(var(--top-bar) + 0.375rem);
+  left: calc(0.375rem + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  /* (Between and beside what's in it, the map can be clicked.) */
+  pointer-events: none;
+}
+.top-left > .panel { position: static; }
+.top-left > .panel:not(.fast-forward), .protocol, .protocol-tab { pointer-events: auto; }
+/* What a building on the build bar uses up while it works. */
+.build-button .upkeep { color: #8a96a2; font-size: 0.75rem; }
+.problems {
+  position: fixed;
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  left: calc(0.75rem + env(safe-area-inset-left));
+  font-size: 0.8125rem;
+  pointer-events: none;
+  text-shadow: 1px 1px #000;
+}
+/* Just above the build bar (--build-clear: its height, measured live): tips, then the card about what's selected. */
+.above-bar {
+  position: fixed;
+  bottom: calc(var(--build-clear, 5rem) + var(--tip-above, 0.5rem));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  width: max-content;
+  max-width: calc(100vw - 0.75rem);
+  pointer-events: none;
+}
+/* What's selected: how it is on the left, and its upgrade beside it (on narrow screens, below). */
+.selected { position: static; display: flex; gap: 0.25rem 1.5rem; line-height: 1.5; background: #10141cc0; pointer-events: auto; }
+.selected-info { max-width: 22rem; }
+.selected .hurt { color: #ffa030; }
+.upkeep-lines > span { margin-right: 0.5em; }
+/* What the next tier changes, under the upgrade button: one stat per line. */
+.upgrade-changes { margin-top: 0.375rem; font-size: 0.8125rem; }
+.upgrade-numbers { white-space: nowrap; }
+.upgrade-changes .gain { color: #7be08a; }
+.tips { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+.tips .tip { position: static; font-size: var(--tip-font, 0.8125rem); background: var(--tip-bg, #10141cf0); }
+/* Warnings (top middle, like a computer readout): weather, upkeep, and slime growing near a building. */
+.alerts {
+  position: fixed;
+  top: calc(var(--top-bar) + 0.375rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  pointer-events: none;
+}
+/* Far orbit: above the bottom bar, clear of the expedition statistics round the planet. */
+.alerts.far { top: auto; bottom: calc(var(--build-clear, 5rem) + 0.5rem); }
+/* Each in one line (Warning.tsx). (It wraps if it must: long names on narrow screens.) */
+.warning {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.1875rem 0.5rem;
+  white-space: normal;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: #d8f070;
+  background: #10141ce6;
+  border: 1px solid #b6c944;
+  pointer-events: auto;
+}
+.warning.heat { color: #ffc09a; border-color: #d8603a; }
+.warning.upkeep { color: #ffd9a8; border-color: #ffb050; }
+.warning.cold { color: #cfeaff; border-color: #6ab0e0; }
+.warning.rain { color: #cfeaff; border-color: #4a7a9c; }
+.warning-title { color: #ffd24a; animation: alert-blink 1s steps(2, jump-none) infinite; }
+.warning.rain .warning-title { color: #a9d4f5; animation: none; }
+/* (The same as the arrows at the screen's edge: .alert-arrow.) */
+.warning svg { flex: none; width: 1rem; height: 1rem; fill: var(--alert-arrow-color, #ff4a3a); stroke: #2a0806; stroke-width: 1; }
+/* A finger can miss it by a little. */
+@media (max-width: 0) { .warning::after, .announcement::after { content: ''; position: absolute; inset: -0.1875rem; } }
+@media (min-width: 0) { .warning:hover:not(:disabled) { background: #1e2632; } }
+@keyframes alert-blink { 50% { opacity: 0.6; } }
+/* Announcements: on the right, under the clock. */
+.announcements { position: fixed; top: calc(var(--top-bar) + 3rem); right: calc(0.375rem + env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 0.375rem; max-width: 20rem; }
+/* (Clear of the Look settings drawer while it's open.) */
+body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem) + 2.25rem); }
+.announcement {
+  position: relative;
+  padding: 0.1875rem 0.5rem;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  white-space: normal;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.75rem;
+  background: #10141ce6;
+  border: 1px solid var(--announce, #4ad0e0);
+  animation: zoom-list-in 0.4s ease-out;
+}
+@media (min-width: 0) { .announcement:hover:not(:disabled) { background: #1e2632; } }
+.announcement img { width: 1rem; height: 1rem; flex: none; image-rendering: pixelated; }
+.announcement-title { color: var(--announce, #4ad0e0); }
+/* Narrow screens: below the room kept for both warnings, so they never cover or push each other. */
+@media (max-width: 700px) {
+  /* (Both start under the clock.) */
+  .alerts:not(.far) { top: calc(var(--top-bar) + 3rem); }
+  .announcements { top: calc(var(--top-bar) + 8.5rem); left: 50%; right: auto; transform: translateX(-50%); align-items: center; width: max-content; max-width: calc(100vw - 6rem); }
+}
+/* The restoration protocol's checklist, top left (Protocol.tsx): it slides in from the left edge, with its tab at its right like the Look settings' (devtools/look.css). */
+.protocol-drawer { --w: 17rem; display: flex; align-items: flex-start; transform: translateX(calc(-1 * var(--w) - 0.375rem)); transition: transform 0.25s ease-out; }
+.protocol-drawer.open { transform: none; }
+/* (Hidden once it has slid away, so the Tab key skips what's in it.) */
+.protocol { position: static; display: flex; flex-direction: column; width: var(--w); max-height: calc(100dvh - var(--top-bar) - var(--build-clear, 5rem) - 0.875rem); padding: 0; font-size: 0.8125rem; line-height: 1.35; background: #10141cf2; visibility: hidden; transition: visibility 0.25s; }
+.protocol-drawer.open .protocol { visibility: inherit; }
+.protocol-tab { flex: none; padding: 0.75rem 0.3rem; writing-mode: vertical-rl; font-size: 0.75rem; background: #10141ce8; border-left: none; border-radius: 0 0.375rem 0.375rem 0; }
+.protocol-drawer.open .protocol-tab { color: #ffd24a; }
+.protocol :is(button.protocol-line, button.protocol-scans, button.protocol-build, button.protocol-telemetry) { width: 100%; font-size: inherit; background: none; border: 0; }
+.protocol-head { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.375rem 0.625rem; font-weight: bold; color: #4ad0e0; }
+.protocol-head .dim { font-weight: normal; }
+.protocol-list { box-sizing: border-box; padding: 0 0.625rem 0.5rem; min-height: 0; overflow-y: auto; }
+.protocol-line { display: flex; align-items: center; gap: 0.375rem; min-height: 1.5rem; }
+.protocol-line > span:nth-child(2) { flex: 1; }
+.protocol button.protocol-line { padding: 0; }
+.protocol-line i { flex: none; width: 0.875rem; height: 0.875rem; box-sizing: border-box; border: 1px solid #5a6878; border-radius: 2px; font-style: normal; font-size: 0.6875rem; line-height: 0.75rem; text-align: center; color: #7dff8a; }
+.protocol-done { color: #8a96a2; }
+.protocol-note { padding: 0 0 0.25rem 1.25rem; font-size: 0.75rem; color: #aab6c6; white-space: normal; }
+.protocol .protocol-scans { margin-top: 0.375rem; padding: 0.375rem 0 0; border-top: 1px solid #3a4656; border-radius: 0; text-align: left; white-space: normal; color: #8a96a2; }
+.protocol-stage { color: #a0f0ff; }
+.protocol-found { padding: 0.125rem 0; font-size: 0.75rem; color: #aab6c6; white-space: normal; }
+.protocol-list .recovery-advice { font-size: 0.75rem; }
+.protocol .protocol-telemetry { padding: 0 0 0.375rem; text-align: left; white-space: normal; color: #ffd24a; }
+/* The Command Center's advice in a stalemate, above everything else. */
+.protocol-advice { margin-bottom: 0.5rem; padding: 0.375rem 0.5rem 0.5rem; border: 1px solid #ffb050; border-radius: 0.25rem; white-space: normal; }
+.protocol-advice .announcement-title { color: #ffb050; }
+.protocol-advice p { margin: 0.25rem 0 0; font-size: 0.75rem; }
+.protocol-buttons { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
+.protocol-buttons button { padding: 0.25rem 0.5rem; font-size: 0.75rem; white-space: normal; }
+.protocol-bar { flex: none; width: 5.5rem; height: 0.375rem; border-radius: 2px; overflow: hidden; background: #202a36; }
+.protocol-bar span { display: block; height: 100%; background: #4ad0e0; transition: width 0.3s linear; }
+.protocol-flag { color: #d8f070; }
+.protocol .protocol-build { flex: none; padding: 0 0.625rem 0.375rem; font-size: 0.625rem; color: #8a96a2; }
+.protocol .protocol-build.new { padding: 0.375rem 0.625rem; text-align: left; white-space: normal; color: #ffb050; }
+/* (A dot on the tab says there's advice, or a newer build.) */
+.protocol-tab.news { position: relative; }
+.protocol-tab.news::after { content: ''; position: absolute; top: 0.1875rem; right: 0.1875rem; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: #ffb050; }
+/* On narrow screens the warnings, and the announcements over them, move to above the build bar while it's open, so its first lines can be read (unless a card is there). */
+@media (max-width: 700px) {
+  /* (Room for the Recovery Index, temperature and clock beside it, and its tab under them.) */
+  .protocol-drawer { --w: min(17rem, 100vw - 12.5rem); }
+  .protocol-tab { margin-top: 2.5rem; }
+  .protocol-head { white-space: normal; }
+  body:has(.protocol-drawer.open):not(:has(.selected)) .alerts:not(.far) { top: auto; bottom: calc(var(--build-clear, 5rem) + 0.5rem); }
+  body:has(.protocol-drawer.open):not(:has(.selected)) .announcements { top: auto; bottom: calc(var(--build-clear, 5rem) + 6.375rem); }
+}
+/* Not much wider (a phone held sideways): below the room for three warnings too. */
+@media (min-width: 701px) and (max-width: 1000px) { .announcements { top: calc(var(--top-bar) + 6.25rem); } }
+/* Testing only: shows while time is fast-forwarded (F). */
+.fast-forward {
+  font-size: 0.8125rem;
+  color: #ffd080;
+  pointer-events: none;
+}
+.build {
+  bottom: calc(0.625rem + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.5rem;
+  /* Its own width, not half the screen (which 'left: 50%' would allow before it scrolls). */
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+}
+/* The buttons, in a row that scrolls sideways when there are more than fit. */
+.build-row { display: flex; gap: var(--build-gap, 0.375rem); overflow-x: auto; min-width: 0; }
+.price { display: flex; gap: 0.625rem; font-size: 0.8125rem; color: #c8d0d8; }
+.price > span { display: inline-flex; align-items: center; gap: 0.1875rem; }
+/* Resource icons: 16-pixel art, kept crisp. */
+.res-icon { width: 1rem; height: 1rem; image-rendering: pixelated; vertical-align: -0.1875rem; margin-right: 0.3125rem; }
+.price .res-icon { margin-right: 0; }
+/* Build buttons, compact: the number key and the building's picture (name, costs and upkeep are in
+   the tooltip). Every picture sits at the same place. Dimmed when it can't be afforded. */
+.build { gap: var(--build-gap, 0.375rem); }
+.build-button { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: var(--build-pad, 0.25rem); flex: none; }
+/* (Up off a button drags the building onto the map; sideways scrolls the bar.) */
+.build-button { touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.climate-mode { margin: 0.25rem 0; }
+.climate-mode.on span { color: #4fe0b0; }
+.climate-mode.defend span { color: #ffb050; }
+.climate-mode.off span { color: #8a96a2; }
+/* What can be built has a lit edge. Saving up: the picture goes grey, and the background fills up from
+   the bottom (--p: how much of the price there is, in percent). Too little storage: a dashed edge. */
+.build-button { position: relative; overflow: hidden; }
+.build-button > * { position: relative; }
+.build .build-button.ready { border-color: var(--build-ready-edge, #4ad0e0); background: var(--build-ready-bg, #23687a); }
+.build .build-button.poor { background: var(--build-poor-bg, #16181c); color: var(--build-poor-text, #6e7680); }
+.build-button.saving::before { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--p, 0) * 1%); background: var(--build-fill, #1a3f4b); transition: height 0.6s ease-out; }
+.build .build-button.storage { border: 1px dashed var(--build-storage-edge, #c87a30); }
+.build .build-button.active { border: 1px solid #7dff8a; }
+/* Only one allowed, and it's there. */
+.build .build-button.built { background: none; border-color: transparent; }
+.build-button.built .build-icon { filter: grayscale(1); }
+.build-button .build-tick { position: absolute; top: 0.125rem; right: 0.1875rem; font-size: 0.75rem; font-weight: bold; line-height: 1; text-shadow: 0 0 3px #000; }
+.build-key { font-size: var(--build-key-font, 0.6875rem); color: #8a96a2; line-height: 1; text-align: center; }
+.build-icon { width: var(--build-icon, 2rem); height: var(--build-icon, 2rem); image-rendering: pixelated; flex: none; }
+.build-button.poor .build-icon { filter: grayscale(1); opacity: 0.6; }
+/* The tooltip's costs: one per line (they can grow large). */
+.tip-costs .price { flex-direction: column; gap: var(--tip-cost-gap, 0.125rem); font-size: var(--tip-cost-font, 0.8125rem); line-height: 1.15; }
+.build-tip {
+  position: fixed;
+  box-sizing: border-box;
+  /* (Its own width, not just the room to the right of its middle.) */
+  width: max-content;
+  transform: translate(-50%, calc(-100% - 0.375rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  max-width: min(18rem, 100vw - 0.75rem);
+  padding: 0.375rem 0.5rem;
+  background: var(--tip-bg, #10141cf0);
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  font-size: var(--tip-font, 0.8125rem);
+  white-space: normal;
+  pointer-events: none;
+  z-index: 30;
+}
+.shortage { color: #ffb050; }
+.price .short { color: #ff8080; }
+.price .over-cap { text-decoration: underline dotted; }
+/* The build bar's tabs: a small stack at its left end. */
+.build-tabs { display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; flex: none; font-size: 0.8125rem; }
+.build-tabs button { padding: 0.125rem 0.5rem; }
+.build-tabs button.active { border-color: #ffd24a; color: #ffd24a; }
+.build-tabs .dim { font-size: 0.6875rem; text-align: center; }
+/* Touch screens: no number keys or Shift hint; the categories are folder tabs across the top of the buttons. */
+@media (max-width: 0) {
+  .build-key, .build-switch-hint, .key { display: none; }
+  .build { flex-direction: column; gap: 0; padding-top: 0.25rem; }
+  .build-tabs { flex-direction: row; justify-content: flex-start; gap: 0.25rem; margin-bottom: 0.375rem; }
+  .build-tabs button { border-radius: 0.375rem 0.375rem 0 0; border-color: transparent; border-bottom: none; padding: 0.375rem 0.875rem; background: transparent; color: #8a96a2; }
+  .build-tabs button.active { background: #ffffff0d; color: #ffd24a; border-color: #ffd24a; border-bottom: none; }
+}
+/* Globe camera buttons: the name above the picture, both as wide as the wider one (equal grid columns). */
+.build.cameras { display: grid; grid-template-columns: 1fr 1fr; }
+.camera-button { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
+
+/* ---------- Research lab window ---------- */
+.lab {
+  top: calc(3.75rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(42.5rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 12rem);
+  overflow-y: auto;
+  font-size: 0.875rem;
+  background: #10141c;
+  z-index: 1;
+}
+.lab h3 { margin: 0.875rem 0 0.375rem; font-size: 0.9375rem; color: #a0f0ff; }
+.lab-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+/* ---------- The Command Center's window (CommandWindow.tsx; sizes and colours: CONFIG.console) ---------- */
+/* It has no background itself: the console's shadow fills it, all but the console, where the planet shows through. */
+.command-window { left: 50%; transform: translateX(-50%); width: min(var(--console-width), calc(100vw - 1rem)); padding-top: 0; overflow-y: auto; overscroll-behavior: contain; font-size: 0.875rem; line-height: 1.35; background: none; z-index: 1; }
+.command-head, .command-parts { position: relative; z-index: 1; }
+.command-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; background: #10141c; }
+.command-head img { width: 2rem; height: 2rem; image-rendering: pixelated; }
+.command-head > div { flex: 1; min-width: 0; }
+.command-settings { display: grid; padding: 0.375rem; }
+.command-head .command-settings img { width: 1.25rem; height: 1.25rem; }
+.command-settings[aria-pressed='true'] { border-color: #4ad0e0; background: #10303a; }
+.command-hp { white-space: nowrap; }
+.command-spin { white-space: pre; }
+.command-spin i { font-style: normal; }
+/* (No room beside the hit points there: a line of its own, without the dot between.) */
+@media (max-width: 700px) {
+  .command-spin { display: block; }
+  .command-spin i { display: none; }
+}
+.command-head .hurt { color: #ffa030; }
+.console { position: relative; overflow: hidden; border: 1px solid #3a4656; border-radius: 0.25rem; background: rgb(16 20 28 / var(--console-solid)); box-shadow: 0 0 0 200rem #10141c; }
+.console-lines { box-sizing: border-box; height: calc(var(--console-lines) * var(--console-font) * 1.45 + 1rem); max-height: max(8rem, 45dvh); overflow-y: auto; padding: 0.5rem 0.625rem; font: var(--console-font) / 1.45 ui-monospace, Consolas, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--console-color); text-shadow: 0 0 2px #000; scrollbar-width: thin; scrollbar-color: #2a5a68 transparent; }
+.console-lines > div { display: flex; gap: 1.25ch; overflow-wrap: anywhere; }
+.console-lines time { flex: none; width: 11.5ch; white-space: nowrap; opacity: 0.6; }
+.console-lines .warn { color: var(--console-warn); }
+/* The messages and the settings side by side, one of them in view. */
+.console-pages { position: relative; transition: transform var(--console-slide) ease-in-out; }
+.console-pages.settings { transform: translateX(-100%); }
+.console-settings { position: absolute; inset: 0; left: 100%; width: 100%; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; align-items: start; overflow-y: auto; padding: 0.375rem 0.875rem; }
+.console-settings > div { display: grid; justify-items: start; }
+/* The squares: as big as the pod on the zoom line. */
+.console-settings button { display: flex; align-items: center; gap: 0.5rem; min-height: 1.75rem; padding: 0; background: none; border: 0; font-size: 0.75rem; text-align: left; }
+.console-settings i { flex: none; box-sizing: border-box; width: 1.125rem; height: 1.125rem; border: 2px solid #4a6a78; border-radius: 0.25rem; background: #10202a; }
+.console-settings [aria-pressed='true'] i { background: #4ad0e0; border-color: #ffb050; box-shadow: inset 0 0 0 2px #10202a; }
+.console-settings [aria-pressed='false'] { color: #8a96a2; }
+.console-none { color: #8a96a2; }
+.console-newer { position: absolute; right: 0.75rem; bottom: 0.5rem; padding: 0.125rem 0.5rem; font-size: 0.75rem; color: var(--console-color); border-color: #4ad0e0; }
+/* The old tube screen look (Options): only over the console. */
+.console.crt { border-radius: 0.75rem; }
+.crt .console-lines, .crt .console-lines > .warn { text-shadow: calc(var(--crt-fringe) * -1) 0 rgb(255 60 60 / 0.6), var(--crt-fringe) 0 rgb(60 120 255 / 0.6), 0 0 var(--crt-glow) currentColor; }
+.console-tube { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / var(--crt-corners))), repeating-linear-gradient(rgb(0 0 0 / var(--crt-scan)) 0 1px, transparent 1px 3px); }
+.console-tube i { position: absolute; inset: 0; background: 0 0 / 3px 1px; image-rendering: pixelated; mix-blend-mode: multiply; opacity: var(--crt-stripes); }
+.console-tube b { position: absolute; left: 0; right: 0; top: 0; height: 30%; background: linear-gradient(transparent, rgb(95 244 255 / var(--crt-band)), transparent); animation: console-band 7s linear infinite; }
+@keyframes console-band { from { transform: translateY(-100%); } to { transform: translateY(334%); } }
+.command-parts { font-size: 0.8125rem; white-space: normal; }
+.command-parts > div { margin: 0; padding: 0.5rem 0; }
+.command-parts > div + div { border-top: 1px solid #2a3442; }
+.command-parts > div:last-child { padding-bottom: 0; }
+.command-parts .dim { font-size: inherit; }
+.command-tip { display: flex; gap: 0.5rem; align-items: center; min-height: 3.25rem; box-sizing: border-box; color: #aab6c6; }
+.command-tip span { flex: 1; }
+.command-tip button { font-size: 0.75rem; }
+.command-laser { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; }
+.command-laser .climate-mode { margin: 0; }
+.command-orbiter { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.375rem; }
+.command-orbiter img { width: 1.375rem; margin-right: 0.25rem; image-rendering: pixelated; }
+/* Its tabs: folders along a line, the open one joined to the page below. */
+.lab-tabs { display: flex; gap: 0.25rem; margin: 0.625rem 0 0.5rem; border-bottom: 1px solid #3a4656; }
+.lab-tabs button { margin-bottom: -1px; padding: 0.375rem 0.75rem; border-color: transparent; border-radius: 0.375rem 0.375rem 0 0; background: none; color: #8a96a2; }
+.lab-tabs button.active { border-color: #3a4656; border-bottom-color: #10141c; color: #a0f0ff; }
+/* (Finished: looks like the other cards, but there's nothing to press.) */
+.learned { padding: 0.375rem 0.625rem; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.375rem; }
+/* (Four costs don't fit beside each other there: they go on to a second line.) */
+.row .price { flex-wrap: wrap; row-gap: 0.125rem; }
+/* (Right under the title: what it costs, then how long it takes.) */
+.chip-button .cost { display: flex; flex-wrap: wrap; gap: 0 0.625rem; margin: 0.125rem 0 0.25rem; font-size: 0.8125rem; }
+.chip-button .needs { color: #ffb050; }
+.chip-button { display: flex; gap: 0.5rem; align-items: flex-start; white-space: normal; }
+/* Chips can be dragged: the finger moves the chip, not the window. */
+.draggable { touch-action: none; }
+.chip-icon { width: 3rem; height: 3rem; image-rendering: pixelated; pointer-events: none; }
+/* (Chip pictures are 40 pixels: shown at that size they stay sharp, and smaller they're smoothed.) */
+.chip-icon[src*="/chips/"] { width: 2.5rem; height: 2.5rem; }
+.announcement img[src*="/chips/"] { image-rendering: auto; }
+.chip-pictures { display: grid; justify-items: center; gap: 0.25rem; }
+.chip-pictures span { display: flex; gap: 0.25rem; }
+.chip-pictures img { width: 1.75rem; height: 1.75rem; }
+.researching { display: flex; gap: 0.5rem; align-items: center; }
+.researching + .researching, .researching + .dim { margin-top: 0.375rem; }
+.bar { width: min(18.75rem, 50vw); height: 0.5rem; background: #202030; margin-top: 0.25rem; border-radius: 2px; }
+.bar div { height: 100%; background: #7dff8a; border-radius: 2px; }
+/* The chip following the finger or mouse while dragging. */
+.drag-ghost {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  opacity: 0.85;
+}
+
+/* ---------- Expedition log ---------- */
+.expedition-log {
+  top: calc(3.75rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(62.5rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 6.25rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: #10141c;
+  z-index: 2;
+  font-size: 0.875rem;
+}
+.expedition-log-title { color: #ff8080; font-size: 1.125rem; }
+.expedition-log-scroll { overflow: auto; }
+.expedition-log table { border-collapse: separate; border-spacing: 0.375rem 0.1875rem; width: 100%; }
+.expedition-log th { text-align: left; font-weight: normal; color: #8a96a2; vertical-align: bottom; position: sticky; top: 0; background: #10141c; }
+.expedition-log td { white-space: nowrap; }
+.expedition-log .overrun { color: #ff8080; }
+.expedition-log tr.latest td { border-bottom: 2px solid #ff6060; }
+.cell { position: relative; min-width: 3.75rem; padding: 1px 0.375rem; }
+.cell-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #7a1c1c; }
+.cell.best .cell-bar { background: #a08010; }
+.cell.best .cell-text { color: #ffe680; font-weight: bold; }
+.cell-text { position: relative; }
+
+/* ---------- Small screens (phones) ---------- */
+/* Windows start under the line along the top, and leave the build bar in view. */
+.lab, .command-window, .expedition-log, .look { top: calc(var(--top-bar) + 0.375rem); max-height: calc(100dvh - var(--top-bar) - 6.5rem - env(safe-area-inset-bottom)); }
+/* The line along the top: each resource's icon and amount, over a bar with the next income, over what fits
+   (or, after a click: how full it is, over its income). Sizes and colours of the bar: CONFIG.ui.resourceBar. */
+.drawer-line { position: relative; min-height: 3.25rem; box-sizing: border-box; padding-bottom: 0.25rem; }
+.resources { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 0.15em; font-variant-numeric: tabular-nums; user-select: none; }
+.res { display: grid; width: 4.4em; padding: 0; background: none; border: none; font-size: inherit; line-height: 1.1; text-align: center; white-space: nowrap; }
+.res:hover:not(:disabled) { background: none; }
+/* (The icon hangs off the number's left side, so the number itself is centred over the limit.) */
+.res-held { position: relative; justify-self: center; font-size: 0.75em; font-weight: bold; }
+.res-held .res-icon { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); width: 1.1em; height: 1.1em; margin: 0 0.15em 0 0; }
+.res-bar { position: relative; height: var(--res-bar-height, 0.1875rem); margin: 0.2em 0; background: var(--res-bar-bg, #3a3d42); overflow: hidden; }
+.res-bar i { position: absolute; top: 0; bottom: 0; transition: left 0.4s ease-out, width 0.4s ease-out; }
+.res-have { left: 0; background: var(--res-bar-fill, #aab4be); }
+.res-gain { background: var(--res-bar-gain, #5ae06a); }
+.res-loss { background: var(--res-bar-loss, #ff5050); }
+.res-under { color: #8a96a2; font-size: 0.75em; word-spacing: -0.3em; }
+.res-under.falling { color: #ff8080; }
+.res.full .res-number { color: var(--res-glow, #ffb050); }
+.res.full .res-have { background: var(--res-glow, #ffb050); }
+/* One mark a second until the next income, on the line's lower edge. */
+.income-pips { position: absolute; left: 50%; bottom: 0.1875rem; transform: translateX(-50%); display: flex; gap: 0.25rem; pointer-events: none; }
+.income-pips i { width: 0.25rem; height: 0.1875rem; background: var(--income-pip-off, #2c3642); }
+.income-pips i.lit { background: var(--income-pip, #4ad0e0); }
+/* With room: together in the middle. */
+@media (min-width: 600px) {
+  .resources { justify-content: center; gap: 2.5em; }
+  .res { width: 4.7em; }
+  .res-held { font-size: 0.85em; }
+  .res-held .res-icon { width: 1.25em; height: 1.25em; margin-right: 0.25em; }
+  .res-under { font-size: 0.85em; word-spacing: normal; }
+}
+
+/* Under the line, at the right: the temperature, then the clock. */
+.sky-corner { position: fixed; top: calc(var(--top-bar) + 0.375rem); right: calc(0.5rem + env(safe-area-inset-right)); display: flex; align-items: center; gap: 0.5rem; height: 2.25rem; font-size: 0.8125rem; text-shadow: 0 1px 2px #000; }
+/* (Its tooltips open over the warnings and announcements.) */
+.sky-corner:has(.temp-tip) { z-index: 3; }
+body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) + 2.25rem); }
+/* The clock (DayClock.tsx): the round sky, cut off flat at the bottom; the strip of light behind the windows; the Command Center. */
+.day-clock { position: relative; flex: none; width: 2.5rem; height: 2.25rem; cursor: help; user-select: none; animation: zoom-list-in 0.4s ease-out; }
+.day-clock-sky { position: absolute; inset: 0; overflow: hidden; }
+.day-clock img.drawn { display: block; width: 2.5rem; height: 2.5rem; image-rendering: pixelated; }
+.day-clock-lamp { position: absolute; left: 0.5rem; bottom: 0.4375rem; width: 1.5rem; height: 0.1875rem; }
+.day-clock img { position: absolute; left: 0.0625rem; bottom: 0; width: 2.375rem; height: 1.125rem; image-rendering: pixelated; }
+/* Phone held sideways, or any short screen: windows use the full height. */
+@media (max-height: 500px) {
+  .lab, .command-window, .expedition-log, .look { max-height: calc(100dvh - var(--top-bar) - 0.75rem - env(safe-area-inset-bottom)); }
+}
+/* Phone held upright, or any narrow screen: panels stack and stretch across. */
+@media (max-width: 700px) {
+  .above-bar { width: calc(100vw - 0.75rem); }
+  .selected { flex-direction: column; align-self: stretch; }
+  .build {
+    left: calc(0.375rem + env(safe-area-inset-left));
+    right: calc(0.375rem + env(safe-area-inset-right));
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+  .row { grid-template-columns: 1fr; }
+}
+
+.crash-screen { padding: 1.5rem; }
+.crash-screen textarea { width: 100%; height: 15rem; }
+
+/* ---------- Arrow to the Command Center (when it's off screen) ---------- */
+.cc-pointer {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.0625rem;
+  padding: 0.25rem 0.375rem;
+  background: #10141c80;
+  border: 1px solid #3a4656;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.cc-arrow { width: 1.5rem; height: 1.5rem; fill: #ffd24a; stroke: #3a2a08; stroke-width: 1; }
+.cc-tiles { color: #e8eef4; font-variant-numeric: tabular-nums; }
+/* Toward a warning that's out of view: over everything at the edge, never in the way of a click. */
+.alert-arrow { position: fixed; z-index: 4; width: var(--alert-arrow-size, 1.5rem); height: var(--alert-arrow-size, 1.5rem); fill: var(--alert-arrow-color, #ff4a3a); stroke: #2a0806; stroke-width: 1; pointer-events: none; transition: opacity var(--alert-arrow-fade, 1s) linear; }
+.alert-arrow.fading { opacity: 0; }
+/* Zoomed far out: the Command Center's icon on the map. */
+.cc-icon {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 0.1875rem;
+  background: #10141c80;
+  border: 1px solid #ffd24a;
+  border-radius: 0.375rem;
+  line-height: 0;
+  animation: zoom-list-in 0.4s ease-out;
+}
+.cc-icon img { width: 1.5rem; height: 1.5rem; image-rendering: pixelated; }
+/* The boot console while the planet loads in on the globe: cyan console text, each line on
+   its own dark see-through strip, in a frame centred under the planet, its first lines a little over it but clear of the orbiter
+   (--boot-down: from the screen's middle to its top, BootConsole.tsx). It never takes clicks. */
+.boot-console {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + var(--boot-down));
+  transform: translateX(-50%);
+  width: min(var(--boot-width), 92vw);
+  /* (Never past the bottom of the screen: older lines scroll away sooner instead.) */
+  max-height: min(calc(var(--boot-lines) * 1.35em), calc(50svh - var(--boot-down) - 1rem - env(safe-area-inset-bottom)));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #5ff4ff;
+  text-shadow: 0 0 2px #000, 0 0 6px rgba(60, 230, 255, 0.55);
+  pointer-events: none;
+  transition: max-height var(--boot-fold) ease-in-out, opacity 0.4s;
+  z-index: 5;
+}
+/* (Folded: the greeting, on up to two lines.) */
+.boot-console.folded { max-height: 2.7em; }
+.boot-console.fading { opacity: 0; }
+/* (A line too long for the console goes on below, indented; statistics only break between them.) */
+.boot-part { white-space: nowrap; }
+/* (The strip is as wide as its words; the room at its end is for the cursor.) */
+.boot-line { flex: none; align-self: flex-start; box-sizing: border-box; max-width: 100%; background: rgb(0 0 0 / 0.5); padding: 0 0.9em 0 2.5ch; text-indent: -2ch; overflow-wrap: anywhere; }
+.boot-line.warn { color: #ffb050; }
+.boot-console.folded .boot-line { padding-left: 0.5ch; text-indent: 0; }
+.boot-cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  /* (Takes no room, so it never wraps onto a line of its own.) */
+  margin: 0 -0.85em 0 0.25em;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: alert-blink 0.8s steps(2, jump-none) infinite;
+}
+@media (max-width: 700px) {
+  /* (All of it under the planet: --boot-down-narrow, with fewer lines.) */
+  .boot-console { font-size: 0.6875rem; top: calc(50% + var(--boot-down-narrow)); max-height: min(calc(var(--boot-lines-narrow) * 1.35em), calc(50svh - var(--boot-down-narrow) - 1rem - env(safe-area-inset-bottom))); }
+  .boot-console.folded { max-height: 2.7em; }
+}
+/* Low screens (phones held sideways): too little room under the planet, so on the left of it. */
+@media (max-height: 450px) {
+  .boot-console { left: calc(1.5rem + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: 36vw; max-height: calc(var(--boot-lines) * 1.35em); }
+  .boot-console.folded { max-height: 2.7em; }
+}
+/* While placing something the field station can't afford: what's missing, just right of the pointed tile. */
+.place-short {
+  position: fixed;
+  transform: translate(0.5rem, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
+  background: #10141cc0;
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 4;
+}
+.place-short-line { display: grid; grid-template-columns: 6rem auto; justify-content: start; gap: 0.125rem 0.5rem; align-items: center; }
+.place-short-amount { display: flex; align-items: center; gap: 0.25rem; grid-column: 1 / -1; }
+.place-short-amount img { width: 1rem; height: 1rem; image-rendering: pixelated; }
+.place-short-bar { height: 2px; background: #ffffff26; }
+.place-short-bar > div { height: 100%; background: #ffd24a; transition: width 0.1s linear; }
+.place-short-time { color: #aab6c6; font-size: 0.6875rem; }
+/* Fills clockwise from the top as a chip charges up, or a locked slot gets closer to opening. */
+.chip-clock { position: absolute; inset: 0.1875rem; border-radius: 50%; pointer-events: none; opacity: var(--chip-clock-opacity, 0.35); background: conic-gradient(var(--chip-clock, #40e8ff) var(--share), transparent 0); }
+/* A small padlock on a locked chip slot, drawn with CSS (no art file). */
+.slot-lock { position: relative; width: 0.75rem; height: 0.5625rem; background: #3a4656; border-radius: 0.125rem; margin-top: 0.375rem; }
+.slot-lock::before { content: ''; position: absolute; left: 0.125rem; top: -0.4375rem; width: 0.375rem; height: 0.4375rem; border: 0.125rem solid #3a4656; border-bottom: none; border-radius: 0.375rem 0.375rem 0 0; }
+.chips-link { margin-top: 0.5rem; }
+.build-tip .upkeep { color: #8a96a2; font-size: 0.75rem; }
+
+/* The zoom, on the right (ZoomTether.tsx): the orbiter, a line down to the Command Center, and the pod to drag along it. */
+.zoom-tether { --gap: var(--gap-wanted); --edge: calc(0.5rem + env(safe-area-inset-right)); position: fixed; right: var(--edge); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.25rem; user-select: none; -webkit-user-select: none; animation: zoom-list-in 0.4s ease-out; }
+/* (Beside the Look settings tab, and clear of its drawer while that's open.) */
+body:has(.look-drawer) .zoom-tether { --edge: 2.25rem; }
+body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem) + 2.25rem); }
+.zoom-end { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; font-size: 1.125rem; line-height: 1; color: #4ad0e0; background: #10141ce0; }
+.zoom-line { position: relative; width: 2.25rem; cursor: grab; touch-action: none; }
+.held .zoom-line { cursor: grabbing; }
+.zoom-line::before { content: ''; position: absolute; left: calc(50% - 1px); width: 2px; top: calc(var(--gap) / 2); bottom: calc(var(--gap) / 2); background: #4a6a78; box-shadow: 0 0 0 1px #0008; }
+.zoom-line > * { position: absolute; pointer-events: none; }
+.zoom-stop { left: 50%; transform: translate(-50%, -50%); line-height: 0; }
+.zoom-stop i { display: block; width: 0.3125rem; height: 0.3125rem; background: #7fa6b4; }
+.zoom-stop img { width: 1.375rem; image-rendering: pixelated; filter: drop-shadow(0 0 1px #000); }
+.zoom-stop .zoom-command { width: 1.125rem; }
+.zoom-pod { left: 50%; box-sizing: border-box; width: 1.125rem; height: 1.125rem; margin: -0.5625rem; background: #4ad0e0; border: 2px solid #ffb050; border-radius: 0.25rem; box-shadow: inset 0 0 0 2px #10202a, 0 0 6px #000; transition: top var(--glide) ease-out; }
+.held .zoom-pod { transition: none; box-shadow: inset 0 0 0 2px #10202a, 0 0 8px #ffb050; }
+/* (Round the picture at either end, only a frame.) */
+.zoom-pod.at-end { width: 1.75rem; margin-inline: -0.875rem; background: none; box-shadow: 0 0 6px #000; }
+/* The small arrows: it can be dragged. */
+.zoom-pod::before, .zoom-pod::after { content: ''; position: absolute; left: calc(50% - 0.25rem); border: 0.25rem solid transparent; }
+.zoom-pod::before { bottom: calc(100% + 0.125rem); border-top-width: 0; border-bottom-color: #ffb050; }
+.zoom-pod::after { top: calc(100% + 0.125rem); border-bottom-width: 0; border-top-color: #ffb050; }
+/* At the start it moves a little by itself. */
+.nudge .zoom-pod { animation: zoom-nudge 0.9s ease-in-out 0.8s 2; }
+@keyframes zoom-nudge { 30% { translate: 0 -0.5rem; } 70% { translate: 0 0.5rem; } }
+.zoom-name { right: calc(100% + 0.25rem); transform: translateY(-50%); white-space: nowrap; font-size: 0.75rem; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; animation: zoom-name 0.5s ease-out var(--name-seconds) forwards; }
+/* Phone held sideways, or any short screen: only the line, as long as fits between the clock and the build bar. */
+@media (max-height: 500px) {
+  .zoom-tether { --free: calc(100dvh - var(--top-bar) - 3.5rem - var(--build-clear, 5rem)); --gap: min(var(--gap-wanted), var(--free) / var(--levels)); top: calc(var(--top-bar) + 3rem + var(--free) / 2); }
+  .zoom-end { display: none; }
+  .announcements { margin-right: 2.75rem; }
+}
+/* Phone held upright: a little higher, clear of the statistics under the planet in far orbit. */
+@media (max-width: 700px) and (min-height: 501px) { .zoom-tether { top: calc(50% - 2.75rem); } }
+/* On phones a building's card reaches all the way across: over this, and over the restoration checklist. */
+@media (max-width: 700px), (max-height: 500px) { body:has(.selected, .command-window) :is(.zoom-tether, .protocol-drawer, .protocol-drawer .protocol) { visibility: hidden; } }
+/* The Command Center's window too, and its console has the announcements already. */
+@media (max-width: 700px), (max-height: 500px) { body:has(.command-window) .announcements { visibility: hidden; } }
+@media (max-width: 700px), (max-height: 500px) {
+  /* Never up behind the bar along the top: a longer card scrolls. */
+  .selected { box-sizing: border-box; max-height: calc(100dvh - var(--top-bar) - var(--build-clear, 5rem) - 0.75rem); overflow-y: auto; }
+}
+@keyframes zoom-name { to { opacity: 0; } }
+/* (It stays while the line is held or pointed at.) */
+.held .zoom-name { animation: none; }
+@media (min-width: 0) { .zoom-line:hover .zoom-name { animation: none; } }
+@keyframes zoom-list-in { from { opacity: 0; } }
+
+/* Far orbit: the expeditions' statistics round the planet, in small cyan words (OrbitStats.tsx). */
+.orbit-stats { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: zoom-list-in 0.4s ease-out; }
+/* (A dark outline instead of a shadow: it's drawn as SVG text.) */
+.orbit-stats text { fill: var(--orbit-label, #4ad0e0); paint-order: stroke; stroke: #000a; stroke-width: 3px; stroke-linejoin: round; }
+.orbit-title, .orbit-value { font-weight: bold; fill: var(--orbit-value, #fff); }
+.orbit-title { fill: var(--orbit-title, #fff); }
+
+.orbit-unit { font-weight: bold; }
+.orbit-value.orbit-hot { fill: var(--orbit-title, #ffb050); }
+
+/* Between expeditions, under the ship in far orbit: sends down a new Command Center. */
+.landing-panel { position: fixed; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.5rem; animation: zoom-list-in 0.4s ease-out; }
+.landing-sites { display: flex; gap: 0.375rem; font-size: 0.75rem; }
+.landing-sites button { background: #10141ce0; font-size: 0.75rem; }
+.landing-sites button.active { background: #1e3226e0; }
+/* Above the ship while it waits. */
+.landing-hint { position: fixed; left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; font-size: 0.75rem; line-height: 1; color: var(--orbit-label, #4ad0e0); text-shadow: 0 1px 2px #000; pointer-events: none; animation: zoom-list-in 0.4s ease-out;
+  /* (A dark strip, as behind the startup log: it can lie over the ice. The margin keeps the words where they'd be without it.) */
+  background: rgb(0 0 0 / 0.5); padding: 0.25rem 0.5rem; margin-bottom: -0.25rem; }
+/* (Lines no taller than their letters, so the gap to the ship is as wide as it says.) */
+.landing-hint div { margin-top: 0.25rem; }
+.landing-count { color: var(--orbit-value, #fff); }
+@media (max-width: 700px) { .landing-sites { flex-direction: column; } }
+/* The ship itself, as a button: only a frame when it's pointed at. */
+.ship-button { position: fixed; transform: translate(-50%, -50%); box-sizing: content-box; padding: 0.25rem; background: none; border: 1px solid transparent; border-radius: 0.375rem; }
+.ship-button:hover:not(:disabled), .ship-button:focus-visible { background: none; border-color: #ffb050; }
+
+/* Aboard the orbiter (ShipRooms.tsx): its rooms over the whole screen, on the hull's wall, under a bar that is a window onto space. */
+.ship { --bar: calc(3.75rem + env(safe-area-inset-top)); position: fixed; inset: 0; z-index: 6; overflow: hidden; animation: zoom-list-in 0.3s ease-out; }
+.ship, .ship-room { background: radial-gradient(circle at 6px 6px, #2a3644 1.5px, transparent 2px) 0 0 / 160px 160px, linear-gradient(90deg, #04070b 2px, #1a232e 2px 3px, transparent 3px) 0 0 / 160px 160px, linear-gradient(#04070b 2px, #1a232e 2px 3px, transparent 3px) 0 0 / 160px 160px, #0d131b; }
+.ship-rooms { position: absolute; inset: var(--bar) 0 0; overflow: hidden; }
+.ship-room { position: absolute; inset: 0; }
+.ship-rooms.moving { pointer-events: none; }
+.ship-rooms.moving > * { will-change: transform; }
+.ship-wall { position: absolute; top: 0; bottom: 0; left: 0; width: 36px; background: linear-gradient(90deg, #05080c, #33414f 20%, #222d38 45%, #4a5a6a 50%, #222d38 55%, #33414f 80%, #05080c); }
+.ship-wall::after { content: ''; position: absolute; left: 15px; top: calc(50% - 1.5rem); width: 6px; height: 3rem; background: #ffb050; }
+.ship-bar { position: absolute; inset: 0 0 auto; height: var(--bar); box-sizing: border-box; border-bottom: 2px solid #3a4656; background: #020308; }
+.ship-bar img.drawn { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.ship-words { position: absolute; inset: env(safe-area-inset-top) calc(0.625rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: center; }
+.ship-words b { display: block; font-size: 0.75rem; line-height: 1.125rem; font-weight: normal; color: #a0f0ff; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.ship-tabs { display: flex; gap: 0.25rem; }
+.ship-tabs button { padding: 0.25rem 0.625rem; }
+.ship-tabs button[aria-pressed=true] { color: #0a1018; background: #4ad0e0; border-color: #4ad0e0; }
+/* Telemetry: the ship in the middle, its upgrades on spokes round it (OrbiterWindow.tsx). */
+.orbiter { position: absolute; inset: 0; }
+/* Dragging moves the wheel (not the browser's own scrolling: a mouse can't drag that). */
+.orbiter-area { position: absolute; inset: 0; overflow: clip; touch-action: none; cursor: grab; }
+.orbiter-area:active { cursor: grabbing; }
+.orbiter-wheel { position: absolute; inset: 0; }
+.orbiter-ship { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
+.orbiter-spoke { position: absolute; height: 2px; margin-top: -1px; transform-origin: 0 50%; background: var(--orbiter-spoke); }
+.orbiter-node { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; width: var(--orbiter-node); height: var(--orbiter-node); padding: 0; display: grid; place-items: center; border: 2px solid var(--orbiter-spoke); border-radius: 50%; background: #10141c; }
+.orbiter-node img { pointer-events: none; width: 1rem; height: 1rem; image-rendering: pixelated; }
+.orbiter-node.locked img, .orbiter-node.next img { filter: grayscale(1); opacity: 0.45; }
+.orbiter-node.next img { opacity: 0.75; }
+.orbiter-node.owned { border-color: var(--orbiter-owned); background: #33240f; }
+.orbiter-node.buy { border-color: var(--orbiter-buy); }
+.orbiter-node.picked { outline: 2px solid #fff; outline-offset: 1px; }
+/* Investing in an upgrade: a clock whose whole face is the price. What's paid fills it clockwise from the top
+   (--paid; while it's held down --held, which moves smoothly). (A circle whose outline is so thick that it fills it.) */
+.orbiter-clock { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.orbiter-clock circle { fill: none; }
+.orbiter-clock .done { stroke-dasharray: var(--held, var(--paid, 0)) 100; }
+/* What's paid stays on the upgrade's own circle. (Over its border, which is 2px.) */
+.orbiter-clock.paid { inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); }
+/* While it's held down: a big ring too, so it shows round a finger. */
+.orbiter-clock.ring { inset: 50% auto auto 50%; width: var(--orbiter-ring); height: var(--orbiter-ring); translate: -50% -50%; filter: drop-shadow(0 0 2px #000); }
+.orbiter-clock .back { stroke-opacity: 0.2; }
+.orbiter-pay { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+/* (Over its neighbours.) */
+.orbiter-node:has(.ring) { z-index: 1; }
+.orbiter-name { position: absolute; font-size: 0.75rem; color: #4ad0e0; white-space: nowrap; text-shadow: 0 1px 2px #000; pointer-events: none; }
+/* (In pixels, like the ship: they have to fit over its slots at every interface size.) */
+.orbiter-slot { position: absolute; font-size: 11px; line-height: 1.2; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.orbiter-slot.printing { color: #ffb050; }
+.orbiter-head { position: absolute; left: calc(0.75rem + env(safe-area-inset-left)); top: 0.625rem; background: #10141ce0; }
+.orbiter-held { color: #ffb050; font-size: 0.875rem; }
+.orbiter-detail { position: absolute; left: 50%; bottom: calc(0.625rem + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(26rem, calc(100vw - 1rem)); min-height: 5.75rem; display: flex; flex-direction: column; gap: 0.375rem; align-items: flex-start; font-size: 0.8125rem; background: #10141ce0; }
+.orbiter-have { color: var(--orbiter-owned); }
+
+.deploy { text-align: center; border-color: #ffb050; background: #10141ce0; }
+.deploy .title { color: #ffb050; font-size: 1rem; }
+.deploy-note { font-size: 0.75rem; color: #c8d0d8; font-variant-numeric: tabular-nums; }
+
+/* The planet's temperature. Clicking it switches Thermal View on and off; framed in its colours while on. */
+.temperature { display: flex; align-items: center; padding: 0.375rem; border: 1px solid transparent; border-radius: 0.25rem; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; }
+.temperature .res-icon { margin-right: 0; }
+.temperature.on { border-color: #c38a52; }
+/* The Recovery Index, beside it. */
+.recovery { display: flex; align-items: center; padding: 0.375rem 0; font-variant-numeric: tabular-nums; cursor: help; user-select: none; }
+.recovery-part { display: grid; grid-template-columns: 6.5rem 1fr 3.25rem; align-items: center; gap: 0.5rem; font-variant-numeric: tabular-nums; }
+.recovery-part > :last-child { text-align: right; }
+.recovery-advice { margin: 0.375rem 0; font-size: 0.8125rem; line-height: 1.125rem; color: #a8dcc4; white-space: normal; }
+.recovery-bar { height: 0.375rem; border-radius: 0.1875rem; background: #2c3642; overflow: hidden; }
+.recovery-bar i { display: block; height: 100%; background: #6ad08a; }
+/* Its tooltip, just below: never wider than the screen. */
+.temp-tip {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  box-sizing: border-box;
+  width: min(18rem, calc(100vw - 1.5rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  background: var(--tip-bg, #10141cf0);
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  font-size: var(--tip-font, 0.8125rem);
+  pointer-events: none;
+  z-index: 1;
+}
+@media (max-height: 500px) {
+  .temp-tip.recovery-tip { gap: 0.125rem; }
+  .recovery-tip .recovery-what { display: none; }
+}
+/* (The clock's, beside the temperature.) */
+.clock-tip { width: max-content; text-shadow: none; }
+.temp-scale { height: 0.375rem; border-radius: 0.1875rem; }
+.temp-labels { position: relative; height: 1em; margin-top: 0.1875rem; font-size: 0.6875rem; line-height: 1; color: #c8d0d8; }
+.temp-labels span { position: absolute; transform: translateX(-50%); }
+.temp-labels span:first-child { transform: none; }
+.temp-labels span:last-child { transform: translateX(-100%); }
+/* Thermal View: the temperature around the mouse, left of it (LocalTemperature moves it). */
+.local-temp {
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 0.125rem 0.375rem;
+  background: var(--tip-bg, #10141cf0);
+  border: 1px solid #3a4656;
+  border-radius: 0.25rem;
+  font-size: var(--tip-font, 0.8125rem);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.res-number { position: relative; isolation: isolate; }
+/* Full: a soft glow pulses round it. (Only the copy's opacity changes, which costs phones next to nothing.) */
+.res.full .res-number::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: transparent;
+  text-shadow: 0 0 4px var(--res-glow, #ffb050), 0 0 9px var(--res-glow, #ffb050);
+  pointer-events: none;
+  animation: res-glow var(--res-pulse, 1s) ease-in-out infinite;
+}
+@keyframes res-glow { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.7; } }
+
+/* Hidden with the interface on the globe (kit.css), though they aren't inside .ui. */
+body.ui-hidden .drag-ghost { visibility: hidden; }
+/* The interface switch, on narrow screens: the camera buttons fill the bottom, so it sits just above them. */
+@media (max-width: 700px) {
+  .ui-switch { bottom: var(--build-clear, 5rem); }
+}
+
+/* ---------- The welcome screen (WelcomeScreen.tsx) ---------- */
+.welcome { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #000; cursor: grab; touch-action: none; text-align: center; font-family: ui-monospace, Consolas, monospace; font-size: 0.75rem; line-height: 1.5; text-transform: uppercase; letter-spacing: 0.08em; color: #5ff4ff; text-shadow: 0 0 6px rgba(60, 230, 255, 0.45); }
+.welcome.dragging { cursor: grabbing; }
+.welcome.connected { pointer-events: none; }
+.welcome, .welcome * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.welcome img.drawn { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: translate(-50%, -50%); image-rendering: pixelated; }
+.welcome .welcome-stars { left: 0; top: 0; transform: none; }
+.welcome-hail, .welcome-foot { position: absolute; left: 0; right: 0; }
+.welcome-hail { font-size: 1.125rem; line-height: 1.5rem; }
+.welcome.welcome-small .welcome-hail { font-size: 0.875rem; line-height: 1.25rem; }
+/* (The small title sits in a line as tall as the others, so all three are evenly spaced.) */
+.welcome-hail span { font-size: 0.75rem; line-height: 1; letter-spacing: 0.2em; }
+.welcome-hail em { font-style: normal; color: #fff; }
+.welcome-times { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; line-height: 1.3; font-size: 0.6875rem; color: #8fb8c0; }
+.welcome-times b { display: block; font-weight: normal; font-size: 0.8125rem; color: #e8f8fa; }
+.welcome.welcome-small .welcome-times { font-size: 0.625rem; letter-spacing: 0.03em; line-height: 1.2; }
+.welcome.welcome-small .welcome-times b { font-size: 0.75rem; }
+.welcome-foot { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+.welcome.welcome-short .welcome-foot { gap: 0.125rem; }
+.welcome-signal { color: #ffb050; text-shadow: 0 0 6px rgba(255, 176, 80, 0.45); }
+.welcome-press { position: relative; }
+.welcome-press label { position: absolute; inset: 0; cursor: pointer; }
+.welcome-press label[hidden] { display: none; }
+.welcome-press input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+/* The button fills from the left as the rings line up. */
+.welcome-press button { min-height: 2.75rem; padding: 0.5rem 1.5rem; font: inherit; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.12em; color: #5ff4ff; border: 1px solid #5ff4ff; border-radius: 0.25rem; background: linear-gradient(90deg, #7a4a10 var(--held, 0%), #06222a var(--held, 0%)); }
+.welcome-press button:focus-visible { outline: none; box-shadow: 0 0 12px rgba(60, 230, 255, 0.45); }
+.welcome-press button.ready { color: #fff; border-color: #fff; background: #1c2a30; }
+.welcome-press button.gone { visibility: hidden; }
+/* The planet's name on its way to above the planet (font size and place: WelcomeScreen.tsx). The padding evens out the last letter's spacing. */
+.welcome-title { position: fixed; left: 0; top: 0; z-index: 41; visibility: hidden; pointer-events: none; will-change: transform, opacity; white-space: nowrap; padding-left: 0.08em; font-family: ui-monospace, Consolas, monospace; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 0 0.12em rgba(60, 230, 255, 0.45); }
+/* The search for the signal, in front of the rings (welcomeSearch.ts). */
+.welcome.searching .welcome-rings, .welcome.searching .welcome-times, .welcome.searching .welcome-press { visibility: hidden; }
+.welcome-search { position: absolute; inset: 0; overflow: hidden; cursor: crosshair; }
+.welcome:not(.searching) .welcome-search { display: none; }
+.welcome .welcome-search img.drawn { left: 0; top: 0; transform: none; }
+.welcome-says { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1.5rem); font-size: 0.8125rem; line-height: 1.5; }
+.welcome.welcome-small .welcome-says { font-size: 0.75rem; letter-spacing: 0.04em; }
+.welcome-search button, .welcome-search button:is(:hover, :active, :focus) { position: absolute; width: 56px; height: 56px; padding: 0; transform: translate(-50%, -50%); border: 0; background: none; cursor: pointer; }
+.welcome-search button:focus-visible { outline: 1px dashed #ff9632; }
+
+/* While booting (App.tsx), the panels are hidden; they fade in once the boot console closes. */
+.top-left, .build, .above-bar, .zoom-tether, .drawer, .sky-corner { transition: opacity 0.6s ease-out, visibility 0.6s; }
+body.booting .look-drawer { opacity: 0; visibility: hidden; }
+body.booting .top-left, body.booting .build, body.booting .above-bar, body.booting .zoom-tether, body.booting .drawer, body.booting .sky-corner { opacity: 0; visibility: hidden; transition: none; }
+
+/* Testing (dev server only): Options -> Jump to stage, and the badge a test game wears (StageJump.tsx). */
+.stage-jump { flex: 1; }
+.stage-extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.125rem 0.75rem; }
+.stage-extras .toggle { justify-content: flex-start; margin: 0; text-align: left; }
+.test-badge { position: fixed; z-index: 5; left: calc(0.375rem + env(safe-area-inset-left)); top: calc(var(--top-bar) + 0.375rem); white-space: nowrap; padding: 0.25rem 0.5rem; font-size: 0.6875rem; line-height: 1.3; text-align: left; color: #ffb050; background: #10141ce6; border: 1px solid #ffb05080; }
+.test-badge span { display: block; text-decoration: underline; }
+
+/* ---------- The Cortex (Cortex.tsx) ---------- */
+/* --px: a point of its design. It follows the interface size, but the column always fits a narrow screen. */
+.cortex { --px: min(0.0625rem, calc((100vw - 1.25rem) / 328)); width: min(44rem, calc(100vw - 1rem)); box-sizing: border-box; padding: 0 0 0.5rem; background: #0c1118; overflow-x: hidden; }
+.cortex-stage > img.drawn { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+/* The column stands in the bay in 3D. Swiping it turns it; up and down still scrolls the window. */
+.cortex-stage { position: relative; height: calc(var(--px) * var(--tall)); overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.cortex-column { position: absolute; inset: 0; perspective: calc(var(--px) * 1000); }
+/* It goes on out of sight, into the dark, above and below. */
+.cortex-dark { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#05080cf0, transparent calc(var(--px) * 34), transparent calc(100% - var(--px) * 26), #05080cf0); }
+.cortex-board { position: absolute; top: 0; bottom: 0; left: 50%; width: calc(var(--px) * 320); margin-left: calc(var(--px) * -160); box-sizing: border-box; border: solid #39463f; border-width: 0 calc(var(--px) * 3); background: repeating-linear-gradient(transparent 0 calc(var(--px) * 118), #0a1412 calc(var(--px) * 118) calc(var(--px) * 120)) 0 calc(var(--px) * 14), #0f1d1a; box-shadow: inset 4px 0 0 #0a1210, inset -4px 0 0 #0a1210; will-change: transform; }
+.cortex-board > * { position: absolute; }
+/* What its chips add up to: only on the side in front (--near). */
+.cortex-tally { left: calc(var(--px) * 9); right: calc(var(--px) * 9); top: calc(var(--px) * 30); height: calc(var(--px) * 75); padding: calc(var(--px) * 6) calc(var(--px) * 8); box-sizing: border-box; background: #060b0e; border: 1px solid #1f3a40; font-size: calc(var(--px) * 11); line-height: calc(var(--px) * 15); color: #6e8a94; opacity: var(--near, 1); }
+.cortex-tally b { display: block; color: #40e8ff; font-weight: normal; }
+.cortex-tally div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 calc(var(--px) * 12); }
+.cortex-tally span { display: flex; justify-content: space-between; white-space: nowrap; }
+.cortex-tally em { font-style: normal; }
+.cortex-tally .good { color: #7dff8a; }
+.cortex-tally .bad { color: #ff7a6a; }
+.lab .cortex-board h3 { left: 0; right: 0; top: calc(var(--px) * 111); margin: 0; font-size: calc(var(--px) * 15); line-height: calc(var(--px) * 20); text-align: center; color: #fff; }
+.cortex-board img.drawn { left: calc(var(--px) * 9); top: calc(var(--px) * 133); image-rendering: pixelated; pointer-events: none; }
+.cortex-icon { left: calc(var(--px) * 125); top: calc(var(--px) * 134); width: calc(var(--px) * 64); height: calc(var(--px) * 62); object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+.cortex-slots { left: calc(var(--px) * 9); top: calc(var(--px) * 225); }
+.cortex-slot { position: absolute; box-sizing: border-box; padding: 0; display: grid; place-items: center; background: #16202a; border: 2px solid #3a4656; border-radius: 2px; }
+.cortex-slot img { width: calc(var(--px) * 40); height: calc(var(--px) * 40); image-rendering: pixelated; pointer-events: none; }
+/* (Chips are dragged: the finger moves the chip, not the window.) */
+.cortex-slot.fitted { cursor: grab; touch-action: none; }
+.cortex-slot.locked { background: #0a1012; border-color: #2c3844; cursor: help; }
+.cortex-slot.fits { border-color: #ffb050; box-shadow: 0 0 6px #ffb05080; }
+.cortex-slot.nofit { opacity: 0.35; }
+.cortex-slot.over { border-color: #7dff8a; box-shadow: 0 0 10px #7dff8a; }
+/* How far a side is turned from the light. */
+.cortex-shade { inset: 0; background: #05080c; opacity: var(--shade, 0); pointer-events: none; }
+/* The store: one row, however many chips. It scrolls sideways without a scroll bar, and fades at the ends. */
+.cortex-store-name { margin: 0.5rem 0.75rem 0; font-size: 0.8125rem; }
+.cortex-store { position: relative; min-height: 3rem; margin-top: 0.25rem; }
+.cortex-none { padding: 0.75rem; }
+.cortex-strip { --way: 90deg; --left: 0.75rem; --right: 0.75rem; display: flex; gap: 0.375rem; padding: 0 0.75rem; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-mask: linear-gradient(var(--way), transparent, #000 var(--left), #000 calc(100% - var(--right)), transparent); mask: linear-gradient(var(--way), transparent, #000 var(--left), #000 calc(100% - var(--right)), transparent); }
+.cortex-strip::-webkit-scrollbar { display: none; }
+.cortex-strip.more-before { --left: 4rem; }
+.cortex-strip.more-after { --right: 4rem; }
+.cortex-strip button { flex: none; width: 3rem; height: 3rem; padding: 0; display: grid; place-items: center; background: #141b24; touch-action: pan-x; }
+.cortex-strip button.active { border-color: #ffb050; }
+.cortex-strip img { width: 2.5rem; height: 2.5rem; image-rendering: pixelated; pointer-events: none; }
+.cortex-store > button { position: absolute; top: 0; width: 2rem; height: 3rem; padding: 0; font-size: 1.5rem; line-height: 1; text-align: center; color: #40e8ff; background: #0c1118d0; border-color: #2c3844; }
+.cortex-store > .before { left: 0.25rem; }
+.cortex-store > .after { right: 0.25rem; }
+/* The small buildings slide along with a finger, under a frame that stays put. */
+.cortex-turn { display: flex; justify-content: center; align-items: center; gap: 0.375rem; margin-top: 0.625rem; }
+.cortex-turn > button { width: 2.25rem; height: 2.75rem; padding: 0; text-align: center; }
+.cortex-small { position: relative; width: 13.75rem; height: 2.75rem; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
+.cortex-small button { position: absolute; left: calc(50% - 1.375rem); top: 0; width: 2.75rem; height: 2.75rem; padding: 0; background: none; border: 0; display: grid; place-items: center; }
+.cortex-small img { width: 1.75rem; height: 1.75rem; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+.cortex-small i { position: absolute; left: calc(50% - 1.375rem); top: 0; width: 2.75rem; height: 2.75rem; box-sizing: border-box; border: 1px solid #40e8ff; border-radius: 4px; pointer-events: none; }
+/* (Room for its longest text, so nothing jumps as it changes.) */
+.cortex-says { min-height: 5rem; margin: 0.5rem 0.75rem 0; font-size: 0.8125rem; line-height: 1.25rem; text-align: center; color: #aab6c6; }
+.cortex-says b { color: #a0f0ff; }
+.cortex-ghost { left: 0; top: 0; transform: translate(-50%, -70%); }
+/* In its room, whatever the other windows do. */
+.ship .cortex { position: absolute; top: 0.375rem; max-height: calc(100% - 0.75rem - env(safe-area-inset-bottom)); }
+/* A phone held sideways: the column stands beside the rest. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .ship { --bar: 3rem; }
+  .ship-words b { display: none; }
+  .cortex { display: grid; grid-template-columns: calc(var(--px) * 336) 3.75rem minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; height: calc(var(--px) * 315); padding-bottom: 0; }
+  .cortex > * { grid-column: 3; }
+  .cortex > .cortex-stage { grid-area: 1 / 1 / 5 / 2; height: auto; min-height: calc(var(--px) * (var(--tall) - 38)); }
+  /* (Its slots reach the bottom edge: no dark there.) */
+  .cortex-dark { background: linear-gradient(#05080cf0, transparent calc(var(--px) * 34)); }
+  /* The store is a column next to the slots: up and down scrolls it, toward the slots picks up a chip. */
+  .cortex > .cortex-store { grid-area: 1 / 2 / 5 / 3; margin: 0; }
+  .cortex-none { padding: 0.5rem 0.25rem; font-size: 0.6875rem; overflow-wrap: anywhere; }
+  .cortex-strip { --way: 180deg; position: absolute; inset: 0; flex-direction: column; align-items: center; padding: 0.5rem 0; overflow: hidden auto; }
+  .cortex-strip, .cortex-strip button { touch-action: pan-y; }
+  .cortex-store > button { left: 0.375rem; width: 3rem; height: 1.75rem; overflow: hidden; }
+  .cortex-store > .before { left: 0.375rem; top: 0.25rem; }
+  .cortex-store > .after { top: auto; right: auto; bottom: 0.25rem; }
+  .cortex-store > button span { display: block; rotate: 90deg; }
+  .cortex-small { flex: 0 1 13.75rem; }
+}

@@ -95,6 +95,22 @@
     "defaultMessage": "Hold to restart now",
     "description": "The same screen: button, held down until two rings have come together. Keep it short: it must fit on a phone."
   },
+  "update.desync": {
+    "defaultMessage": "Ansible desynchronization detected.",
+    "description": "Screen shown when a newer version of the game is out and the player chose to look at it. Large line at the top. Ansible: a science-fiction device for talking across space at once."
+  },
+  "update.choice": {
+    "defaultMessage": "Not critical. You may continue or reload.",
+    "description": "The same screen, the line under update.desync: the update isn't urgent. The two choices are its buttons, update.hold and update.continue. No tu or vous in French."
+  },
+  "update.signal": {
+    "defaultMessage": "Ansible signal: {share, number, percent}",
+    "description": "The same screen, under two rings that don't quite line up. share: how well they do, between 68% and 82%, changing all the time."
+  },
+  "update.continue": {
+    "defaultMessage": "Continue",
+    "description": "The same screen: button to go on playing without the update, beside update.hold. One short word: both must fit on a phone."
+  },
   "search.several": {
     "defaultMessage": "Several signals. Tap the strongest.",
     "description": "Welcome screen, searching for the signal. What to do. One is a bit brighter than the others."
@@ -1183,6 +1199,30 @@
     "defaultMessage": "Click to make another",
     "description": "Announcement at the edge of the screen."
   },
+  "notice.newBuild.title": {
+    "defaultMessage": "Ansible out of sync",
+    "description": "Announcement title: a newer version of the game is out, told as the connection to the station. Very short. Also a line in the Command Center's console."
+  },
+  "notice.newBuild.text": {
+    "defaultMessage": "v{build} available",
+    "description": "Announcement, after its title. build: the newer version's number."
+  },
+  "notice.newBuild.hint": {
+    "defaultMessage": "Click to continue or reload",
+    "description": "Tooltip of the announcement about a newer version."
+  },
+  "notice.resync.title": {
+    "defaultMessage": "Resync complete",
+    "description": "Announcement title: the game has just been updated. Very short. Also a line in the Command Center's console."
+  },
+  "notice.resync.text": {
+    "defaultMessage": "v{from} → v{to}",
+    "description": "Announcement, after its title: the version played before, and the one running now."
+  },
+  "notice.resync.hint": {
+    "defaultMessage": "The game has been updated",
+    "description": "Tooltip of the announcement that the game has been updated."
+  },
   "resource.energy.name": {
     "defaultMessage": "Energy",
     "description": "A resource."
@@ -1290,6 +1330,14 @@
   "alert.unprotected": {
     "defaultMessage": "{count, plural, one {# building} other {# buildings}} exposed",
     "description": "Warning, under a coming heatwave or cold snap."
+  },
+  "alert.desync.title": {
+    "defaultMessage": "Ansible connection lost",
+    "description": "Warning, like those about the weather: this version of the game has a serious fault and is about to be stopped and updated. alert.desync.text follows it."
+  },
+  "alert.desync.text": {
+    "defaultMessage": "resync required",
+    "description": "Warning, after its title and a colon: Ansible connection lost: resync required. No capital."
   },
   "alert.rain.title": {
     "defaultMessage": "Rain",

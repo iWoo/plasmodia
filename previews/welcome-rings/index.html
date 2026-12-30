@@ -28,6 +28,7 @@
       .screen { position: relative; width: 960px; height: 544px; overflow: hidden; background: #000; outline: 1px solid #3a4656; outline-offset: -1px; }
       .screen.phone { width: min(390px, 100%); height: 700px; } .screen.sideways { width: 844px; height: 390px; }
       .screen.fill { position: fixed; inset: 0; width: auto; height: auto; z-index: 1; }
+      body.choice .urgentonly, body:not(.choice) .choiceonly { display: none; }
       body.lost .welcomeonly, body:not(.lost) .lostonly, body:not(.lost) #behind, body.lost .planet { display: none; }
       #why { width: min(24rem, 70vw); font: inherit; font-size: 1rem; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; padding: 0.25rem 0.5rem; }
       #behind { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -46,18 +47,24 @@
     <p>Several weak signals flicker, somewhere else each time. Tap the strongest and it opens into two rings; a wrong one says what it was, and fades. Any tap turns the sound on, so the rings can be heard from the first touch.</p>
     <p>Drag the rings together (they can slide past each other), or hold the button. Let go while they're white and they snap into one, the size of the planet in far orbit. Let go any other time and they drift apart again.</p>
     <div class="line">
-      <label>Show <select id="view"><option value="welcome">Welcome screen</option><option value="lost">Connection lost (an urgent update)</option></select></label>
+      <label>Show <select id="view"><option value="welcome">Welcome screen</option><option value="lost">Connection lost (an urgent update)</option><option value="desync">Out of sync (an update that can wait)</option></select></label>
     </div>
     <div class="line lostonly">
-      <span>The game has been saved and stands still. It restarts after the countdown, or once the button has been held. The rings use the sliders further down.</span>
+      <span class="urgentonly">A warning first, over the game. It has been saved and stands still. It restarts after the countdown, or once the button has been held. The rings use the sliders further down.</span>
+      <span class="choiceonly">Click the notice on the game's screen to open it. The game is saved and stands still until one of the buttons is used.</span>
     </div>
     <div class="line lostonly">
-      <label>Dark layer <input id="dark" type="range" min="0" max="1" step="0.05" value="0.5" /><output></output></label>
-      <label>Screen glitch <input id="tear" type="range" min="0" max="1" step="0.05" value="0.15" /><output></output></label>
+      <label class="urgentonly">Dark layer <input id="dark" type="range" min="0" max="1" step="0.05" value="0.5" /><output></output></label>
+      <label class="urgentonly">Screen glitch <input id="tear" type="range" min="0" max="1" step="0.05" value="0.15" /><output></output></label>
       <label>Orange pulse, seconds <input id="pulse" type="range" min="0.3" max="4" step="0.1" value="1" /><output></output></label>
       <label>Orange <input id="glow" type="color" value="#ffb050" /></label>
-      <label>Countdown, seconds <input id="countdown" type="range" min="5" max="60" step="5" value="30" /><output></output></label>
-      <label>Reason <input id="why" type="text" maxlength="160" value="A fault in this version can damage saved progress." /></label>
+      <label class="urgentonly">Warning before it, seconds <input id="warn" type="range" min="0" max="10" step="0.5" value="4" /><output></output></label>
+      <label class="choiceonly">Dark layer <input id="dark2" type="range" min="0" max="1" step="0.05" value="0.2" /><output></output></label>
+      <label class="choiceonly">Signal, lowest <input id="low" type="range" min="0.6" max="0.95" step="0.01" value="0.68" /><output></output></label>
+      <label class="choiceonly">Signal, highest <input id="high" type="range" min="0.6" max="0.95" step="0.01" value="0.82" /><output></output></label>
+      <label class="choiceonly">Drifts every, seconds <input id="drift" type="range" min="0.3" max="4" step="0.1" value="1.2" /><output></output></label>
+      <label class="urgentonly">Countdown, seconds <input id="countdown" type="range" min="5" max="60" step="5" value="30" /><output></output></label>
+      <label class="urgentonly">Reason <input id="why" type="text" maxlength="160" value="A fault in this version can damage saved progress." /></label>
     </div>
     <div class="line welcomeonly">
       <label>Signals look like <select id="search"><option value="waves">small waves</option><option value="dots">pinging dots</option><option value="static" selected>static with a ring in it</option><option value="none">no search: straight to the rings</option></select></label>
@@ -76,6 +83,8 @@
       <button id="hearStart">Hear only the start</button>
       <label>Near the end <select id="modemEnd"></select></label>
       <button id="hearEnd">Hear only the end</button>
+    </div>
+    <div class="line">
       <label>Modem volume <input id="modemLoud" type="range" min="0.1" max="1" step="0.1" value="0.5" /><output></output></label>
       <span id="blocked">(No sound until you tap or click.)</span>
     </div>
@@ -106,6 +115,9 @@
       <div class="screen" id="screen">
         <canvas id="behind"></canvas>
         <div class="planet" id="planet"></div>
+        <div class="notice warn" id="warning" hidden><b>⚠ Ansible connection lost: resync required</b></div>
+        <button class="notice side" id="offer" hidden><span><b>Ansible out of sync</b> · v415 available</span></button>
+        <div class="notice side" id="synced" hidden><span><b>Resync complete</b> · v411 → v415</span></div>
         <button id="leave">Close</button>
       </div>
     </div>

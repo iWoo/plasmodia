@@ -1,30 +1,40 @@
-// This build is too old to go on with safely (newBuild.ts): told as a lost connection. The game has been saved and stands
-// still behind it, dark and glitching (Game.holdForUpdate). It restarts by itself after a countdown, or once the button has
-// been held. The welcome screen's layout and rings (its styles too); its numbers: CONFIG.newBuild.critical.
-// Tried out in previews/welcome-rings/ ("Connection lost").
+// A newer build of the game is out (newBuild.ts), told as trouble with the connection. The game has been saved and stands
+// still behind it (Game.holdForUpdate). The welcome screen's layout, rings and sound (its styles too).
+// - Critical: this build is too old to go on with safely. A warning first, then the connection is lost: the game dark and
+//   glitching, and it restarts by itself after a countdown, or once the button has been held.
+// - Otherwise it's the player's choice (they clicked the announcement): the rings waver, nearly in line, and there's a
+//   button to go on.
+// Its numbers: CONFIG.newBuild. Tried out in previews/welcome-rings/ ("Connection lost", "Out of sync").
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { plain, timeOfDay } from './format'
 import { CONFIG } from './game/config'
+import { consoleLine } from './messageText'
 import { language, t } from './lang/text'
 import { noiseAt } from './tally'
 import { PIXEL, centispins, clamp01, clearBehind, fitRings, mix, ring, ringRadius, smooth, wordsGap } from './welcomeRing'
 
 interface Props {
-  /** Why the update can't wait, in one sentence for each language. */
-  why: Record<string, string>
-  /** It has restarted for this before, and got an old build again: no countdown this time. */
-  tried: boolean
+  /**
+   * This build can't go on (null: it can). `why`: one sentence for each language. `tried`: it has restarted for this before,
+   * and got an old build again: no countdown this time.
+   */
+  critical: { why: Record<string, string>; tried: boolean } | null
   /** The time of day at the field station (0 noon, 0.5 midnight), standing still. */
   time: number
+  /** Every frame: how well the rings line up (0 to 1), for their sound, or null (silent). */
+  modem: (aligned: number | null) => void
   restart: () => void
+  /** Goes on with this build (not critical). */
+  resume: () => void
 }
 
-export function ConnectionLost({ why, tried, time, restart }: Props) {
+export function ConnectionLost(props: Props) {
+  const { critical, time } = props
   const rootRef = useRef<HTMLDivElement>(null)
-  const now = useRef(restart)
+  const now = useRef(props)
   useEffect(() => {
-    now.current = restart
+    now.current = props
   })
 
   useEffect(() => {
@@ -32,32 +42,53 @@ export function ConnectionLost({ why, tried, time, restart }: Props) {
     const find = <E extends HTMLElement>(what: string) => root.querySelector<E>(what)!
     const canvas = find<HTMLCanvasElement>('.welcome-rings')
     const g = canvas.getContext('2d')!
-    const [hail, foot, times, says, chance, button] = ['.welcome-hail', '.welcome-foot', '.welcome-times', '.welcome-signal', '.lost-chance', 'button'].map((what) => find(what))
+    const [hail, foot, times, says, button] = ['.welcome-hail', '.welcome-foot', '.welcome-times', '.welcome-signal', 'button.restart'].map((what) => find(what))
+    const chance = root.querySelector<HTMLElement>('.lost-chance')
     const look = CONFIG.ui.welcome
-    const reason = why[language()] || why.en || ''
+    const { countdown, warnSeconds } = CONFIG.newBuild.critical
+    const { low, high, driftSeconds } = CONFIG.newBuild.optional
+    const reason = critical ? critical.why[language()] || critical.why.en || '' : ''
+    const tried = !!critical?.tried
     const veryHigh = t('update.chance')
     let holding = false
-    let aligned = 0
+    // How far the button has got (0 to 1), and how well the rings line up while it isn't held.
+    let held = 0
+    let rest = critical ? 0 : (low + high) / 2
+    let toward = rest
+    let turnAt = 0
     let done = false
     let id = 0
     const opened = performance.now()
     let before = opened
-    button.focus({ preventScroll: true })
+    find(critical ? 'button.restart' : 'button.continue').focus({ preventScroll: true })
 
     const put = (e: HTMLElement, text: string) => {
       if (e.textContent !== text) e.textContent = text
     }
     const frame = (ms: number) => {
       id = requestAnimationFrame(frame)
-      const dt = Math.min(0.1, (ms - before) / 1000)
+      const dt = Math.min(0.1, Math.max(0, (ms - before) / 1000))
       before = ms
-      const s = (ms - opened) / 1000
+      // (Seconds since the screen came up, after the warning.)
+      const s = (ms - opened) / 1000 - (critical ? warnSeconds : 0)
+      root.classList.toggle('warned', !!critical && s < 0)
       const w = root.clientWidth
       const h = root.clientHeight
       if (!w || !h) return
       root.classList.toggle('welcome-small', Math.min(w, h) < 500)
       root.classList.toggle('welcome-short', h < 450)
-      if (!done) aligned = clamp01(aligned + (holding ? 1 : -look.driftBack) * (dt / look.returningSeconds))
+      if (!critical) {
+        // The signal wavers: now and then it heads for somewhere new.
+        if (s >= turnAt) {
+          toward = low + Math.random() * (high - low)
+          turnAt = s + driftSeconds * (0.5 + Math.random())
+        }
+        rest += (toward - rest) * Math.min(1, dt * 3)
+      }
+      if (!done) held = clamp01(held + (holding && s >= 0 ? 1 : -look.driftBack) * (dt / look.returningSeconds))
+      const aligned = rest + (1 - rest) * held
+      // (Restarted for nothing: the static doesn't go on for ever.)
+      now.current.modem(tried && !holding && s > countdown ? null : aligned)
       const R = ringRadius(w, h)
       const { r, W, H } = fitRings(canvas, R)
       const d = R * look.apart * (1 - aligned)
@@ -69,19 +100,19 @@ export function ConnectionLost({ why, tried, time, restart }: Props) {
 
       // The chances come clear out of noise, letter by letter, as in the startup log.
       const { wait, digit } = CONFIG.bootConsole.decode
-      put(chance, [...veryHigh].map((letter, i) => (letter === ' ' || s >= 1 + wait + i * digit ? letter : noiseAt(s, 0, i))).join(''))
+      if (chance) put(chance, [...veryHigh].map((letter, i) => (letter === ' ' || s >= 1 + wait + i * digit ? letter : noiseAt(s, 0, i))).join(''))
       put(times.children[0].lastElementChild as HTMLElement, timeOfDay(new Date()))
-      const left = Math.max(0, Math.ceil(CONFIG.newBuild.critical.countdown - s))
-      put(says, `${reason}\n${tried ? t('update.notYet') : t('update.restarting', { seconds: left })}`)
+      const left = Math.min(countdown, Math.max(0, Math.ceil(countdown - s)))
+      put(says, critical ? `${reason}\n${tried ? t('update.notYet') : t('update.restarting', { seconds: left })}` : t('update.signal', { share: Math.floor(aligned * 100) / 100 }))
       const gap = wordsGap(R, h)
       hail.style.bottom = `${h / 2 + gap}px`
       foot.style.top = `${h / 2 + gap}px`
-      button.style.setProperty('--held', `${aligned * 100}%`)
-      button.classList.toggle('ready', aligned >= 1)
-      if (done || (aligned < 1 && (tried || left > 0))) return
+      button.style.setProperty('--held', `${held * 100}%`)
+      button.classList.toggle('ready', held >= 1)
+      if (done || (held < 1 && (!critical || tried || left > 0))) return
       done = true
       // (A moment to see the rings join.)
-      setTimeout(() => now.current(), 250)
+      setTimeout(() => now.current.restart(), 250)
     }
     id = requestAnimationFrame(frame)
 
@@ -101,27 +132,30 @@ export function ConnectionLost({ why, tried, time, restart }: Props) {
     root.oncontextmenu = (e) => e.preventDefault()
     // (No keys for the game behind it.)
     const mine = (e: KeyboardEvent) => {
-      if (!root.contains(e.target as Node)) e.stopPropagation()
+      if (!critical && e.key === 'Escape') now.current.resume()
+      if (e.key === 'Escape' || !root.contains(e.target as Node)) e.stopPropagation()
     }
     window.addEventListener('keydown', mine, true)
     window.addEventListener('blur', letGo)
     return () => {
       cancelAnimationFrame(id)
+      now.current.modem(null)
       window.removeEventListener('keydown', mine, true)
       window.removeEventListener('blur', letGo)
     }
-  }, [why, tried])
+  }, [critical])
 
   const local = t('welcome.onHold', { time: plain(centispins(time)) })
   // (Its place in the sentence is up to the language.)
   const [before, after] = t('update.saved', { chance: '\u0001' }).split('\u0001')
   return (
-    <div className="welcome lost" ref={rootRef} role="alertdialog" aria-label={t('update.lost')} style={{ background: `rgb(0 0 0 / ${CONFIG.newBuild.critical.dark})` }}>
+    <div className={`welcome lost${critical ? ' warned' : ' optional'}`} ref={rootRef} role="alertdialog" aria-label={t(critical ? 'update.lost' : 'update.desync')} style={{ backgroundColor: `rgb(0 0 0 / ${CONFIG.newBuild[critical ? 'critical' : 'optional'].dark})` }}>
+      {critical && <LostWarning />}
       <canvas className="welcome-rings" />
       <div className="welcome-hail">
         <div><span>{t('welcome.program')}</span></div>
-        <div>{t('update.lost')}</div>
-        <div>{before}<em className="lost-chance" />{after}</div>
+        <div>{t(critical ? 'update.lost' : 'update.desync')}</div>
+        <div>{critical ? <>{before}<em className="lost-chance" />{after}</> : t('update.choice')}</div>
       </div>
       <div className="welcome-times">
         <div>{t('welcome.stationTime')}<b /></div>
@@ -130,8 +164,25 @@ export function ConnectionLost({ why, tried, time, restart }: Props) {
       </div>
       <div className="welcome-foot">
         <div className="welcome-signal" />
-        <div className="welcome-press"><button type="button">{t('update.hold')}</button></div>
+        <div className="welcome-press">
+          <button type="button" className="restart">{t('update.hold')}</button>
+          {!critical && <button type="button" className="continue" onClick={() => now.current.resume()}>{t('update.continue')}</button>}
+        </div>
       </div>
+    </div>
+  )
+}
+
+/** The warning before the screen, like the weather's. It's in the console too (game/messages.ts). */
+function LostWarning() {
+  const [shown, setShown] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(false), CONFIG.newBuild.critical.warnSeconds * 1000)
+    return () => clearTimeout(timer)
+  }, [])
+  return shown && (
+    <div className="alerts" role="status">
+      <div className="panel warning desync"><span className="warning-title">⚠ {consoleLine({ kind: 'desync' })}</span></div>
     </div>
   )
 }

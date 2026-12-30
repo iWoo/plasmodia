@@ -52,15 +52,17 @@ export function keptLook() {
  * so it can be changed at any time. `on(what)` hears what happens: 'press' (picked up, or the button held), 'white'
  * (close enough to let go), 'apart' (let go too early) and 'link' (connected).
  * With set.view 'lost', it's the "connection lost" screen of an urgent update instead: the same rings, over the game.
+ * With 'desync', that of an update that can wait: the rings waver, nearly in line, and there's a button to go on ('continue').
  */
 export function createRings(screen, set, on = () => {}) {
   const root = document.createElement('div');
-  const lost = set.view === 'lost';
-  root.className = `rings${lost ? ' lost' : ''}`;
+  const choice = set.view === 'desync';
+  const lost = set.view === 'lost' || choice;
+  root.className = `rings${lost ? ' lost' : ''}${choice ? ' choice' : ''}`;
   root.innerHTML = `<canvas></canvas>
-    <div class="rings-hail"><div><span>Restoration Program</span></div>${lost ? '<div>Ansible connection has been lost</div><div>Progress saved. Recovery probability: <em class="chance"></em></div>' : '<div>Recovery Orbiter now holding</div><div>geostationary around <em>Plasmodia</em></div>'}</div>
+    <div class="rings-hail"><div><span>Restoration Program</span></div>${choice ? '<div>Ansible desynchronization detected.</div><div>Not critical. You may continue or reload.</div>' : lost ? '<div>Ansible connection has been lost</div><div>Progress saved. Recovery probability: <em class="chance"></em></div>' : '<div>Recovery Orbiter now holding</div><div>geostationary around <em>Plasmodia</em></div>'}</div>
     <div class="rings-time">Station time<b></b></div><div class="rings-time">Spin<b>${DAY / 60}h day cycle</b></div><div class="rings-time">Local time<b></b></div>
-    <div class="rings-foot"><div class="rings-signal"></div><div class="rings-press"><button type="button"></button><label aria-hidden="true"><input type="checkbox" switch tabindex="-1" /></label></div></div>`;
+    <div class="rings-foot"><div class="rings-signal"></div><div class="rings-press"><button type="button"></button><label aria-hidden="true"><input type="checkbox" switch tabindex="-1" /></label>${choice ? '<button type="button" class="go-on">Continue</button>' : ''}</div></div>`;
   screen.append(root);
   const find = (what) => root.querySelector(what);
   const scope = find('canvas');
@@ -150,8 +152,13 @@ export function createRings(screen, set, on = () => {}) {
     if (!buzzed) buzzed = navigator.vibrate?.([18, 40, 30]) ?? false;
   }
   let shown = 0; // seconds since it opened (connection lost: the countdown)
+  let waver = 0.75; // (Out of sync: how well the rings line up while nothing is held, where that's heading, and until when.)
+  let toward = 0.75;
+  let turnAt = 0;
+  let held = 0; // how far the button has got (0 to 1)
+  if (choice) find('.go-on').onclick = () => on('continue');
   function reset() {
-    shown = 0;
+    shown = turnAt = held = 0;
     d = drag = frozen = null;
     since = opening = -1;
     holding = buzzed = wasNear = false;
@@ -171,7 +178,17 @@ export function createRings(screen, set, on = () => {}) {
     if (opening >= 0 && (opening += dt) >= OPEN) opening = -1;
     const open = opening < 0 ? 1 : smooth(opening / OPEN);
     if (frozen !== null) d = whole * (1 - frozen);
-    else if (since >= 0) {
+    else if (choice && since < 0) {
+      if (shown >= turnAt) {
+        const [low, high] = [Math.min(set.low, set.high), Math.max(set.low, set.high)];
+        toward = low + Math.random() * (high - low);
+        turnAt = shown + set.drift * (0.5 + Math.random());
+      }
+      waver += (toward - waver) * Math.min(1, dt * 3);
+      held = Math.min(1, Math.max(0, held + (holding ? 1 : -1.2) * (dt / MERGE.back)));
+      d = whole * (1 - waver) * (1 - held);
+      if (held >= 1) letGo();
+    } else if (since >= 0) {
       since += dt;
       d = snapFrom * Math.max(0, 1 - since / SNAP);
     } else if (opening >= 0) d = rest() * open;
@@ -219,13 +236,13 @@ export function createRings(screen, set, on = () => {}) {
     hail.style.opacity = foot.style.opacity = seen;
     shown += dt;
     const left = Math.max(0, Math.ceil(set.countdown - shown));
-    if (lost) root.querySelector('.chance').textContent = [...'Very high'].map((letter, i) => (letter === ' ' || shown >= 1.35 + i * 0.09 ? letter : NOISE[Math.floor(steady(Math.floor(shown * 24) * 31 + i * 7) * NOISE.length)])).join('');
-    const text = lost ? `${set.why}\n${since >= 0 || left === 0 ? 'The page would load again now' : `Restarting in ${left} s`}` : `Ansible signal: ${searching ? 'searching' : `${since >= 0 ? 100 : Math.floor(m * 100)}%`}`;
+    if (lost && !choice) root.querySelector('.chance').textContent = [...'Very high'].map((letter, i) => (letter === ' ' || shown >= 1.35 + i * 0.09 ? letter : NOISE[Math.floor(steady(Math.floor(shown * 24) * 31 + i * 7) * NOISE.length)])).join('');
+    const text = choice && since < 0 ? `Ansible signal: ${Math.floor(m * 100)}%` : choice ? 'The page would load again now' : lost ? `${set.why}\n${since >= 0 || left === 0 ? 'The page would load again now' : `Restarting in ${left} s`}` : `Ansible signal: ${searching ? 'searching' : `${since >= 0 ? 100 : Math.floor(m * 100)}%`}`;
     if (signal.textContent !== text) signal.textContent = text;
     const says = lost ? 'Hold to restart now' : near() ? 'Release to connect' : 'Hold to synchronize signal';
     if (button.textContent !== says) button.textContent = says;
     button.className = since >= 0 ? 'gone' : near() ? 'ready' : '';
-    button.style.setProperty('--held', `${m * 100}%`);
+    button.style.setProperty('--held', `${(choice ? held : m) * 100}%`);
     pad.hidden = since >= 0;
   }
 

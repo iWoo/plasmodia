@@ -36,6 +36,9 @@ export function messageWords(m: Message): { title: string; text: string } {
     case 'sealed': return { title: t('notice.sealed.title'), text: t('notice.sealed.text') }
     case 'wither': return { title: t('notice.wither.title'), text: t('notice.wither.text') }
     case 'rescued': return { title: t('notice.rescued.title', { count: m.count }), text: t('notice.rescued.text', { building: buildingName(m.type), more: m.count - 1 }) }
+    case 'desync': return { title: t('alert.desync.title'), text: t('alert.desync.text') }
+    case 'newBuild': return { title: t('notice.newBuild.title'), text: t('notice.newBuild.text', { build: m.build }) }
+    case 'resync': return { title: t('notice.resync.title'), text: t('notice.resync.text', { from: m.from, to: m.to }) }
     case 'stalemate':
       return m.step === ADVICE.observed
         ? { title: t('notice.wither.title'), text: t('notice.stalemate.observed', { share: Math.round(m.share * 100) }) }

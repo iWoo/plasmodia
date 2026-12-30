@@ -16,6 +16,9 @@ for (const id of Object.keys(MOMENTS)) {
   $(`s-${id}`).value = MOMENTS[id][0];
 }
 const sound = (what) => {
+  if (what === 'continue') return go('notice');
+  // (An update's screen only has the modem.)
+  if (isUpdate()) return;
   // (Nothing there: the wrong signal's sound, softer.)
   const id = what === 'empty' ? 'false' : what;
   if (MOMENTS[id]) play($(`s-${id}`).value, MOMENTS[id][1] * (what === 'empty' ? 0.4 : 1));
@@ -23,8 +26,8 @@ const sound = (what) => {
 
 for (const [id, { name }] of Object.entries(ENDINGS)) $('modemEnd').append(new Option(name, id));
 
-/** Only for "connection lost". */
-const LOST = ['dark', 'tear', 'pulse', 'glow', 'countdown', 'why'];
+/** Only for "connection lost" and "out of sync". */
+const LOST = ['dark', 'tear', 'pulse', 'glow', 'countdown', 'why', 'warn', 'dark2', 'low', 'high', 'drift'];
 const controls = ['view', ...LOST, 'search', 'count', 'stands', 'back', 'modem', 'modemStart', 'modemEnd', 'modemLoud', ...Object.keys(MOMENTS).map((id) => `s-${id}`), 'size', 'player', 'times', 'then', 'apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map($);
 const set = { ...keptLook(), player: 'new' };
 try {
@@ -53,9 +56,10 @@ const picture = new Image();
 picture.src = './behind.webp';
 let torn = -1;
 function behind(now) {
+  const tear = set.view === 'lost' && (phase === 'warning' || phase === 'screen') ? set.tear : 0;
   const c = $('behind');
   const step = Math.floor((now / 1000) * 24);
-  if (set.view !== 'lost' || step === torn || !picture.complete || !picture.naturalWidth) return;
+  if (!isUpdate() || step === torn || !picture.complete || !picture.naturalWidth) return;
   torn = step;
   const [w, h] = [c.clientWidth, c.clientHeight];
   if (c.width !== w || c.height !== h) Object.assign(c, { width: w, height: h });
@@ -63,7 +67,7 @@ function behind(now) {
   const k = Math.max(w / picture.naturalWidth, h / picture.naturalHeight);
   g.globalAlpha = 1;
   g.drawImage(picture, (w - picture.naturalWidth * k) / 2, (h - picture.naturalHeight * k) / 2, picture.naturalWidth * k, picture.naturalHeight * k);
-  const strength = set.tear;
+  const strength = tear;
   if (strength <= 0.01) return;
   let s = (Math.imul(step, 2654435761) ^ 0x9e3779b9) >>> 0;
   const rand = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
@@ -91,10 +95,30 @@ function behind(now) {
     g.drawImage(c, sx, sy, bw, bh, dx, dy, bw, bh);
   }
 }
+// ---------- An update, as it goes in the game: its notice, the screen, then the notice after restarting ----------
+const isUpdate = () => set.view === 'lost' || set.view === 'desync';
+let phase = '';
+let phaseFor = 0; // seconds
+function go(to) {
+  phase = to;
+  phaseFor = 0;
+  rings.reset();
+  $('warning').hidden = to !== 'warning';
+  $('offer').hidden = to !== 'notice';
+  $('synced').hidden = to !== 'after';
+  rings.root.style.visibility = isUpdate() && to !== 'screen' ? 'hidden' : '';
+}
+$('offer').onclick = () => go('screen');
+function stepUpdate(dt) {
+  phaseFor += dt;
+  if (phase === 'warning' && phaseFor >= set.warn) go('screen');
+  else if (phase === 'screen' && (rings.since > 1 || (set.view === 'lost' && phaseFor > set.countdown + 1))) go('after');
+}
 function frame(now) {
   behind(now);
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
+  if (isUpdate()) stepUpdate(dt);
   rings.step(now, dt);
   search.step(now, dt);
   $('blocked').style.visibility = ctx.state === 'running' ? 'hidden' : 'visible'; // (Keeps its place: the page mustn't move under a finger.)
@@ -103,7 +127,7 @@ function frame(now) {
     if (!again && hearing.original) void makeEnding();
     hearing = again ? { ...hearing, t: -0.1 } : null;
   }
-  const heard = set.modem !== 'none' && rings.held;
+  const heard = set.modem !== 'none' && (isUpdate() ? phase === 'screen' && rings.since < 0.3 : rings.held);
   const at = hearing ? between(hearing.from, hearing.to, Math.max(0, hearing.t)) : Math.max(0, 1 - Math.abs(1 - rings.aligned));
   setModem(at, (hearing && hearing.t >= 0) || heard ? set.modemLoud * 0.4 : 0, set.modem === 'far' ? 'far' : 'near', set.modemStart, ending);
   const past = rings.since - HOLD;
@@ -119,19 +143,23 @@ function frame(now) {
 function restart() {
   frozen = false;
   rings.reset();
-  if (set.view === 'lost') search.stop();
+  if (isUpdate()) {
+    search.stop();
+    go(set.view === 'lost' ? 'warning' : 'notice');
+  }
   else search.start();
 }
 function changed() {
   $('screen').className = `screen ${$('size').value}`;
-  document.body.classList.toggle('lost', $('view').value === 'lost');
+  document.body.classList.toggle('lost', $('view').value !== 'welcome');
+  document.body.classList.toggle('choice', $('view').value === 'desync');
   for (const c of controls) {
     if (c.type === 'range') c.nextElementSibling.textContent = c.value;
     set[c.id] = c.type === 'range' ? Number(c.value) : c.value;
   }
   // (The same hold as a returning player's.)
-  if (set.view === 'lost') set.player = 'back';
-  for (const [name, value] of Object.entries({ '--dark': set.dark, '--pulse': `${set.pulse}s`, '--glow': set.glow })) $('screen').style.setProperty(name, value);
+  if (isUpdate()) set.player = 'back';
+  for (const [name, value] of Object.entries({ '--dark': set.view === 'desync' ? set.dark2 : set.dark, '--pulse': `${set.pulse}s`, '--glow': set.glow })) $('screen').style.setProperty(name, value);
 }
 let kept = {};
 try {
@@ -202,7 +230,7 @@ $('copy').onclick = async () => {
   const picks = Object.keys(MOMENTS).map((id) => `${id}: ${$(`s-${id}`).selectedOptions[0].text}${$(`s-${id}`).value && ` [${$(`s-${id}`).value}]`}`).join('; ');
   const opening = LOOKS[set.search] ? `search ${$('search').selectedOptions[0].text}, ${set.count} signals, stands out ${set.stands}, returning player: ${$('back').selectedOptions[0].text}` : 'no search';
   const ringsAre = ['apart', 'jitter', 'peaks', 'height', 'fit'].map((id) => `${id} ${$(id).value}`).join(', ');
-  const text = set.view === 'lost' ? `Connection lost (previews/welcome-rings): dark layer ${set.dark}, screen glitch ${set.tear}, orange pulse ${set.pulse} s, orange ${set.glow}, countdown ${set.countdown} s, reason "${set.why}". Rings (shared with the welcome screen): ${ringsAre}. Looked at last: ${$('size').selectedOptions[0].text}.` : `Welcome screen (previews/welcome-rings): ${opening}. While aligning: ${$('modem').selectedOptions[0].text}, starts with ${$('modemStart').selectedOptions[0].text} [${set.modemStart}], then ${$('modemEnd').selectedOptions[0].text} [${set.modemEnd}]${allTunings().length ? ` (tuned: ${allTunings().join('; ')})` : ''}, volume ${set.modemLoud}. Sounds: ${picks}. Two rings, times ${$('times').selectedOptions[0].text}, ${['apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map((id) => `${id} ${$(id).value}`).join(', ')}. Looked at last: ${$('size').selectedOptions[0].text}, ${$('player').selectedOptions[0].text}.`;
+  const text = set.view === 'desync' ? `Out of sync (previews/welcome-rings): dark layer ${set.dark2}, signal ${set.low} to ${set.high}, drifts every ${set.drift} s, orange pulse ${set.pulse} s, orange ${set.glow}, modem volume ${set.modemLoud}. Rings (shared with the welcome screen): ${ringsAre}. Looked at last: ${$('size').selectedOptions[0].text}.` : set.view === 'lost' ? `Connection lost (previews/welcome-rings): warning ${set.warn} s, modem volume ${set.modemLoud}, dark layer ${set.dark}, screen glitch ${set.tear}, orange pulse ${set.pulse} s, orange ${set.glow}, countdown ${set.countdown} s, reason "${set.why}". Rings (shared with the welcome screen): ${ringsAre}. Looked at last: ${$('size').selectedOptions[0].text}.` : `Welcome screen (previews/welcome-rings): ${opening}. While aligning: ${$('modem').selectedOptions[0].text}, starts with ${$('modemStart').selectedOptions[0].text} [${set.modemStart}], then ${$('modemEnd').selectedOptions[0].text} [${set.modemEnd}]${allTunings().length ? ` (tuned: ${allTunings().join('; ')})` : ''}, volume ${set.modemLoud}. Sounds: ${picks}. Two rings, times ${$('times').selectedOptions[0].text}, ${['apart', 'jitter', 'glitch', 'peaks', 'height', 'fit', 'glide', 'snap'].map((id) => `${id} ${$(id).value}`).join(', ')}. Looked at last: ${$('size').selectedOptions[0].text}, ${$('player').selectedOptions[0].text}.`;
   try {
     await navigator.clipboard.writeText(text);
     $('copy').textContent = 'Copied!';

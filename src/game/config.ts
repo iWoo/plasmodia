@@ -1484,10 +1484,16 @@ export const CONFIG = {
     /**
      * This build is too old to go on with safely (critical-update.json): the game is saved and stands still behind the
      * "connection lost" screen (ConnectionLost.tsx), then restarts. countdown: seconds until it does by itself. dark: how
-     * black the layer over the game is (0 to 1). The rings, how long the button is held (returningSeconds), the glitch
+     * black the layer over the game is (0 to 1). warnSeconds: how long the warning shows first, over the game. The rings, how long the button is held (returningSeconds), the glitch
      * and the orange pulse are those of ui.welcome, globe.reveal.glitch and ui.resourceBar (glow, pulseSeconds).
      */
-    critical: { countdown: 30, dark: 0.5 },
+    critical: { countdown: 30, dark: 0.5, warnSeconds: 4 },
+    /**
+     * A newer build, but this one is still safe: an announcement that stays, and opens the same screen without the glitch,
+     * with a button to go on. low, high: how well the rings line up (0 to 1; within 0.6 to 0.85 only the notes of
+     * modem.ts are heard), drifting to somewhere new every driftSeconds or so.
+     */
+    optional: { dark: 0.2, low: 0.68, high: 0.82, driftSeconds: 1.2 },
   },
 
   /** The sets of chip pictures offered in Options, the usual one first. Each picture's manifest name is chip.<set>.<kind>. */

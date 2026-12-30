@@ -34,7 +34,7 @@ import { steamSignature } from './steamRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
 import { resonanceLevel, shotAt } from './resonance';
-import { messageOf, remember, type LogEntry, type Message } from './messages';
+import { messageOf, remember, type LogEntry, type Message, type UpdateMessage } from './messages';
 import { ADVICE, declineAdvice, shotShare } from './stalemate';
 import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
@@ -318,7 +318,7 @@ export interface Hud {
     /** Too hot (losing hit points) or too cold (working slower) for it, or making more in the rain. */
     weather: 'hot' | 'cold' | 'rain' | '';
     /** Null at the top tier. */
-    upgrade: { price: PriceLine[]; affordable: boolean; changes: UpgradeChange[]; shortage: ShortageLine | null } | null;
+    upgrade: { price: PriceLine[]; affordable: boolean; /** What there isn't enough of, and how long until there is. */ short: ShortLine[]; changes: UpgradeChange[]; shortage: ShortageLine | null } | null;
   } | null;
   /** A wreck or ruin chosen: its name and metal left (whole numbers), and how many Salvagers are on it. */
   salvage: { key: string; name: string; metal: number; full: number; salvagers: number; command: boolean; recycles: string } | null;
@@ -338,7 +338,7 @@ export interface Hud {
   /** The field station's sensors saw slime grow near a building: how near (null otherwise). `toward`, in each warning: from the middle of the screen to its spot. */
   slimeAlert: { text: string; toward: { x: number; y: number } } | null;
   /** Things finished or earned, newest first (see Game.goToAnnouncement). */
-  announcements: { id: number; title: string; text: string; icon: string; hint: string; /** Clicking it shows the restoration protocol. */ protocol: boolean }[];
+  announcements: { id: number; title: string; text: string; icon: string; hint: string; /** Clicking it shows the restoration protocol. */ protocol: boolean; /** Clicking it offers to load the newer build (ConnectionLost.tsx). */ update: boolean }[];
   /** A heatwave or cold snap about to harm the field station, or harming it now (null: neither). */
   weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain'; toward?: { x: number; y: number } } | null;
   /** Buildings switched off for want of upkeep, or about to be (null: neither). */
@@ -811,10 +811,10 @@ export class Game {
   get density() {
     return this.renderer.resolution * (window.devicePixelRatio || 1);
   }
-  /** While the welcome screen's rings are held: how well they line up (0 to 1). Null once they're let go. Call it every frame. */
+  /** While the rings are heard (held on the welcome screen, or shown for a newer build): how well they line up (0 to 1). Null: silent. Call it every frame. */
   tuneModem(aligned: number | null) {
     const live = this.sounds.live;
-    if (!this.welcome || !live || (!this.modem && aligned === null)) return;
+    if ((!this.welcome && !this.held) || !live || (!this.modem && aligned === null)) return;
     this.modem ??= createModem(live.ctx, live.out, () => this.modemNotes);
     // (0.4: as on the preview page, where the volume was picked.)
     this.modem.set(aligned ?? 0, aligned === null ? 0 : CONFIG.ui.welcome.modemVolume * 0.4);
@@ -946,28 +946,71 @@ export class Game {
     }
   }
 
-  /** This build is too old to go on with (ConnectionLost.tsx): nothing happens any more, and the last picture glitches. `picture`: that one, clean. */
-  private held: { picture: HTMLCanvasElement | null; step: number } | null = null;
+  /**
+   * Standing still for a newer build (ConnectionLost.tsx). `critical`: this one is too old to go on with, and the last picture
+   * glitches; otherwise the player may go on (resume). `picture`: the last one, clean.
+   */
+  private held: { critical: boolean; picture: HTMLCanvasElement | null; step: number } | null = null;
 
   /**
-   * Saves, then stands still until the page restarts. Gives the time of day at the field station (as Hud.welcome), or null,
-   * and plays on, if it couldn't be saved.
+   * Saves, then stands still until the page restarts, or resume (not if it's critical). Gives the time of day at the field
+   * station (as Hud.welcome), or null, and plays on, if it couldn't be saved.
    */
-  holdForUpdate(): number | null {
-    if (!this.held) {
-      // (From here on no save makes a backup: the build has a bad fault, and mustn't push out a backup from before it.)
-      this.held = { picture: null, step: -1 };
+  holdForUpdate(critical: boolean): number | null {
+    if (!this.held || (critical && !this.held.critical)) {
+      const before = this.held;
+      if (critical) this.log({ kind: 'desync' });
+      // (From here on no save makes a backup: a build with a bad fault mustn't push out a backup from before it.)
+      this.held = { critical, picture: null, step: -1 };
       this.save();
       if (this.saveFailed) {
-        this.held = null;
+        this.held = before;
         return null;
       }
+      // (For its sound: let go of after the welcome screen.)
+      if (!this.modemNotes) void makeModemNotes().then((notes) => (this.modemNotes = notes)).catch(() => {});
     }
     const w = this.world;
     return timeAt(w.dayPhase, (w.landing ?? commandOf(w) ?? w.home).tx);
   }
 
-  /** While held: the picture as it was, glitching as when the planet loads in. */
+  /** The player goes on with this build. */
+  resume() {
+    if (!this.held || this.held.critical) return;
+    this.held = null;
+    this.modem?.close();
+    this.modem = null;
+    this.modemNotes = null;
+    this.announced = this.announced.filter((a) => a.notice.kind !== 'newBuild');
+    this.redraw.ask();
+    this.hudAt = 0;
+  }
+
+  /** The newest build the player has been told about. */
+  private toldBuild = 0;
+
+  /** A newer build is out, and this one is still safe: an announcement that stays. */
+  announceBuild(build: number) {
+    if (build <= this.toldBuild) return;
+    this.toldBuild = build;
+    this.announced = this.announced.filter((a) => a.notice.kind !== 'newBuild');
+    this.announceUpdate({ kind: 'newBuild', build });
+  }
+
+  /** This build has just taken over from another one. */
+  announceResync(from: number, to: number) {
+    this.announceUpdate({ kind: 'resync', from, to });
+  }
+
+  private announceUpdate(notice: UpdateMessage) {
+    this.announce(notice);
+    this.owed.push(notice);
+  }
+
+  /** Messages for the console from when nobody was there to note them: on the welcome screen, or between expeditions. */
+  private owed: UpdateMessage[] = [];
+
+  /** While held: the picture as it was, glitching if it's critical, as when the planet loads in. */
   private renderHeld(held: NonNullable<Game['held']>) {
     const { canvas } = this;
     const ctx = canvas.getContext('2d')!;
@@ -980,6 +1023,7 @@ export class Game {
       held.picture.getContext('2d')!.drawImage(canvas, 0, 0);
       return;
     }
+    if (!held.critical) return;
     const step = Math.floor((performance.now() / 1000) * CONFIG.glitch.rate);
     if (step === held.step) return;
     held.step = step;
@@ -1422,9 +1466,10 @@ export class Game {
     for (const name of this.world.sounds) this.sounds.play(name);
     this.world.sounds.length = 0;
     for (const notice of this.world.notices) {
-      this.announced.unshift({ id: this.nextAnnouncement++, notice, until: performance.now() + CONFIG.ui.announcements.seconds * 1000 });
+      this.announce(notice);
       this.log(messageOf(this.world, notice));
     }
+    if (this.owed.length && this.spinReading()) for (const message of this.owed.splice(0)) this.log(message);
     this.logRecovery();
     this.world.notices.length = 0;
     if (this.world.shutdowns.length) {
@@ -2120,8 +2165,12 @@ export class Game {
   }
 
   /** The announcements on screen, newest first (until: in ms). */
-  private announced: { id: number; notice: Notice; until: number }[] = [];
+  private announced: { id: number; notice: Notice | UpdateMessage; until: number }[] = [];
   private nextAnnouncement = 1;
+
+  private announce(notice: Notice | UpdateMessage) {
+    this.announced.unshift({ id: this.nextAnnouncement++, notice, until: performance.now() + CONFIG.ui.announcements.seconds * 1000 });
+  }
 
   private announcements(): Hud['announcements'] {
     const { seconds, most } = CONFIG.ui.announcements;
@@ -2132,19 +2181,22 @@ export class Game {
       return [];
     }
     // (The Command Center's advice stays until it's clicked, or out of date.)
-    this.announced = this.announced.filter((a) => (a.notice.kind === 'stalemate' ? a.notice.step === this.world.stats.advice : now < a.until)).slice(0, Math.max(1, most));
+    // (So does a newer build, and later ones don't push it out.)
+    const stays = (a: { notice: Notice | UpdateMessage }) => a.notice.kind === 'newBuild';
+    let room = Math.max(1, most) - this.announced.filter(stays).length;
+    this.announced = this.announced.filter((a) => stays(a) || ((a.notice.kind === 'stalemate' ? a.notice.step === this.world.stats.advice : now < a.until) && room-- > 0));
     return this.announced.map(({ id, notice: n }) => {
       const words = messageWords(messageOf(this.world, n));
       if (n.kind === 'lake' && n.first) {
         const { biggest } = cleanLakes(this.world);
         if (biggest >= 0) words.text = t('notice.lake.ocean', { tiles: figure(n.size), ocean: figure(lakeSize(this.world, biggest)), count: figure(restorersFor(this.world, biggest)) });
       }
-      return { id, ...words, ...this.announcementLook(n), protocol: n.kind === 'stalemate' };
+      return { id, ...words, ...this.announcementLook(n), protocol: n.kind === 'stalemate', update: n.kind === 'newBuild' };
     });
   }
 
   /** An announcement's picture, and what clicking it does. */
-  private announcementLook(n: Notice): { icon: string; hint: string } {
+  private announcementLook(n: Notice | UpdateMessage): { icon: string; hint: string } {
     const { spokes } = CONFIG.orbiter;
     switch (n.kind) {
       case 'slot': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
@@ -2156,6 +2208,8 @@ export class Game {
       case 'sealed': return { icon: this.fileFor(spokes.targeting.icon), hint: t('notice.sealed.hint') };
       case 'tech': return { icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
       case 'chip': return { icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
+      case 'newBuild': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.newBuild.hint') };
+      case 'desync': case 'resync': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.resync.hint') };
     }
   }
 
@@ -2166,6 +2220,7 @@ export class Game {
     this.hudAt = 0;
     this.announced = this.announced.filter((a) => a !== found);
     const { notice: n } = found;
+    if (n.kind === 'newBuild' || n.kind === 'resync' || n.kind === 'desync') return;
     const w = this.world;
     if (n.kind === 'lake' || n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
     // (The advice is in the restoration protocol: App.tsx opens it. On phones a card would hide it.)
@@ -2836,7 +2891,7 @@ export class Game {
               ? t('card.noWrecks', { tiles: Math.floor(droneRange(w, s)) })
               : '',
         upgrade: up
-          ? { price: price(up), affordable: this.affords(up), changes: upgradeChanges(w, s, cycle, (r) => this.fileFor(RESOURCE_ICONS[r])), shortage: shortageLine(shortageIfUpgraded(w, this.comingDay(), s, up)) }
+          ? { price: price(up), affordable: this.affords(up), short: this.shortLines(up, rates, caps), changes: upgradeChanges(w, s, cycle, (r) => this.fileFor(RESOURCE_ICONS[r])), shortage: shortageLine(shortageIfUpgraded(w, this.comingDay(), s, up)) }
           : null,
       },
       salvage: this.selectedSalvage && {

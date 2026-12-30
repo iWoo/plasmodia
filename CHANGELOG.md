@@ -6,6 +6,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **Urgent updates:** if a version turns out to have a fault that can damage your progress, an open game now saves, stops, says why, and restarts on the fixed version after 30 seconds, or sooner if you hold the button.
+- **Updates that can wait:** when a new version is out, a notice stays on screen until you click it. It opens a screen where you can restart on the new version, or continue as you were. After an update, a notice says which version you came from. All of these are in the Command Center's console too.
+- **Upgrading a building:** beside the button, the resources you're missing and how long until you have enough, as in the build bar.
 - The game now looks for a new build every 5 minutes instead of every 15.
 
 ## v411 (2026-12-30)

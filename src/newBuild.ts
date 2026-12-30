@@ -3,6 +3,7 @@
 // stopped, and restarted (ConnectionLost.tsx). Never while developing: there's nothing published to compare with.
 
 import { useEffect, useState } from 'react'
+import { loadSetting, saveSetting } from './engine/settings'
 import { CONFIG } from './game/config'
 
 export interface NewBuild {
@@ -55,6 +56,15 @@ export function useNewBuild(): NewBuild | null {
     }
   }, [])
   return found
+}
+
+/** The build that was played here before this one (null: the same, or not known). Only the first time it's asked. */
+export function buildBefore(): number | null {
+  if (!import.meta.env.PROD) return null
+  const before = Number(loadSetting('build'))
+  if (before === Number(__BUILD__)) return null
+  saveSetting('build', __BUILD__)
+  return before > 0 ? before : null
 }
 
 /** Which build this page last restarted for by itself (kept until the tab closes). */

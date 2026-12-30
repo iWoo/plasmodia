@@ -23,6 +23,17 @@
 .attention { position: relative; isolation: isolate; color: var(--glow, #ffb050); }
 .attention::after { content: attr(data-text); position: absolute; inset: 0; z-index: -1; color: transparent; text-shadow: 0 0 4px var(--glow, #ffb050), 0 0 9px var(--glow, #ffb050); animation: attention var(--pulse, 1s) ease-in-out infinite; }
 @keyframes attention { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.7; } }
+/* Out of sync: a choice. Restarting is orange, going on is cyan. */
+.rings.choice .rings-press { display: flex; justify-content: center; gap: 0.5rem; } .rings.choice .rings-press label { right: auto; width: var(--restart, 60%); }
+.rings.choice .rings-press button { white-space: nowrap; cursor: pointer; } .rings.choice.small .rings-press button { padding-inline: 0.625rem; letter-spacing: 0.06em; }
+.rings.choice .rings-press button:not(.go-on):not(.ready) { color: var(--glow, #ffb050); border-color: var(--glow, #ffb050); }
+.rings.choice .rings-hail, .rings.choice .rings-foot, .rings.choice .rings-time { text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 10px #000; }
+/* The game's notices, as it shows them (page.js). */
+.notice { position: absolute; z-index: 1; display: flex; align-items: center; padding: 0.1875rem 0.5rem; border: 1px solid #4ad0e0; border-radius: 0.25rem; background: #10141ce6; color: #e8eef4; font: 0.75rem/1.3 ui-monospace, Consolas, monospace; text-align: left; }
+.notice b { font-weight: normal; color: #4ad0e0; } .notice.side { right: 0.375rem; top: 3.5rem; } .phone .notice.side { right: 50%; transform: translateX(50%); width: max-content; }
+button.notice { min-height: 0; cursor: pointer; }
+.notice.warn { left: 50%; top: 0.75rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1rem); border-color: #ff4a3a; } .notice.warn b { color: #ffd24a; animation: notice-blink 1s steps(2, jump-none) infinite; }
+@keyframes notice-blink { 50% { opacity: 0.6; } }
 /* The search for a signal, before the rings (signals.js). */
 .rings.searching canvas, .rings.searching .rings-time, .rings.searching .rings-press { visibility: hidden; }
 .search { position: absolute; inset: 0; overflow: hidden; cursor: crosshair; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }

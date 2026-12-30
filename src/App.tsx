@@ -23,7 +23,7 @@ import { WelcomeScreen } from './WelcomeScreen'
 import type { Signal } from './game/sounds'
 import { t } from './lang/text'
 import { SignalConsole } from './SignalConsole'
-import { alreadyTried, noteTried, useNewBuild } from './newBuild'
+import { alreadyTried, buildBefore, noteTried, useNewBuild } from './newBuild'
 import { ConnectionLost } from './ConnectionLost'
 import { ZoomTether } from './ZoomTether'
 import { Drawer } from './kit/Drawer'
@@ -184,13 +184,27 @@ export default function App() {
   const newBuild = useNewBuild()
   // The running build is too old to go on with: saved and held still, behind the "connection lost" screen. (Not if it can't be
   // saved: then the Protocol's line offers the update as usual, and it's tried again the next time a new build is looked for.)
-  const [lost, setLost] = useState<{ time: number; tried: boolean } | null>(null)
+  // One that's still safe is only announced; clicking that opens the same screen, with a choice (`critical` null).
+  const [lost, setLost] = useState<{ time: number; critical: { why: Record<string, string>; tried: boolean } | null } | null>(null)
   const ready = !!hud
   useEffect(() => {
-    if (!newBuild?.critical || !ready) return
-    const time = game.current?.holdForUpdate() ?? null
-    if (time !== null) setLost((was) => was ?? { time, tried: alreadyTried(newBuild.build) })
+    if (!newBuild || !ready) return
+    if (!newBuild.critical) return game.current?.announceBuild(newBuild.build)
+    const { why } = newBuild.critical
+    const time = game.current?.holdForUpdate(true) ?? null
+    if (time !== null) setLost((was) => (was?.critical ? was : { time, critical: { why, tried: alreadyTried(newBuild.build) } }))
   }, [newBuild, ready])
+  const offerUpdate = () => {
+    const time = game.current?.holdForUpdate(false) ?? null
+    if (time !== null) setLost({ time, critical: null })
+    // (It couldn't be saved: the line at the bottom of the Protocol says so, and tries again.)
+    else (onGlobe ? setOrbitProtocolOpen : setProtocolOpen)(true)
+  }
+  // The first time a build runs here after another one.
+  useEffect(() => {
+    const before = ready ? buildBefore() : null
+    if (before) game.current?.announceResync(before, Number(__BUILD__))
+  }, [ready])
   const [showFps, setShowFps] = useSavedSwitch('showFps', false)
   // The Command Center's console looks like an old tube screen (Options). (Saved as 'crt3': 'crt' and 'crt2' were a look for the
   // whole picture, off by default.)
@@ -263,7 +277,7 @@ export default function App() {
   const announcements = !booting && !!hud?.announcements.length && (
     <div className="announcements" role="status">
       {hud.announcements.map((a) => (
-        <button key={a.id} className="panel announcement" title={a.hint} onClick={() => { if (a.protocol) (onGlobe ? setOrbitProtocolOpen : setProtocolOpen)(true); game.current?.goToAnnouncement(a.id) }} onWheel={wheelOver}>
+        <button key={a.id} className="panel announcement" title={a.hint} onClick={() => { if (a.update) return offerUpdate(); if (a.protocol) (onGlobe ? setOrbitProtocolOpen : setProtocolOpen)(true); game.current?.goToAnnouncement(a.id) }} onWheel={wheelOver}>
           {a.icon && <img src={a.icon} alt="" draggable={false} />}
           <span>
             <span className="announcement-title">{a.title}</span> · {a.text}
@@ -276,18 +290,24 @@ export default function App() {
   return (
     <>
       <canvas ref={canvas} />
-      {lost && newBuild?.critical && (
+      {lost && newBuild && (
         <ConnectionLost
-          why={newBuild.critical.why}
-          tried={lost.tried}
+          key={lost.critical ? 'critical' : 'optional'}
+          critical={lost.critical}
           time={lost.time}
+          modem={tuneModem}
           restart={() => {
-            noteTried(newBuild.build)
+            if (lost.critical) noteTried(newBuild.build)
             window.location.reload()
+          }}
+          resume={() => {
+            game.current?.resume()
+            setLost(null)
           }}
         />
       )}
-      {hud && (hud.welcome || welcomeFading) && (
+      {/* (Not behind the lost connection: they have the same rings.) */}
+      {hud && !lost && (hud.welcome || welcomeFading) && (
         <WelcomeScreen first={!!hud.welcome?.first} time={hud.welcome?.time ?? null} base={!!hud.welcome?.base} sound={playSignal} soundAwake={soundAwake} density={density} modem={tuneModem} boot={!hud.globeCamera ? 'left' : hud.boot ? 'loading' : 'loaded'} onConnect={connect} onGone={() => setWelcomeFading(false)} />
       )}
       {onGlobe && !booting && !landing && <UiSwitch on={!uiOff} faded={idle} toggle={() => setUiOff(!uiOff)} words={{ name: t('interface.name'), hide: t('interface.hide'), show: t('interface.show') }} />}
@@ -530,9 +550,13 @@ export default function App() {
           </div>
           {sel.status !== 'ok' || sel.buildLeft > 0 ? null : sel.upgrade ? (
             <div className="selected-upgrade">
-              <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>
-                {t('card.tier', { tier: sel.tier })} {'->'} {t('card.tier', { tier: sel.tier + 1 })}<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
-              </button>
+              <div className="upgrade-buy">
+                <button disabled={!sel.upgrade.affordable} title={t('upgrade.button')} onClick={() => game.current?.upgradeSelected()}>
+                  {t('card.tier', { tier: sel.tier })} {'->'} {t('card.tier', { tier: sel.tier + 1 })}<span className="key"> (U)</span> <Price price={sel.upgrade.price} />
+                </button>
+                {/* (As in the build bar's tooltip.) */}
+                {sel.upgrade.short.length > 0 && <div className="upgrade-short"><ShortLines lines={sel.upgrade.short} /></div>}
+              </div>
               <div className="upgrade-changes">
                 {sel.upgrade.changes.map((c) => (
                   <div key={c.icon + c.name}>

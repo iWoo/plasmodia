@@ -6,7 +6,11 @@ import { GOALS, type Goal } from './protocol';
 import { cleanLakes, RECOVERY_PARTS } from './recovery';
 import type { Notice, World } from './world';
 
+/** About the game's own version, told as the connection to the station: too old to go on with, a newer build is out, or this one has just been loaded. */
+export type UpdateMessage = { kind: 'desync' } | { kind: 'newBuild'; build: number } | { kind: 'resync'; from: number; to: number };
+
 export type Message =
+  | UpdateMessage
   | { kind: 'deployed' }
   | { kind: 'slime'; tiles: number; paused: boolean }
   /** seconds: until it comes (0: it's harming buildings now). */
@@ -43,14 +47,15 @@ const GROUP_OF: Record<Message['kind'], MessageGroup> = {
   recovered: 'recovery', lakes: 'recovery',
   heat: 'weather', cold: 'weather', rain: 'weather',
   deployed: 'station', goal: 'station', off: 'station', runsOut: 'station', rescued: 'station',
+  desync: 'station', newBuild: 'station', resync: 'station',
 };
-const WARNINGS: Message['kind'][] = ['slime', 'heat', 'cold', 'off', 'runsOut', 'stalemate'];
+const WARNINGS: Message['kind'][] = ['slime', 'heat', 'cold', 'off', 'runsOut', 'stalemate', 'desync'];
 
 export const groupOf = (m: Message) => GROUP_OF[m.kind];
 export const isWarning = (m: Message) => WARNINGS.includes(m.kind);
 
 /** An announcement as the console keeps it. */
-export function messageOf(w: World, n: Notice): Message {
+export function messageOf(w: World, n: Notice | UpdateMessage): Message {
   switch (n.kind) {
     case 'lake': {
       const { clean, all } = cleanLakes(w);
@@ -62,6 +67,7 @@ export function messageOf(w: World, n: Notice): Message {
     case 'resonance': return { kind: 'resonance', level: n.level };
     case 'rescued': return { kind: 'rescued', type: n.type, count: n.count };
     case 'stalemate': return { kind: 'stalemate', step: n.step, share: Math.round(n.share * 100) / 100 };
+    case 'newBuild': case 'resync': return n;
     default: return { kind: n.kind };
   }
 }
@@ -101,6 +107,8 @@ function isMessage(what: unknown): what is Message {
     case 'resonance': return isNumber(m.level) && !!CONFIG.resonance.levels[m.level];
     case 'rescued': return building() && isNumber(m.count);
     case 'stalemate': return isNumber(m.step) && isNumber(m.share);
+    case 'newBuild': return isNumber(m.build);
+    case 'resync': return isNumber(m.from) && isNumber(m.to);
     default: return true;
   }
 }

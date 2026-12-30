@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- The version you're playing stays at the bottom of the protocol when an update is available.
+
 ## v429 (2026-12-30)
 
 - **This version is marked as urgent, only to test the update system.** Nothing is wrong with your progress. A game open on v419 notices it within about 5 minutes, saves, says why, and restarts on this version after 30 seconds, or sooner if you hold the button. Older than v419? Please reload the page once.

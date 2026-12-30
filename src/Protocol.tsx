@@ -117,13 +117,17 @@ function Scans({ scans, open: startOpen }: { scans: ProtocolHud['scans']; open: 
   )
 }
 
-/** At the bottom: the build that's running, or a newer one to load (after saving). */
+/** At the bottom: the build that's running, always the last line, and above it a newer one to load (after saving). */
 export function BuildLine({ newBuild, game }: { newBuild: number | null; game: Game | null }) {
   const [state, setState] = useState<'' | 'saving' | 'failed'>('')
-  if (!newBuild) return <div className="protocol-build">{t('protocol.build', { build: __BUILD__ })}</div>
   return (
-    <button className="protocol-build new" disabled={state === 'saving'} onClick={() => setState(game?.saveAndReload() ? 'saving' : 'failed')}>
-      {state === 'saving' ? t('protocol.updating') : state === 'failed' ? t('protocol.updateFailed') : t('protocol.newBuild', { build: newBuild })}
-    </button>
+    <>
+      {newBuild && (
+        <button className="protocol-build new" disabled={state === 'saving'} onClick={() => setState(game?.saveAndReload() ? 'saving' : 'failed')}>
+          {state === 'saving' ? t('protocol.updating') : state === 'failed' ? t('protocol.updateFailed') : t('protocol.newBuild', { build: newBuild })}
+        </button>
+      )}
+      <div className="protocol-build">{t('protocol.build', { build: __BUILD__ })}</div>
+    </>
   )
 }

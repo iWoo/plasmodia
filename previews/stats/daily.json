@@ -651,9 +651,9 @@
     "typedTokens": 6952
   },
   "2026-12-29": {
-    "commits": 4,
-    "added": 73,
-    "removed": 14,
+    "commits": 24,
+    "added": 1298,
+    "removed": 526,
     "versions": [
       {
         "name": "v384",
@@ -664,12 +664,38 @@
       }
     ],
     "changes": 2,
-    "messages": 20,
-    "words": 1542,
-    "letters": 8647,
-    "claudeTokens": 89536,
-    "activeMinutes": 124,
-    "lines": 33529,
-    "typedTokens": 2162
+    "messages": 45,
+    "words": 3299,
+    "letters": 18911,
+    "claudeTokens": 344246,
+    "activeMinutes": 271,
+    "lines": 34242,
+    "typedTokens": 4728
+  },
+  "2026-12-30": {
+    "commits": 2,
+    "added": 73,
+    "removed": 28,
+    "versions": [
+      {
+        "name": "v406",
+        "date": "2026-12-30",
+        "titles": [
+          "The Command Center has its own window",
+          "The restoration protocol now has goals beyond the first buildings",
+          "CRT screen",
+          "Research Laboratory",
+          "More Research Laboratories"
+        ]
+      }
+    ],
+    "changes": 6,
+    "messages": 5,
+    "words": 297,
+    "letters": 1696,
+    "claudeTokens": 83708,
+    "activeMinutes": 41,
+    "lines": 34287,
+    "typedTokens": 424
   }
 }

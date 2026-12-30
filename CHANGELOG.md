@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v406 (2026-12-30)
 
 - **The Command Center has its own window**, with a console that keeps its last 200 messages: finished research and chips, Resonance, slime, weather, buildings switched off, lakes made clean. Each has the spin and time it came, and the cogwheel at the top slides in its settings: which kinds of messages show, and the CRT look.
 - **The restoration protocol now has goals beyond the first buildings**, in three stages, with hints instead of instructions. What the planet needs next, the Command Center's advice in a stalemate, and what you've observed so far are there too. It's a drawer: its tab on the left edge slides it in and out, in orbit and between expeditions as well. When a new build of the game is out, an orange line at its bottom saves your game and loads it.

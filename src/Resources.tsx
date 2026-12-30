@@ -13,7 +13,7 @@ export function Resources({ resources, pips }: { resources: Hud['resources']; pi
   return (
     <>
       <div className="resources">
-        {resources.map((r) => {
+        {resources.map((r, i) => {
           const share = (n: number) => `${Math.min(100, (n / Math.max(1, r.cap)) * 100)}%`
           // What the next income will add (as far as it fits), or take away.
           const gain = Math.min(Math.max(0, r.cap - r.amount), Math.max(0, r.perCycle))
@@ -41,8 +41,11 @@ export function Resources({ resources, pips }: { resources: Hud['resources']; pi
                 <i className="res-loss" style={{ left: share(Math.min(r.amount, r.cap) - loss), width: share(loss) }} />
               </span>
               <span className={`res-under${percent && r.perCycle < 0 ? ' falling' : ''}`}>
-                {percent ? `${r.perCycle < 0 ? '−' : '+'}${fmt(Math.abs(r.perCycle))} ${t('time.every', { seconds: r.cycle })}` : fmt(r.cap)}
+                {/* (A loss in parentheses, as on the upgrade cards.) */}
+                {!percent ? fmt(r.cap) : r.perCycle < 0 ? `(${fmt(-r.perCycle)})` : `+${fmt(r.perCycle)}`}
               </span>
+              {/* How often, once for all of them: it hangs off the last one, so they stay in the middle. */}
+              {percent && i === resources.length - 1 && <span className="res-cycle">{t('time.every', { seconds: r.cycle })}</span>}
             </button>
           )
         })}

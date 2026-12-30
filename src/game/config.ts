@@ -1500,7 +1500,7 @@ export const CONFIG = {
     /** How wide the window is, on computers. */
     width: 680,
     /** How many lines are in view. */
-    lines: 16,
+    lines: 9,
     font: 11,
     /** How solid the console's background is (0 = see-through, 1 = solid): the planet shows through the rest. */
     solid: 0.7,

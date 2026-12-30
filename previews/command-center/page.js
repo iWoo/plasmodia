@@ -303,7 +303,7 @@ const made = makeChoices({
     place: { title: 'Console (computer)', first: 'top', options: { top: 'Above the rest', bottom: 'Below the rest', side: 'Beside the rest' } },
     opens: { title: 'Clicking the Command Center', first: 'window', options: { window: 'Opens the window', card: 'Shows a small card first' } },
     width: { title: 'Width (computer)', first: 680, min: 480, max: 900, step: 20, unit: ' px' },
-    lines: { group: 'The console', title: 'Lines in view', first: 16, min: 5, max: 20, step: 1 },
+    lines: { group: 'The console', title: 'Lines in view', first: 9, min: 5, max: 20, step: 1 },
     font: { title: 'Text size', first: 11, min: 10, max: 16, step: 1, unit: ' px' },
     letters: { title: 'Letters', first: 'capitals', options: { capitals: 'Capitals, like the startup console', normal: 'Normal' } },
     newest: { title: 'Newest message', first: 'bottom', options: { bottom: 'At the bottom', top: 'At the top' } },

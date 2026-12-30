@@ -7,6 +7,7 @@
 // Also, if wanted:  config: 'windmill.cost'   the setting's name in src/game/config.ts, so Claude knows where it goes
 //                   play: (now) => {}         a sound to hear when it's changed; adds a play button
 //                   own: true                 the page draws it itself (such as cards to press) and calls set()
+//                   group: 'Name'             a heading in the message, above the first choice that has it
 
 export function el(tag, props = {}, ...children) {
   const e = Object.assign(document.createElement(tag), props);
@@ -29,7 +30,7 @@ export function makeChoices({ title, folder, choices, changed, also = () => [] }
 
   const say = (c, v) => (c.options ? c.options[v] : `${v}${c.unit ?? ''}`);
   const message = () =>
-    [`${title} (${folder}), my choices:`, ...Object.entries(choices).map(([id, c]) => `- ${c.title}${c.config ? ` [${c.config}]` : ''}: ${say(c, now[id])}${now[id] === first[id] ? '' : ` (suggested: ${say(c, first[id])})`}`), ...also()].join('\n');
+    [`${title} (${folder}), my choices:`, ...Object.entries(choices).map(([id, c], n, all) => `${c.group && c.group !== all[n - 1]?.[1].group ? `\n${c.group}:\n` : ''}- ${c.title}${c.config ? ` [${c.config}]` : ''}: ${say(c, now[id])}${now[id] === first[id] ? '' : ` (suggested: ${say(c, first[id])})`}`), ...also()].join('\n');
 
   const refresh = [];
   const text = el('pre');
@@ -97,7 +98,7 @@ export function makeChoices({ title, folder, choices, changed, also = () => [] }
     }
     show();
   };
-  document.querySelector('#choices').append(el('h2', { textContent: 'Adjust' }), ...rows, el('div', { className: 'done' }, copy, reset), el('h2', { textContent: 'What gets copied' }), text);
+  document.querySelector('#choices').append(...rows, el('div', { className: 'done' }, copy, reset), el('h2', { textContent: 'What gets copied' }), text);
   // (On the next step, so the page can use what this returns.)
   queueMicrotask(show);
   return { now, set };

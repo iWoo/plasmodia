@@ -4,18 +4,18 @@ Written 2026-12-29, revised the same day with the user's answers. **Built so far
 
 **In short:** Thermal Siphons, best placed on the warmest ground, beam surplus heat into space, and the weather calms down. Drones from a Seeder drop payloads that burrow and sprout; the plants then spread by themselves, and all but stop the slime. One number sets how long the planet takes.
 
-## 1. Pace: one goal, and a weight for each part
+## 1. Pace: one goal, and a difficulty for each part
 
 Two kinds of numbers, in `CONFIG.recovery`:
 
 - **The goal:** spins to 100% for a typical station. Plasmodia: 240.
-- **A weight for each part:** how much work it takes, 1 = as on Plasmodia. A later planet could have three times the soil work, or half the water.
+- **A difficulty for each part:** how much work it takes, 1 = as on Plasmodia, more is harder. A later planet could have three times the soil work, or half the water.
 
-**The Pace page** (`previews/pace/`, built) turns these into a plan. Sliders for the goal, the weights and the station's size; a curve for each part; and it finds the one speed number that meets the goal. It copies the result as a message to apply. It uses a simplified copy of the rules, so it answers at once, and is checked against the real rules in the last piece.
+**The Pace page** (`previews/pace/`, built) turns these into a plan. Sliders for the goal and the difficulties (planet settings, for the game) and for a pretend player (only for the preview); a curve for each part, with faint ones from before the last change. "Fit to the goal" finds the one speed number that meets the goal. It copies the result as a message to apply. It uses a simplified copy of the rules, so it answers at once, and is checked against the real rules in the last piece.
 
 What the first sums show:
 - **One speed number is enough.** Every goal tried, from 120 to 480 spins, can be met with it.
-- **A weight only lengthens the planet if its part is the slowest.** Four times the heat work adds 4 spins, because heat waits for the air anyway. Twice the water work adds about 90.
+- **More difficulty only lengthens the planet if its part is the slowest.** Four times the heat work adds 4 spins, because heat waits for the air anyway. Twice the water work adds about 90.
 
 ## 2. Heat
 
@@ -92,7 +92,7 @@ Station size hardly matters at the end: far-off lakes and slow-growing plants se
 Each piece works by itself, and is shown to the user before the next.
 
 1. **The Pace page (built):** `previews/pace/`, `lab/pages.js`. Nothing in the game changes.
-2. **Heat:** the goal and weights, the Siphon, its research, milder weather, advice, saves.
+2. **Heat:** the goal and difficulties, the Siphon, its research, milder weather, advice, saves.
    `config.ts`, `recovery.ts`, `weather.ts`, `ice.ts`, `world.ts`, `save.ts`, the placing hint, the language files, a placeholder picture.
 3. **Life, the rules:** areas, the Seeder and its drones, its research, the slime's slower pace, biomes and species, advice, saves.
    The same files, `droneRender.ts`, and a new `plants.ts` (rules only, no drawing).

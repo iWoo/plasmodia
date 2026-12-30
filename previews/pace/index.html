@@ -16,15 +16,19 @@
   <body>
     <p class="home"><a href="../../lab/index.html">Lab</a> / Pace</p>
     <h1>How long should a planet take?</h1>
-    <p>Set the goal, and how much work each part of the planet takes. The page finds the speed that meets the goal.</p>
+    <p>A forecast: how recovered each part of the planet is, spin by spin. Change something, and the faint lines show how it was before. Nothing here changes the game until you copy your choices to Claude.</p>
     <p id="answer" aria-live="polite"></p>
     <ul id="legend"></ul>
     <div id="view" tabindex="0" role="img" aria-label="Recovery of each part, spin by spin. The left and right arrow keys move along it; the table below has the main numbers."></div>
+    <h2>Planet settings (these go into the game)</h2>
     <div id="goal"></div>
+    <p id="fit-note" class="dim" aria-live="polite"></p>
     <div id="table"></div>
-    <p class="dim">"Work": how much each part takes, 1x being the same as on Plasmodia. "Saved by half the work": how many spins sooner the whole planet would be done, at the same speed, if that part took half as much. A part that saves little isn't what holds the planet up.</p>
+    <p class="dim">Difficulty: 1x is Plasmodia as planned now; 2x takes twice the work, 0.5x half. The parts wait for each other: dirty soil and water keep polluting the air, dirty air traps heat, and nothing grows until the four conditions average 20%. "Saved if half as hard": how many spins sooner the whole planet would be done. A part that saves little isn't what holds the planet up.</p>
+    <h2>A pretend player (only for this preview)</h2>
+    <p class="dim">In the game, the real player decides these.</p>
     <div id="choices"></div>
     <h2>What this leaves out</h2>
-    <p class="dim">This is a simplified sum, not the game. Air, soil and water follow the game's rules; heat and life are only planned. The station here can afford everything, loses nothing to slime, and builds on a fixed timetable, with the same number of each kind of building. A spin is 5 real minutes.</p>
+    <p class="dim">This is a simplified sum, not the game. Air, soil and water follow the game's rules; heat and life are only planned. The station here can afford everything, loses nothing to slime, and builds on a fixed timetable, with the same number of each kind of building. A larger station doesn't cost more here. A spin is 5 real minutes.</p>
   </body>
 </html>

@@ -673,10 +673,22 @@
     "typedTokens": 4728
   },
   "2026-12-30": {
-    "commits": 15,
-    "added": 1009,
-    "removed": 312,
+    "commits": 25,
+    "added": 1253,
+    "removed": 420,
     "versions": [
+      {
+        "name": "v429",
+        "date": "2026-12-30",
+        "titles": [
+          "This version is marked as urgent, only to test the update system.",
+          "Idle Salvagers use no energy.",
+          "Fixed",
+          "Tier marks",
+          "PlasmOS",
+          "Backups"
+        ]
+      },
       {
         "name": "v419",
         "date": "2026-12-30",
@@ -709,13 +721,13 @@
         ]
       }
     ],
-    "changes": 15,
-    "messages": 21,
-    "words": 1624,
-    "letters": 9432,
-    "claudeTokens": 277926,
-    "activeMinutes": 138,
-    "lines": 34939,
-    "typedTokens": 2358
+    "changes": 23,
+    "messages": 33,
+    "words": 2099,
+    "letters": 12058,
+    "claudeTokens": 369367,
+    "activeMinutes": 189,
+    "lines": 35075,
+    "typedTokens": 3015
   }
 }

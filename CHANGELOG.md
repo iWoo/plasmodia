@@ -5,9 +5,12 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v429 (2026-12-30)
+
+- **This version is marked as urgent, only to test the update system.** Nothing is wrong with your progress. A game open on v419 notices it within about 5 minutes, saves, says why, and restarts on this version after 30 seconds, or sooner if you hold the button. Older than v419? Please reload the page once.
 - **Idle Salvagers use no energy.** After 5 seconds with nothing to do (metal storage is full, or there's nothing in range), their lights go out and they cost nothing until there's work again.
 - **Fixed:** dark spots around a Salvager's lights at dusk and in haze.
-- **Tier marks** are back on the bottom edge of each building, so it's clear which building they belong to.
+- **Tier marks** are back on the bottom edge of each building, and now match its tier: one mark per tier, with every five joined into a bar. A bar and two marks is tier 7. Tier 1 has none.
 - **PlasmOS:** the system you work with now has a name. It's beside the version number in the protocol, the startup log and the update notices.
 - **Backups** in Options now say which version made them, and the spin and local time they're from. (Backups made before this version show only the date and time.)
 - Exported games have a clearer file name: the version, date, time and spin. Files exported before still import.

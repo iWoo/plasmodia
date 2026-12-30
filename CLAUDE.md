@@ -38,6 +38,7 @@ TypeScript + React + Vite, with a small homemade 2D pixel-art engine. No game en
 - Before finishing: `npm run build` (it checks the language files too; after changing what saves hold, also `npm run check-saves`). Commit when it works. Push or publish only when asked.
 - Publishing (only when asked): first turn CHANGELOG.md's "Unreleased" into `## vN (date)`: succinct but complete, for players. N = `git rev-list --count HEAD` after committing it. The deploy workflow then makes the GitHub release and the Discord post (secret DISCORD_WEBHOOK_URL). Custom notices instead: `docs/announcements/*.md` (≤2000 chars), deploy with `-f discord=false`, then run `discord-post.yml` per file.
 - Statistics on making the game: `npm run stats` (just before each publish, committed with the changelog; or when asked) updates `previews/stats/`, made from `tools/dev-stats.html`. It's online, so counts only, never chat text or anything private.
+- **Speed:** before adding or changing visuals, effects, animations or systems that run all the time, read `docs/optimization.md`, answer its questions in the plan, and warn about costly choices. Add new findings to its table.
 - The dev container's firewall only allows npm, GitHub and Claude.
 
 ## Decisions

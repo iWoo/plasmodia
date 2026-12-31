@@ -1119,6 +1119,14 @@ export const CONFIG = {
   steam: { perSecond: [3, 14], surgeSeconds: 3, life: [1.5, 3.5], size: [3, 12], spread: 6, windFollow: 1, alpha: 0.35, color: '#e6eef6' },
 
   /**
+   * The Thermal Siphon's laser, which carries heat up into space (siphonRender.ts): a bolt that leaves its opening and fades as it rises.
+   * Only looks. every: seconds between bolts. steps and fps: how many pictures a bolt has, and how many show a second.
+   * - length: how high it can be seen (game pixels; up the screen). bolt: how long the bolt itself is (of the length, 1 = all).
+   * - opening: where it leaves the building (game pixels from the tile's top-left corner). colors: middle first.
+   */
+  siphonBeam: { every: 5, steps: 12, fps: 15, length: 72, bolt: 0.6, opening: [16, 13] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'] },
+
+  /**
    * Wind across the map, in three bands from top to bottom: the top and bottom thirds blow
    * east to west, the middle third west to east (wind.ts).
    * - speed: game pixels a second (it varies by up to `gusts` of it either way).

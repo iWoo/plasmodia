@@ -68,7 +68,7 @@ The drones share the Salvager's flying code, with their own look and payload, so
 - **Plants** at every zoom and from orbit: five biomes in the chosen greens, moss first, outward from where the drones sowed (`roadmap.md`, Plants).
 - **Seeder drones** flying out, dropping payloads, and a puff of soil where one burrows.
 - **Animals** only at the closest zoom: flocks, herds and swimmers. Swimmers only where the water is clean.
-- **Siphons** send up a faint beam at night.
+- **Siphons** fire a bolt up into space (built, close up: `siphonRender.ts`). Idea: visible from orbit too, sticking out of the globe.
 - **At 100%:** the Command Center announces that the planet is newly restored. The real ending is step 4.
 
 ## 5. How long it takes
@@ -96,7 +96,7 @@ Each piece works by itself, and is shown to the user before the next.
    `config.ts`, `recovery.ts`, `weather.ts`, `ice.ts`, `world.ts`, `save.ts`, the placing hint, the language files, a placeholder picture.
 3. **Life, the rules:** areas, the Seeder and its drones, its research, the slime's slower pace, biomes and species, advice, saves.
    The same files, `droneRender.ts`, and a new `plants.ts` (rules only, no drawing).
-4. **Life, the looks:** plants on the map and the globe, then animals and the Siphon's beam.
+4. **Life, the looks:** plants on the map and the globe, then animals.
    A new `plantRender.ts`, `terrainRender.ts`, `landFar.ts`, `globeRender.ts`, `src/tuning/`. Plants are painted into the land's pictures, only where an area has visibly changed. Measured at iPhone 13 size before going on.
 5. **The whole way:** a simulated player with real costs, to 100%. Then the Pace page and the numbers are corrected.
 

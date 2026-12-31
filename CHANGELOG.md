@@ -6,6 +6,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **The planet's temperature can be restored.** Research Planetary Climate (after Climate Engineering) and build Thermal Siphons, which beam the planet's surplus heat into space. The warmer the ground, the better they work: Thermal View shows where, and so does the tip while you place one. But the warmest ground is also where heatwaves do the most harm.
+- The Thermal Siphon is a tall tower on three obsidian legs, and fires a laser up into space while it works.
 - Dirty air traps heat, so the temperature can't recover fully until the air does.
 - **Calmer weather:** as the temperature recovers, new heatwaves and cold snaps get milder, down to half as strong.
 - Everything that restores the planet works 18% faster.

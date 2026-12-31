@@ -15,6 +15,7 @@ const step = (colours, k) => colours[Math.max(0, Math.min(colours.length - 1, Ma
 const STEEL = ['#2c343e', '#46525e', '#66747f', '#8a9aa6', '#b4c2cc', '#e2ecf2'].map(rgb);
 const DARK = ['#1e242c', '#2c343e', '#3c4650', '#52606c'].map(rgb);
 const COPPER = ['#4a2a22', '#744232', '#a05a3a', '#c87a4a'].map(rgb);
+const OBSIDIAN = ['#0c0a12', '#1a1622', '#2e283c', '#6a6084'].map(rgb);
 const HEAT = ['#8a3a2a', '#d8602a', '#ff8a3a', '#ffc070', '#fff0d0'].map(rgb);
 const BEAM = ['#0e4a5a', '#1a8a9a', '#4ad0e0', '#a0f0ff', '#f4ffff'].map(rgb);
 
@@ -36,6 +37,22 @@ const lit = (y, d) => 0.5 - (d ? y / d : 0) * 0.5;
 
 /** Each: the colour at a point measured from the cone's middle (d: how far), or nothing where the ground shows. */
 export const SIPHONS = [
+  {
+    id: 'obsidian',
+    name: 'Obsidian tower',
+    about: 'In the game: the stepped tower with obsidian legs, and a black opening that its laser comes out of.',
+    at(x, y, d) {
+      const leg = onLeg(x, y, 12.6);
+      if (d < 2.6) return rgb('#050408');
+      for (const [edge, height] of [[4.2, 1], [6, 0.72], [7.8, 0.46], [9.6, 0.2]]) {
+        if (d < edge) return edge - d < 0.75 ? step(DARK, lit(y, d)) : step(STEEL, height * 0.55 + lit(y, d) * 0.42);
+      }
+      if (leg.foot < 1.2) return OBSIDIAN[3];
+      if (leg.foot < 3.2) return OBSIDIAN[lit(y, d) > 0.5 ? 2 : 1];
+      if (leg.off < 2.1) return OBSIDIAN[leg.off < 1 ? 2 : 0];
+      return null;
+    },
+  },
   {
     id: 'steps',
     name: 'Stepped tower',

@@ -34,6 +34,7 @@ import { steamSignature } from './steamRender';
 import { modeLights } from './lightRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
+import { siphonSignature } from './siphonRender';
 import { resonanceLevel, shotAt } from './resonance';
 import { messageOf, remember, type LogEntry, type Message, type UpdateMessage } from './messages';
 import { ADVICE, declineAdvice, shotShare } from './stalemate';
@@ -2788,6 +2789,7 @@ export class Game {
       hazeSignature(w),
       droneSignature(w),
       laserSignature(w),
+      siphonSignature(w),
       // (The labs' progress lines, 7 pixels each: they fill a pixel halfway through each seventh.)
       w.research.map((p) => `${p.line}:${Math.floor(projectProgress(p) * 14)}`).join(),
       wireSignature(),

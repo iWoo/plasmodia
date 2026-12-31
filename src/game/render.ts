@@ -21,6 +21,7 @@ import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
 import { drawFlatHaze } from './haze';
 import { drawLaser } from './laserRender';
+import { drawSiphonBeams } from './siphonRender';
 import { drawDrones } from './droneRender';
 import { drawWreck, drawWreckShadows, drawWrecksFar } from './wreckRender';
 
@@ -250,6 +251,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   if (slimeFar > 0) drawSlimeGlow(r, w, copies, slimeFar);
   // (After the night, so the beam glows in the dark.)
   if (!small) drawLaser(r, w, copies);
+  drawSiphonBeams(r, w, onScreen, small);
 
   // Thermal View: each tile tinted by its temperature (thermal.ts), over the night so it can be read.
   const thermal = thermalPicture();

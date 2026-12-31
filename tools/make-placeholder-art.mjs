@@ -912,21 +912,36 @@ building('buildings/lake-restorer.png', (img) => {
   disc(img, 16, 14, 2, () => C('#4ae0b0'));
 });
 
-// Thermal Siphon: a ring of pale radiator fins round a glowing core, with heat pipes from the corners, warm in the ground and cooler inward.
+// Thermal Siphon, from straight above: a tall stepped tower with a black opening (its laser comes out of it: src/game/siphonRender.ts),
+// on three obsidian legs, two at the top and one at the bottom. The left half is worked out and mirrored, so both sides match exactly.
 building('buildings/thermal-siphon.png', (img) => {
-  for (const [x, y, dx, dy] of [[4, 4, 1, 1], [27, 4, -1, 1], [4, 27, 1, -1], [27, 27, -1, -1]]) {
-    disc(img, x + dx, y + dy, 3, (nx, ny) => mix(C('#4a2a22'), C('#a05a3a'), topLight(nx, ny))); // where the pipes go into the ground
-    for (let n = 1; n < 8; n++) rect(img, x + dx * n, y + dy * n, 2, 2, mix(C('#ff8a3a'), C('#c86a7a'), n / 8));
-  }
-  disc(img, 16, 16, 11, (nx, ny, d) => {
-    if (d > 0.9) return mix(C('#3a424c'), C('#8a96a2'), topLight(nx, ny));
-    if (d > 0.45) {
-      const fin = Math.floor((Math.atan2(ny, nx) / Math.PI + 1) * 12) % 2;
-      return fin ? mix(C('#8a9aa8'), C('#eef6fc'), topLight(nx, ny)) : C('#2a323c');
+  const steel = ['#2c343e', '#46525e', '#66747f', '#8a9aa6', '#b4c2cc', '#e2ecf2'];
+  const riser = ['#1e242c', '#2c343e', '#3c4650', '#52606c'];
+  const obsidian = ['#0c0a12', '#1a1622', '#2e283c', '#6a6084'];
+  const pick = (colours, k) => colours[Math.max(0, Math.min(colours.length - 1, Math.floor(k * colours.length)))];
+  const reach = 12.6;
+  const legs = [[-Math.cos(Math.PI / 6), -0.5], [0, 1]]; // (the third is the first one's mirror image)
+  const colourAt = (x, y) => {
+    const d = Math.hypot(x, y);
+    const lit = 0.5 - (y / d) * 0.5; // light from the top of the picture, the same on both sides
+    if (d < 2.6) return '#050408';
+    for (const [edge, height] of [[4.2, 1], [6, 0.72], [7.8, 0.46], [9.6, 0.2]])
+      if (d < edge) return edge - d < 0.75 ? pick(riser, lit) : pick(steel, height * 0.55 + lit * 0.42);
+    for (const [dx, dy] of legs) {
+      const foot = Math.hypot(x - dx * reach, y - dy * reach);
+      if (foot < 1.2) return obsidian[3]; // a glassy glint
+      if (foot < 3.2) return obsidian[lit > 0.5 ? 2 : 1];
+      const along = x * dx + y * dy;
+      const off = Math.abs(x * dy - y * dx);
+      if (along > 0 && along < reach && off < 2.1) return obsidian[off < 1 ? 2 : 0];
     }
-    return mix(C('#5a2a3a'), C('#ff9a5a'), 1 - d * 1.6); // the core
-  });
-  disc(img, 16, 16, 2, () => C('#ffe8c0'));
+    return null;
+  };
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T / 2; x++) {
+      const c = colourAt(x + 0.5 - T / 2, y + 0.5 - 13);
+      if (c) for (const at of [x, T - 1 - x]) paint(img, at, y, C(c));
+    }
 });
 
 // ---------- Storage buildings ----------

@@ -2333,7 +2333,7 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
-      upkeep: { energy: 20, metal: 8 },
+      upkeep: { energy: 30, food: 8 },
       restores: 33,
       cost: { metal: 1400, energy: 1000 },
       upgradeCost: { metal: 1700, energy: 1200 },

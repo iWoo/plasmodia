@@ -380,12 +380,12 @@
     "description": "Startup log, as above: the soil remediator."
   },
   "boot.note.lakeRestorer.1": {
-    "defaultMessage": "Testing hydro electrolyzer pumps ... OK",
-    "description": "Startup log, as above: the hydro electrolyzer."
+    "defaultMessage": "Testing bioremediator pumps ... OK",
+    "description": "Startup log, as above: the bioremediator."
   },
   "boot.note.lakeRestorer.2": {
     "defaultMessage": "Measuring oxygen in the water ... OK",
-    "description": "Startup log, as above: the hydro electrolyzer."
+    "description": "Startup log, as above: the bioremediator."
   },
   "boot.note.siphon.1": {
     "defaultMessage": "Warming thermal siphon heat pipes ... OK",
@@ -596,7 +596,7 @@
     "description": "Name of a building. Its fungi break down pollution in the ground. Also used inside sentences, without an article."
   },
   "building.lakeRestorer.name": {
-    "defaultMessage": "Hydro Electrolyzer",
+    "defaultMessage": "Bioremediator",
     "description": "Name of a building. Stands on a shore and cleans that lake or ocean. Also used inside sentences, without an article."
   },
   "building.siphon.name": {
@@ -728,7 +728,7 @@
     "description": "Name of a technology to research in the lab."
   },
   "tech.waterTreatment.effect": {
-    "defaultMessage": "Unlocks the Hydro Electrolyzer, which cleans the lake or ocean it's built beside",
+    "defaultMessage": "Unlocks the Bioremediator, which cleans the lake or ocean it's built beside",
     "description": "What that technology does, in a few words."
   },
   "tech.planetaryClimate.name": {
@@ -744,7 +744,7 @@
     "description": "Name of a technology to research in the lab: using a sea's own currents to spread the cleaning."
   },
   "tech.circulation.effect": {
-    "defaultMessage": "Hydro Electrolyzers use a sea's own currents: large waters clear far faster, an ocean almost like a lake",
+    "defaultMessage": "Bioremediators use a sea's own currents: large waters clear far faster, an ocean almost like a lake",
     "description": "What that technology does."
   },
   "tech.droneRange1.name": {
@@ -1164,7 +1164,7 @@
     "description": "Announcement title."
   },
   "notice.lake.ocean": {
-    "defaultMessage": "{tiles} sectors restored. The largest ocean has {ocean}: about {count} Hydro Electrolyzers for a whole spin",
+    "defaultMessage": "{tiles} sectors restored. The largest ocean has {ocean}: about {count} Bioremediators for a whole spin",
     "description": "Announcement, only for the first lake: a small triumph, then a sobering number. tiles, ocean, count: numbers."
   },
   "notice.lake.text": {
@@ -1508,8 +1508,8 @@
     "description": "Build button tooltip of the Soil Remediator. share: a percentage. A spin is a day on the planet."
   },
   "build.hint.lakeRestorer": {
-    "defaultMessage": "Built on a shore, it cleans up to {tiles} sectors of that lake or ocean each spin, less while the soil is dirty. The bigger the water, the longer it takes",
-    "description": "Build button tooltip of the Hydro Electrolyzer. tiles: a number. A spin is a day on the planet."
+    "defaultMessage": "Cultured bacteria digest what they can. Supercritical water burns away the rest. Built on a shore, it cleans up to {tiles} sectors of that lake or ocean each spin, less while the soil is dirty. The bigger the water, the longer it takes",
+    "description": "Build button tooltip of the Bioremediator. tiles: a number. A spin is a day on the planet."
   },
   "build.hint.siphon": {
     "defaultMessage": "Fires a laser that carries {share} of the planet's surplus heat into space each spin from warm ground, less from cooler ground: Thermal View shows where. Every {seconds} seconds, a shot takes {water} water to cool it. Dirty air traps heat, so siphons alone can't remove it all. It has to be at least {tiles} sectors from the Command Center, or its laser could hit the orbiter. With less heat, heatwaves and cold snaps get milder",
@@ -1705,15 +1705,15 @@
   },
   "card.lake.does": {
     "defaultMessage": "Cleans {tiles} sectors of water each spin",
-    "description": "The Hydro Electrolyzer's card. tiles: a number."
+    "description": "The Bioremediator's card. tiles: a number."
   },
   "card.lake.now": {
     "defaultMessage": "This water: {tiles} sectors, {now} clean",
-    "description": "The Hydro Electrolyzer's card. tiles: its size. now: a percentage."
+    "description": "The Bioremediator's card. tiles: its size. now: a percentage."
   },
   "card.lake.left": {
     "defaultMessage": "Clean in about {spins, plural, one {# spin} other {# spins}}",
-    "description": "The Hydro Electrolyzer's card. How long until this lake is clean at the present pace."
+    "description": "The Bioremediator's card. How long until this lake is clean at the present pace."
   },
   "card.resting": {
     "defaultMessage": "Nothing to clean for now: it uses no upkeep",
@@ -2544,7 +2544,7 @@
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.advice.buildWater": {
-    "defaultMessage": "build a Hydro Electrolyzer on the shore of a lake that's still dirty. A small one clears within a few spins.",
+    "defaultMessage": "build a Bioremediator on the shore of a lake that's still dirty. A small one clears within a few spins.",
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.advice.researchHeat": {
@@ -2576,7 +2576,7 @@
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.advice.ocean": {
-    "defaultMessage": "the largest ocean has {tiles} sectors. Cleaning it in one spin would take {count} Hydro Electrolyzers. Cleaner soil helps, but researching Circulation would change the sum.",
+    "defaultMessage": "the largest ocean has {tiles} sectors. Cleaning it in one spin would take {count} Bioremediators. Cleaner soil helps, but researching Circulation would change the sum.",
     "description": "The Command Center's advice, a sobering calculation. tiles, count: large numbers. Follows \"Next:\"."
   },
   "recovery.advice.done": {

@@ -137,7 +137,7 @@ Each ends with something to play.
 
 ## To decide
 
-- **Names of the rigs:** Air Scrubber, Thermal Siphon, Hydro Electrolyzer (the Lake Restorer above) and Seeder are working names.
+- **Names of the rigs:** Air Scrubber, Thermal Siphon, Bioremediator (the Lake Restorer above) and Seeder are working names.
 - **What each part gives back:** do the four fit?
 
 ## The science it's inspired by

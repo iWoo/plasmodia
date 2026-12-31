@@ -107,6 +107,8 @@ export interface BuildingDef {
    * tiers more, like upkeep). leaves: it waits unless this share of the station's storage would still be there after the shot (0.2 = 20%).
    */
   shot?: { every: number; uses: Amounts; leaves: Amounts };
+  /** Its shots could hit the orbiter, which hangs over the Command Center: it can't be placed within this many tiles of it, and never fires there. */
+  orbiterRadius?: number;
   /** A lake restorer (it has to touch a lake or an ocean): how many tiles of water it cleans in a day, at tier 1. */
   restores?: number;
   /** Makes more as a part of the planet recovers: up to `most` more (0.5 = 50%) once that part is at 100%. */
@@ -895,6 +897,8 @@ export const CONFIG = {
    * fillAlpha, lineAlpha: how solid the circle and its edge are.
    */
   climateCircle: { on: '#4fe0b0', off: '#5a5e66', fillAlpha: 0.14, lineAlpha: 0.9 },
+  /** The circle round the Command Center while a Thermal Siphon is being placed or selected: too close to the orbiter above it (orbiterRadius). */
+  orbiterCircle: { color: '#ff6a5a', fillAlpha: 0.08, lineAlpha: 0.9 },
 
   /** Dragging a building from the build bar with a finger: it shows this far above the fingertip (CSS pixels), so the finger doesn't cover it. */
   dragLift: 56,
@@ -2278,7 +2282,8 @@ export const CONFIG = {
       tilesHigh: 1,
       produces: {},
       // (Its laser shines through a living dye, grown from biomass and burned up by each shot; the water cools it. It's for stations that already make plenty, so it and its upgrades cost a lot.)
-      shot: { every: 60, uses: { water: 1000, food: 400 }, leaves: { water: 0.2 } },
+      shot: { every: 60, uses: { water: 20000, food: 7500 }, leaves: { water: 0.2 } },
+      orbiterRadius: 30,
       draws: 0.005,
       cost: { metal: 4800, energy: 4200 },
       upgradeCost: { metal: 5700, energy: 5100 },

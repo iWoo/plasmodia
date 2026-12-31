@@ -607,7 +607,7 @@ export function shotLacks(w: World, b: Building): Resource | null {
 /** Counts down to a building's next shot, and fires once it's paid for. True: it fired. */
 export function updateShot(w: World, b: Building, dt: number): boolean {
   const { shot } = defOf(b.type);
-  if (!shot || !working(b)) return false;
+  if (!shot || !working(b) || underOrbiter(w, b)) return false;
   b.wait = Math.max(0, (b.wait ?? shot.every) - dt);
   if (b.wait > 0 || shotLacks(w, b)) return false;
   pay(w, shotUses(w, b)!);
@@ -887,6 +887,13 @@ export function buildingAt(w: World, tx: number, ty: number): Building | undefin
   return i < 0 ? undefined : w.tiles[i];
 }
 
+/** Whether a building's shots could hit the orbiter from there: too close to the Command Center, which it hangs over (orbiterRadius). */
+export function underOrbiter(w: World, b: Pick<Building, 'type' | 'tx' | 'ty'>): boolean {
+  const radius = defOf(b.type).orbiterRadius;
+  const command = radius && commandOf(w);
+  return !!command && distance(b.tx, b.ty, command.tx, command.ty) < radius;
+}
+
 /** Whether every tile a building of this kind would cover (from tx, ty) is on the map and empty. */
 export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
   const def = defOf(type);
@@ -899,6 +906,7 @@ export function canPlace(w: World, type: BuildingType, tx: number, ty: number) {
       if (def.onVent ? !vent?.awake : vent) return false;
     }
   if (def.restores && lakeBeside(w, tx, ty) < 0) return false;
+  if (underOrbiter(w, { type, tx, ty })) return false;
   // Near enough to a working building (the Command Center is set down on its own).
   return type === CONFIG.startBuilding || inBuildRange(w, type, tx, ty);
 }
@@ -1314,7 +1322,7 @@ export function tooCold(w: World, tx: number, ty: number): boolean {
 }
 
 /** Why a building can't go at (tx, ty), when it's something the player should be told (null otherwise). In words: place.* in the language file. */
-export function placeProblem(w: World, type: BuildingType, tx: number, ty: number): 'cold' | 'ice' | 'pool' | 'shore' | null {
+export function placeProblem(w: World, type: BuildingType, tx: number, ty: number): 'cold' | 'ice' | 'pool' | 'shore' | 'orbiter' | null {
   const def = defOf(type);
   for (let y = ty; y < ty + def.tilesHigh; y++) for (let x = tx; x < tx + def.tilesWide; x++) if (tileIndex(x, y) >= 0 && tooCold(w, x, y)) return 'cold';
   for (let y = ty; y < ty + def.tilesHigh; y++)
@@ -1324,6 +1332,7 @@ export function placeProblem(w: World, type: BuildingType, tx: number, ty: numbe
       if (i >= 0 && w.pools[i]) return 'pool';
     }
   if (def.restores && lakeBeside(w, tx, ty) < 0) return 'shore';
+  if (underOrbiter(w, { type, tx, ty })) return 'orbiter';
   return null;
 }
 

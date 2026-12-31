@@ -44,7 +44,7 @@ import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, isIdle, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
-  type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotLacks, shotUses,
+  type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotLacks, shotUses, underOrbiter,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
@@ -3281,6 +3281,7 @@ function shotLine(w: World, b: Building): string {
   const lacks = shotLacks(w, b);
   const amounts = { water: figure(uses.water ?? 0), biomass: figure(uses.food ?? 0) };
   const every = defOf(b.type).shot!.every;
+  if (underOrbiter(w, b)) return t('card.siphon.unsafe', { tiles: defOf(b.type).orbiterRadius ?? 0 });
   if (resting(w, b) || !working(b)) return t('card.siphon.shot', { ...amounts, seconds: every });
   const left = Math.ceil(b.wait ?? every);
   return left <= 0 && lacks ? t('card.siphon.waits', { ...amounts, resource: resourceName(lacks) }) : t('card.siphon.next', { ...amounts, seconds: left });
@@ -3346,7 +3347,7 @@ function buildHint(w: World, type: BuildingType): string {
   if (def.scrubs) return t('build.hint.scrubber', { share: smallShare(def.scrubs * paceOf('air')) });
   if (def.heals) return t('build.hint.soilRemediator', { share: smallShare(def.heals * paceOf('soil')) });
   if (def.restores) return t('build.hint.lakeRestorer', { tiles: figure(Math.round(def.restores * paceOf('water'))) });
-  if (def.draws) return t('build.hint.siphon', { share: smallShare(def.draws * paceOf('heat')), water: figure(def.shot?.uses.water ?? 0), seconds: def.shot?.every ?? 0 });
+  if (def.draws) return t('build.hint.siphon', { share: smallShare(def.draws * paceOf('heat')), water: figure(def.shot?.uses.water ?? 0), seconds: def.shot?.every ?? 0, tiles: def.orbiterRadius ?? 0 });
   if (def.climate) {
     const c = def.climate;
     return t('build.hint.climate', { tiles: plain(c.radius), seconds: cycleSeconds(), energy: plain(c.energyPerDegree), target: c.target });

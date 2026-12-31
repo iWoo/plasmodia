@@ -1407,6 +1407,10 @@
     "defaultMessage": "Has to touch a lake or an ocean (rivers and ponds clear by themselves)",
     "description": "Why a building can't go there."
   },
+  "place.orbiter": {
+    "defaultMessage": "Too close to the orbiter above the Command Center: its laser could hit it. Build it outside the red circle.",
+    "description": "Why a Thermal Siphon can't go there. The orbiter hangs in space right over the Command Center; the circle shows how far to keep away."
+  },
   "place.here": {
     "defaultMessage": "{building} here: {notes}",
     "description": "Tip while choosing a place. notes: one or more of the ground texts, place.noBonus or place.climate."
@@ -1468,7 +1472,7 @@
     "description": "Build button tooltip of the Lake Restorer. tiles: a number. A spin is a day on the planet."
   },
   "build.hint.siphon": {
-    "defaultMessage": "Fires a laser that carries {share} of the planet's surplus heat into space each spin from warm ground, less from cooler ground: Thermal View shows where. Every {seconds} seconds, a shot takes {water} water to cool it. Dirty air traps heat, so siphons alone can't remove it all. With less heat, heatwaves and cold snaps get milder",
+    "defaultMessage": "Fires a laser that carries {share} of the planet's surplus heat into space each spin from warm ground, less from cooler ground: Thermal View shows where. Every {seconds} seconds, a shot takes {water} water to cool it. Dirty air traps heat, so siphons alone can't remove it all. It has to be at least {tiles} sectors from the Command Center, or its laser could hit the orbiter. With less heat, heatwaves and cold snaps get milder",
     "description": "Build button tooltip of the Thermal Siphon. share: a percentage. A spin is a day on the planet. water: how much each shot takes."
   },
   "site.wreck": {
@@ -1614,6 +1618,10 @@
   "card.siphon.waits": {
     "defaultMessage": "Each shot takes {water} water and {biomass} biomass. Waiting for more: {resource}",
     "description": "The Thermal Siphon's card: it's ready to fire, but the station has too little of a resource. resource: its name."
+  },
+  "card.siphon.unsafe": {
+    "defaultMessage": "Can't fire: it's within {tiles} sectors of the Command Center, and its laser could hit the orbiter above",
+    "description": "The Thermal Siphon's card, when it's too close to the Command Center to fire safely."
   },
   "card.siphon.ground": {
     "defaultMessage": "It's {now}° here, so it works at {strength} strength",

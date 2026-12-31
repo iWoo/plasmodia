@@ -14,7 +14,7 @@ import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
 import { drawPaintedLights, modeLights } from './lightRender';
-import { canPlace, climateNow, climateRadius, climateWorks, defOf, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
+import { canPlace, climateNow, climateRadius, climateWorks, commandOf, defOf, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { overgrowthSprite } from './overgrowth';
 import { drawSteam, type SteamSource } from './steamRender';
@@ -291,6 +291,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   }
 
   if (p.selected) drawClimateCircle(r, p.selected, climateWorks(p.selected));
+  if (p.placing || p.selected) drawOrbiterCircle(r, w, p.placing ?? p.selected!.type);
   if (p.placing && p.hover) drawClimateCircle(r, { type: p.placing, tier: 1, tx: p.hover.tx, ty: p.hover.ty }, true);
 
   for (const off of copies) {
@@ -392,26 +393,38 @@ export function buildingsOnScreen(r: PixelRenderer, w: World, copies = copiesInV
   return out;
 }
 
-/** A circle round a Climate Regulator (or a spot for one), as wide as the land it protects. */
-function drawClimateCircle(r: PixelRenderer, at: { type: BuildingType; tier: number; tx: number; ty: number }, on: boolean) {
-  const cfg = CONFIG.climateCircle;
+/** A circle round a tile (radius: tiles). */
+function drawCircle(r: PixelRenderer, at: { tx: number; ty: number }, tiles: number, color: string, look: { fillAlpha: number; lineAlpha: number }) {
   const ts = CONFIG.map.tileSize;
-  const radius = climateRadius(at) * ts;
+  const radius = tiles * ts;
   if (!radius) return;
   r.drawRaw((ctx) => {
-    ctx.fillStyle = ctx.strokeStyle = on ? cfg.on : cfg.off;
+    ctx.fillStyle = ctx.strokeStyle = color;
     ctx.lineWidth = Math.max(1, Math.round(r.worldScale));
     // (It reaches further than the building: on every copy of the map it could be seen on.)
     for (const off of copiesInView(r.view.x, r.view.w, radius)) {
       const c = r.toFrame((at.tx + 0.5) * ts + off, (at.ty + 0.5) * ts);
       ctx.beginPath();
       ctx.arc(c.x, c.y, radius * r.worldScale, 0, Math.PI * 2);
-      ctx.globalAlpha = cfg.fillAlpha;
+      ctx.globalAlpha = look.fillAlpha;
       ctx.fill();
-      ctx.globalAlpha = cfg.lineAlpha;
+      ctx.globalAlpha = look.lineAlpha;
       ctx.stroke();
     }
   });
+}
+
+/** A circle round a Climate Regulator (or a spot for one), as wide as the land it protects. */
+function drawClimateCircle(r: PixelRenderer, at: { type: BuildingType; tier: number; tx: number; ty: number }, on: boolean) {
+  const cfg = CONFIG.climateCircle;
+  drawCircle(r, at, climateRadius(at), on ? cfg.on : cfg.off, cfg);
+}
+
+/** Round the Command Center: where this kind of building can't go, because it could hit the orbiter above. */
+function drawOrbiterCircle(r: PixelRenderer, w: World, type: BuildingType) {
+  const radius = defOf(type).orbiterRadius;
+  const command = radius && commandOf(w);
+  if (command) drawCircle(r, command, radius, CONFIG.orbiterCircle.color, CONFIG.orbiterCircle);
 }
 
 /** A 1-pixel frame around some tiles. */

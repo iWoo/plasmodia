@@ -6,7 +6,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **The planet's temperature can be restored.** Research Planetary Climate (after Climate Engineering) and build Thermal Siphons, which beam the planet's surplus heat into space. The warmer the ground, the better they work: Thermal View shows where, and so does the tip while you place one. But the warmest ground is also where heatwaves do the most harm.
-- The Thermal Siphon is a tall tower on three obsidian legs. Once a minute it fires a laser up into space, which you can see from orbit too, then vents steam to cool down. Each shot takes 1,000 water to cool it and 400 biomass for its living laser dye (more at higher tiers), and it waits when either is short. It and its upgrades cost more than other buildings.
+- The Thermal Siphon is a tall tower on three obsidian legs. Once a minute it fires a laser up into space, which you can see from orbit too, then vents steam to cool down. Each shot takes 20,000 water to cool it and 7,500 biomass for its living laser dye (more at higher tiers), and it waits when either is short. It and its upgrades cost more than other buildings.
+- **Mind the orbiter:** it hangs right over the Command Center, so a Thermal Siphon has to stand at least 30 sectors away. A red circle shows how far while you place one.
 - Dirty air traps heat, so the temperature can't recover fully until the air does.
 - **Calmer weather:** as the temperature recovers, new heatwaves and cold snaps get milder, down to half as strong.
 - Everything that restores the planet works 18% faster.

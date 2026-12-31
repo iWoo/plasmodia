@@ -6,6 +6,7 @@ import configSource from '../game/config.ts?raw';
 import texts from '../lang/en.json';
 import { HINTS } from './hints';
 import { manualLink } from './manualTabs';
+import { SPOILERS } from './spoilers';
 
 /** Where the names of a list's things are (src/lang/en.json; without its notes, see vite.config.ts). */
 const NAMES: Record<string, string> = { buildings: 'building', techs: 'tech', chips: 'chip', 'salvage.wrecks': 'wreck', 'orbiter.spokes': 'orbiter', 'orbiter.firsts': 'first' };
@@ -26,4 +27,5 @@ export const TUNING: TuningOptions = {
   titles,
   amounts: { keys: ['produces', 'cost', 'upgradeCost', 'researchCost', 'startResources'], names: Object.fromEntries(RESOURCES.map((r) => [r, words[`resource.${r}.name`]])) },
   manual: manualLink,
+  spoilers: SPOILERS,
 };

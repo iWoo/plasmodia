@@ -1,5 +1,5 @@
 // The manual's text, a tab for each group of mechanics. Numbers come from CONFIG wherever there is one, so the text stays true when
-// they're tuned; when a RULE changes, change its text here. It's online: nothing private or secret.
+// they're tuned; when a RULE changes, change its text here. It's online: nothing private or secret, and ||spoilers|| covered (spoilers.ts).
 // Settings that only change how things look aren't here: they're on the tuning page and in the Look window.
 
 import { topicOf, type ManualTab } from '../devtools/manualPage';
@@ -40,7 +40,7 @@ const WEATHER: ManualTab = {
             ['Buildings', `Over ${n(W.harm.hotFrom)}°: lose ${n(W.harm.heatDamage)} hit points a second, can’t repair, and end as ruins`, `Below ${n(W.harm.coldBelow)}°: work at ${percent(W.harm.coldPace)} speed`, `Water Generators make ${percent(CONFIG.buildings.water.rainBonus!)} more`],
             ['Slime', 'No direct harm. Warms cold ground, where slime was held back', `Slows below ${n(COLD_SLIME.slowsFrom)}°, stops at ${n(COLD_SLIME.stopsAt)}°`, 'Can’t spread, and its edges wash away'],
             ['Ice', 'Melts, sometimes leaving pools', 'Grows', 'No direct effect'],
-            ['Thermal Siphon', 'Stronger on hot ground', 'Weaker, and slowed again below freezing', 'Slightly weaker, from the cooling'],
+            ['||Thermal Siphon||', '||Stronger on hot ground||', '||Weaker, and slowed again below freezing||', '||Slightly weaker, from the cooling||'],
           ],
         },
       ],
@@ -155,7 +155,7 @@ const WEATHER: ManualTab = {
         {
           list: [
             `**Milder with time:** new heatwaves and cold snaps get weaker as Temperature recovers, down to ${percent(1 - HEAT.extremes)} of their strength. Rain doesn’t change.`,
-            `**Thermal Siphons** work better on hot ground: ${siphon}, and in between in proportion. Below ${n(W.harm.coldBelow)}° the cold also slows them like any building.`,
+            `||**Thermal Siphons** work better on hot ground: ${siphon}, and in between in proportion. Below ${n(W.harm.coldBelow)}° the cold also slows them like any building.||`,
           ],
         },
       ],

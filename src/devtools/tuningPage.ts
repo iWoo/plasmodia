@@ -5,6 +5,7 @@
 
 import { readDocs } from './docs';
 import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap, type SliderHints } from './settings';
+import { coverBar, isSpoiler, safely, setSpoilers, spoilerSwitch, type SpoilerRules } from './spoilers';
 import './tuning.css';
 
 interface Row {
@@ -31,6 +32,8 @@ export interface TuningOptions {
   titles?: (path: string) => string | undefined;
   /** Settings that are a list of amounts (like a price): these names (`keys`) get a row for every kind there is (id -> name), even if it's not used yet. */
   amounts?: { keys: string[]; names: Record<string, string> };
+  /** What to cover until someone chooses to see it. */
+  spoilers?: SpoilerRules;
   /** Where a setting's mechanics are described (manualPage.ts), by path: a link beside its heading. */
   manual?: (path: string) => { name: string; href: string } | undefined;
 }
@@ -176,7 +179,7 @@ function makeColorRow(row: Row & { prev: string }): HTMLTableRowElement {
   const tr = el(
     'tr',
     { className: 'row' },
-    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc', textContent: row.doc }) : ''),
+    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, safely(row.doc)) : ''),
     el('td', { className: 'prev' }, swatch, ' ' + row.prev),
     el('td', { className: 'slider' }, picker),
     el('td', {}, box),
@@ -220,7 +223,7 @@ function makeRow(row: Row): HTMLTableRowElement {
   const tr = el(
     'tr',
     { className: 'row' },
-    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc', textContent: row.doc }) : ''),
+    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, safely(row.doc)) : ''),
     el('td', { className: 'prev', textContent: fmt(row.prev) }),
     el('td', { className: 'slider' }, slider),
     el('td', {}, box),
@@ -342,11 +345,27 @@ function filterRows(text: string) {
       }
       group.hidden = !visible;
     }
+    // (Found, but still covered: its bar shows.)
+    for (const at of tbody.querySelectorAll<HTMLTableRowElement>('tr.cover-row')) at.hidden = !hidings.get(at)?.some((tr) => tr.classList.contains('row') && !tr.hidden);
   }
 }
 
 const search = el('input', { type: 'search', placeholder: 'Search settings…', className: 'search' });
 const changedOnly = el('input', { type: 'checkbox' });
+
+/** A spoiler's rows, under the row for its bar. */
+interface Hiding {
+  path: string;
+  trs: HTMLTableRowElement[];
+  at: HTMLTableRowElement;
+}
+const hidings = new WeakMap<HTMLTableRowElement, HTMLTableRowElement[]>();
+function endCover({ at, trs }: Hiding): null {
+  const n = trs.filter((tr) => tr.classList.contains('row')).length;
+  at.append(el('td', { colSpan: 5 }, coverBar(`${n} setting${n === 1 ? '' : 's'}`, trs)));
+  hidings.set(at, trs);
+  return null;
+}
 
 /** The table of these settings, with their headings. */
 function tableOf(items: Item[]): HTMLTableElement {
@@ -358,7 +377,7 @@ function tableOf(items: Item[]): HTMLTableElement {
     return el(
       'tr',
       { className: item.kind },
-      el('th', { colSpan: 5 }, item.title, link ? el('a', { className: 'manual-link', href: link.href, textContent: link.name }) : '', item.doc ? el('span', { className: 'doc', textContent: '  ' + item.doc }) : ''),
+      el('th', { colSpan: 5 }, item.title, link ? el('a', { className: 'manual-link', href: link.href, textContent: link.name }) : '', item.doc ? el('span', { className: 'doc' }, '  ', safely(item.doc)) : ''),
     );
   };
   const table = el('table');
@@ -366,13 +385,24 @@ function tableOf(items: Item[]): HTMLTableElement {
     el('thead', {}, el('tr', {}, ...['Setting', 'Previous', 'Slider', 'New value', 'Change'].map((t) => el('th', { textContent: t })))),
   );
   let tbody = el('tbody');
+  let hiding: Hiding | null = null;
   for (const item of items) {
     if (item.kind === 'section') {
       tbody = el('tbody');
       table.append(tbody);
     }
-    tbody.append(item.kind === 'row' ? makeRow(item.row) : heading(item));
+    const tr = item.kind === 'row' ? makeRow(item.row) : heading(item);
+    // A spoiler: one bar for all of a heading's settings (or for a setting by itself).
+    const path = item.kind === 'row' ? item.row.path : item.path;
+    if (hiding && !path.startsWith(`${hiding.path}.`)) hiding = endCover(hiding);
+    if (!hiding && isSpoiler(path)) {
+      hiding = { path, trs: [], at: el('tr', { className: 'cover-row' }) };
+      tbody.append(hiding.at);
+    }
+    hiding?.trs.push(tr);
+    tbody.append(tr);
   }
+  if (hiding) endCover(hiding);
   return table;
 }
 
@@ -408,7 +438,7 @@ function build() {
       'Change any number with its slider or by typing (you can type past the slider’s end), and any colour with its colour box. "Previous" is what the game uses now. ',
       'Your edits are kept in this browser. To put them into the game: press "Copy for Claude" and paste into the chat (or export a file and attach it).',
     ),
-    el('div', { className: 'bar' }, search, el('label', {}, changedOnly, ' Changed only'), countEl, resetAll, exportBtn, copyBtn),
+    el('div', { className: 'bar' }, search, el('label', {}, changedOnly, ' Changed only'), spoilerSwitch(), countEl, resetAll, exportBtn, copyBtn),
   );
   // On a narrow window the table scrolls sideways instead of being cut off.
   document.getElementById('tuning')!.append(header, el('div', { className: 'scroll' }, table));
@@ -425,6 +455,7 @@ function dropOldEdits() {
 
 function start(o: TuningOptions) {
   options = o;
+  setSpoilers(slug(), o.spoilers);
   docs = readDocs(o.source);
   edits = loadEdits();
   // The tuning page and the manual share their edits: read again after a change in another tab, or on coming back to this page.

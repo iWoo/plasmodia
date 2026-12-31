@@ -1,0 +1,14 @@
+/* Spoilers on the tuning page and in the manual (spoilers.ts). */
+.covered { display: none !important; }
+.spoiler { padding: 0 0.25em; background: #3a4656; border-radius: 3px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.spoiler:not(.shown):hover { background: #4a596d; }
+.spoiler:not(.shown) > span { visibility: hidden; user-select: none; -webkit-user-select: none; }
+.spoiler.shown { background: #1a2230; }
+.spoilers-shown .spoiler { padding: 0; background: none; cursor: auto; }
+.spoiler:focus-visible, .spoiler-bar:focus-visible { outline: 2px solid #8fd3ff; outline-offset: 1px; }
+.spoiler-bar { display: block; width: 100%; min-height: 2.25rem; color: #c3cdd9; text-align: left; background: #3a4656; border-color: #3a4656; }
+.spoiler-bar.shown { min-height: 0; color: #9aa8b8; background: none; border-style: dashed; }
+/* (Everything's shown: nothing to cover again one by one.) */
+.spoilers-shown .spoiler-bar { display: none; }
+tr.cover-row td { padding: 6px 8px; }
+.spoilers-shown tr.cover-row { display: none !important; }

@@ -2,14 +2,17 @@
 // settings are the tuning page's (tuningPage.ts), with the same edits. Each game has a small page that calls manualPage with its own text.
 
 import { settingsParts, type TuningOptions } from './tuningPage';
+import { coverBar, coveredText, givesAway, spoilerSwitch } from './spoilers';
 import './manual.css';
 
-/** A paragraph, a list, or a table (its first row is the heading). **Two stars** make words bold. */
+/** A paragraph, a list, or a table (its first row is the heading). **Two stars** make words bold, ||two bars|| cover a spoiler. */
 export type ManualBlock = string | { list: string[] } | { table: string[][] };
 
 export interface ManualTopic {
   id: string;
   title: string;
+  /** All of it is a spoiler, its title too. */
+  spoiler?: boolean;
   text: ManualBlock[];
   /** The settings behind it: paths in the config ("weather" is everything in it). The longest path that fits decides the subject. */
   settings: string[];
@@ -41,7 +44,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   e.append(...kids);
   return e;
 }
-const rich = (text: string) => text.split('**').map((part, i) => (i % 2 ? el('b', { textContent: part }) : part));
+const bold = (text: string) => text.split('**').map((part, i) => (i % 2 ? el('b', { textContent: part }) : part));
+/** (Something that gives a spoiler away without being marked is covered as well, all of it, so a forgotten mark does no harm.) */
+const rich = (text: string) => text.split('||').flatMap((part, i) => (i % 2 || givesAway(part) ? [coveredText(...bold(part))] : bold(part)));
 
 function block(b: ManualBlock): HTMLElement {
   if (typeof b === 'string') return el('p', {}, ...rich(b));
@@ -75,7 +80,7 @@ export function manualPage({ tuning, above, intro, tabs }: ManualOptions) {
       {},
       el('h1', {}, ...above.flatMap((a) => [el('a', { href: a.href, textContent: a.name }), ' / ']), `Manual  ·  build v${tuning.build}`),
       el('p', { textContent: intro }),
-      el('div', { className: 'bar' }, settings.count, settings.copy),
+      el('div', { className: 'bar' }, spoilerSwitch(), settings.count, settings.copy),
       nav,
     ),
     main,
@@ -89,14 +94,15 @@ export function manualPage({ tuning, above, intro, tabs }: ManualOptions) {
       'article',
       {},
       el('h2', { textContent: tab.title }),
-      el('p', { className: 'about', textContent: tab.about }),
+      el('p', { className: 'about' }, ...rich(tab.about)),
       ...(tab.unwritten ? [el('p', { className: 'to-write', textContent: 'The description isn’t written yet. Its settings are already here.' })] : []),
       ...tab.topics.map((topic) => {
-        const section = el('section', { id: `${tab.id}/${topic.id}` }, el('h3', { textContent: topic.title }), ...topic.text.map(block));
+        const section = el('section', { id: `${tab.id}/${topic.id}` }, el('h3', {}, ...(topic.spoiler ? [topic.title] : rich(topic.title))), ...topic.text.map(block));
         if (topic.settings.length) {
           const { table, size } = settings.table((path) => topicOf([tab], path)?.topic === topic);
           section.append(el('details', {}, el('summary', { textContent: `Settings (${size})` }), el('div', { className: 'scroll' }, table)));
         }
+        if (topic.spoiler) section.prepend(coverBar('a whole subject', [...section.children] as HTMLElement[]));
         return section;
       }),
     );

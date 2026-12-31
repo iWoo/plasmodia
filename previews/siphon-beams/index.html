@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Siphon beams: preview</title>
+    <!-- Which way the Thermal Siphon's beam points at each zoom. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Siphon beams<!--build--></p>
+    <h1>Which way should the Siphons' beams point?</h1>
+    <p>Close up, a beam goes straight up the screen. From orbit, it goes out from the planet's middle. Move the zoom slowly from one end to the other and watch how each option gets from one to the other. Drag a Siphon to move it, or the ground to look around. The planet is a simple stand-in.</p>
+    <div id="views"></div>
+    <div id="zoom">
+      <div class="line"><button type="button" id="play">▶ Zoom out and back</button><output></output></div>
+      <input type="range" min="0" max="8" step="0.01" aria-label="Zoom" />
+      <div class="ends"><span>Detail</span><span>Far orbit</span></div>
+    </div>
+    <div class="done"><button type="button" id="middle">Put a Siphon in the middle</button><button type="button" id="below">Put one just below the middle</button><button type="button" id="back">Siphons back to the start</button></div>
+    <div id="choices"></div>
+  </body>
+</html>

@@ -185,7 +185,7 @@ function fitChips(w: World, s: Stage) {
   if (!s.slots) return;
   CHIP_TYPES.forEach((type, t) => {
     const slots = w.sockets[type]!;
-    if (s.slots > 2) w.madeBy[type] = CONFIG.chipSlots.resourcesFor3rd * 2;
+    if (s.slots > 1) w.madeBy[type] = CONFIG.chipSlots.resourcesFor2nd * 2;
     while (slots.length < s.slots) slots.push(null);
     for (let n = 0; n < s.slots; n++) {
       // (A type's own chips first, once they can be made; then every kind in turn.)

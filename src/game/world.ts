@@ -2157,8 +2157,8 @@ export type SlotLock = 'tier' | 'made' | 'earned' | 'later';
 /** Why a building type's chip slot `n` (0 = the first) isn't open yet; null if it is open. In words: names.ts. */
 export function slotLock(w: World, type: BuildingType, n: number): SlotLock | null {
   if (n < (w.sockets[type]?.length ?? 0)) return null;
-  if (n === 1) return 'tier';
-  if (n === 2) return slotProgress(w, type, n) >= 1 ? 'earned' : 'made';
+  if (n === 1) return 'made';
+  if (n === 2) return slotProgress(w, type, n) >= 1 ? 'earned' : 'tier';
   return 'later';
 }
 
@@ -2166,8 +2166,8 @@ export function slotLock(w: World, type: BuildingType, n: number): SlotLock | nu
 export function slotProgress(w: World, type: BuildingType, n: number): number {
   const cfg = CONFIG.chipSlots;
   let done = 0;
-  if (n === 1) for (const b of w.buildings) if (b.type === type) done = Math.max(done, (b.tier - 1) / Math.max(1, cfg.tierFor2nd - 1));
-  if (n === 2) done = (w.madeBy[type] ?? 0) / cfg.resourcesFor3rd;
+  if (n === 1) done = (w.madeBy[type] ?? 0) / cfg.resourcesFor2nd;
+  if (n === 2) for (const b of w.buildings) if (b.type === type) done = Math.max(done, (b.tier - 1) / Math.max(1, cfg.tierFor3rd - 1));
   return Math.min(1, done);
 }
 

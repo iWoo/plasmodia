@@ -503,7 +503,7 @@
   "tip.dawn": "Mieux vaut atterrir le matin : la planète continue de tourner, et les Panneaux solaires produisent peu dans l'obscurité.",
   "tip.kept": "Le rétablissement de la planète, les recherches, les puces et les emplacements ouverts sont conservés, quelle que soit la fin d'une expédition.",
   "tip.climate": "Seul un Régulateur climatique protège les bâtiments des canicules et des vagues de froid.",
-  "tip.slot": "La première fois qu'un bâtiment atteint le niveau {tier}, un deuxième emplacement de puce s'ouvre pour tous les bâtiments de ce type.",
+  "tip.slot": "Quand les bâtiments d'un type ont produit {needed} ressources en tout, un deuxième emplacement de puce s'ouvre pour eux. Un troisième s'ouvre la première fois que l'un d'eux atteint le niveau {tier}.",
   "tip.slime": "La lumière du jour empêche le blob de s'étendre.",
   "tip.wither": "Le blob vit par son réseau : coupé de toute source, il dépérit.",
   "foe.slime": "le blob",

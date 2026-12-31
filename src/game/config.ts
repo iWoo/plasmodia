@@ -927,8 +927,8 @@ export const CONFIG = {
    * would run out, the newest buildings using it switch off until income covers the rest.
    */
   upkeep: {
-    /** Each tier uses this much times the tier below (lower than outputGrowth, so upgrades still pay). */
-    growth: 1.3,
+    /** Each tier uses this much times the tier below. A little above outputGrowth, so upkeep weighs more the higher the tier. */
+    growth: 1.7,
     /** A building type's chips save this much of its upkeep at most, all together (0.75 = 75%), so running one is never free. */
     mostSaved: 0.75,
     /** A switched-off building loses this many hit points a second (it rots and corrodes); at 0 it's a ruin. */
@@ -1520,11 +1520,11 @@ export const CONFIG = {
   /**
    * More chip slots for a building type (kept from one expedition to the next, like chips):
    * shown: how many slots each type shows in the Cortex (those not open yet are dark).
-   * tierFor2nd: the 2nd opens the first time one of that type is upgraded to this tier.
-   * resourcesFor3rd: the 3rd opens once that type has made this many resources in all (any kind
-   * together, in all expeditions; not what's lost to full storage). The rest have no way to open yet.
+   * resourcesFor2nd: the 2nd opens once that type has made this many resources in all (any kind
+   * together, in all expeditions; not what's lost to full storage).
+   * tierFor3rd: the 3rd opens the first time one of that type is upgraded to this tier. The rest have no way to open yet.
    */
-  chipSlots: { shown: 5, tierFor2nd: 5, resourcesFor3rd: 100000 },
+  chipSlots: { shown: 5, resourcesFor2nd: 100000, tierFor3rd: 5 },
 
   save: {
     /** Seconds between automatic saves (it also saves when the tab is closed or hidden). */

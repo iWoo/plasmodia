@@ -16,7 +16,7 @@ const TIPS = [
   () => t('tip.dawn'),
   () => t('tip.kept'),
   () => t('tip.climate'),
-  () => t('tip.slot', { tier: CONFIG.chipSlots.tierFor2nd }),
+  () => t('tip.slot', { needed: price(CONFIG.chipSlots.resourcesFor2nd), tier: CONFIG.chipSlots.tierFor3rd }),
   () => t('tip.slime'),
 ]
 /** The tip to show the next time. */

@@ -1053,7 +1053,7 @@
   },
   "chips.buildingSlots": {
     "defaultMessage": "{building} chip slots",
-    "description": "On the card of a selected building. What an upgrade changes: a number from 1 to 2 follows it. building: its name, without an article."
+    "description": "On the card of a selected building. What an upgrade changes: a number from 2 to 3 follows it. building: its name, without an article."
   },
   "cortex.store": {
     "defaultMessage": "Chips in store: {count}",
@@ -2016,8 +2016,8 @@
     "description": "A tip for the player."
   },
   "tip.slot": {
-    "defaultMessage": "The first time a building reaches tier {tier}, a second chip slot opens for every building of its type.",
-    "description": "A tip for the player. tier: a number."
+    "defaultMessage": "Once the buildings of a type have made {needed} resources in all, a second chip slot opens for them. A third opens the first time one of them reaches tier {tier}.",
+    "description": "A tip for the player. needed: a short amount such as 100K. tier: a number."
   },
   "tip.slime": {
     "defaultMessage": "Daylight stops the slime from spreading.",

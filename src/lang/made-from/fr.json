@@ -503,7 +503,7 @@
   "tip.dawn": "Deploy in the morning: the planet keeps turning, and Solar Panels make little in the dark.",
   "tip.kept": "The planet's recovery, research, chips and opened slots are kept, however an expedition ends.",
   "tip.climate": "Only a Climate Regulator protects buildings from heatwaves and cold snaps.",
-  "tip.slot": "The first time a building reaches tier {tier}, a second chip slot opens for every building of its type.",
+  "tip.slot": "Once the buildings of a type have made {needed} resources in all, a second chip slot opens for them. A third opens the first time one of them reaches tier {tier}.",
   "tip.slime": "Daylight stops the slime from spreading.",
   "tip.wither": "Slime lives through its network: cut off from every vent, it withers.",
   "foe.slime": "the slime",

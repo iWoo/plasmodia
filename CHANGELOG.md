@@ -12,6 +12,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Calmer weather:** as the temperature recovers, new heatwaves and cold snaps get milder, down to half as strong.
 - **Restoring the planet opens higher tiers:** buildings can reach tier 3 at first, tier 4 from 25% Recovery Index, and tier 5 from 60%. Higher tiers are for later planets. Buildings that are higher already keep their tier.
 - Each upgrade costs 2.5 times the last one, instead of 2.2.
+- **Higher tiers use more:** upkeep grows 1.7 times with each tier, instead of 1.3. Check your income after updating: a station with high tiers may need more energy and water.
+- **Chip slots swapped:** a second slot now opens once a type of building has made 100,000 resources in all, and the third the first time one reaches tier 5. Slots already open stay open.
 - Everything that restores the planet works 18% faster.
 
 ## v436 (2026-12-30)

@@ -113,10 +113,10 @@ export const waitText = (w: Waits) =>
 
 /** Why a building type's chip slot isn't open yet. `made`: the resources that type has made so far, short. */
 export function lockText(why: SlotLock, type: BuildingType, made: string): string {
-  const { tierFor2nd, resourcesFor3rd } = CONFIG.chipSlots
+  const { resourcesFor2nd, tierFor3rd } = CONFIG.chipSlots
   switch (why) {
-    case 'tier': return t('chips.lock.tier', { building: buildingName(type), tier: tierFor2nd })
-    case 'made': return t('chips.lock.made', { buildings: t(MANY[type] ?? `building.${type}.name`), needed: price(resourcesFor3rd), made })
+    case 'tier': return t('chips.lock.tier', { building: buildingName(type), tier: tierFor3rd })
+    case 'made': return t('chips.lock.made', { buildings: t(MANY[type] ?? `building.${type}.name`), needed: price(resourcesFor2nd), made })
     case 'earned': return t('chips.lock.earned')
     case 'later': return t('chips.lock.later')
   }

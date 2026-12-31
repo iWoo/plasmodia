@@ -3326,8 +3326,8 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   add(t('upgrade.draws'), draws(b) * 100, draws(next) * 100, hundredths, (n) => percent(plain(hundredths(n))));
   add(t('upgrade.restores'), restores(b), restores(next), tenths, (n) => t('common.tiles', { number: figure(n) }));
   add(t('upgrade.hp'), maxHp(w, b), maxHp(w, next), Math.ceil, String);
-  // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
-  if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 1, 2, Math.round);
+  // (The type's third chip slot opens at a certain tier: openChipSlots in world.ts.)
+  if (w.sockets[b.type]?.length === 2 && next.tier >= CONFIG.chipSlots.tierFor3rd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 2, 3, Math.round);
   // (What its shots take, as an average.)
   if (def.shot) each((r) => t('upgrade.upkeep', { resource: resourceName(r), seconds: cycle }), shotUses(w, b)!, shotUses(w, next)!, cycle / def.shot.every, tenths, 'upkeep');
   // (A Climate Regulator that's off, or an idle Salvager, uses nothing: what it would use when working.)

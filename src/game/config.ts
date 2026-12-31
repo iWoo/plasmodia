@@ -1142,7 +1142,7 @@ export const CONFIG = {
    * - opening: where it leaves the building (game pixels from the tile's top-left corner). colors: middle first.
    * - glow: its light on the ground around it. reach: sectors. alpha: how strong (times `bright`). grain: the size of its pixels (game
    *   pixels). most: how many are drawn at once (each is a see-through layer).
-   * - steam: three jets, between the legs. after: seconds after the shot starts. seconds: how long it shows. fps: pictures a second. from,
+   * - steam: three jets, from the ports between the legs. after: seconds after the shot starts. seconds: how long it shows. fps: pictures a second. from,
    *   to: where a jet starts and ends (game pixels from the opening). blast: how long it's pushed out (of its time). puffs: in each jet.
    *   size: of a puff, new and old. alpha: how solid. color.
    * - orbit: from space, beams straight out from the planet. wide: as above, in the ship's art pixels. glow: how much larger than its true
@@ -1153,9 +1153,9 @@ export const CONFIG = {
     seconds: { open: 0.2, on: 2.4, close: 0.5 }, steps: 6,
     wide: [4, 2] as [number, number], bright: [0.55, 0.05] as [number, number],
     layers: [{ wide: 3, alpha: 0.14, color: 2 }, { wide: 2, alpha: 0.3, color: 2 }, { wide: 1, alpha: 0.85, color: 1 }, { wide: 0.5, alpha: 1, color: 0 }],
-    opening: [16, 13] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'],
+    opening: [32, 29] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'],
     glow: { reach: 5, alpha: 0.75, grain: 2, most: 6 },
-    steam: { after: 2.8, seconds: 1.4, fps: 15, from: 9, to: 36, blast: 0.45, puffs: 48, size: [3, 9] as [number, number], alpha: 0.45, color: '#e6eef6' },
+    steam: { after: 2.8, seconds: 1.4, fps: 15, from: 26, to: 66, blast: 0.45, puffs: 48, size: [4, 14] as [number, number], alpha: 0.5, color: '#e6eef6' },
     orbit: { wide: [1, 0.35] as [number, number], glow: 1.5, camera: 1.6, widest: 14 },
   },
 
@@ -1675,6 +1675,8 @@ export const CONFIG = {
    * - losses: a Command Center lost to it counts as this many burned, the first `most` times.
    */
   resonance: {
+    /** The laser's upgrades multiply a shot's energy, but never to more than this share of the energy the station can hold (or a small station's could never fire). */
+    mostOfStorage: 0.5,
     /** Shots it takes to seal a slime vent, once that's possible (the last of orbiter.spokes.targeting). They stay counted on the vent. */
     sealShots: 10,
     levels: [
@@ -1793,10 +1795,10 @@ export const CONFIG = {
       laser: {
         icon: 'icon.orbiter.laser',
         levels: [
-          { cost: 5, value: 15 },
-          { cost: 14, value: 10 },
-          { cost: 32, value: 7 },
-          { cost: 70, value: 5 },
+          { cost: 5, value: 15, energy: 1 },
+          { cost: 14, value: 10, energy: 2 },
+          { cost: 32, value: 7, energy: 4 },
+          { cost: 70, value: 5, energy: 8 },
         ],
       },
       // value: how far the laser reaches (tiles). needs: another spoke's upgrades that must come first. seals: shots
@@ -2299,8 +2301,8 @@ export const CONFIG = {
     // Beams the planet's surplus heat into space, best from warm ground.
     siphon: {
       sprite: 'building.siphon',
-      tilesWide: 1,
-      tilesHigh: 1,
+      tilesWide: 2,
+      tilesHigh: 2,
       produces: {},
       // (Its laser shines through a living dye, grown from biomass and burned up by each shot; the water cools it. It's for stations that already make plenty, so it and its upgrades cost a lot.)
       shot: { every: 60, uses: { water: 20000, food: 7500 }, leaves: { water: 0.2 } },
@@ -2311,7 +2313,7 @@ export const CONFIG = {
       upgradeGrowth: 2.8,
       maxTier: 10,
       hitPoints: 120,
-      light: { height: 10, glints: [[16, 8]] },
+      light: { height: 18, glints: [[32, 16]] },
       buildTime: 30,
       tech: 'planetaryClimate',
     },

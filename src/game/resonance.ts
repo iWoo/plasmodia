@@ -14,7 +14,7 @@ export function resonanceLevel(o: Orbiter, life: Lifeform): number {
   return n;
 }
 
-/** What a laser shot costs and does against a lifeform now. */
+/** What a laser shot costs and does against a lifeform now, before the laser's upgrades make it cost more (world.ts shotEnergy). */
 export const shotAt = (o: Orbiter, life: Lifeform) => CONFIG.resonance.levels[resonanceLevel(o, life)];
 
 /** Adds to what's known about a lifeform. True if that reached a milestone. */

@@ -44,7 +44,7 @@ import { drawSun, drawSunlight } from './skySun';
 import { drawLens, lensBusy } from './lens';
 import { artPixel, drawDrop, drawShip, type ShipView } from './shipRender';
 import { drawOrbitShots, orbitShots } from './siphonRender';
-import type { World } from './world';
+import { defOf, type World } from './world';
 import { freeWhenIdle } from '../engine/idle';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
@@ -252,7 +252,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
   r.drawSharp((ctx, sw, sh) => {
     const g = globeGeometry(sw, sh);
     const unit = sw / Math.max(1, ship ? ship.screenWidth : window.innerWidth);
-    if (shots.length) drawOrbitShots(ctx, w, shots, (b) => globePoint(b.tx, b.ty, sw, sh, camX, tilt), artPixel(unit), { x: g.cx, y: g.cy, r: g.r });
+    if (shots.length) drawOrbitShots(ctx, w, shots, (b) => globePoint(b.tx + (defOf(b.type).tilesWide - 1) / 2, b.ty + (defOf(b.type).tilesHigh - 1) / 2, sw, sh, camX, tilt), artPixel(unit), { x: g.cx, y: g.cy, r: g.r });
     if (!ship) return;
     const at = shipPoint(ship, sw, sh, camX, tilt, unit);
     ctx.save();

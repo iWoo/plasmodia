@@ -1133,15 +1133,15 @@
   },
   "notice.resonance.title": {
     "defaultMessage": "Resonance {level}",
-    "description": "Announcement, in one short line: Resonance 2 · 600 energy a shot. The laser has learned more about the slime. Very short."
+    "description": "Announcement, in one short line: Resonance 2 · 40% less energy a shot. The laser has learned more about the slime. Very short."
   },
   "notice.resonance.text": {
-    "defaultMessage": "{energy} energy a shot",
-    "description": "Announcement, after its title: what the laser's shots use now."
+    "defaultMessage": "{saved} less energy a shot",
+    "description": "Announcement, after its title: how much less energy the laser's shots use than at first (a percentage)."
   },
   "notice.resonance.double": {
-    "defaultMessage": "{energy} energy a shot, 1 in {every} hits twice",
-    "description": "Announcement, after its title: what the laser's shots use now, and that one in so many burns a second sector. Very short."
+    "defaultMessage": "{saved} less energy a shot, 1 in {every} hits twice",
+    "description": "Announcement, after its title: how much less energy the laser's shots use than at first (a percentage), and that one in so many burns a second sector. Very short."
   },
   "notice.resonance.hint": {
     "defaultMessage": "Click to see the Command Center",
@@ -2644,8 +2644,8 @@
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.laser.uses": {
-    "defaultMessage": "Each shot uses {energy} energy.",
-    "description": "Orbiter window, under what the laser does."
+    "defaultMessage": "Each shot uses {energy} energy, the drones' too.",
+    "description": "Orbiter window, under what an upgrade of the laser does: the energy a shot takes with that upgrade."
   },
   "orbiter.targeting.name": {
     "defaultMessage": "Targeting",

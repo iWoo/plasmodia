@@ -40,7 +40,7 @@ export const SIPHONS = [
   {
     id: 'obsidian',
     name: 'Obsidian tower',
-    about: 'In the game: the stepped tower with obsidian legs, and a black opening that its laser comes out of.',
+    about: 'The one chosen: the game now has it two sectors wide, with three steam ports. The stepped tower with obsidian legs, and a black opening that its laser comes out of.',
     at(x, y, d) {
       const leg = onLeg(x, y, 12.6);
       if (d < 2.6) return rgb('#050408');

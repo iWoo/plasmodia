@@ -669,8 +669,8 @@ function terrainSheet(file, { inset, wobble = 0, seed, color, colors = 6, dither
 // ---------- Buildings: 32x32, seen from above ----------
 // No shadow and no shiny highlights in the art: the game draws shadows, highlights and
 // glints that follow the sun (buildingLight.ts).
-function building(file, draw) {
-  const img = new Img(T, T);
+function building(file, draw, tiles = 1) {
+  const img = new Img(T * tiles, T * tiles);
   draw(img);
   outline(img);
   save(file, img);
@@ -699,7 +699,7 @@ function ruin(src, seed) {
       img.set(x, y, [...c, 255]);
     }
   // Holes knocked through.
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < 4 * (src.w / T) ** 2; n++) {
     const cx = 4 + rand() * (src.w - 8);
     const cy = 4 + rand() * (src.h - 8);
     const r = 1.5 + rand() * 2.5;
@@ -912,37 +912,58 @@ building('buildings/lake-restorer.png', (img) => {
   disc(img, 16, 14, 2, () => C('#4ae0b0'));
 });
 
-// Thermal Siphon, from straight above: a tall stepped tower with a black opening (its laser comes out of it: src/game/siphonRender.ts),
-// on three obsidian legs, two at the top and one at the bottom. The left half is worked out and mirrored, so both sides match exactly.
+// Thermal Siphon, from straight above, two tiles by two: a tall stepped tower with a black opening (its laser comes out of it:
+// src/game/siphonRender.ts), on three obsidian legs, two at the top and one at the bottom. Between the legs, three ports that vent its
+// steam. The left half is worked out and mirrored, so both sides match exactly.
 building('buildings/thermal-siphon.png', (img) => {
   const steel = ['#2c343e', '#46525e', '#66747f', '#8a9aa6', '#b4c2cc', '#e2ecf2'];
   const riser = ['#1e242c', '#2c343e', '#3c4650', '#52606c'];
   const obsidian = ['#0c0a12', '#1a1622', '#2e283c', '#6a6084'];
   const pick = (colours, k) => colours[Math.max(0, Math.min(colours.length - 1, Math.floor(k * colours.length)))];
-  const reach = 12.6;
-  const legs = [[-Math.cos(Math.PI / 6), -0.5], [0, 1]]; // (the third is the first one's mirror image)
+  const reach = 28;
+  const side = Math.cos(Math.PI / 6);
+  // (The third of each is the left one's mirror image.)
+  const legs = [[-side, -0.5], [0, 1]];
+  const ports = [[0, -1], [-side, 0.5]];
   const colourAt = (x, y) => {
     const d = Math.hypot(x, y);
     const lit = 0.5 - (y / d) * 0.5; // light from the top of the picture, the same on both sides
-    if (d < 2.6) return '#050408';
-    for (const [edge, height] of [[4.2, 1], [6, 0.72], [7.8, 0.46], [9.6, 0.2]])
-      if (d < edge) return edge - d < 0.75 ? pick(riser, lit) : pick(steel, height * 0.55 + lit * 0.42);
-    for (const [dx, dy] of legs) {
-      const foot = Math.hypot(x - dx * reach, y - dy * reach);
-      if (foot < 1.2) return obsidian[3]; // a glassy glint
-      if (foot < 3.2) return obsidian[lit > 0.5 ? 2 : 1];
+    if (d < 7.5) return '#050408';
+    if (d < 8.6) return '#15121a';
+    const turn = Math.abs(((Math.atan2(x, y) / (Math.PI / 6)) % 1) * d * 0.52); // pixels from the nearest seam before
+    for (const [edge, height] of [[10.8, 1], [13.6, 0.78], [16.4, 0.52], [19.6, 0.26]])
+      if (d < edge) {
+        if (edge - d < 1.1) return pick(riser, lit);
+        const tone = height * 0.55 + lit * 0.42;
+        return pick(steel, height < 0.6 && turn < 0.6 ? tone - 0.17 : tone);
+      }
+    for (const [dx, dy] of ports) {
       const along = x * dx + y * dy;
       const off = Math.abs(x * dy - y * dx);
-      if (along > 0 && along < reach && off < 2.1) return obsidian[off < 1 ? 2 : 0];
+      // A nozzle that widens outward, with a black mouth across its end and a slot down each side.
+      const half = 3.6 + Math.max(0, along - 19) * 0.32;
+      if (along < 0 || along > 27 || off > half) continue;
+      if (along > 23.4 && along < 26 && off < half - 1.2) return '#050408';
+      if (along > 25.9 || half - off < 1.2) return steel[4];
+      return off > 1 && off < 2.2 ? riser[0] : steel[2];
+    }
+    for (const [dx, dy] of legs) {
+      const foot = Math.hypot(x - dx * reach, y - dy * reach);
+      if (foot < 1.6) return obsidian[3]; // a glassy glint
+      if (foot < 3.4) return obsidian[2];
+      if (foot < 5.4) return obsidian[lit > 0.5 ? 1 : 0];
+      const along = x * dx + y * dy;
+      const off = Math.abs(x * dy - y * dx);
+      if (along > 0 && along < reach && off < 3.6) return obsidian[off < 0.8 ? 3 : off < 2.2 ? 1 : 0];
     }
     return null;
   };
-  for (let y = 0; y < T; y++)
-    for (let x = 0; x < T / 2; x++) {
-      const c = colourAt(x + 0.5 - T / 2, y + 0.5 - 13);
-      if (c) for (const at of [x, T - 1 - x]) paint(img, at, y, C(c));
+  for (let y = 0; y < T * 2; y++)
+    for (let x = 0; x < T; x++) {
+      const c = colourAt(x + 0.5 - T, y + 0.5 - 29);
+      if (c) for (const at of [x, T * 2 - 1 - x]) paint(img, at, y, C(c));
     }
-});
+}, 2);
 
 // ---------- Storage buildings ----------
 

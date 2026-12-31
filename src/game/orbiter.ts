@@ -42,6 +42,8 @@ export interface Orbiter {
 export interface SpokeLevel {
   cost: number;
   value: number;
+  /** laser: how many times the energy a shot takes (the drones' too). */
+  energy?: number;
   /** targeting: from this one on, vents can be sealed. */
   seals?: boolean;
   /** Slime sectors burned in all before it can be bought. */

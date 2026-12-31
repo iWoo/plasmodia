@@ -1,5 +1,5 @@
 // The Thermal Siphon's laser, each time it fires (world.ts updateShot): a steady beam from its opening straight up into space, further than
-// can be seen, and its light on the ground around it. Then three jets of steam between its legs as it cools down. Higher tiers have a
+// can be seen, and its light on the ground around it. Then three jets of steam from the ports between its legs as it cools down. Higher tiers have a
 // wider, brighter beam. The beam is a few plain rectangles, and the glow and steam are painted once and kept, so many can fire at once.
 // Only looks. CONFIG.siphonBeam.
 
@@ -154,12 +154,16 @@ export function drawSiphonBeams(r: PixelRenderer, w: World, copies: number[]) {
     for (const { b, x, y, open } of lit) r.drawSprite(glowPicture(), x, y, 0, 0, cfg.glow.alpha * brightness(b) * open, false, cfg.glow.grain);
   });
   for (const { b, x, y, open } of on) {
-    const bottom = Math.min(y + 2, v.y + v.h + 1);
+    const bottom = Math.min(y, v.y + v.h + 1);
     if (bottom <= v.y) continue;
     const wide = atTier(cfg.wide, b.tier) * open;
     for (const layer of cfg.layers) {
       const half = Math.max(0.5, Math.round((wide * layer.wide) / 2));
-      r.fillRect(x - half, v.y - 1, half * 2, bottom - v.y + 1, cfg.colors[layer.color], layer.alpha * brightness(b));
+      const color = cfg.colors[layer.color];
+      const alpha = layer.alpha * brightness(b);
+      r.fillRect(x - half, v.y - 1, half * 2, bottom - v.y + 1, color, alpha);
+      // (Round at the bottom, close up.)
+      if (r.worldScale >= 1 && y < v.y + v.h) for (let k = 0; k < half; k++) r.fillRect(x - Math.round(Math.sqrt(half ** 2 - (k + 0.5) ** 2)), bottom + k, 2 * Math.round(Math.sqrt(half ** 2 - (k + 0.5) ** 2)), 1, color, alpha);
     }
   }
 }

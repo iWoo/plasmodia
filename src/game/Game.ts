@@ -35,16 +35,16 @@ import { modeLights } from './lightRender';
 import { droneSignature } from './droneRender';
 import { laserSignature } from './laserRender';
 import { siphonSignature } from './siphonRender';
-import { resonanceLevel, shotAt } from './resonance';
+import { resonanceLevel } from './resonance';
 import { messageOf, remember, type LogEntry, type Message, type UpdateMessage } from './messages';
 import { ADVICE, declineAdvice, shotShare } from './stalemate';
-import { awardFor, payAward, SPOKES, fitted, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
+import { awardFor, payAward, SPOKES, fitted, levelsOf, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, isIdle, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
-  type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotLacks, shotUses, underOrbiter,
+  type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotEnergy, shotLacks, shotUses, underOrbiter,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
@@ -124,8 +124,8 @@ export interface OrbiterHud {
   levels: Record<Spoke, number>;
   paid: Record<Spoke, number>;
   icons: Record<Spoke, string>;
-  /** The energy a laser shot uses now (it falls with Resonance). */
-  shotEnergy: number;
+  /** The energy a shot uses with each of the laser's upgrades (it falls with Resonance). */
+  shotEnergy: number[];
   /** What each spoke's next upgrade waits for, besides Telemetry (null: nothing). */
   waits: Record<Spoke, Waits | null>;
   /** Telemetry's picture. */
@@ -1307,7 +1307,7 @@ export class Game {
       earning: this.stage || !this.room ? null : awardFor(w).total,
       levels: { ...w.orbiter.levels },
       paid: { ...w.orbiter.paid },
-      shotEnergy: shotAt(w.orbiter, 'slime').energy,
+      shotEnergy: levelsOf('laser').map((_, i) => shotEnergy(w, i + 1)),
       waits: Object.fromEntries(SPOKES.map((s) => [s, waitsFor(w.orbiter, s)])) as Record<Spoke, Waits | null>,
       icons: Object.fromEntries(SPOKES.map((s) => [s, this.fileFor(CONFIG.orbiter.spokes[s].icon)])) as Record<Spoke, string>,
       icon: this.fileFor('icon.telemetry'),
@@ -2299,7 +2299,7 @@ export class Game {
     const burned = o.resonance.slime;
     if (!burned && !fitted(this.world, 'laser')) return null;
     const level = resonanceLevel(o, 'slime');
-    return { level, burned, next: CONFIG.resonance.levels[level + 1]?.from ?? null, energy: shotAt(o, 'slime').energy };
+    return { level, burned, next: CONFIG.resonance.levels[level + 1]?.from ?? null, energy: shotEnergy(this.world) };
   }
 
   private spinReading(): Hud['spin'] {
@@ -3039,7 +3039,7 @@ export class Game {
     const w = this.world;
     if (!canDefend(w, b.type)) return null;
     if (!defending(w, b)) return { on: false, does: '' };
-    const { energy } = shotAt(w.orbiter, 'slime');
+    const energy = shotEnergy(w);
     if (working(b) && w.resources.energy < energy) return { on: true, does: t('card.defend.noEnergy', { energy: price(energy) }) };
     if (working(b) && w.cache.defending.get(b)?.any === false) return { on: true, does: t('card.defend.waiting', { tiles: Math.floor(droneRange(w, b)) }) };
     return { on: true, does: t('card.defend.does', { shots: droneShots(w, b.type), energy: price(energy) }) };

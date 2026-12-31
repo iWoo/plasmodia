@@ -295,7 +295,7 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
             <div>
               <div className="title">{spokeName(pick.spoke)} {pick.n + 1}</div>
               <div>{upgradeEffect(pick.spoke, pick.n)}</div>
-              {pick.spoke === 'laser' && <div className="dim">{t('orbiter.laser.uses', { energy: price(orbiter.shotEnergy) })}</div>}
+              {pick.spoke === 'laser' && <div className="dim">{t('orbiter.laser.uses', { energy: price(orbiter.shotEnergy[pick.n]) })}</div>}
             </div>
             {pick.owned ? (
               <div className="orbiter-have">{t('orbiter.fitted')}</div>

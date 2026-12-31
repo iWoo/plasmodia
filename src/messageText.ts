@@ -1,6 +1,6 @@
 // The words of the Command Center's messages (game/messages.ts), for its console and for the announcements on screen.
 
-import { plain, price } from './format'
+import { percent, plain } from './format'
 import { CONFIG } from './game/config'
 import type { LogEntry, Message } from './game/messages'
 import { ADVICE } from './game/stalemate'
@@ -32,7 +32,7 @@ export function messageWords(m: Message): { title: string; text: string } {
     case 'slot': return { title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(m.type) }) }
     case 'resonance': {
       const { energy, doubleEvery } = CONFIG.resonance.levels[m.level]
-      return { title: t('notice.resonance.title', { level: m.level }), text: t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { energy: price(energy), every: doubleEvery }) }
+      return { title: t('notice.resonance.title', { level: m.level }), text: t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { saved: percent(Math.round((1 - energy / CONFIG.resonance.levels[0].energy) * 100)), every: doubleEvery }) }
     }
     case 'sealed': return { title: t('notice.sealed.title'), text: t('notice.sealed.text') }
     case 'hungry': return { title: t('notice.hungry.title'), text: t('notice.hungry.text') }

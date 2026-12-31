@@ -4,7 +4,7 @@ import type { LogEntry } from './messages';
 import { besideCut, findCutOff, maySplit } from './wither';
 import { countBurned, learnFromLoss, shotAt } from './resonance';
 import { progressed, updateStalemate } from './stalemate';
-import { canSeal, fitted, leftToPay, newOrbiter, waitsFor, type Orbiter, type Spoke } from './orbiter';
+import { canSeal, fitted, leftToPay, levelsOf, newOrbiter, waitsFor, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode, type Lifeform,
@@ -893,7 +893,8 @@ export function buildingAt(w: World, tx: number, ty: number): Building | undefin
 export function underOrbiter(w: World, b: Pick<Building, 'type' | 'tx' | 'ty'>): boolean {
   const radius = defOf(b.type).orbiterRadius;
   const command = radius && commandOf(w);
-  return !!command && distance(b.tx, b.ty, command.tx, command.ty) < radius;
+  const def = defOf(b.type);
+  return !!command && distance(b.tx + (def.tilesWide - 1) / 2, b.ty + (def.tilesHigh - 1) / 2, command.tx, command.ty) < radius;
 }
 
 /** Whether every tile a building of this kind would cover (from tx, ty) is on the map and empty. */
@@ -1390,12 +1391,20 @@ function laserTarget(w: World, command: Building, range: number): number {
   return best;
 }
 
+/** The energy a shot at slime takes, the laser's or a drone's. `level`: with the laser upgraded this far. */
+export function shotEnergy(w: World, level = w.orbiter.levels.laser): number {
+  const { energy } = shotAt(w.orbiter, 'slime');
+  const times = level > 0 ? (levelsOf('laser')[level - 1].energy ?? 1) : 1;
+  return times === 1 ? energy : Math.max(energy, Math.min(energy * times, Math.floor(capsOf(w).energy * CONFIG.resonance.mostOfStorage)));
+}
+
 /**
  * One shot, from the Command Center's laser or a drone: burns the slime tile `aim` gives (-1: none), and sometimes
  * a second one (Resonance). Returns the tiles it hit, or null if there was nothing to hit or too little energy.
  */
 function shoot(w: World, aim: () => number): { tx: number; ty: number }[] | null {
-  const { energy, doubleEvery } = shotAt(w.orbiter, 'slime');
+  const { doubleEvery } = shotAt(w.orbiter, 'slime');
+  const energy = shotEnergy(w);
   if (w.resources.energy < energy) return null;
   const most = doubleEvery && (w.cache.laser.fired + 1) % doubleEvery === 0 ? 2 : 1;
   const hit: number[] = [];
@@ -2252,7 +2261,7 @@ function updateDrones(w: World) {
           if (defending(w, b)) {
             const plan = w.cache.defending.get(b);
             // (One leaves at a time; and only with the energy for a shot.)
-            if (!plan || plan.next < 0 || !w.slime[plan.next] || !working(b) || w.resources.energy < shotAt(w.orbiter, 'slime').energy) break;
+            if (!plan || plan.next < 0 || !w.slime[plan.next] || !working(b) || w.resources.energy < shotEnergy(w)) break;
             sortie(w, b, d, plan.next, Math.max(end, t - 0.1));
             plan.next = -1;
             continue;

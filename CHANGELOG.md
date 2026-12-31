@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Recovery history:** the game now notes, once a spin, how far each part of the planet has recovered and what your station made and used. Graphs will come later. Options → Expeditions has a button to copy it all as text.
+
 ## v467 (2026-12-31)
 
 - Nothing new in the game: this build only adds a design page for how the Thermal Siphon's beam looks as you zoom out. No need to hurry to update.

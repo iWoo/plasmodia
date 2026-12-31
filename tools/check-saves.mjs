@@ -25,12 +25,33 @@ try {
     { kind: 'tier', tier: 4 }, { kind: 'hungry' }, { kind: 'sealed' }, { kind: 'wither' }, { kind: 'rescued', type: 'mine', count: 2 }, { kind: 'stalemate', step: 1, share: 0.62 },
   ];
   w.log = [...whats, { kind: 'unknown' }].map((what, i) => ({ spin: 1, time: i, what }));
+  (await load('history')).keepHistory(w, true);
   const save = JSON.parse(toSaveText(w, { camX: 0, camY: 0, zoomIndex: 0, zoomStep: 1, tileSize: 1 }, 0, 0, true));
   for (const how of ['lost', 'ended', 'update']) log.recordExpedition(w, how);
   const expeditions = log.loadExpeditions();
   const { fromSaveText } = await load('save');
   const read = fromSaveText(JSON.stringify(save))?.world.log ?? [];
   if (JSON.stringify(read) !== JSON.stringify(w.log.slice(0, -1))) throw new Error(`The console's messages come back from a save changed (${read.length} of ${whats.length}).`);
+  // The planet's history (game/history.ts): as it was, and an older save without one begins it.
+  const again = fromSaveText(JSON.stringify(save)).world;
+  if (!w.history.rows.length || JSON.stringify(again.history) !== JSON.stringify(w.history)) throw new Error("The planet's history comes back from a save changed.");
+  if (JSON.stringify(again.stats) !== JSON.stringify(w.stats)) throw new Error("The expedition's numbers come back from a save changed.");
+  const older = JSON.parse(JSON.stringify(save));
+  delete older.world.history;
+  for (const k of ['counts', 'countedFrom', 'recoveredFrom']) delete older.world.stats[k];
+  const old = fromSaveText(JSON.stringify(older)).world;
+  if (old.history.rows.length || old.stats.countedFrom !== old.time || !(old.stats.recoveredFrom >= 0)) throw new Error('An older save should begin its history now.');
+  // What an income cycle made and used always adds up to how much the stored amount changed.
+  const { settle, historyText, COLUMNS } = await load('history');
+  for (const [before, room, made, upkeep] of [[100, 50, 30, 10], [100, 5, 30, 10], [100, 0, 30, 10], [100, 50, 10, 30], [5, 50, 10, 30], [0, 50, 0, 30], [100, 50, 0, 0]]) {
+    const pending = made - upkeep;
+    const change = before + pending < 0 ? -before : Math.min(room, pending);
+    const s = settle(before, change, pending, upkeep);
+    if (Math.abs(s.made - s.used - change) > 1e-9 || s.made < 0 || s.used < 0 || s.made > made || s.used > upkeep) throw new Error(`An income cycle doesn't add up: ${JSON.stringify({ before, room, made, upkeep, ...s })}`);
+  }
+  const lines = historyText(w, 'v0', expeditions).split('\n');
+  const head = lines.findIndex((l) => l.startsWith('spin,'));
+  if (lines[head + 1].split(',').length !== COLUMNS.length || lines.at(-1).split(',').length !== lines.find((l) => l.startsWith('build,')).split(',').length) throw new Error("The history's text has rows of the wrong length.");
   if (save.world.buildings.length < 20 || !Object.values(save.world.sockets).flat().length || expeditions.length !== 3) throw new Error('The late game was not set up as expected: this check needs updating.');
 
   // Words the game shows: the language file's, and the names and descriptions still in config.ts.

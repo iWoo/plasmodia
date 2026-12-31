@@ -1,6 +1,7 @@
 // This game's Options menu, in the drawer along the top. The menu itself and the sections most
 // games need are kit/options.tsx; here are their order, and this game's own choices and words.
 
+import { useState } from 'react'
 import type { Game, Hud } from './game/Game'
 import { CONFIG, PLANET_NAME } from './game/config'
 import { ChipPictureChoice } from './ChipPictureChoice'
@@ -82,6 +83,7 @@ export function OptionsPanel({
             >
               {t('log.title')}
             </button>
+            <CopyHistory text={() => game?.historyText() ?? ''} />
             <DangerButton
               disabled={!canEnd}
               question={t('options.endQuestion', { planet: PLANET_NAME })}
@@ -132,6 +134,27 @@ export function OptionsPanel({
       )}
     </OptionsMenu>
     </OptionWords>
+  )
+}
+
+/** Copies the planet's history (history.ts) as text, to paste somewhere else. */
+function CopyHistory({ text }: { text: () => string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    const all = text()
+    try {
+      await navigator.clipboard.writeText(all)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // (Not allowed to copy: shown, to copy by hand.)
+      window.prompt(t('options.copyHistory'), all)
+    }
+  }
+  return (
+    <button title={t('options.copyHistoryTip')} onClick={() => void copy()}>
+      {copied ? t('options.historyCopied') : t('options.copyHistory')}
+    </button>
   )
 }
 

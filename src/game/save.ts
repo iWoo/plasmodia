@@ -15,7 +15,8 @@ import { CHIP_KINDS, CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, type BuildingTyp
 import { addHeatVents, addWrecks, climateOf, createWorld, defOf, mapHeight, maxHp, rebuildCaches, spinNow, type Building, type Chip, type Drone, type Salvage, type Vent, type World } from './world';
 import { readLog } from './messages';
 import { readOrbiter } from './orbiter';
-import { newPollution } from './recovery';
+import { readCounts, readHistory } from './history';
+import { newPollution, recoveryIndex } from './recovery';
 import { readWeather } from './weather';
 import { prepareIce, settleIce } from './ice';
 import { TERRAIN, isObstacle, makeTerrain, mountainAt } from './terrain';
@@ -152,6 +153,8 @@ interface SaveData {
     scanned?: number;
     /** The Command Center's messages (older saves: none). */
     log?: World['log'];
+    /** How the recovery went, spin by spin (older saves: none, so it begins now). */
+    history?: World['history'];
     /** How big a unit of resource is (older saves: 1; since amounts were made whole numbers, RESOURCE_UNITS). */
     units?: number;
     /** Each resource's income cycle. Older saves don't have it. */
@@ -234,6 +237,7 @@ export function toSaveText(w: World, view: View, savedAt: number, lastBackupAt: 
       orbiter: w.orbiter,
       scanned: w.scanned,
       log: w.log,
+      history: w.history,
       units: RESOURCE_UNITS,
       income: w.income,
     },
@@ -448,6 +452,7 @@ export function fromSaveText(text: string): Loaded | null {
     if (!Array.isArray(s.orbiter?.protocol) && (w.time > 600 || w.expeditionCount > 1)) w.orbiter.protocol = [...PROTOCOL_STEPS];
     w.scanned = Math.max(0, num(s.scanned, 0));
     w.log = readLog(s.log);
+    w.history = readHistory(s.history, w.expeditionCount);
     w.sites = w.landing && Array.isArray(s.sites) ? s.sites.map((p) => ({ tx: num(p?.tx, -1), ty: num(p?.ty, -1) })).filter((p) => tileIndex(p.tx, p.ty) >= 0) : [];
     // (A building may have had more hit points when it was saved than its type has now.)
     for (const b of w.buildings) b.hp = Math.min(b.hp, maxHp(w, b));
@@ -469,6 +474,10 @@ export function fromSaveText(text: string): Loaded | null {
       startedAt: Math.min(w.time, num(st?.startedAt, 0)),
       advice: num(st?.advice, 0),
       advisedAt: Math.min(w.time, num(st?.advisedAt, 0)),
+      counts: readCounts(st?.counts),
+      // (Older saves: counted from now on.)
+      countedFrom: Math.min(w.time, num(st?.countedFrom, w.time)),
+      recoveredFrom: num(st?.recoveredFrom, -1),
     };
 
     for (const r of RESOURCES) {
@@ -503,6 +512,8 @@ export function fromSaveText(text: string): Loaded | null {
     const fresh = newPollution(w.terrain).water;
     const lakes: unknown = s.pollution?.water;
     w.pollution = { air: dirt(s.pollution?.air), soil: dirt(s.pollution?.soil), water: Array.isArray(lakes) && lakes.length === fresh.length ? lakes.map(dirt) : fresh, heat: dirt(s.pollution?.heat) };
+    // (Older saves didn't note where the recovery was when the expedition began: as it is now.)
+    if (w.stats.recoveredFrom < 0) w.stats.recoveredFrom = recoveryIndex(w);
     w.weather = readWeather(s.weather);
     w.ice = new Uint8Array(count);
     w.pools = new Uint8Array(count);

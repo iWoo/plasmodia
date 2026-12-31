@@ -46,6 +46,7 @@ import {
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotEnergy, shotLacks, shotUses, underOrbiter,
 } from './world';
+import { historyText } from './history';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
 import { makeSaveFile, saveFileName, type ImportedGame } from './saveFile';
@@ -1396,6 +1397,9 @@ export class Game {
 
   /** The name of an exported file (game/saveFile.ts). */
   exportName = () => saveFileName(this.world);
+
+  /** The planet's history and the expeditions' numbers as text to copy (history.ts). */
+  historyText = () => historyText(this.world, VERSION, loadExpeditions());
 
   /** The game as the text of a file (saveFile.ts). Null while an expedition is ending: the next planet may not be made yet. */
   exportGame(): string | null {

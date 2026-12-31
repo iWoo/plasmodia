@@ -16,7 +16,8 @@ import { newWeather, updateWeather, type Weather } from './weather';
 import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { updateProtocol } from './protocol';
-import { hunger, lakeBeside, newPollution, recoveryBonus, recoveryOf, resting, tierLimit, updateRecovery, type Pollution } from './recovery';
+import { hunger, lakeBeside, newPollution, recoveryBonus, recoveryIndex, recoveryOf, resting, tierLimit, updateRecovery, type Pollution } from './recovery';
+import { carryHistory, countMadeOf, countUsed, keepHistory, newCounts, newHistory, nextInHistory, none, settle, type Counts, type History, type Use } from './history';
 import { START_PHASE, daylight, daylightColumns, noonX, spinAt, timeAt } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
@@ -165,6 +166,11 @@ export interface ExpeditionTally {
   /** What the Command Center has said about a stalemate (ADVICE in stalemate.ts), and when (World.time). */
   advice: number;
   advisedAt: number;
+  /** What it made, and what it used that for (history.ts), and World.time when that began to be counted (later than startedAt: an older save). */
+  counts: Counts;
+  countedFrom: number;
+  /** The Recovery Index (0 to 1) when it began. */
+  recoveredFrom: number;
 }
 
 /** A chip or technology a lab is making. left: seconds. line: which line of the labs' pictures shows it (0: the top one). */
@@ -264,6 +270,9 @@ export interface World {
    */
   cache: {
     rates: Record<Resource, number> | null;
+    /** The upkeep in `rates`, alone, and how much of it there has been in this income cycle (for history.ts). */
+    upkeep: Record<Resource, number>;
+    upkept: Record<Resource, number>;
     constructing: Set<Building>;
     light: Float32Array;
     /** The geothermal vent on each tile that has one. */
@@ -310,6 +319,8 @@ export interface World {
   sounds: string[];
   /** The Command Center's messages, oldest first, in all of this planet's expeditions. Game.ts adds them (messages.ts). */
   log: LogEntry[];
+  /** How the planet's recovery went, spin by spin (history.ts). Kept however an expedition ends. */
+  history: History;
   /** Good news to announce on screen. Game.ts takes and clears it. */
   notices: Notice[];
   /** Buildings that just switched off, and the resource that ran out. Game.ts takes and clears it. */
@@ -381,6 +392,7 @@ export function createWorld(planet?: PlanetTerrain, orbiter: Orbiter = newOrbite
     slowTime: 0,
     sounds: [],
     log: [],
+    history: newHistory(),
     notices: [],
     shutdowns: [],
   };
@@ -462,13 +474,15 @@ export function takeFromRack(w: World): number {
   return -1;
 }
 
-export function newStats(startedAt = 0): ExpeditionTally {
-  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, chips: 0, taught: 0, startedAt, advice: 0, advisedAt: 0 };
+export function newStats(startedAt = 0, recoveredFrom = 0): ExpeditionTally {
+  return { built: 0, lost: 0, highestTier: 1, peakRate: 0, gathered: 0, cleared: 0, chips: 0, taught: 0, startedAt, advice: 0, advisedAt: 0, counts: newCounts(), countedFrom: startedAt, recoveredFrom };
 }
 
 function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
   return {
     rates: null,
+    upkeep: none(),
+    upkept: none(),
     constructing: new Set(buildings.filter((b) => b.buildLeft > 0)),
     light: daylightColumns(dayPhase),
     heatAt: new Map(),
@@ -540,6 +554,7 @@ export function updateWorld(w: World, dt: number) {
     updateWeather(w, SLOW_STEP);
     updateIce(w, SLOW_STEP);
     washSlime(w, SLOW_STEP);
+    keepHistory(w);
   }
   // Salvage drones (every step, so they land and take off on time).
   updateDrones(w);
@@ -558,10 +573,12 @@ export function updateWorld(w: World, dt: number) {
   for (const r of RESOURCES) {
     const c = w.income[r];
     c.pending += rates[r] * dt;
+    w.cache.upkept[r] += w.cache.upkeep[r] * dt;
     c.elapsed += dt;
     total += rates[r];
     const length = cycleSeconds();
     if (c.elapsed >= length) {
+      const before = w.resources[r];
       // (What's made, less upkeep: it can come out below zero.)
       if (w.resources[r] + c.pending < 0) {
         // Not enough to pay the upkeep: the newest buildings using it switch off.
@@ -575,6 +592,10 @@ export function updateWorld(w: World, dt: number) {
         w.resources[r] += got;
         if (got > 0) w.stats.gathered += got;
       }
+      const { made, used } = settle(before, w.resources[r] - before, c.pending, w.cache.upkept[r]);
+      countMadeOf(w, r, made);
+      countUsed(w, 'upkeep', { [r]: used });
+      w.cache.upkept[r] = 0;
       c.pending = 0;
       c.elapsed = Math.min(c.elapsed - length, length);
       switchOnOne(w);
@@ -614,7 +635,7 @@ export function updateShot(w: World, b: Building, dt: number): boolean {
   if (!shot || b.paused || !working(b) || underOrbiter(w, b)) return false;
   b.wait = Math.max(0, (b.wait ?? shot.every) - dt);
   if (b.wait > 0 || shotLacks(w, b)) return false;
-  pay(w, shotUses(w, b)!);
+  pay(w, shotUses(w, b)!, 'siphon');
   b.wait = shot.every;
   b.firedAt = w.time;
   return true;
@@ -812,16 +833,21 @@ export function maxHp(w: World, b: Building) {
 /** What the whole field station makes per second (remembered until a building or chip changes). */
 export function productionRates(w: World): Record<Resource, number> {
   if (w.cache.rates) return w.cache.rates;
-  const total = { energy: 0, metal: 0, water: 0, food: 0 };
+  const total = none();
+  const upkeep = none();
   for (const b of w.buildings) {
     // (Upkeep comes off what's made: buildings switched off don't pay it.)
     const up = upkeepOf(w, b);
-    for (const r of RESOURCES) total[r] -= up[r] ?? 0;
+    for (const r of RESOURCES) {
+      total[r] -= up[r] ?? 0;
+      upkeep[r] += up[r] ?? 0;
+    }
     if (!working(b)) continue;
     const out = outputOf(w, b);
     for (const r of RESOURCES) total[r] += out[r] ?? 0;
   }
   w.cache.rates = total;
+  w.cache.upkeep = upkeep;
   return total;
 }
 
@@ -968,7 +994,7 @@ export function unlocked(w: World, type: BuildingType) {
 export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
   const cost = buildCost(w, type);
   if (!unlocked(w, type) || atLimit(w, type) || !canPlace(w, type, tx, ty) || !canAfford(w, cost)) return false;
-  pay(w, cost);
+  pay(w, cost, 'build');
   const b = place(w, type, tx, ty, true);
   b.spent = cost.metal ?? 0;
   w.stats.built++;
@@ -981,7 +1007,7 @@ export function tryBuild(w: World, type: BuildingType, tx: number, ty: number) {
 export function tryUpgrade(w: World, b: Building) {
   const cost = upgradeCost(w, b);
   if (!cost || !canAfford(w, cost) || !working(b)) return false;
-  pay(w, cost);
+  pay(w, cost, 'upgrade');
   b.spent += cost.metal ?? 0;
   // (Upgrades that add hit points add them to its current hit points too.)
   const before = maxHp(w, b);
@@ -1006,8 +1032,9 @@ function place(w: World, type: BuildingType, tx: number, ty: number, construct =
   return b;
 }
 
-function pay(w: World, cost: Amounts) {
+function pay(w: World, cost: Amounts, use: Use) {
   for (const r of RESOURCES) w.resources[r] -= cost[r] ?? 0;
+  countUsed(w, use, cost);
 }
 
 /** Every amount times k (`whole`: rounded up to whole numbers, for prices). */
@@ -1432,6 +1459,7 @@ function shoot(w: World, aim: () => number): { tx: number; ty: number }[] | null
   if (!hit.length) return null;
   w.cache.laser.fired++;
   w.resources.energy -= energy;
+  countUsed(w, 'laser', { energy });
   w.cache.stalemate.shots += energy;
   if (burned) countBurned(w, 'slime', burned);
   return hit.map(tileOf);
@@ -2184,6 +2212,7 @@ function unload(w: World, b: Building, d: Drone) {
   const room = Math.max(0, capsOf(w).metal - w.resources.metal);
   const got = Math.min(room, d.load);
   w.resources.metal += got;
+  countMadeOf(w, 'metal', got);
   w.stats.gathered += got;
   w.madeBy[b.type] = (w.madeBy[b.type] ?? 0) + got;
   d.load -= got;
@@ -2350,6 +2379,7 @@ function removeSalvage(w: World, s: Salvage) {
  * worked out (technologies, chips) is kept: it's knowledge, not things.
  */
 export function newExpedition(w: World) {
+  nextInHistory(w);
   const older = w.salvage.length;
   for (const b of w.buildings) {
     forTiles(b, (i) => {
@@ -2367,7 +2397,7 @@ export function newExpedition(w: World) {
   // Everything made is gone; what was learned stays.
   w.research = [];
   w.income = newIncome();
-  w.stats = newStats(w.time);
+  w.stats = newStats(w.time, recoveryIndex(w));
   w.expeditionCount++;
   w.sites = [];
   w.home = newHomeSpot(w);
@@ -2388,6 +2418,8 @@ export function keepLearned(w: World, before: World) {
   // (Its lakes are others: each as clean as all of them were on the whole.)
   const water = 1 - recoveryOf(before, 'water');
   w.pollution = { ...before.pollution, water: w.pollution.water.map(() => water) };
+  w.stats.recoveredFrom = recoveryIndex(w);
+  carryHistory(w, before);
 }
 
 /** The player ends the expedition: its Command Center is given up (everything else stands until newExpedition). */
@@ -2669,7 +2701,7 @@ export function tryResearch(w: World, kind: ChipKind) {
   const cost = researchCost(w, kind);
   if (chipNeeds(w, kind) || enoughOf(w, kind)) return false;
   if (!labFree(w) || !canAfford(w, cost)) return false;
-  pay(w, cost);
+  pay(w, cost, 'research');
   startProject(w, kind);
   return true;
 }
@@ -2685,7 +2717,7 @@ export function tryResearchTech(w: World, kind: TechKind) {
   const cost = techDef(kind).researchCost;
   const needs = techDef(kind).needs;
   if (!labFree(w) || w.techs.includes(kind) || w.research.some((p) => p.kind === kind) || (needs && !w.techs.includes(needs)) || !canAfford(w, cost)) return false;
-  pay(w, cost);
+  pay(w, cost, 'research');
   startProject(w, kind);
   return true;
 }

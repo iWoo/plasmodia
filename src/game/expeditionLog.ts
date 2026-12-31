@@ -2,6 +2,7 @@
 
 import { GAME_ID } from '../engine/settings';
 import { storage } from '../engine/storage';
+import { countsForRecord, readCounts, type Counts } from './history';
 import { awardFor, expeditionSeconds } from './orbiter';
 import type { World } from './world';
 
@@ -28,6 +29,11 @@ export interface ExpeditionRecord {
   telemetry?: number;
   /** How big a unit of resource was (older records: 1; see RESOURCE_UNITS). */
   units?: number;
+  /** What it made, and what it used that for (history.ts; missing in older records). partial: only counted from partway on. */
+  counts?: Counts;
+  partial?: boolean;
+  /** The Recovery Index when it began and when it ended, 0 to 1 (missing in older records). */
+  recovered?: [number, number];
 }
 
 /** Resource amounts were scaled up this many times (to whole numbers): older records are scaled to match. */
@@ -55,7 +61,9 @@ function parse(text: string): ExpeditionRecord[] {
   try {
     const expeditions = JSON.parse(text);
     if (!Array.isArray(expeditions)) return [];
-    return expeditions.map((r: ExpeditionRecord) => {
+    return expeditions.map((old: ExpeditionRecord) => {
+      const { counts, recovered, ...rest } = old;
+      const r: ExpeditionRecord = { ...rest, ...(counts && { counts: readCounts(counts) }), ...(Array.isArray(recovered) && recovered.length === 2 && recovered.every(Number.isFinite) && { recovered }) };
       const k = RESOURCE_UNITS / (r.units ?? 1);
       return k === 1 ? r : { ...r, peakRate: r.peakRate * k, gathered: r.gathered * k, units: RESOURCE_UNITS };
     });
@@ -122,6 +130,7 @@ export function recordExpedition(w: World, how: ExpeditionRecord['how']): Expedi
     ...expeditionStats(w),
     // (Between expeditions, the last one has been paid already.)
     telemetry: w.landing ? 0 : awardFor(w).total,
+    ...countsForRecord(w),
   };
   store([expedition, ...loadExpeditions()]);
   return expedition;

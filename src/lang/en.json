@@ -2939,6 +2939,18 @@
     "defaultMessage": "Expeditions",
     "description": "Options menu. Heading."
   },
+  "options.copyHistory": {
+    "defaultMessage": "Copy recovery history",
+    "description": "Options menu, under Expeditions. Button: copies the planet's recovery, spin by spin, as text."
+  },
+  "options.copyHistoryTip": {
+    "defaultMessage": "The planet's recovery spin by spin, and what each expedition made and used, as text to paste into a message or a spreadsheet.",
+    "description": "Options menu. Tooltip of the button that copies the recovery history."
+  },
+  "options.historyCopied": {
+    "defaultMessage": "Copied",
+    "description": "Options menu. Shown on the button for two seconds once the recovery history is copied."
+  },
   "options.endExpedition": {
     "defaultMessage": "End expedition",
     "description": "Options menu. Button: keep it short. log.none mentions it by name."

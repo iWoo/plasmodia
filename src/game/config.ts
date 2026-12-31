@@ -1569,6 +1569,9 @@ export const CONFIG = {
     backupsKept: 3,
   },
 
+  /** The planet's history for graphs (history.ts): a row each spin. most: rows kept; past that, every other older one is left out (600 rows take about 60 KB in each save). */
+  history: { most: 600 },
+
   newBuild: {
     /** Minutes between looks for a newer published build (it also looks when the player comes back to the page). */
     lookEveryMinutes: 5,

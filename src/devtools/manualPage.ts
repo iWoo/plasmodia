@@ -46,7 +46,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 }
 const bold = (text: string) => text.split('**').map((part, i) => (i % 2 ? el('b', { textContent: part }) : part));
 /** (Something that gives a spoiler away without being marked is covered as well, all of it, so a forgotten mark does no harm.) */
-const rich = (text: string) => text.split('||').flatMap((part, i) => (i % 2 || givesAway(part) ? [coveredText(...bold(part))] : bold(part)));
+const rich = (text: string) => text.split('||').flatMap((part, i) => (!open && (i % 2 || givesAway(part)) ? [coveredText(...bold(part))] : bold(part)));
+/** In a subject that's covered as a whole: its words aren't covered a second time. */
+let open = false;
 
 function block(b: ManualBlock): HTMLElement {
   if (typeof b === 'string') return el('p', {}, ...rich(b));
@@ -54,7 +56,7 @@ function block(b: ManualBlock): HTMLElement {
   const [head, ...lines] = b.table;
   return el(
     'div',
-    { className: 'facts' },
+    { className: head.length > 3 ? 'facts wide' : 'facts' },
     el('table', {}, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { textContent: h })))), el('tbody', {}, ...lines.map((line) => el('tr', {}, ...line.map((cell, i) => el(i ? 'td' : 'th', {}, ...rich(cell))))))),
   );
 }
@@ -97,11 +99,14 @@ export function manualPage({ tuning, above, intro, tabs }: ManualOptions) {
       el('p', { className: 'about' }, ...rich(tab.about)),
       ...(tab.unwritten ? [el('p', { className: 'to-write', textContent: 'The description isn’t written yet. Its settings are already here.' })] : []),
       ...tab.topics.map((topic) => {
-        const section = el('section', { id: `${tab.id}/${topic.id}` }, el('h3', {}, ...(topic.spoiler ? [topic.title] : rich(topic.title))), ...topic.text.map(block));
+        open = !!topic.spoiler;
+        const section = el('section', { id: `${tab.id}/${topic.id}` }, el('h3', {}, ...rich(topic.title)), ...topic.text.map(block));
         if (topic.settings.length) {
-          const { table, size } = settings.table((path) => topicOf([tab], path)?.topic === topic);
-          section.append(el('details', {}, el('summary', { textContent: `Settings (${size})` }), el('div', { className: 'scroll' }, table)));
+          const { table, size } = settings.table((path) => topicOf([tab], path)?.topic === topic, open);
+          // (None: they're all under other subjects.)
+          if (size) section.append(el('details', {}, el('summary', { textContent: `Settings (${size})` }), el('div', { className: 'scroll' }, table)));
         }
+        open = false;
         if (topic.spoiler) section.prepend(coverBar('a whole subject', [...section.children] as HTMLElement[]));
         return section;
       }),

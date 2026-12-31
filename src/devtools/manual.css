@@ -23,7 +23,8 @@ html:has(#manual) { scroll-padding-top: 14rem; }
 
 /* A table of facts (not of settings): always a real table, scrolling sideways on a phone. */
 #manual .facts { overflow-x: auto; margin: 0.75rem 0; }
-#manual .facts table { display: table; min-width: 44rem; }
+#manual .facts table { display: table; min-width: 0; }
+#manual .facts.wide table { min-width: 44rem; }
 #manual .facts thead { display: table-header-group; }
 #manual .facts tbody { display: table-row-group; }
 #manual .facts tr { display: table-row; }
@@ -35,3 +36,4 @@ html:has(#manual) { scroll-padding-top: 14rem; }
   #manual nav { flex-wrap: nowrap; overflow-x: auto; }
   #manual nav a { padding: 0.625rem 0.75rem; }
 }
+#manual section > .spoiler-bar { margin-top: 1.5rem; }

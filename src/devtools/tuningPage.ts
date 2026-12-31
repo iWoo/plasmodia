@@ -169,7 +169,7 @@ function changeText(row: Row): string {
 }
 
 /** A colour setting: a colour picker, and the colour as text (which can be typed). */
-function makeColorRow(row: Row & { prev: string }): HTMLTableRowElement {
+function makeColorRow(row: Row & { prev: string }, text: typeof safely): HTMLTableRowElement {
   const picker = el('input', { type: 'color' });
   const box = el('input', { type: 'text', className: 'value', spellcheck: false });
   const change = el('span', { className: 'change' });
@@ -179,7 +179,7 @@ function makeColorRow(row: Row & { prev: string }): HTMLTableRowElement {
   const tr = el(
     'tr',
     { className: 'row' },
-    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, safely(row.doc)) : ''),
+    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, text(row.doc)) : ''),
     el('td', { className: 'prev' }, swatch, ' ' + row.prev),
     el('td', { className: 'slider' }, picker),
     el('td', {}, box),
@@ -213,8 +213,8 @@ function makeColorRow(row: Row & { prev: string }): HTMLTableRowElement {
   return tr;
 }
 
-function makeRow(row: Row): HTMLTableRowElement {
-  if (typeof row.prev === 'string') return makeColorRow(row as Row & { prev: string });
+function makeRow(row: Row, text: typeof safely): HTMLTableRowElement {
+  if (typeof row.prev === 'string') return makeColorRow(row as Row & { prev: string }, text);
   const range = sliderRange(row as Row & { prev: number }, options.hints);
   const slider = el('input', { type: 'range', min: String(range.min), max: String(range.max), step: String(range.step) });
   const box = el('input', { type: 'number', step: 'any', className: 'value' });
@@ -223,7 +223,7 @@ function makeRow(row: Row): HTMLTableRowElement {
   const tr = el(
     'tr',
     { className: 'row' },
-    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, safely(row.doc)) : ''),
+    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, text(row.doc)) : ''),
     el('td', { className: 'prev', textContent: fmt(row.prev) }),
     el('td', { className: 'slider' }, slider),
     el('td', {}, box),
@@ -368,7 +368,8 @@ function endCover({ at, trs }: Hiding): null {
 }
 
 /** The table of these settings, with their headings. */
-function tableOf(items: Item[]): HTMLTableElement {
+function tableOf(items: Item[], open = false): HTMLTableElement {
+  const text = open ? (s: string) => s : safely;
   const heading = (item: Heading) => {
     const to = item.path ? options.manual?.(item.path) : undefined;
     // (Not where it's the same place as for the heading above it.)
@@ -377,7 +378,7 @@ function tableOf(items: Item[]): HTMLTableElement {
     return el(
       'tr',
       { className: item.kind },
-      el('th', { colSpan: 5 }, item.title, link ? el('a', { className: 'manual-link', href: link.href, textContent: link.name }) : '', item.doc ? el('span', { className: 'doc' }, '  ', safely(item.doc)) : ''),
+      el('th', { colSpan: 5 }, item.title, link ? el('a', { className: 'manual-link', href: link.href, textContent: link.name }) : '', item.doc ? el('span', { className: 'doc' }, '  ', text(item.doc)) : ''),
     );
   };
   const table = el('table');
@@ -391,11 +392,11 @@ function tableOf(items: Item[]): HTMLTableElement {
       tbody = el('tbody');
       table.append(tbody);
     }
-    const tr = item.kind === 'row' ? makeRow(item.row) : heading(item);
+    const tr = item.kind === 'row' ? makeRow(item.row, text) : heading(item);
     // A spoiler: one bar for all of a heading's settings (or for a setting by itself).
     const path = item.kind === 'row' ? item.row.path : item.path;
     if (hiding && !path.startsWith(`${hiding.path}.`)) hiding = endCover(hiding);
-    if (!hiding && isSpoiler(path)) {
+    if (!open && !hiding && isSpoiler(path)) {
       hiding = { path, trs: [], at: el('tr', { className: 'cover-row' }) };
       tbody.append(hiding.at);
     }
@@ -476,22 +477,25 @@ export function settingsParts(o: TuningOptions) {
   return {
     count: countEl,
     copy: copyButton(),
-    /** The table of the settings `wanted` picks by path, and how many there are. */
-    table(wanted: (path: string) => boolean) {
+    /** The table of the settings `wanted` picks by path, and how many there are. `open`: they're inside a cover already. */
+    table(wanted: (path: string) => boolean, open = false) {
       const kept: Item[] = [];
       // (A heading waits until there's a setting to go under it. Its notes are left out where only a part of it is shown.)
       let section: Heading | null = null;
       let group: Heading | null = null;
       for (const item of items) {
         if (item.kind === 'row') {
-          if (!wanted(item.row.path)) continue;
+          const { path } = item.row;
+          // (A setting after a group's, but not in it.)
+          if (group && !path.startsWith(`${group.path}.`)) group = null;
+          if (!wanted(path)) continue;
           for (const h of [section, group]) if (h) kept.push(wanted(h.path) ? h : { ...h, doc: '' });
           section = group = null;
           kept.push(item);
         } else if (item.kind === 'section') [section, group] = [item, null];
         else group = item;
       }
-      const table = tableOf(kept);
+      const table = tableOf(kept, open);
       for (const item of kept) if (item.kind === 'row') refreshRow(item.row.path);
       return { table, size: kept.filter((i) => i.kind === 'row').length };
     },

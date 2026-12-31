@@ -25,7 +25,7 @@ Built in step 2 (`chipSum`, `upkeepSaved`, `chipOutput` in `world.ts`), with bot
 
 ## To decide before step 4
 - **The two new buildings.** On the page they're the Research Laboratory and the Climate Regulator. Neither makes resources, so "output" must mean something else there: faster research, and less energy for the regulator.
-- **How the other slots open.** Today the 2nd opens at tier 5 and the 3rd at 100,000 resources made; nothing opens the 4th and 5th. The special shapes open with achievements.
+- **How the other slots open.** Today the 2nd opens at tier 5 and the 3rd at 250,000 resources made; nothing opens the 4th and 5th. The special shapes open with achievements.
 - **The special chips** (Fusion Core, Field Lens, Overclock Crystal, Twin Processor): names, effects, and how they're found.
 
 ## The orbiter's rooms. Built (2026-12-28)

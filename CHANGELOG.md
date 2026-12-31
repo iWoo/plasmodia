@@ -16,7 +16,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Insufficient storage has one sign:** a red amount with a dashed line under it is more than your station can hold. A popup and a new Command Center tip explain it.
 - Each upgrade costs 2.5 times the last one, instead of 2.2.
 - **Higher tiers make less and use more:** output and storage grow 1.5 times with each tier instead of 1.6, and upkeep 1.7 times instead of 1.3. Check your income after updating: a station with high tiers may need more energy and water.
-- **Chip slots swapped:** a second slot now opens once a type of building has made 100,000 resources in all, and the third the first time one reaches tier 5. Slots already open stay open.
+- **Chip slots swapped:** a second slot now opens once a type of building has made 250,000 resources in all, and the third the first time one reaches tier 5. Slots already open stay open.
 - Everything that restores the planet works 18% faster.
 
 ## v436 (2026-12-30)

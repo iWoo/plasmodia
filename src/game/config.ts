@@ -1558,7 +1558,7 @@ export const CONFIG = {
    * together, in all expeditions; not what's lost to full storage).
    * tierFor3rd: the 3rd opens the first time one of that type is upgraded to this tier. The rest have no way to open yet.
    */
-  chipSlots: { shown: 5, resourcesFor2nd: 100000, tierFor3rd: 5 },
+  chipSlots: { shown: 5, resourcesFor2nd: 250000, tierFor3rd: 5 },
 
   save: {
     /** Seconds between automatic saves (it also saves when the tab is closed or hidden). */

@@ -565,6 +565,8 @@ export default function App() {
                 <ShortageNote shortage={sel.upgrade.shortage} />
               </div>
             </div>
+          ) : sel.nextTier ? (
+            <div className="dim">{sel.nextTier}</div>
           ) : sel.maxTier > 1 ? (
             <div className="dim">{t('card.topTier')}</div>
           ) : null}

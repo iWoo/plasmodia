@@ -1171,6 +1171,18 @@
     "defaultMessage": "{clean} of the planet's {all} lakes and oceans are clean",
     "description": "Announcement. clean, all: numbers."
   },
+  "notice.tier.title": {
+    "defaultMessage": "Tier {tier} is open",
+    "description": "Announcement title: buildings can be upgraded one tier further, because the planet has recovered enough."
+  },
+  "notice.tier.text": {
+    "defaultMessage": "The planet has recovered enough for better buildings",
+    "description": "Announcement, after its title."
+  },
+  "notice.tier.hint": {
+    "defaultMessage": "Click to go to the Command Center",
+    "description": "Tooltip on the announcement."
+  },
   "notice.wither.title": {
     "defaultMessage": "Observation logged",
     "description": "Announcement title: the station's scientists learned something new. Only the first time."
@@ -1498,6 +1510,10 @@
   "card.topTier": {
     "defaultMessage": "Top tier",
     "description": "Card of the chosen building. It can't be upgraded further."
+  },
+  "card.nextTier": {
+    "defaultMessage": "Upgrades to T{tier} open at {percent} Recovery Index (now {now})",
+    "description": "Card of the chosen building, instead of its upgrade button: the planet has to recover more first. percent, now: percentages."
   },
   "card.hp": {
     "defaultMessage": "HP: {hp} / {most}",

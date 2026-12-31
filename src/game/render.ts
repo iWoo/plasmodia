@@ -13,6 +13,7 @@ import { shadowsOnGround, shadowsOnBuildings, sunOnBuildings, sunlightShows, typ
 import { CHUNK, drawTerrain, markChanged, planetPixels } from './terrainRender';
 import { drawFadingWires, drawWires, paintWires, updateWires } from './wireRender';
 import { thermalPicture } from './thermal';
+import { mostTiers } from './recovery';
 import { drawPaintedLights, modeLights } from './lightRender';
 import { canPlace, climateNow, climateRadius, climateWorks, commandOf, defOf, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
@@ -270,7 +271,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     // small dot per tier, every five joined into a bar as long as they were. Tier 1 shows nothing.
     if (b.status === 'ok' && b.tier > 1) {
       const left = x + Math.round((bw - (b.tier * 3 - 1)) / 2);
-      const color = b.tier >= def.maxTier ? COLORS.topTierPip : COLORS.tierPip;
+      const color = b.tier >= mostTiers(b.type) ? COLORS.topTierPip : COLORS.tierPip;
       const bars = Math.floor(b.tier / 5);
       for (let i = 0; i < bars; i++) r.fillRect(left + i * 15, y + bh - 3, 14, 2, color);
       for (let i = bars * 5; i < b.tier; i++) r.fillRect(left + i * 3, y + bh - 3, 2, 2, color);

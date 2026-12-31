@@ -62,6 +62,21 @@ export function recoveryOf(w: World, part: RecoveryPart): number {
 /** The Recovery Index, 0 to 1: the average of its parts. */
 export const recoveryIndex = (w: World) => RECOVERY_PARTS.reduce((sum, p) => sum + recoveryOf(w, p), 0) / RECOVERY_PARTS.length;
 
+/** The highest tier buildings can be upgraded to: it goes up as the planet recovers. */
+export function tierLimit(w: World): number {
+  const index = recoveryIndex(w);
+  return cfg.tiers.reduce((most, { from, tier }) => (index >= from ? Math.max(most, tier) : most), 0);
+}
+
+/** The next higher tier and the Recovery Index it takes (null: that's the most on this planet). */
+export function nextTierLimit(w: World): { from: number; tier: number } | null {
+  const now = tierLimit(w);
+  return cfg.tiers.find(({ tier }) => tier > now) ?? null;
+}
+
+/** The highest tier this kind of building can reach on this planet, once it has recovered. */
+export const mostTiers = (type: BuildingType) => Math.min(defOf(type).maxTier, cfg.tiers[cfg.tiers.length - 1].tier);
+
 /** How fast a part recovers on this planet, times what its buildings' definitions say. */
 export const paceOf = (part: RecoveryPart) => cfg.speed / cfg.work[part];
 
@@ -159,6 +174,7 @@ const less = (left: number, share: number) => Math.max(0, left - share * Math.ma
 export function updateRecovery(w: World, dt: number) {
   const p = w.pollution;
   const spins = dt / CONFIG.day.length;
+  const tierBefore = tierLimit(w);
   let air = 0;
   let soil = 0;
   const work = new Map<number, number>();
@@ -194,6 +210,11 @@ export function updateRecovery(w: World, dt: number) {
     const { shot } = defOf(b.type);
     if (!shot || p.heat <= trapped || !updateShot(w, b, dt)) continue;
     p.heat = trapped + less(p.heat - trapped, draws(b, true) * (shot.every / CONFIG.day.length));
+  }
+  const tier = tierLimit(w);
+  if (tier > tierBefore) {
+    w.notices.push({ kind: 'tier', tier });
+    w.sounds.push('sfx.slot');
   }
 }
 

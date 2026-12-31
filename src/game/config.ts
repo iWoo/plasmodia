@@ -304,6 +304,8 @@ export const CONFIG = {
    * - lakesBeforeOcean: clean lakes before the Command Center recommends that research.
    * - speed: how much every restoring building does, times what's in its definition. Set with the Pace page (previews/pace/) so
    *   that a typical station restores the whole planet in 240 spins.
+   * - tiers: the highest tier buildings can be upgraded to, from this much of the Recovery Index (0.25 = 25%). The last one is the most
+   *   on this planet. (A building's own maxTier still counts; ones that are higher already stay as they are.)
    * - work: how much work each part takes (1 = as on Plasmodia, 2 = twice as much), for planets that are harder in one way.
    * - heat: surplus heat. trapped: how much of it the air keeps in while it's as dirty as at first. warmth: how strong a siphon is by the
    *   temperature of its ground, as [degrees, strength] (in between: in between). extremes: how much weaker heatwaves and cold
@@ -312,6 +314,7 @@ export const CONFIG = {
   recovery: {
     speed: 1.18,
     work: { air: 1, soil: 1, water: 1, heat: 1, life: 1 } as Record<RecoveryPart, number>,
+    tiers: [{ from: 0, tier: 3 }, { from: 0.25, tier: 4 }, { from: 0.6, tier: 5 }],
     heat: { trapped: 0.5, warmth: [[5, 0.3], [30, 1], [75, 1.5]] as [number, number][], extremes: 0.5, shift: 0 },
     tierGrowth: 1.35, givenBack: 0.6, airSlowsSoil: 0.5, soilSlowsWater: 0.5, finish: 0.15,
     pond: 20, pondsClearAt: 0.2, ocean: 2000, lakesClear: 0.02, sizeWeight: 0.5,
@@ -377,7 +380,7 @@ export const CONFIG = {
   /** Each new building costs this much times the previous one of its kind (1.15 = 15% more). */
   buildCostGrowth: 1.66,
   /** Each upgrade costs this much times the previous upgrade of that building. */
-  upgradeCostGrowth: 2.2,
+  upgradeCostGrowth: 2.5,
   /** Each tier makes this much times the tier below. Lower than upgradeCostGrowth, so upgrades get pricier for what they give. */
   outputGrowth: 1.6,
 
@@ -1802,7 +1805,7 @@ export const CONFIG = {
         ],
       },
       // value: how much less prices grow (0.1 = 10% less of what's above 1 in buildCostGrowth, costGrowth and
-      // upgradeCostGrowth). Keep upgradeCostGrowth above outputGrowth: at 0.25, 2.2 becomes 1.9.
+      // upgradeCostGrowth). Keep upgradeCostGrowth above outputGrowth: at 0.25, 2.5 becomes 2.1.
       economy: {
         icon: 'icon.orbiter.economy',
         levels: [4, 10, 24, 50, 95].map((cost, i) => ({
@@ -2287,7 +2290,7 @@ export const CONFIG = {
       draws: 0.005,
       cost: { metal: 4800, energy: 4200 },
       upgradeCost: { metal: 5700, energy: 5100 },
-      upgradeGrowth: 2.5,
+      upgradeGrowth: 2.8,
       maxTier: 10,
       hitPoints: 120,
       light: { height: 10, glints: [[16, 8]] },

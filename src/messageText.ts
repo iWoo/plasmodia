@@ -26,6 +26,7 @@ export function messageWords(m: Message): { title: string; text: string } {
     case 'goal': return { title: t('console.goal'), text: goalName(m.goal) }
     case 'recovered': return { title: t(`recovery.${m.part}`), text: t('console.restored', { percent: m.percent }) }
     case 'lakes': return { title: t('notice.lake.title'), text: t('notice.lake.text', { clean: m.clean, all: m.all }) }
+    case 'tier': return { title: t('notice.tier.title', { tier: m.tier }), text: t('notice.tier.text') }
     case 'chip': return { title: t('notice.chip.title'), text: chipName(m.chip) }
     case 'tech': return { title: t('notice.tech.title'), text: techName(m.tech) }
     case 'slot': return { title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(m.type) }) }

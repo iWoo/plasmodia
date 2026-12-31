@@ -10,6 +10,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Mind the orbiter:** it hangs right over the Command Center, so a Thermal Siphon has to stand at least 30 sectors away. A red circle shows how far while you place one.
 - Dirty air traps heat, so the temperature can't recover fully until the air does.
 - **Calmer weather:** as the temperature recovers, new heatwaves and cold snaps get milder, down to half as strong.
+- **Restoring the planet opens higher tiers:** buildings can reach tier 3 at first, tier 4 from 25% Recovery Index, and tier 5 from 60%. Higher tiers are for later planets. Buildings that are higher already keep their tier.
+- Each upgrade costs 2.5 times the last one, instead of 2.2.
 - Everything that restores the planet works 18% faster.
 
 ## v436 (2026-12-30)

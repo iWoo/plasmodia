@@ -199,7 +199,7 @@ A scientific expedition, not an army or a colonization. The code and these notes
   - **Looks:** each body of water goes from rust red to blue in 8 steps (`waterLook.ts`), and the haze (`haze.ts`) clears in patches, from orbit and close up. Both in Look settings.
   - **Pace:** in a simulation of the rules alone, a station growing to ten of each at tier 7 cleans all three in about 230 spins (the plan: 240). Not yet with what they cost.
 (The order to build in, and when the first planet counts as done: `docs/plans/roadmap.md`, a draft. Next, Biomass: `docs/plans/heat-and-life.md`; its first two pieces, the Pace page (`previews/pace/`) and heat, are built.)
-- **Recovery Index** (0% -> 100%), made of five equal parts: Atmosphere, Soil, Water, Temperature and Biomass (the last two aren't built). Raising it unlocks new tiers of upgrades. At 100% the world is stable and the player can move on to a new planet.
+- **Recovery Index** (0% -> 100%), made of five equal parts: Atmosphere, Soil, Water, Temperature and Biomass (the last two aren't built). Raising it unlocks new tiers of upgrades (built: `recovery.tiers`, `tierLimit` in recovery.ts): T3 at first, T4 from 25%, T5 from 60%; T6 and up are for later planets. Buildings already higher keep their tier. Each upgrade costs 2.5 times the last (the Siphon's 2.8). At 100% the world is stable and the player can move on to a new planet.
 - **Failure state, the rest:** reset enemy waves and other hazards (once there are any).
 - **Chips renamed:** chips may be renamed and reimagined so they don't seem like physical items (they're knowledge, kept through a lost Command Center).
 - **Wrecks, more:** refining (not just raw metal), other resources from wrecks, and more kinds of remnant.

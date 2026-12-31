@@ -16,7 +16,7 @@ import { newWeather, updateWeather, type Weather } from './weather';
 import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { updateProtocol } from './protocol';
-import { lakeBeside, newPollution, recoveryBonus, recoveryOf, resting, updateRecovery, type Pollution } from './recovery';
+import { lakeBeside, newPollution, recoveryBonus, recoveryOf, resting, tierLimit, updateRecovery, type Pollution } from './recovery';
 import { START_PHASE, daylight, daylightColumns, noonX, spinAt, timeAt } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
@@ -313,8 +313,8 @@ export interface World {
   shutdowns: { building: Building; resource: Resource }[];
 }
 
-/** Something finished or earned: a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, a slime vent sealed, slime seen withering for the first time, buildings the slime let go of, or a stalemate (step: see ADVICE). */
-export type Notice = { kind: 'lake'; size: number; first: boolean; at: { tx: number; ty: number } } | { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
+/** Something finished or earned: a higher tier opened by the planet's recovery, a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, a slime vent sealed, slime seen withering for the first time, buildings the slime let go of, or a stalemate (step: see ADVICE). */
+export type Notice = { kind: 'tier'; tier: number } | { kind: 'lake'; size: number; first: boolean; at: { tx: number; ty: number } } | { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -857,10 +857,10 @@ export function buildCost(w: World, type: BuildingType): Amounts {
   return scale(def.cost, priceGrowth(w, def.costGrowth ?? CONFIG.buildCostGrowth) ** owned, true);
 }
 
-/** The price of this building's next upgrade, or null at the top tier. */
+/** The price of this building's next upgrade, or null at the top tier, or the highest one for now (tierLimit). */
 export function upgradeCost(w: World, b: Building): Amounts | null {
   const def = defOf(b.type);
-  if (b.tier >= def.maxTier) return null;
+  if (b.tier >= def.maxTier || b.tier >= tierLimit(w)) return null;
   return scale(def.upgradeCost, priceGrowth(w, def.upgradeGrowth ?? CONFIG.upgradeCostGrowth) ** (b.tier - 1), true);
 }
 

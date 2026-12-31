@@ -21,6 +21,7 @@ export type Message =
   | { kind: 'runsOut'; type: BuildingType; resource: Resource; seconds: number }
   | { kind: 'recovered'; part: RecoveryPart; percent: number }
   | { kind: 'goal'; goal: Goal }
+  | { kind: 'tier'; tier: number }
   | { kind: 'lakes'; clean: number; all: number }
   | { kind: 'chip'; chip: ChipKind }
   | { kind: 'tech'; tech: TechKind }
@@ -44,7 +45,7 @@ export type MessageGroup = (typeof MESSAGE_GROUPS)[number];
 const GROUP_OF: Record<Message['kind'], MessageGroup> = {
   slime: 'defence', resonance: 'defence', sealed: 'defence', wither: 'defence', stalemate: 'defence',
   chip: 'research', tech: 'research', slot: 'research',
-  recovered: 'recovery', lakes: 'recovery',
+  recovered: 'recovery', lakes: 'recovery', tier: 'recovery',
   heat: 'weather', cold: 'weather', rain: 'weather',
   deployed: 'station', goal: 'station', off: 'station', runsOut: 'station', rescued: 'station',
   desync: 'station', newBuild: 'station', resync: 'station',
@@ -61,6 +62,7 @@ export function messageOf(w: World, n: Notice | UpdateMessage): Message {
       const { clean, all } = cleanLakes(w);
       return { kind: 'lakes', clean, all };
     }
+    case 'tier': return { kind: 'tier', tier: n.tier };
     case 'chip': return { kind: 'chip', chip: n.chip };
     case 'tech': return { kind: 'tech', tech: n.tech };
     case 'slot': return { kind: 'slot', type: n.type };

@@ -52,7 +52,7 @@ import { makeSaveFile, saveFileName, type ImportedGame } from './saveFile';
 import { PLANET_VERSION, fromSaveText, saves, toSaveText } from './save';
 import { newTerrain } from './jobs';
 import {
-  RECOVERY_PARTS, airLimit, cleanLakes, draws, heals, heatLimit, lakeBeside, lakeEffort, lakeSize, paceOf, recoveryAdvice, recoveryBonus, recoveryIndex, recoveryOf, restorersFor, restores, resting, scrubs, soilPace, warmth, waterPace, waterWork,
+  RECOVERY_PARTS, airLimit, cleanLakes, draws, heals, heatLimit, lakeBeside, lakeEffort, lakeSize, mostTiers, nextTierLimit, paceOf, recoveryAdvice, recoveryBonus, recoveryIndex, recoveryOf, restorersFor, restores, resting, scrubs, soilPace, warmth, waterPace, waterWork,
 } from './recovery';
 import { TEST_GAME } from './testGame';
 import { isWater, type PlanetTerrain } from './terrain';
@@ -289,6 +289,8 @@ export interface Hud {
     laser: { on: boolean } | null;
     tier: number;
     maxTier: number;
+    /** What it takes before it can be upgraded further (null: nothing, or it's at the top). */
+    nextTier: string | null;
     hp: number;
     maxHp: number;
     status: Building['status'];
@@ -2212,6 +2214,7 @@ export class Game {
       case 'slot': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.slot.hint') };
       case 'resonance': return { icon: this.fileFor(spokes.laser.icon), hint: t('notice.resonance.hint') };
       case 'stalemate': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.stalemate.hint') };
+      case 'tier': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.tier.hint') };
       case 'lake': return { icon: this.fileFor(defOf('lakeRestorer').sprite), hint: t('notice.sealed.hint') };
       case 'wither': return { icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
       case 'rescued': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
@@ -2235,7 +2238,7 @@ export class Game {
     if (n.kind === 'lake' || n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
     // (The advice is in the restoration protocol: App.tsx opens it. On phones a card would hide it.)
     if (n.kind === 'stalemate') return this.closeCard();
-    const command = n.kind === 'resonance';
+    const command = n.kind === 'resonance' || n.kind === 'tier';
     const b = command ? commandOf(w) : labOf(w);
     if (n.kind === 'slot') return this.openShip('cortex', { side: n.type });
     this.placing = null;
@@ -2874,7 +2877,8 @@ export class Game {
         resonance: s.type === CONFIG.startBuilding ? this.resonanceReading() : null,
         laser: s.type === CONFIG.startBuilding && fitted(w, 'laser') ? { on: !s.laserOff } : null,
         tier: s.tier,
-        maxTier: defOf(s.type).maxTier,
+        maxTier: Math.max(s.tier, mostTiers(s.type)),
+        nextTier: s.tier < mostTiers(s.type) && !up ? nextTierLine(w) : null,
         hp: Math.ceil(s.hp),
         maxHp: Math.ceil(maxHp(w, s)),
         status: s.status,
@@ -3273,6 +3277,13 @@ function restoringView(w: World, b: Building): string[] | null {
     t('card.lake.now', { tiles: figure(size), now: recovered(1 - left) }),
     ...(left > 0 && effort > 0 ? [t('card.lake.left', { spins: Math.ceil((left * waterWork(w, size)) / effort) })] : rest),
   ];
+}
+
+/** What opens the next tier: how far the planet has to recover. */
+function nextTierLine(w: World): string | null {
+  const next = nextTierLimit(w);
+  // (Rounded down, so it never says the goal is reached before it is.)
+  return next && t('card.nextTier', { tier: next.tier, percent: percent(Math.round(next.from * 100)), now: percent(plain(Math.floor(recoveryIndex(w) * 1000) / 10)) });
 }
 
 /** What a Thermal Siphon's shot takes, and when the next one is, for its card. */

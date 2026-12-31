@@ -1146,7 +1146,8 @@ export const CONFIG = {
    *   to: where a jet starts and ends (game pixels from the opening). blast: how long it's pushed out (of its time). puffs: in each jet.
    *   size: of a puff, new and old. alpha: how solid. color.
    * - orbit: from space, beams straight out from the planet. wide: as above, in the ship's art pixels. glow: how much larger than its true
-   *   scale the light on the ground is.
+   *   scale the light on the ground is. camera: how far away you are, for the perspective (planet radiuses from its middle): nearer makes
+   *   beams widen more toward you, and narrow sooner going away. widest: at most this many times as wide as at the ground.
    */
   siphonBeam: {
     seconds: { open: 0.2, on: 2.4, close: 0.5 }, steps: 6,
@@ -1155,7 +1156,7 @@ export const CONFIG = {
     opening: [16, 13] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'],
     glow: { reach: 5, alpha: 0.75, grain: 2, most: 6 },
     steam: { after: 2.8, seconds: 1.4, fps: 15, from: 9, to: 36, blast: 0.45, puffs: 48, size: [3, 9] as [number, number], alpha: 0.45, color: '#e6eef6' },
-    orbit: { wide: [1, 0.35] as [number, number], glow: 1.5 },
+    orbit: { wide: [1, 0.35] as [number, number], glow: 1.5, camera: 1.6, widest: 14 },
   },
 
   /**

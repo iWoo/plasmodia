@@ -170,7 +170,8 @@ export function drawSiphonBeams(r: PixelRenderer, w: World, copies: number[]) {
 export const orbitShots = (w: World): Building[] => w.buildings.filter((b) => sinceShot(w, b, BEAM_LASTS) >= 0);
 
 /**
- * Their beams, straight out from the planet and off the screen. `at`: where a building is in the picture, and whether it's on the side
+ * Their beams, straight out from the planet, in perspective: one coming toward you widens until it's off the screen, one going away
+ * narrows to a point. `at`: where a building is in the picture, and whether it's on the side
  * facing you (z above 0). `px`: the size of an art pixel. `planet`: hides what's behind it.
  */
 export function drawOrbitShots(ctx: CanvasRenderingContext2D, w: World, shots: Building[], at: (b: Building) => { x: number; y: number; z: number }, px: number, planet: { x: number; y: number; r: number }) {
@@ -197,12 +198,30 @@ export function drawOrbitShots(ctx: CanvasRenderingContext2D, w: World, shots: B
     }
     // (Round the back: only what sticks out past the planet's edge.)
     const from = front ? out : planet.r;
+    // In perspective a beam's width changes evenly along the picture, so it's a shape with four corners. `slope`: how much wider (times
+    // its width at the ground) each pixel further out.
+    const slope = ground.z / (Math.max(0.02, out / planet.r) * cfg.orbit.camera * planet.r);
+    const scaleAt = (x: number) => 1 + (x - out) * slope;
+    // (Going away: it ends where it has no width left.)
+    const to = slope < 0 ? Math.min(far, out - 1 / slope) : far;
     const wide = atTier(cfg.orbit.wide, b.tier) * open * px;
+    const near = wide * scaleAt(from);
+    const end = wide * Math.min(cfg.orbit.widest, Math.max(0, scaleAt(to)));
+    if (to <= from) {
+      ctx.restore();
+      continue;
+    }
     for (const layer of cfg.layers) {
-      const across = Math.max(1, wide * layer.wide);
       ctx.globalAlpha = layer.alpha * brightness(b);
       ctx.fillStyle = cfg.colors[layer.color];
-      ctx.fillRect(from, -across / 2, far, across);
+      const a = Math.max(1, near * layer.wide) / 2;
+      const z = (end * layer.wide) / 2;
+      ctx.beginPath();
+      ctx.moveTo(from, -a);
+      ctx.lineTo(to, -z);
+      ctx.lineTo(to, z);
+      ctx.lineTo(from, a);
+      ctx.fill();
     }
     ctx.restore();
   }

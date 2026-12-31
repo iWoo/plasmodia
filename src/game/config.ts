@@ -2277,8 +2277,8 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
-      // (The water cools it after each shot. It's for stations that already make plenty, so it and its upgrades cost a lot.)
-      shot: { every: 60, uses: { water: 1000, energy: 480 }, leaves: { water: 0.2 } },
+      // (Its laser shines through a living dye, grown from biomass and burned up by each shot; the water cools it. It's for stations that already make plenty, so it and its upgrades cost a lot.)
+      shot: { every: 60, uses: { water: 1000, food: 400 }, leaves: { water: 0.2 } },
       draws: 0.005,
       cost: { metal: 4800, energy: 4200 },
       upgradeCost: { metal: 5700, energy: 5100 },

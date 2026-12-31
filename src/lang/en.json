@@ -1604,15 +1604,15 @@
     "description": "The Thermal Siphon's card. share: a percentage. A spin is a day on the planet."
   },
   "card.siphon.shot": {
-    "defaultMessage": "Each shot, every {seconds} seconds, takes {water} water and {energy} energy",
-    "description": "The Thermal Siphon's card, while it isn't firing. It works in shots of its laser; the water cools it."
+    "defaultMessage": "Each shot, every {seconds} seconds, takes {water} water and {biomass} biomass",
+    "description": "The Thermal Siphon's card, while it isn't firing. It works in shots of its laser; the water cools it, and the biomass is grown into a living dye that the laser shines through."
   },
   "card.siphon.next": {
-    "defaultMessage": "Each shot takes {water} water and {energy} energy. Next in {seconds} s",
+    "defaultMessage": "Each shot takes {water} water and {biomass} biomass. Next in {seconds} s",
     "description": "The Thermal Siphon's card, counting down to its next shot. s: short for seconds."
   },
   "card.siphon.waits": {
-    "defaultMessage": "Each shot takes {water} water and {energy} energy. Waiting for more: {resource}",
+    "defaultMessage": "Each shot takes {water} water and {biomass} biomass. Waiting for more: {resource}",
     "description": "The Thermal Siphon's card: it's ready to fire, but the station has too little of a resource. resource: its name."
   },
   "card.siphon.ground": {

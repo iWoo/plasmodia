@@ -3279,7 +3279,7 @@ function restoringView(w: World, b: Building): string[] | null {
 function shotLine(w: World, b: Building): string {
   const uses = shotUses(w, b)!;
   const lacks = shotLacks(w, b);
-  const amounts = { water: figure(uses.water ?? 0), energy: figure(uses.energy ?? 0) };
+  const amounts = { water: figure(uses.water ?? 0), biomass: figure(uses.food ?? 0) };
   const every = defOf(b.type).shot!.every;
   if (resting(w, b) || !working(b)) return t('card.siphon.shot', { ...amounts, seconds: every });
   const left = Math.ceil(b.wait ?? every);

@@ -382,7 +382,7 @@ export const CONFIG = {
   /** Each upgrade costs this much times the previous upgrade of that building. */
   upgradeCostGrowth: 2.5,
   /** Each tier makes this much times the tier below. Lower than upgradeCostGrowth, so upgrades get pricier for what they give. */
-  outputGrowth: 1.6,
+  outputGrowth: 1.5,
 
   day: {
     /** Seconds for one full day and night. */
@@ -927,7 +927,7 @@ export const CONFIG = {
    * would run out, the newest buildings using it switch off until income covers the rest.
    */
   upkeep: {
-    /** Each tier uses this much times the tier below. A little above outputGrowth, so upkeep weighs more the higher the tier. */
+    /** Each tier uses this much times the tier below. Above outputGrowth, so upkeep weighs more the higher the tier. */
     growth: 1.7,
     /** A building type's chips save this much of its upkeep at most, all together (0.75 = 75%), so running one is never free. */
     mostSaved: 0.75,
@@ -1715,7 +1715,7 @@ export const CONFIG = {
      * Biopower: from this tier up, each of these buildings also burns some of its biomass, with a little
      * more water, for energy. Per income cycle at tier 1: food and energy (the spoke's value) grow
      * with outputGrowth like what it makes, water with upkeep.growth. At tier 3 with the first level:
-     * 26 of its 128 biomass and 3 water make 20 energy.
+     * 23 of its 113 biomass and 6 water make 18 energy.
      */
     biopower: { building: 'bio' as BuildingType, fromTier: 3, food: 10, water: 2 },
     /** With a choice of landing sites: at least this many tiles between them. */

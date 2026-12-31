@@ -248,11 +248,11 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
   }, true);
   const shots = orbitShots(w);
   if (!ship && !shots.length) return;
-  // The siphons' bolts and the ship, at the screen's full sharpness (the globe itself is drawn coarser).
+  // The siphons' beams and the ship, at the screen's full sharpness (the globe itself is drawn coarser).
   r.drawSharp((ctx, sw, sh) => {
     const g = globeGeometry(sw, sh);
     const unit = sw / Math.max(1, ship ? ship.screenWidth : window.innerWidth);
-    if (shots.length) drawOrbitShots(ctx, w, shots, (b, out) => globePoint(b.tx, b.ty, sw, sh, camX, tilt, out), artPixel(unit), { x: g.cx, y: g.cy, r: g.r });
+    if (shots.length) drawOrbitShots(ctx, w, shots, (b) => globePoint(b.tx, b.ty, sw, sh, camX, tilt), artPixel(unit), { x: g.cx, y: g.cy, r: g.r });
     if (!ship) return;
     const at = shipPoint(ship, sw, sh, camX, tilt, unit);
     ctx.save();

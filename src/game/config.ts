@@ -1135,19 +1135,27 @@ export const CONFIG = {
   /**
    * The Thermal Siphon's laser, which carries heat up into space each time it fires, and the steam it vents to cool down (siphonRender.ts).
    * Only looks: when it fires is in its `shot`.
-   * - steps and fps: how many pictures a bolt has, and how many show a second (the steam too).
-   * - length: how high it can be seen (game pixels; up the screen). bolt: how long the bolt itself is (of the length, 1 = all).
+   * - seconds: how long the beam takes to open, stays on, and takes to close. steps: how many steps it opens and closes in (while it's
+   *   simply on, nothing changes, so no new frames are needed).
+   * - wide: how thick it is at tier 1, and how much thicker each tier makes it (game pixels). bright: the same for how solid it is (1 = fully).
+   * - layers: what it's made of, outside first: how wide (1 = `wide`), how solid (times `bright`) and which of `colors`.
    * - opening: where it leaves the building (game pixels from the tile's top-left corner). colors: middle first.
-   * - steam: three jets, between the legs. after: seconds after the shot. seconds: how long it shows. from, to: where a jet starts and
-   *   ends (game pixels from the opening). blast: how long it's pushed out (of its time). puffs: in each jet. size: of a puff, new and
-   *   old. alpha: how solid. color.
-   * - orbit: from space, bolts straight out from the planet. seconds: how long one lasts. height: how far it goes (planet radiuses; much
-   *   taller than its true scale). squares: how many it's made of. size: of each (the ship's art pixels).
+   * - glow: its light on the ground around it. reach: sectors. alpha: how strong (times `bright`). grain: the size of its pixels (game
+   *   pixels). most: how many are drawn at once (each is a see-through layer).
+   * - steam: three jets, between the legs. after: seconds after the shot starts. seconds: how long it shows. fps: pictures a second. from,
+   *   to: where a jet starts and ends (game pixels from the opening). blast: how long it's pushed out (of its time). puffs: in each jet.
+   *   size: of a puff, new and old. alpha: how solid. color.
+   * - orbit: from space, beams straight out from the planet. wide: as above, in the ship's art pixels. glow: how much larger than its true
+   *   scale the light on the ground is.
    */
   siphonBeam: {
-    steps: 12, fps: 15, length: 72, bolt: 0.6, opening: [16, 13] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'],
-    steam: { after: 0.5, seconds: 1.4, from: 9, to: 36, blast: 0.45, puffs: 48, size: [3, 9] as [number, number], alpha: 0.45, color: '#e6eef6' },
-    orbit: { seconds: 2, height: 0.4, squares: 26, size: 2 },
+    seconds: { open: 0.2, on: 2.4, close: 0.5 }, steps: 6,
+    wide: [4, 2] as [number, number], bright: [0.55, 0.05] as [number, number],
+    layers: [{ wide: 3, alpha: 0.14, color: 2 }, { wide: 2, alpha: 0.3, color: 2 }, { wide: 1, alpha: 0.85, color: 1 }, { wide: 0.5, alpha: 1, color: 0 }],
+    opening: [16, 13] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'],
+    glow: { reach: 5, alpha: 0.75, grain: 2, most: 6 },
+    steam: { after: 2.8, seconds: 1.4, fps: 15, from: 9, to: 36, blast: 0.45, puffs: 48, size: [3, 9] as [number, number], alpha: 0.45, color: '#e6eef6' },
+    orbit: { wide: [1, 0.35] as [number, number], glow: 1.5 },
   },
 
   /**

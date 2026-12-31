@@ -1,6 +1,7 @@
-// The Thermal Siphon's laser, each time it fires (world.ts updateShot): a bolt of heat that leaves its opening and fades as it rises
-// into space, then three jets of steam between its legs as it cools down. From orbit, the bolts shoot straight out from the planet.
-// The close-up pictures are painted once and kept, so each is one copy a frame. Only looks. CONFIG.siphonBeam.
+// The Thermal Siphon's laser, each time it fires (world.ts updateShot): a steady beam from its opening straight up into space, further than
+// can be seen, and its light on the ground around it. Then three jets of steam between its legs as it cools down. Higher tiers have a
+// wider, brighter beam. The beam is a few plain rectangles, and the glow and steam are painted once and kept, so many can fire at once.
+// Only looks. CONFIG.siphonBeam.
 
 import type { Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
@@ -8,13 +9,12 @@ import { CONFIG } from './config';
 import { defOf, type Building, type World } from './world';
 
 const cfg = CONFIG.siphonBeam;
-/** The width of a bolt's picture: 2 pixels of bright middle, and 2 of glow on each side. */
-const WIDE = 6;
-const STEAM_STEPS = Math.ceil(cfg.steam.seconds * cfg.fps);
-/** How long a shot shows, close up (seconds). */
-const LASTS = Math.max(cfg.steps / cfg.fps, cfg.steam.after + cfg.steam.seconds);
+const STEAM_STEPS = Math.ceil(cfg.steam.seconds * cfg.steam.fps);
+/** How long the beam shows (seconds), and all of a shot. */
+const BEAM_LASTS = cfg.seconds.open + cfg.seconds.on + cfg.seconds.close;
+const LASTS = Math.max(BEAM_LASTS, cfg.steam.after + cfg.steam.seconds);
 
-/** The siphons on screen when the last frame was drawn. */
+/** The siphons that could show something when the last frame was drawn. */
 let shown: Building[] = [];
 
 /** Seconds since a siphon's last shot (-1: longer ago than `lasts`). */
@@ -23,10 +23,29 @@ function sinceShot(w: World, b: Building, lasts: number): number {
   return age >= 0 && age < lasts ? age : -1;
 }
 
-/** Changes while a shot shows (so the frame is drawn again): for Game.ts's frameSignature. */
-export function siphonSignature(w: World): string {
-  return shown.map((b) => Math.floor(sinceShot(w, b, LASTS) * cfg.fps)).join();
+/** How far open a siphon's beam is: 0 (off) to 1, in steps. */
+function openness(w: World, b: Building): number {
+  const age = sinceShot(w, b, BEAM_LASTS);
+  if (age < 0) return 0;
+  const { open, close } = cfg.seconds;
+  return Math.ceil(Math.min(1, age / open, (BEAM_LASTS - age) / close) * cfg.steps) / cfg.steps;
 }
+
+/** Which picture of the steam shows (-1: none). */
+function steamStep(w: World, b: Building): number {
+  const age = sinceShot(w, b, LASTS);
+  const step = age < cfg.steam.after ? -1 : Math.floor((age - cfg.steam.after) * cfg.steam.fps);
+  return step < STEAM_STEPS ? step : -1;
+}
+
+/** Changes while a shot changes (so the frame is drawn again): for Game.ts's frameSignature. */
+export function siphonSignature(w: World): string {
+  return shown.map((b) => `${openness(w, b)}/${steamStep(w, b)}`).join();
+}
+
+/** A pair from the config: at tier 1, and how much each tier adds. */
+const atTier = ([first, more]: readonly [number, number], tier: number) => first + more * (tier - 1);
+const brightness = (b: Building) => Math.min(1, atTier(cfg.bright, b.tier));
 
 /** Pictures side by side in one, painted by `paint`: a sprite whose time is the number of the picture. */
 function strip(count: number, w: number, h: number, anchorX: number, anchorY: number, paint: (ctx: CanvasRenderingContext2D, i: number) => void): Sprite {
@@ -40,21 +59,17 @@ function strip(count: number, w: number, h: number, anchorX: number, anchorY: nu
   return { frames: Array.from({ length: count }, (_, i) => ({ image: ctx.canvas, sx: i * w, sy: 0, w, h })), fps: 1, loop: false, anchorX, anchorY };
 }
 
-/** The bolt: it leaves the opening (at the bottom), climbs, and fades with height. */
-function paintBolt(ctx: CanvasRenderingContext2D, i: number) {
-  const { steps, length, bolt, colors } = cfg;
-  const head = ((i + 1) / steps) * (1 + bolt);
-  for (let y = 0; y < length; y++) {
-    const up = y / length;
-    if (up > head || up < head - bolt) continue;
-    const solid = (1 - up) ** 1.5;
-    // (From the glow at the edges to the bright middle.)
-    [colors[2], colors[1], colors[0]].forEach((color, k) => {
-      ctx.globalAlpha = solid * [0.3, 0.7, 1][k];
-      ctx.fillStyle = color;
-      ctx.fillRect(k, length - 1 - y, WIDE - k * 2, 1);
-    });
+/** The light on the ground: strongest in the middle, gone at `reach` sectors. */
+function paintGlow(ctx: CanvasRenderingContext2D) {
+  const r = ctx.canvas.width / 2;
+  const light = ctx.createRadialGradient(r, r, 0, r, r, r);
+  // (Falls off quickly, then slowly, as light does.)
+  for (let i = 0; i <= 10; i++) {
+    const far = i / 10;
+    light.addColorStop(far, `${cfg.colors[far < 0.15 ? 1 : 2]}${Math.round(255 * (1 - far) ** 2).toString(16).padStart(2, '0')}`);
   }
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, r * 2, r * 2);
 }
 
 /** The room round the opening that the steam needs. */
@@ -94,65 +109,101 @@ function paintSteam(ctx: CanvasRenderingContext2D, i: number) {
   }
 }
 
-let bolt: Sprite | null = null;
 let steam: Sprite | null = null;
-
-/** Draws one part of the shots of the siphons on screen. */
-function drawPart(r: PixelRenderer, w: World, onScreen: { b: Building; off: number }[], after: number, count: number, picture: () => Sprite, below: number) {
-  const ts = CONFIG.map.tileSize;
-  const [ox, oy] = cfg.opening;
-  for (const { b, off } of onScreen) {
-    if (!defOf(b.type).shot) continue;
-    const age = sinceShot(w, b, LASTS);
-    const step = age < after ? -1 : Math.floor((age - after) * cfg.fps);
-    if (step >= 0 && step < count) r.drawSprite(picture(), b.tx * ts + off + ox, b.ty * ts + oy + below, 0, step);
-  }
+let glow: Sprite | null = null;
+const steamPicture = () => (steam ??= strip(STEAM_STEPS, STEAM_ROOM * 2, STEAM_ROOM * 2, STEAM_ROOM, STEAM_ROOM, paintSteam));
+function glowPicture(): Sprite {
+  const half = Math.round((cfg.glow.reach * CONFIG.map.tileSize) / cfg.glow.grain);
+  return (glow ??= strip(1, half * 2, half * 2, half, half, paintGlow));
 }
 
 /** The steam of the siphons on screen, with the rest of the steam (`small`: zoomed out too far to see any of this). */
 export function drawSiphonSteam(r: PixelRenderer, w: World, onScreen: { b: Building; off: number }[], small: boolean) {
-  shown = small ? [] : [...new Set(onScreen.map(({ b }) => b).filter((b) => defOf(b.type).shot))];
   if (small) return;
-  const room = STEAM_ROOM * 2;
-  drawPart(r, w, onScreen, cfg.steam.after, STEAM_STEPS, () => (steam ??= strip(STEAM_STEPS, room, room, STEAM_ROOM, STEAM_ROOM, paintSteam)), 0);
+  const ts = CONFIG.map.tileSize;
+  const [ox, oy] = cfg.opening;
+  for (const { b, off } of onScreen) {
+    const step = steamStep(w, b);
+    if (step >= 0) r.drawSprite(steamPicture(), b.tx * ts + off + ox, b.ty * ts + oy, 0, step);
+  }
 }
 
-/** Their bolts, over the night. */
-export function drawSiphonBolts(r: PixelRenderer, w: World, onScreen: { b: Building; off: number }[], small: boolean) {
-  if (!small) drawPart(r, w, onScreen, 0, cfg.steps, () => (bolt ??= strip(cfg.steps, WIDE, cfg.length, WIDE / 2, cfg.length, paintBolt)), 2);
+/** Their beams and the light on the ground, over the night. A beam goes on up past the top of the screen, also when its siphon is below the screen. */
+export function drawSiphonBeams(r: PixelRenderer, w: World, copies: number[]) {
+  const ts = CONFIG.map.tileSize;
+  const [ox, oy] = cfg.opening;
+  const v = r.view;
+  const reach = cfg.glow.reach * ts;
+  const on: { b: Building; x: number; y: number; open: number }[] = [];
+  shown = [];
+  for (const b of w.buildings) {
+    if (!defOf(b.type).shot) continue;
+    const y = b.ty * ts + oy;
+    if (y < v.y - reach) continue;
+    for (const off of copies) {
+      const x = b.tx * ts + off + ox;
+      if (x < v.x - reach || x > v.x + v.w + reach) continue;
+      if (!shown.includes(b)) shown.push(b);
+      const open = openness(w, b);
+      if (open > 0) on.push({ b, x, y, open });
+    }
+  }
+  if (!on.length) return;
+  const lit = on.filter(({ y }) => y < v.y + v.h + reach).slice(0, cfg.glow.most);
+  r.brightening(() => {
+    for (const { b, x, y, open } of lit) r.drawSprite(glowPicture(), x, y, 0, 0, cfg.glow.alpha * brightness(b) * open, false, cfg.glow.grain);
+  });
+  for (const { b, x, y, open } of on) {
+    const bottom = Math.min(y + 2, v.y + v.h + 1);
+    if (bottom <= v.y) continue;
+    const wide = atTier(cfg.wide, b.tier) * open;
+    for (const layer of cfg.layers) {
+      const half = Math.max(0.5, Math.round((wide * layer.wide) / 2));
+      r.fillRect(x - half, v.y - 1, half * 2, bottom - v.y + 1, cfg.colors[layer.color], layer.alpha * brightness(b));
+    }
+  }
 }
 
 // ---------- From orbit ----------
 
-/** The siphons whose bolts show from orbit now. */
-export const orbitShots = (w: World): Building[] => w.buildings.filter((b) => sinceShot(w, b, cfg.orbit.seconds) >= 0);
+/** The siphons whose beams show from orbit now. */
+export const orbitShots = (w: World): Building[] => w.buildings.filter((b) => sinceShot(w, b, BEAM_LASTS) >= 0);
 
 /**
- * Their bolts, straight out from the planet. `at`: where a spot over a building is in the picture, so many planet radiuses from the
- * planet's middle, and whether it's on the side facing you. `px`: the size of an art pixel. `planet`: hides what's behind it.
+ * Their beams, straight out from the planet and off the screen. `at`: where a building is in the picture, and whether it's on the side
+ * facing you (z above 0). `px`: the size of an art pixel. `planet`: hides what's behind it.
  */
-export function drawOrbitShots(ctx: CanvasRenderingContext2D, w: World, shots: Building[], at: (b: Building, out: number) => { x: number; y: number; z: number }, px: number, planet: { x: number; y: number; r: number }) {
-  const { seconds, height, squares, size } = cfg.orbit;
-  const wide = Math.max(1, Math.round(px * size));
-  ctx.save();
+export function drawOrbitShots(ctx: CanvasRenderingContext2D, w: World, shots: Building[], at: (b: Building) => { x: number; y: number; z: number }, px: number, planet: { x: number; y: number; r: number }) {
+  const far = Math.hypot(ctx.canvas.width, ctx.canvas.height);
+  const light = glowPicture().frames[0];
+  // (How large the glow is on a planet this size: the map goes once round it.)
+  const reach = ((cfg.glow.reach * cfg.orbit.glow) / CONFIG.map.width) * 2 * Math.PI * planet.r;
   for (const b of shots) {
-    const head = (sinceShot(w, b, seconds) / seconds) * (1 + cfg.bolt);
-    const ground = at(b, 1);
-    const top = at(b, 1 + height);
-    for (let i = squares; i >= 0; i--) {
-      const up = i / squares;
-      if (up > head || up < head - cfg.bolt) continue;
-      const x = ground.x + (top.x - ground.x) * up;
-      const y = ground.y + (top.y - ground.y) * up;
-      // (Round the back: only what sticks out past the planet's edge.)
-      if (ground.z <= 0 && Math.hypot(x - planet.x, y - planet.y) < planet.r) continue;
-      const solid = (1 - up) ** 1.2;
-      for (const [color, k, alpha] of [[cfg.colors[2], 3, 0.3], [cfg.colors[0], 1, 1]] as const) {
-        ctx.globalAlpha = solid * alpha;
-        ctx.fillStyle = color;
-        ctx.fillRect(Math.round(x - (wide * k) / 2), Math.round(y - (wide * k) / 2), wide * k, wide * k);
-      }
+    const open = openness(w, b);
+    const ground = at(b);
+    const dx = ground.x - planet.x;
+    const dy = ground.y - planet.y;
+    const front = ground.z > 0;
+    const out = Math.hypot(dx, dy);
+    ctx.save();
+    // Turned so that the beam goes along x, from the planet's middle.
+    ctx.translate(planet.x, planet.y);
+    ctx.rotate(Math.atan2(dy, dx));
+    if (front) {
+      ctx.globalAlpha = cfg.glow.alpha * brightness(b) * open;
+      // (Flatter toward the planet's edge, where you see the ground from the side.)
+      const flat = reach * Math.max(0.15, ground.z);
+      ctx.drawImage(light.image, light.sx, light.sy, light.w, light.h, out - flat, -reach, flat * 2, reach * 2);
     }
+    // (Round the back: only what sticks out past the planet's edge.)
+    const from = front ? out : planet.r;
+    const wide = atTier(cfg.orbit.wide, b.tier) * open * px;
+    for (const layer of cfg.layers) {
+      const across = Math.max(1, wide * layer.wide);
+      ctx.globalAlpha = layer.alpha * brightness(b);
+      ctx.fillStyle = cfg.colors[layer.color];
+      ctx.fillRect(from, -across / 2, far, across);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 }

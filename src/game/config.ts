@@ -31,6 +31,8 @@ export interface Tower {
   armWidth: number;
   armHeights: [number, number];
   low: number;
+  /** Its shadow falls at least this far south, per pixel of height (at noon other shadows are shorter: sunlight.northSun). */
+  south: number;
 }
 
 export interface BuildingDef {
@@ -2325,7 +2327,7 @@ export const CONFIG = {
       upgradeGrowth: 2.8,
       maxTier: 10,
       hitPoints: 120,
-      light: { height: 72, tower: { at: [32, 29], radius: [20, 9], arms: [[32, 3], [9, 42], [55, 42]], armWidth: 8, armHeights: [32, 40], low: 5 }, glints: [[32, 16]] },
+      light: { height: 72, tower: { at: [32, 29], radius: [20, 9], arms: [[32, 3], [9, 42], [55, 42]], armWidth: 8, armHeights: [32, 40], low: 5, south: 0.58 }, glints: [[32, 16]] },
       buildTime: 30,
       tech: 'planetaryClimate',
     },

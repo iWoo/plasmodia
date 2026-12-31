@@ -70,11 +70,12 @@ export function shadowsOnGround(r: PixelRenderer, assets: Assets, w: World, onSc
     if (!def.light) continue;
     const sun = sunAt(noon, p.b.tx + def.tilesWide / 2);
     if (sun.strength <= 0.01) continue;
+    const dy = Math.max(sun.dy, def.light.tower?.south ?? 0);
     const sprite = assets.get(def.sprite);
-    const shape = shadowShape(p.b.type, sprite, Math.round(sun.dx * def.light.height), Math.round(sun.dy * def.light.height));
+    const shape = shadowShape(p.b.type, sprite, Math.round(sun.dx * def.light.height), Math.round(dy * def.light.height));
     const left = p.b.tx * ts + p.off + (def.tilesWide * ts) / 2 - sprite.anchorX;
     const top = p.b.ty * ts + (def.tilesHigh * ts) / 2 - sprite.anchorY;
-    casts.push({ p, shape, x: left + shape.x, y: top + shape.y, dx: sun.dx, dy: sun.dy, alpha: cfg.shadowDarkness * sun.strength });
+    casts.push({ p, shape, x: left + shape.x, y: top + shape.y, dx: sun.dx, dy, alpha: cfg.shadowDarkness * sun.strength });
   }
 
   r.drawRaw((ctx) => {

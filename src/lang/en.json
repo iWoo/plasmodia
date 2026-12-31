@@ -1632,8 +1632,8 @@
     "description": "The Soil Remediator's card. now: a percentage of recovery. slow: a percentage."
   },
   "card.siphon.does": {
-    "defaultMessage": "Beams {share} of the remaining surplus heat into space each spin",
-    "description": "The Thermal Siphon's card. share: a percentage of what's left. A spin is a day on the planet."
+    "defaultMessage": "Removes {share} of remaining heat per spin",
+    "description": "The Thermal Siphon's card, in one short line: how much of the planet's surplus heat that's left it beams into space. share: a percentage. A spin is a day on the planet."
   },
   "card.siphon.shot": {
     "defaultMessage": "{costs} per shot",
@@ -1650,6 +1650,26 @@
   "card.siphon.waits": {
     "defaultMessage": "Waiting for more: {resource}",
     "description": "The Thermal Siphon's card: it's ready to fire, but the station has too little of a resource. resource: its name."
+  },
+  "card.siphon.control": {
+    "defaultMessage": "Siphon: {mode}",
+    "description": "Button on The Thermal Siphon's card. mode: card.siphon.on or paused."
+  },
+  "card.siphon.on": {
+    "defaultMessage": "on",
+    "description": "Whether the Thermal Siphon fires, on its button."
+  },
+  "card.siphon.paused": {
+    "defaultMessage": "paused",
+    "description": "Whether the Thermal Siphon fires, on its button and as the tooltip of its countdown."
+  },
+  "card.siphon.pause": {
+    "defaultMessage": "Pause it to save water and biomass",
+    "description": "Tooltip on the siphon's button."
+  },
+  "card.siphon.resume": {
+    "defaultMessage": "Switch it back on: its countdown goes on from where it stopped",
+    "description": "Tooltip on the siphon's button."
   },
   "card.siphon.unsafe": {
     "defaultMessage": "Can't fire: it's within {tiles} sectors of the Command Center, and its laser could hit the orbiter above",

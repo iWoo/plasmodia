@@ -306,6 +306,7 @@ export function fromSaveText(text: string): Loaded | null {
         defend: def.salvageRange && b.defend ? true : undefined,
         laserOff: b.type === CONFIG.startBuilding && b.laserOff ? true : undefined,
         idle: def.salvageRange ? Math.max(0, num(b.idle, 0)) : undefined,
+        paused: def.shot && b.paused ? true : undefined,
         wait: def.shot && b.wait !== undefined ? Math.min(def.shot.every, Math.max(0, num(b.wait, def.shot.every))) : undefined,
         // A Salvager's drones mid-trip (older saves: none, so they start at home).
         drones: (def.salvageRange || b.type === CONFIG.startBuilding) && Array.isArray(b.drones) ? b.drones.filter(isDrone).map((d) => ({ ...d, target: d.target ? { tx: num(d.target.tx, 0), ty: num(d.target.ty, 0) } : null, shots: d.shots === undefined ? undefined : Math.max(0, num(d.shots, 0)), beam: undefined })) : undefined,

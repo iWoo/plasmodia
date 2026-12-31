@@ -49,6 +49,8 @@ export interface Building {
   idle?: number;
   /** A Thermal Siphon: seconds until its next shot (0: ready, and waiting for what it takes). none: it has just been built. */
   wait?: number;
+  /** Whether the player has paused it: it doesn't fire, and its countdown stands still. */
+  paused?: boolean;
   /** Its last shot (World.time), for drawing. */
   firedAt?: number;
 }
@@ -609,7 +611,7 @@ export function shotLacks(w: World, b: Building): Resource | null {
 /** Counts down to a building's next shot, and fires once it's paid for. True: it fired. */
 export function updateShot(w: World, b: Building, dt: number): boolean {
   const { shot } = defOf(b.type);
-  if (!shot || !working(b) || underOrbiter(w, b)) return false;
+  if (!shot || b.paused || !working(b) || underOrbiter(w, b)) return false;
   b.wait = Math.max(0, (b.wait ?? shot.every) - dt);
   if (b.wait > 0 || shotLacks(w, b)) return false;
   pay(w, shotUses(w, b)!);
@@ -1354,6 +1356,11 @@ function updateLaser(w: World, dt: number) {
   if (!spots) return;
   laser.shot = { spots, at: w.time };
   laser.wait = every;
+}
+
+/** Pauses a Thermal Siphon, or starts it again where it was. */
+export function switchShots(b: Building) {
+  if (defOf(b.type).shot) b.paused = b.paused ? undefined : true;
 }
 
 /** Pauses the Command Center's laser, or starts it again. */

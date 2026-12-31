@@ -41,7 +41,7 @@ import { ADVICE, declineAdvice, shotShare } from './stalemate';
 import { awardFor, payAward, SPOKES, fitted, levelsOf, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, switchShots, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, isIdle, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotEnergy, shotLacks, shotUses, underOrbiter,
@@ -193,6 +193,8 @@ export interface Advice {
 export interface ShotView {
   /** What a shot takes. tooMuch: more than the station can store (and still leave what the rest needs). */
   costs: { resource: Resource; icon: string; amount: string; tooMuch: boolean }[];
+  /** Whether the player has paused it. */
+  paused: boolean;
   /** There's too little storage for a shot. */
   build: boolean;
   /** It's ready, but there's too little of this resource now. */
@@ -664,6 +666,12 @@ export class Game {
   switchClimate() {
     this.hudAt = 0;
     if (this.selected) switchClimate(this.world, this.selected);
+  }
+
+  /** Pauses the selected Thermal Siphon, or starts it again. */
+  switchShots() {
+    this.hudAt = 0;
+    if (this.selected) switchShots(this.selected);
   }
 
   /** Pauses the Command Center's laser, or starts it again. */
@@ -3310,7 +3318,8 @@ function shotView(w: World, b: Building, iconOf: (r: Resource) => string): ShotV
   const caps = capsOf(w);
   const costs = RESOURCES.filter((r) => uses[r]).map((r) => ({ resource: r, icon: iconOf(r), amount: figure(uses[r]!), tooMuch: uses[r]! > caps[r] * (1 - (leaves[r] ?? 0)) }));
   const build = costs.some((c) => c.tooMuch);
-  if (resting(w, b) || !working(b)) return { costs, build, waits: null, timer: null };
+  const paused = !!b.paused;
+  if (resting(w, b) || !working(b)) return { costs, paused, build, waits: null, timer: null };
   const wait = b.wait ?? every;
   const { open, on, close } = CONFIG.siphonBeam.seconds;
   const beam = open + on + close;
@@ -3318,7 +3327,7 @@ function shotView(w: World, b: Building, iconOf: (r: Resource) => string): ShotV
   // (It fills from the end of one beam to the start of the next.)
   const span = b.firedAt === undefined ? every : every - beam;
   const share = firing ? 1 : Math.min(1, Math.max(0, (span - wait) / span));
-  return { costs, build, waits: wait <= 0 && !build ? shotLacks(w, b) : null, timer: { firing, share: Math.round(share * 200) / 200, seconds: Math.ceil(wait) } };
+  return { costs, paused, build, waits: wait <= 0 && !build && !paused ? shotLacks(w, b) : null, timer: { firing, share: Math.round(share * 200) / 200, seconds: Math.ceil(wait) } };
 }
 
 /** What the Command Center would do next to restore the planet, in words. */

@@ -530,7 +530,7 @@ export default function App() {
           {sel.restores?.map((line, i) => (
             <Fragment key={line}>
               <div>{line}</div>
-              {i === 0 && sel.shot && <Shot shot={sel.shot} />}
+              {i === 0 && sel.shot && <Shot shot={sel.shot} onSwitch={() => game.current?.switchShots()} />}
             </Fragment>
           ))}
           {!sel.isLab && !sel.climate && !sel.restores && sel.stores.length === 0 && <div>

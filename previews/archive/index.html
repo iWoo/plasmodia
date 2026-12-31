@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Archive: preview</title>
+    <!-- A room of the orbiter for looking back at expeditions. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Archive<!--build--></p>
+    <h1>The Archive: a room to look back at your expeditions</h1>
+    <p>A third room aboard the orbiter, beside Telemetry and the Cortex. Point at a graph, or slide a finger along it, to read any spin. <span id="whose"></span></p>
+    <div id="room"></div>
+    <div id="choices"></div>
+    <h2>Try it with your own game</h2>
+    <p>In the game, Options → Expeditions → "Copy recovery history". Paste it here. It stays in this page.</p>
+    <textarea id="paste" rows="4" spellcheck="false" aria-label="Your recovery history" placeholder="Plasmodia history, v…"></textarea>
+    <div class="done"><button type="button" id="mine">Show mine</button><button type="button" id="sample">Back to the made-up planet</button></div>
+    <p id="said" role="status"></p>
+  </body>
+</html>

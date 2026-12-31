@@ -568,12 +568,13 @@ export function updateWorld(w: World, dt: number) {
   }
   // Income builds up during each cycle and is paid out at its end.
   const rates = productionRates(w);
+  const { upkeep } = w.cache;
   let total = 0;
   let caps: Record<Resource, number> | null = null;
   for (const r of RESOURCES) {
     const c = w.income[r];
     c.pending += rates[r] * dt;
-    w.cache.upkept[r] += w.cache.upkeep[r] * dt;
+    w.cache.upkept[r] += upkeep[r] * dt;
     c.elapsed += dt;
     total += rates[r];
     const length = cycleSeconds();

@@ -1,7 +1,7 @@
-// What each chip and technology does, for the tuning page and the manual: beside its heading, and for the chips' strength (which means
+// What each building, chip and technology does, for the tuning page and the manual: beside its heading, and for the chips' strength (which means
 // something else for each kind). The numbers come from the config. The words players see are in src/lang/en.json.
 
-import { CONFIG, type ChipKind, type TechDef, type TechKind } from '../game/config';
+import { CONFIG, type BuildingType, type ChipKind, type TechDef, type TechKind } from '../game/config';
 import { fine, n, name, percent } from './manual/words';
 
 const C = CONFIG.chips;
@@ -82,12 +82,33 @@ const TECHS: Record<TechKind, string> = {
   droneCarry2: cargo('droneCarry2', 'another '),
 };
 
+const BUILDINGS: Record<BuildingType, string> = {
+  command: 'Where the station starts. Losing it ends the expedition.',
+  solar: 'Makes energy while the sun is up.',
+  mine: 'Makes metal, more beside mountains.',
+  water: 'Makes water, more beside lakes and in the rain.',
+  bio: 'Makes biomass from water.',
+  salvager: 'Sends out drones that strip wrecks and ruins for metal.',
+  lab: 'Researches chips and technologies.',
+  geo: 'Makes energy day and night, on a steaming geothermal vent.',
+  climate: 'Keeps the land around it mild, for energy.',
+  scrubber: "Cleans the planet's air.",
+  soilRemediator: "Cleans the planet's soil.",
+  lakeRestorer: "Cleans the lake or ocean it's built beside.",
+  siphon: "Beams the planet's surplus heat into space.",
+  battery: 'Holds more energy.',
+  depot: 'Holds more metal.',
+  tank: 'Holds more water.',
+  silo: 'Holds more biomass.',
+};
+
 const ALL: Record<string, string> = {};
+for (const [id, does] of Object.entries(BUILDINGS)) ALL[`buildings.${id}`] = does;
 for (const [kind, { does, strength }] of Object.entries(CHIPS)) Object.assign(ALL, { [`chips.${kind}`]: does, [`chips.${kind}.strength`]: strength });
 for (const [kind, does] of Object.entries(TECHS) as [TechKind, string][]) {
   const { needs } = T[kind];
   ALL[`techs.${kind}`] = needs ? `${does} Needs ${name(`tech.${needs}`)} first.` : does;
 }
 
-/** What a chip, a technology or a chip's strength does, by its path in the config. */
+/** What a building, a chip, a technology or a chip's strength does, by its path in the config. */
 export const summary = (path: string): string | undefined => ALL[path];

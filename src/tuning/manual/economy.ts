@@ -2,7 +2,7 @@
 
 import type { ManualTab } from '../../devtools/manualPage';
 import { CONFIG, RESOURCES, type Resource } from '../../game/config';
-import { BUILDINGS, amounts, fine, line, n, name, percent } from './words';
+import { BUILDINGS, amounts, fine, line, n, name, percent, time } from './words';
 
 const B = CONFIG.buildings;
 const UP = CONFIG.upkeep;
@@ -14,6 +14,8 @@ const MADE_BY: Record<Resource, string> = {
   food: name('building.bio'),
 };
 const store = (r: Resource) => BUILDINGS.find(([, b]) => b.stores?.[r])![0];
+/** Where a building's settings are: the ones under "Where to build" have theirs there. */
+const settingsOf = (id: string) => `[${name(`building.${id}`)}](#economy/${['solar', 'mine', 'water', 'geo'].includes(id) ? 'ground' : 'buildings'}/buildings.${id})`;
 const TIERS = [1, 2, 3, 4, 5, 10];
 
 export const ECONOMY: ManualTab = {
@@ -54,16 +56,18 @@ export const ECONOMY: ManualTab = {
       id: 'buildings',
       title: 'Every building',
       text: [
-        `Amounts are for tier 1, every ${cycle}. The cost is for the first one.`,
+        `Amounts are for tier 1, every ${cycle}. The cost is for the first one, and the upgrade is the one to tier 2. A name opens that building’s settings.`,
         {
           table: [
-            ['Building', 'Makes', 'Uses', 'Costs', 'Highest tier'],
+            ['Building', 'Costs', 'Upgrade', 'Build time', 'Makes', 'Uses', 'Highest tier'],
             ...BUILDINGS.map(([id, b]) =>
               line(`buildings.${id}`, [
-                name(`building.${id}`),
+                settingsOf(id),
+                amounts(b.cost),
+                b.maxTier > 1 ? amounts(b.upgradeCost) : '-',
+                b.buildTime ? time(b.buildTime) : '-',
                 b.stores ? `Holds ${amounts(b.stores)} more` : amounts(b.produces),
                 b.climate ? 'Energy, by the weather' : b.shot ? `${amounts(b.shot.uses)} a shot` : amounts(b.upkeep ?? {}),
-                amounts(b.cost),
                 b.maxTier > 1 ? n(b.maxTier) : '-',
               ]),
             ),

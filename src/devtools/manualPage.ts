@@ -1,11 +1,12 @@
 // The manual: how a game's mechanics work, a tab for each group of them, and under each subject the settings behind it. The
 // settings are the tuning page's (tuningPage.ts), with the same edits. Each game has a small page that calls manualPage with its own text.
 
+import type { FolderView } from './folders';
 import { settingsParts, type TuningOptions } from './tuningPage';
 import { coverBar, coveredText, givesAway, spoilerSwitch } from './spoilers';
 import './manual.css';
 
-/** A paragraph, a list, or a table (its first row is the heading). **Two stars** make words bold, ||two bars|| cover a spoiler. */
+/** A paragraph, a list, or a table (its first row is the heading). **Two stars** make words bold, ||two bars|| cover a spoiler, and [words](#tab/subject/setting) are a link. */
 export type ManualBlock = string | { list: string[] } | { table: string[][] };
 
 export interface ManualTopic {
@@ -44,7 +45,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   e.append(...kids);
   return e;
 }
-const bold = (text: string) => text.split('**').map((part, i) => (i % 2 ? el('b', { textContent: part }) : part));
+const link = (text: string, href: string) => {
+  const a = el('a', { href, textContent: text });
+  // (Under a cover, a click only takes the cover off.)
+  a.addEventListener('click', (e) => (a.closest('.spoiler:not(.shown)') ? e.preventDefault() : e.stopPropagation()));
+  return a;
+};
+const linked = (text: string): (Node | string)[] => text.split(/\[([^\]]+)\]\(([^)]+)\)/).flatMap((part, i, all): (Node | string)[] => (i % 3 === 0 ? [part] : i % 3 === 1 ? [link(part, all[i + 1])] : []));
+const bold = (text: string): (Node | string)[] => text.split('**').flatMap((part, i) => (i % 2 ? [el('b', {}, ...linked(part))] : linked(part)));
 /** (Something that gives a spoiler away without being marked is covered as well, all of it, so a forgotten mark does no harm.) */
 const rich = (text: string) => text.split('||').flatMap((part, i) => (!open && (i % 2 || givesAway(part)) ? [coveredText(...bold(part))] : bold(part)));
 /** In a subject that's covered as a whole: its words aren't covered a second time. */
@@ -69,12 +77,17 @@ export interface ManualOptions {
   tabs: ManualTab[];
 }
 
-/** Builds the page inside the element with id "manual". The address says what's open: #tab, or #tab/subject. */
+/** Builds the page inside the element with id "manual". The address says what's open: #tab, #tab/subject, or #tab/subject/setting. */
 export function manualPage({ tuning, above, intro, tabs }: ManualOptions) {
   // (No links to the manual from inside it.)
   const settings = settingsParts({ ...tuning, manual: undefined });
   const views = new Map<string, HTMLElement>();
-  const main = el('main');
+  /** The settings under each subject, by its id in the page. */
+  const folders = new Map<string, { section: HTMLElement; folder: FolderView | null }>();
+  const search = el('input', { type: 'search', placeholder: 'Search settings…', className: 'search' });
+  const found = el('p', { className: 'found', hidden: true });
+  const main = el('main', {}, found);
+  const wordsOf = () => search.value.toLowerCase().split(/\s+/).filter(Boolean);
   const nav = el('nav', { ariaLabel: 'Mechanics' }, ...tabs.map((tab) => el('a', { href: `#${tab.id}`, textContent: tab.title, className: tab.unwritten ? 'unwritten' : '' })));
   document.getElementById('manual')!.append(
     el(
@@ -82,7 +95,7 @@ export function manualPage({ tuning, above, intro, tabs }: ManualOptions) {
       {},
       el('h1', {}, ...above.flatMap((a) => [el('a', { href: a.href, textContent: a.name }), ' / ']), `Manual  ·  build v${tuning.build}`),
       el('p', { textContent: intro }),
-      el('div', { className: 'bar' }, spoilerSwitch(), settings.count, settings.copy),
+      el('div', { className: 'bar' }, search, spoilerSwitch(), settings.count, settings.copy),
       nav,
     ),
     main,
@@ -101,11 +114,13 @@ export function manualPage({ tuning, above, intro, tabs }: ManualOptions) {
       ...tab.topics.map((topic) => {
         open = !!topic.spoiler;
         const section = el('section', { id: `${tab.id}/${topic.id}` }, el('h3', {}, ...rich(topic.title)), ...topic.text.map(block));
+        let folder: FolderView | null = null;
         if (topic.settings.length) {
-          const { table, size } = settings.table((path) => topicOf([tab], path)?.topic === topic, open);
           // (None: they're all under other subjects.)
-          if (size) section.append(el('details', {}, el('summary', { textContent: `Settings (${size})` }), el('div', { className: 'scroll' }, table)));
+          folder = settings.folder((path) => topicOf([tab], path)?.topic === topic, open);
+          if (folder) section.append(...folder.parts);
         }
+        folders.set(section.id, { section, folder });
         open = false;
         if (topic.spoiler) section.prepend(coverBar('a whole subject', [...section.children] as HTMLElement[]));
         return section;
@@ -117,7 +132,7 @@ export function manualPage({ tuning, above, intro, tabs }: ManualOptions) {
   };
 
   const show = () => {
-    const [id, topic] = decodeURIComponent(location.hash.slice(1)).split('/');
+    const [id, topic, setting] = decodeURIComponent(location.hash.slice(1)).split('/');
     const tab = tabs.find((t) => t.id === id) ?? tabs[0];
     const view = viewOf(tab);
     for (const v of views.values()) v.hidden = v !== view;
@@ -126,12 +141,40 @@ export function manualPage({ tuning, above, intro, tabs }: ManualOptions) {
       else nav.children[i].removeAttribute('aria-current');
     });
     nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    const section = topic && document.getElementById(`${tab.id}/${topic}`);
-    if (!section) return void scrollTo(0, 0);
-    // (Sent here from a setting: its table is what they came from.)
-    section.querySelector('details')?.setAttribute('open', '');
-    section.scrollIntoView();
+    find();
+    const at = topic && folders.get(`${tab.id}/${topic}`);
+    if (!at) return void scrollTo(0, 0);
+    // (Sent here from a setting: its folder is what they came from.)
+    const folder = at.folder?.reveal(setting ?? '');
+    (setting && folder?.checkVisibility() ? folder : at.section).scrollIntoView();
   };
+
+  // The search: only the settings with all those words, in the folders they're in. The other tabs say how many they have.
+  const find = () => {
+    const words = wordsOf();
+    main.classList.toggle('searching', words.length > 0);
+    const counts = tabs.map((tab) => (words.length ? settings.matching((path) => !!topicOf([tab], path), words) : 0));
+    tabs.forEach((tab, i) => {
+      nav.children[i].textContent = words.length ? `${tab.title} (${counts[i]})` : tab.title;
+      nav.children[i].classList.toggle('none', words.length > 0 && !counts[i]);
+      if (!nav.children[i].hasAttribute('aria-current')) return;
+      for (const topic of tab.topics) {
+        const at = folders.get(`${tab.id}/${topic.id}`)!;
+        const n = at.folder?.search(words) ?? 0;
+        at.section.hidden = words.length > 0 && !n;
+      }
+      found.hidden = !words.length || counts[i] > 0;
+      found.textContent = counts.some((n) => n) ? 'Nothing on this tab. The numbers beside the other tabs say where there is.' : 'No setting has all of those words.';
+    });
+  };
+  let wait = 0;
+  search.addEventListener('input', () => {
+    clearTimeout(wait);
+    wait = window.setTimeout(() => {
+      find();
+      scrollTo(0, 0);
+    }, 150);
+  });
   addEventListener('hashchange', show);
   show();
 }

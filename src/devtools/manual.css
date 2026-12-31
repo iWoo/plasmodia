@@ -20,6 +20,20 @@ html:has(#manual) { scroll-padding-top: 14rem; }
 #manual details { margin-top: 0.75rem; border: 1px solid #28323f; border-radius: 4px; line-height: normal; }
 #manual summary { padding: 0.625rem 0.75rem; color: #8fd3ff; cursor: pointer; }
 #manual details .scroll { padding: 0 0.75rem 0.75rem; }
+#manual .search { min-height: 2.25rem; }
+#manual :is(details, section, .spoiler-bar)[hidden] { display: none; }
+#manual summary .doc { margin-left: 0.25rem; color: #9aa8b8; }
+#manual .changed-count { color: #ffd23f; }
+#manual a { color: #8fd3ff; }
+#manual nav a.none { opacity: 0.45; }
+/* Folders inside folders (folders.ts): a line down the left shows how deep. */
+#manual .folder, #manual details > .spoiler-bar { width: calc(100% - 1.5rem); box-sizing: border-box; margin: 0 0.75rem 0.5rem; }
+#manual .folder { border-width: 0 0 0 2px; border-radius: 0; background: rgb(255 255 255 / 0.02); }
+#manual .folder[open] { border-color: #8fd3ff; }
+#manual .folder > summary { color: #c9b6ff; }
+/* While searching, only the settings found (and the subjects they're under). */
+#manual .searching section > :is(p, ul, .facts), #manual .searching :is(h2, .about) { display: none; }
+#manual .found { color: #ffd23f; }
 
 /* A table of facts (not of settings): always a real table, scrolling sideways on a phone. */
 #manual .facts { overflow-x: auto; margin: 0.75rem 0; }
@@ -32,7 +46,7 @@ html:has(#manual) { scroll-padding-top: 14rem; }
 #manual .facts th { font-weight: normal; color: #9aa8b8; }
 #manual .facts thead th { color: #8fd3ff; border-bottom: 2px solid #3a4656; }
 @media (max-width: 47rem) {
-  html:has(#manual) { scroll-padding-top: 7.5rem; }
+  html:has(#manual) { scroll-padding-top: 12rem; }
   #manual nav { flex-wrap: nowrap; overflow-x: auto; }
   #manual nav a { padding: 0.625rem 0.75rem; }
 }

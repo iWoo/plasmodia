@@ -122,3 +122,13 @@ export function setAt(config: object, path: string, value: number | string) {
   const last = keys.pop()!;
   (keys.length ? (getAt(config, keys.join('.')) as Record<string, unknown>) : (config as Record<string, unknown>))[last] = value;
 }
+
+/** One setting, as the tuning page and the manual show it. */
+export interface Row {
+  /** Where the number lives in CONFIG, e.g. "windmill.cost" or "buildings.solar.cost.metal". */
+  path: string;
+  /** Its value in config.ts right now (a colour is text like "#5a7a8a"). */
+  prev: number | string;
+  label: string;
+  doc: string;
+}

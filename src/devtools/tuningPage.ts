@@ -4,18 +4,10 @@
 // Each game has a small page that calls tuningPage with its own config.
 
 import { readDocs } from './docs';
-import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap, type SliderHints } from './settings';
+import { settingsFolder, type FolderRules, type Thing } from './folders';
+import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap, type Row, type SliderHints } from './settings';
 import { coverBar, isSpoiler, safely, setSpoilers, spoilerSwitch, type SpoilerRules } from './spoilers';
 import './tuning.css';
-
-interface Row {
-  /** Where the number lives in CONFIG, e.g. "windmill.cost" or "buildings.solar.cost.metal". */
-  path: string;
-  /** Its value in config.ts right now (a colour is text like "#5a7a8a"). */
-  prev: number | string;
-  label: string;
-  doc: string;
-}
 
 export interface TuningOptions {
   /** The game's name, for the title, the exported file, and where edits are kept. */
@@ -34,6 +26,8 @@ export interface TuningOptions {
   describe?: (path: string) => string | undefined;
   /** Settings that are a list of amounts (like a price): these names (`keys`) get a row for every kind there is (id -> name), even if it's not used yet. */
   amounts?: { keys: string[]; names: Record<string, string> };
+  /** How the manual puts long lists of settings in folders. */
+  folders?: FolderRules;
   /** What to cover until someone chooses to see it. */
   spoilers?: SpoilerRules;
   /** Where a setting's mechanics are described (manualPage.ts), by path: a link beside its heading. */
@@ -265,9 +259,12 @@ function makeRow(row: Row, text: typeof safely): HTMLTableRowElement {
 }
 
 const countEl = el('span', { className: 'count' });
+/** Told whenever the number of changes may be different. */
+const countToo: (() => void)[] = [];
 function updateCount() {
   const n = changedRows().length;
   countEl.textContent = n === 0 ? 'No changes' : `${n} change${n === 1 ? '' : 's'}`;
+  for (const then of countToo) then();
 }
 
 function exportFile() {
@@ -329,27 +326,34 @@ function filterRows(text: string) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   const showChangedOnly = changedOnly.checked;
   for (const tbody of document.querySelectorAll('tbody')) {
-    let any = false;
-    for (const tr of tbody.querySelectorAll<HTMLTableRowElement>('tr.row')) {
+    showRows(tbody, (tr) => {
       const hay = tr.textContent!.toLowerCase();
-      const show = words.every((w) => hay.includes(w)) && (!showChangedOnly || tr.classList.contains('changed'));
-      tr.hidden = !show;
-      any ||= show;
-    }
-    tbody.hidden = !any;
-    // A building or chip heading is hidden when none of its rows are showing.
-    for (const group of tbody.querySelectorAll<HTMLTableRowElement>('tr.group')) {
-      let next = group.nextElementSibling as HTMLTableRowElement | null;
-      let visible = false;
-      while (next && next.classList.contains('row')) {
-        visible ||= !next.hidden;
-        next = next.nextElementSibling as HTMLTableRowElement | null;
-      }
-      group.hidden = !visible;
-    }
-    // (Found, but still covered: its bar shows.)
-    for (const at of tbody.querySelectorAll<HTMLTableRowElement>('tr.cover-row')) at.hidden = !hidings.get(at)?.some((tr) => tr.classList.contains('row') && !tr.hidden);
+      return words.every((w) => hay.includes(w)) && (!showChangedOnly || tr.classList.contains('changed'));
+    });
   }
+}
+
+/** Shows only some of the settings in a part of a table, with the headings that still have any. */
+function showRows(tbody: HTMLElement, wanted: (tr: HTMLTableRowElement) => boolean) {
+  let any = false;
+  for (const tr of tbody.querySelectorAll<HTMLTableRowElement>('tr.row')) {
+    const show = wanted(tr);
+    tr.hidden = !show;
+    any ||= show;
+  }
+  tbody.hidden = !any;
+  // A building or chip heading is hidden when none of its rows are showing.
+  for (const group of tbody.querySelectorAll<HTMLTableRowElement>('tr.group')) {
+    let next = group.nextElementSibling as HTMLTableRowElement | null;
+    let visible = false;
+    while (next && next.classList.contains('row')) {
+      visible ||= !next.hidden;
+      next = next.nextElementSibling as HTMLTableRowElement | null;
+    }
+    group.hidden = !visible;
+  }
+  // (Found, but still covered: its bar shows.)
+  for (const at of tbody.querySelectorAll<HTMLTableRowElement>('tr.cover-row')) at.hidden = !hidings.get(at)?.some((tr) => tr.classList.contains('row') && !tr.hidden);
 }
 
 const search = el('input', { type: 'search', placeholder: 'Search settings…', className: 'search' });
@@ -380,7 +384,7 @@ function tableOf(items: Item[], open = false): HTMLTableElement {
     return el(
       'tr',
       { className: item.kind },
-      el('th', { colSpan: 5 }, item.title, link ? el('a', { className: 'manual-link', href: link.href, textContent: link.name }) : '', item.doc ? el('span', { className: 'doc' }, '  ', text(item.doc)) : ''),
+      el('th', { colSpan: 5 }, item.title, link ? el('a', { className: 'manual-link', href: `${link.href}/${item.path}`, textContent: link.name }) : '', item.doc ? el('span', { className: 'doc' }, '  ', text(item.doc)) : ''),
     );
   };
   const table = el('table');
@@ -404,6 +408,8 @@ function tableOf(items: Item[], open = false): HTMLTableElement {
     }
     hiding?.trs.push(tr);
     tbody.append(tr);
+    // (Without a section's heading above them.)
+    if (!tbody.parentNode) table.append(tbody);
   }
   if (hiding) endCover(hiding);
   return table;
@@ -470,37 +476,67 @@ function start(o: TuningOptions) {
   window.addEventListener('pageshow', (e) => e.persisted && again());
 }
 
+/** The biggest thing with a heading of its own under `inside` that a setting is part of. (Its description only if all of it is wanted.) */
+function thingOf(headings: Heading[], row: Row, inside: string, wanted: (path: string) => boolean): Thing | undefined {
+  const h = headings.find((h) => h.kind === 'group' && row.path.startsWith(`${h.path}.`) && (!inside || h.path.startsWith(`${inside}.`)));
+  return h && { ...h, doc: wanted(h.path) ? h.doc : '' };
+}
+
+/** A table of some settings, with their headings but not that of the folder they're in. */
+function folderTable(items: Item[], some: Row[], inside: string, open: boolean, wanted: (path: string) => boolean): HTMLElement {
+  const list = new Set(some);
+  const kept: Item[] = [];
+  // (A heading waits until there's a setting to go under it. Its notes are left out where only a part of it is shown.)
+  let section: Heading | null = null;
+  let group: Heading | null = null;
+  for (const item of items) {
+    if (item.kind === 'row') {
+      // (A setting after a group's, but not in it.)
+      if (group && !item.row.path.startsWith(`${group.path}.`)) group = null;
+      if (!list.has(item.row)) continue;
+      for (const h of [section, group]) if (h && h.path !== inside && !inside.startsWith(`${h.path}.`) && !(inside && !h.path)) kept.push(wanted(h.path) ? h : { ...h, doc: '' });
+      section = group = null;
+      kept.push(item);
+    } else if (item.kind === 'section') [section, group] = [item, null];
+    else group = item;
+  }
+  const box = el('div', { className: 'scroll' }, tableOf(kept, open));
+  for (const row of some) refreshRow(row.path);
+  return box;
+}
+
 /** For the manual (manualPage.ts): the settings a few at a time, with the same edits as the tuning page. */
 export function settingsParts(o: TuningOptions) {
   start(o);
   const items = collect();
+  const headings = items.filter((i) => i.kind !== 'row');
+  // What the search looks through.
+  const hay = new Map(rows.map((r) => [r, [r.label, r.path, r.doc, ...headings.filter((h) => h.path && r.path.startsWith(`${h.path}.`)).flatMap((h) => [h.title, h.doc])].join(' ').toLowerCase()]));
+  const matches = (row: Row, words: string[]) => words.every((w) => hay.get(row)!.includes(w));
+  const source = {
+    rules: o.folders ?? { groups: [], parts: [], rest: '', looks: /^$/ },
+    isSpoiler,
+    safely,
+    matches,
+    changed: (list: Row[]) => list.filter((r) => valueOf(r) !== r.prev).length,
+    onChange: (then: () => void) => void countToo.push(then),
+    filter: (table: HTMLElement, words: string[]) => {
+      const found = new Set(rows.filter((r) => matches(r, words)).map((r) => r.path));
+      for (const tbody of table.querySelectorAll('tbody')) showRows(tbody, (tr) => found.has(tr.querySelector('.path')!.textContent!));
+    },
+  };
   dropOldEdits();
   updateCount();
   return {
     count: countEl,
     copy: copyButton(),
-    /** The table of the settings `wanted` picks by path, and how many there are. `open`: they're inside a cover already. */
-    table(wanted: (path: string) => boolean, open = false) {
-      const kept: Item[] = [];
-      // (A heading waits until there's a setting to go under it. Its notes are left out where only a part of it is shown.)
-      let section: Heading | null = null;
-      let group: Heading | null = null;
-      for (const item of items) {
-        if (item.kind === 'row') {
-          const { path } = item.row;
-          // (A setting after a group's, but not in it.)
-          if (group && !path.startsWith(`${group.path}.`)) group = null;
-          if (!wanted(path)) continue;
-          for (const h of [section, group]) if (h) kept.push(wanted(h.path) ? h : { ...h, doc: '' });
-          section = group = null;
-          kept.push(item);
-        } else if (item.kind === 'section') [section, group] = [item, null];
-        else group = item;
-      }
-      const table = tableOf(kept, open);
-      for (const item of kept) if (item.kind === 'row') refreshRow(item.row.path);
-      return { table, size: kept.filter((i) => i.kind === 'row').length };
+    /** The settings `wanted` picks by path, in folders. `open`: they're inside a cover already. Null: there are none. */
+    folder(wanted: (path: string) => boolean, open = false) {
+      const list = rows.filter((r) => wanted(r.path));
+      return list.length ? settingsFolder({ ...source, table: (some, inside, open) => folderTable(items, some, inside, open, wanted), thingOf: (row, inside) => thingOf(headings, row, inside, wanted) }, list, open) : null;
     },
+    /** How many of the settings `wanted` picks have all these words in their name, path, description or headings. */
+    matching: (wanted: (path: string) => boolean, words: string[]) => rows.filter((r) => wanted(r.path) && matches(r, words)).length,
   };
 }
 

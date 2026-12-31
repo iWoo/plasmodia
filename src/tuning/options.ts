@@ -4,6 +4,7 @@ import type { TuningOptions } from '../devtools/tuningPage';
 import { CONFIG, RESOURCES } from '../game/config';
 import configSource from '../game/config.ts?raw';
 import texts from '../lang/en.json';
+import { FOLDERS } from './folders';
 import { HINTS } from './hints';
 import { manualLink } from './manualTabs';
 import { SPOILERS } from './spoilers';
@@ -29,5 +30,6 @@ export const TUNING: TuningOptions = {
   describe: summary,
   amounts: { keys: ['produces', 'cost', 'upgradeCost', 'researchCost', 'startResources'], names: Object.fromEntries(RESOURCES.map((r) => [r, words[`resource.${r}.name`]])) },
   manual: manualLink,
+  folders: FOLDERS,
   spoilers: SPOILERS,
 };

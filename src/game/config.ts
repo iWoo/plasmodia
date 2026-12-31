@@ -2259,14 +2259,14 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
-      cost: { metal: 900, energy: 600 },
-      upgradeCost: { metal: 1200, energy: 900 },
+      cost: { metal: 1800, energy: 500, food: 2000 },
+      upgradeCost: { metal: 2200, energy: 400, food: 3600 },
       maxTier: 5,
       hitPoints: 120,
       light: { height: 8, glints: [[16, 12]] },
-      buildTime: 20,
+      buildTime: 60,
       tech: 'climate',
-      climate: { target: 15, radius: 8, radiusPerTier: 1, edge: 2, energyPerDegree: 1, savesPerTier: 0.05, coolSprite: 'building.climate.cool', offSprite: 'building.climate.off' },
+      climate: { target: 15, radius: 3, radiusPerTier: 1, edge: 2, energyPerDegree: 20, savesPerTier: 0.05, coolSprite: 'building.climate.cool', offSprite: 'building.climate.off' },
     },
     // Storage: each holds more of one resource; they get pricey fast (costGrowth).
     // Cleans the planet's air (recovery.ts).

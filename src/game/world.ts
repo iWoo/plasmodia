@@ -38,6 +38,8 @@ export interface Building {
   unpaid: boolean;
   /** A Climate Regulator: whether it's switched on (none: on). */
   mode?: ClimateMode;
+  /** A Climate Regulator set to automatic: seconds it goes on running (none: it's standing by). */
+  runLeft?: number;
   /** A Salvager: whether it's switched to defending (only counts with a Sentinel chip: see defending). */
   defend?: boolean;
   /** The Command Center: whether the player has paused its laser. */
@@ -608,17 +610,17 @@ export function updateWorld(w: World, dt: number) {
 /** What a building uses up per second just now: nothing unless it's finished, not overgrown, switched on and has something to do. */
 export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
-  if ((!def.upkeep && !def.climate) || climateMode(b) === 'off' || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff) || resting(w, b) || isIdle(b)) return {};
+  if ((!def.upkeep && !def.climate) || (def.climate && !climateRuns(b)) || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff) || resting(w, b) || isIdle(b)) return {};
   if (def.climate) return perSecond({ energy: climateEnergy(b) });
   const bio = biopower(w, b);
   const uses: Amounts = bio ? { ...def.upkeep, water: (def.upkeep?.water ?? 0) + CONFIG.orbiter.biopower.water } : def.upkeep ?? {};
-  return perSecond(uses, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - upkeepSaved(w, b.type)));
+  return perSecond(uses, CONFIG.upkeep.growth ** (b.tier - 1) * chipUpkeep(w, b.type));
 }
 
 /** What a building's shot takes at its tier, with its type's chips (null: it doesn't work in shots). */
 export function shotUses(w: World, b: Building): Amounts | null {
   const { shot } = defOf(b.type);
-  return shot ? scale(shot.uses, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - upkeepSaved(w, b.type)), true) : null;
+  return shot ? scale(shot.uses, CONFIG.upkeep.growth ** (b.tier - 1) * chipUpkeep(w, b.type), true) : null;
 }
 
 /** The first resource a building's shot has to wait for, if any: there must be enough left for the rest of the station. */
@@ -1052,9 +1054,15 @@ export function climateMode(b: Building): ClimateMode | null {
   return defOf(b.type).climate ? b.mode ?? 'on' : null;
 }
 
-/** Whether a Climate Regulator protects its land now: not while it's off, being built, overgrown or without upkeep. */
+/** Whether a Climate Regulator is meant to run now: switched on, or automatic with something to protect. */
+export function climateRuns(b: Building): boolean {
+  const mode = climateMode(b);
+  return mode === 'on' || (mode === 'auto' && (b.runLeft ?? 0) > 0);
+}
+
+/** Whether a Climate Regulator protects its land now: not while it's off, standing by, being built, overgrown or without upkeep. */
 export function climateWorks(b: Building): boolean {
-  return climateMode(b) === 'on' && working(b);
+  return climateRuns(b) && working(b);
 }
 
 /** How far a Climate Regulator protects at its tier, in tiles (0: another kind of building). */
@@ -1083,12 +1091,44 @@ export function climateNow(b: Building): 'heat' | 'cool' | 'off' | null {
   return !climateWorks(b) || Math.abs(by) < 1 ? 'off' : by > 0 ? 'cool' : 'heat';
 }
 
-/** Switches a Climate Regulator on or off. */
-export function switchClimate(w: World, b: Building) {
+/** What a Climate Regulator's button sets it to next: on, automatic (once the orbiter's upgrade is fitted), off, and round again. */
+export function nextClimate(w: World, b: Building): ClimateMode | null {
   const mode = climateMode(b);
-  if (!mode) return;
-  b.mode = mode === 'on' ? 'off' : 'on';
+  if (!mode) return null;
+  if (mode === 'on') return fitted(w, 'automation') ? 'auto' : 'off';
+  return mode === 'auto' ? 'off' : 'on';
+}
+
+export function switchClimate(w: World, b: Building) {
+  const next = nextClimate(w, b);
+  if (!next) return;
+  b.mode = next;
+  // (It runs for a moment, then stands by if there's nothing to protect.)
+  b.runLeft = next === 'auto' ? fitted(w, 'automation') : undefined;
   buildingChanged(w, b);
+}
+
+/** Whether a building near a Climate Regulator (or itself) would be too hot or too cold without it. */
+function climateNeeded(w: World, b: Building): boolean {
+  const radius = climateRadius(b);
+  return w.buildings.some((x) => {
+    if (x.status !== 'ok' || x.buildLeft > 0) return false;
+    const at = middleOf(x);
+    if (distance(at.tx, at.ty, b.tx, b.ty) > radius) return false;
+    const harm = suffersAt(x, climateOutside(at));
+    // (The cold can't slow a regulator: it makes nothing.)
+    return harm === 'hot' || (harm === 'cold' && !defOf(x.type).climate);
+  });
+}
+
+/** Climate Regulators set to automatic: they start when something near them needs it, and stop a little after. */
+function updateAutomatic(w: World, dt: number) {
+  for (const b of w.buildings) {
+    if (climateMode(b) !== 'auto') continue;
+    const ran = climateRuns(b);
+    b.runLeft = climateNeeded(w, b) ? fitted(w, 'automation') : Math.max(0, (b.runLeft ?? 0) - dt);
+    if (climateRuns(b) !== ran) buildingChanged(w, b);
+  }
 }
 
 /** The Climate Regulators at work now (ice.ts). */
@@ -1102,6 +1142,7 @@ export function climateOf(w: World): ClimateSource[] {
 /** The ice's edges grow or melt a step every CONFIG.ice.seconds (ice.ts), a part of the planet each time. */
 function updateIce(w: World, dt: number) {
   readyWeather(w);
+  updateAutomatic(w, dt);
   const parts = Math.max(1, Math.round(CONFIG.ice.seconds / dt));
   const part = w.cache.icePart % parts;
   w.cache.icePart = part + 1;
@@ -1110,10 +1151,16 @@ function updateIce(w: World, dt: number) {
 
 // ---------- Heat and cold ----------
 
+/** The middle tile of a building (the top left one of the middle four, if there are four). */
+function middleOf(b: Pick<Building, 'type' | 'tx' | 'ty'>): { tx: number; ty: number } {
+  const def = defOf(b.type);
+  return { tx: wrapX(b.tx + Math.floor((def.tilesWide - 1) / 2)), ty: b.ty + Math.floor((def.tilesHigh - 1) / 2) };
+}
+
 /** The temperature where a building stands (degrees, freezing at 0). */
 export function temperatureAt(b: Pick<Building, 'type' | 'tx' | 'ty'>): number {
-  const def = defOf(b.type);
-  const i = tileIndex(b.tx + Math.floor((def.tilesWide - 1) / 2), b.ty + Math.floor((def.tilesHigh - 1) / 2));
+  const at = middleOf(b);
+  const i = tileIndex(at.tx, at.ty);
   return i < 0 ? 0 : tileTemperature(i);
 }
 
@@ -2587,6 +2634,13 @@ export const chipSum = (w: World, type: BuildingType, kind: ChipKind) => chipsOf
 /** The share of its upkeep a building type's chips save, up to a limit (so running a building is never free). */
 const upkeepSaved = (w: World, type: BuildingType) => Math.min(CONFIG.upkeep.mostSaved, chipSum(w, type, 'efficient'));
 
+/** How much more upkeep a building type's Learning chips cost it so far (0.1 = 10% more): it grows as they learn. */
+export const learningUpkeep = (w: World, type: BuildingType) =>
+  chipsOf(w, type, 'learning').reduce((sum, c) => sum + ((chipDef('learning').moreUpkeep ?? 0) * (c.learned ?? 0)) / Math.max(0.01, c.strength), 0);
+
+/** What a building type's chips multiply its upkeep by. */
+const chipUpkeep = (w: World, type: BuildingType) => (1 + learningUpkeep(w, type)) * (1 - upkeepSaved(w, type));
+
 /** Working buildings of the same type touching this one (sides and corners), as many as a Cluster chip counts. */
 export function clusterOf(w: World, b: Building): number {
   const def = defOf(b.type);
@@ -2640,7 +2694,7 @@ export function chipTotals(w: World, type: BuildingType): ChipTotals {
     heat: chipSum(w, type, 'heatshield') * k,
     cold: chipSum(w, type, 'insulated') * k,
     hp: chipSum(w, type, 'armoured'),
-    upkeep: -upkeepSaved(w, type),
+    upkeep: chipUpkeep(w, type) - 1,
     flight: chipsOf(w, type, 'capacitor').length * (chipDef('capacitor').flight ?? 0),
     shots: chipSum(w, type, 'capacitor'),
   };
@@ -2717,7 +2771,7 @@ export const researchTime = (kind: ChipKind | TechKind) => (isTech(kind) ? techD
 export function tryResearchTech(w: World, kind: TechKind) {
   const cost = techDef(kind).researchCost;
   const needs = techDef(kind).needs;
-  if (!labFree(w) || w.techs.includes(kind) || w.research.some((p) => p.kind === kind) || (needs && !w.techs.includes(needs)) || !canAfford(w, cost)) return false;
+  if (techDef(kind).later || !labFree(w) || w.techs.includes(kind) || w.research.some((p) => p.kind === kind) || (needs && !w.techs.includes(needs)) || !canAfford(w, cost)) return false;
   pay(w, cost, 'research');
   startProject(w, kind);
   return true;

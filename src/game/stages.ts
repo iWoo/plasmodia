@@ -77,9 +77,10 @@ export function makeStage({ stage, conditions }: TestGame, terrain: PlanetTerrai
   if (stage !== 'early') w.orbiter.protocol = [...PROTOCOL_STEPS];
 
   // Research, in the lab's order (what one needs comes first).
-  const known = Math.round(TECH_KINDS.length * s.research);
+  const offered = TECH_KINDS.filter((t) => !techDef(t).later);
+  const known = Math.round(offered.length * s.research);
   while (w.techs.length < known) {
-    const next = TECH_KINDS.find((t) => !w.techs.includes(t) && (!techDef(t).needs || w.techs.includes(techDef(t).needs!)));
+    const next = offered.find((t) => !w.techs.includes(t) && (!techDef(t).needs || w.techs.includes(techDef(t).needs!)));
     if (!next) break;
     w.techs.push(next);
   }

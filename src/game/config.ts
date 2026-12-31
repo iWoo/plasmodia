@@ -145,7 +145,7 @@ export interface BuildingDef {
 export type RecoveryPart = 'air' | 'soil' | 'water' | 'heat' | 'life';
 
 /** What a Climate Regulator is set to. */
-export type ClimateMode = 'on' | 'off';
+export type ClimateMode = 'on' | 'off' | 'auto';
 
 /** One-off research in the lab that unlocks something (CONFIG.techs). */
 export type TechKind =
@@ -161,6 +161,8 @@ export interface TechDef {
   researchTime: number;
   /** Only offered once this one is done. */
   needs?: TechKind;
+  /** Not offered in the lab for now (stations that already have it keep it). */
+  later?: boolean;
   /** The field station holds this much more of every resource (0.5 = 50% more; added to other such research). */
   storageBonus?: number;
   /** New buildings may go this many tiles further from a working one (added to buildRange.radius). */
@@ -203,6 +205,8 @@ export interface ChipDef {
   most?: number;
   /** learning: more output for each minute it's been fitted, while one of its buildings works (0.01 = 1%). */
   perMinute?: number;
+  /** learning: how much more upkeep it costs once it has learned everything, and less before (0.2 = 20%). */
+  moreUpkeep?: number;
   /** capacitor: how much faster its drones fly (0.15 = 15% faster; its strength is shots added to each sortie). */
   flight?: number;
   /** The only building types it fits (none: all of them), and how many one type can have. */
@@ -1368,6 +1372,7 @@ export const CONFIG = {
     learning: {
       strength: 0.3,
       perMinute: 0.01,
+      moreUpkeep: 0.2,
       researchCost: { energy: 1200, water: 600, food: 3400 },
       researchTime: 60,
     },
@@ -1392,7 +1397,7 @@ export const CONFIG = {
     },
     // (Thermophile. Over weather.harm.hotFrom the building also loses hit points.)
     heatshield: {
-      strength: 0.3,
+      strength: 0.4,
       above: 30,
       researchCost: { metal: 2400, food: 600 },
       researchTime: 60,
@@ -1442,7 +1447,9 @@ export const CONFIG = {
       needs: 'storage2',
       storageBonus: 1,
     },
+    // (The two polar ones come back with Biomass.)
     polar1: {
+      later: true,
       sprite: 'building.tank',
       researchCost: { metal: 30000, energy: 30000, water: 10000 },
       researchTime: 600,
@@ -1450,6 +1457,7 @@ export const CONFIG = {
       coldBonus: 0.3,
     },
     polar2: {
+      later: true,
       sprite: 'building.tank',
       researchCost: { metal: 20000, energy: 20000, water: 8000, food: 4000 },
       researchTime: 360,
@@ -1791,6 +1799,11 @@ export const CONFIG = {
           { cost: 6, value: 0.5 },
           { cost: 18, value: 0 },
         ],
+      },
+      // Climate Regulators can be set to automatic. value: seconds they go on after the danger has passed.
+      automation: {
+        icon: 'icon.orbiter.automation',
+        levels: [{ cost: 25, value: 10 }],
       },
       // value: tiles added to how far from the Command Center you can build, and to its light.
       reach: {

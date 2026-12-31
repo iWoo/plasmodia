@@ -335,6 +335,9 @@
     "icon.orbiter.standby": {
       "file": "icons/orbiter-standby.png"
     },
+    "icon.orbiter.automation": {
+      "file": "icons/orbiter-automation.png"
+    },
     "icon.orbiter.relay": {
       "file": "icons/orbiter-relay.png"
     },

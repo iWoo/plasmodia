@@ -64,13 +64,13 @@ export const RECOVERY: ManualTab = {
           table: [
             ['Water', 'Size', 'How it clears'],
             ['Ponds', `Under ${n(R.pond)} sectors`, 'By themselves, as the air and soil do'],
-            ['Lakes', `${n(R.pond)} to ${n(R.ocean)} sectors`, `With Lake Restorers. Also slowly by themselves once air and soil are cleaner, up to ${percent(R.lakesClear)} of what’s left a spin`],
-            ['Oceans', `${n(R.ocean)} sectors and up`, 'Only with Lake Restorers'],
+            ['Lakes', `${n(R.pond)} to ${n(R.ocean)} sectors`, `With Hydro Electrolyzers. Also slowly by themselves once air and soil are cleaner, up to ${percent(R.lakesClear)} of what’s left a spin`],
+            ['Oceans', `${n(R.ocean)} sectors and up`, 'Only with Hydro Electrolyzers. One that lies wholly in the polar cold can’t be reached for now, so Water stops short of 100%'],
           ],
         },
         {
           list: [
-            '**A Lake Restorer** has to touch the shore, corners included. If it touches several waters, it works on the biggest dirty one.',
+            '**A Hydro Electrolyzer** has to touch the shore, corners included. If it touches several waters, it works on the biggest dirty one.',
             '**Bigger lakes count for more** in the Water reading, but less than their size, so small lakes are worth cleaning.',
             `||**Circulation** makes size matter far less: an ocean of ${n(20000)} sectors then takes as much work as ${n(Math.round(circulated(20000)))}.||`,
           ],

@@ -58,7 +58,7 @@ export function chipEffect(kind: ChipKind, share: number, learned?: number): str
     case 'cluster': return t('chip.cluster.effect', { share, most: chips.cluster.most })
     case 'learning': {
       const minute = chips.learning.perMinute
-      return learned === undefined ? t('chip.learning.effect', { share, minute }) : t('chip.learning.effectSoFar', { share, minute, learned })
+      return learned === undefined ? t('chip.learning.effect', { share, minute, upkeep: chips.learning.moreUpkeep }) : t('chip.learning.effectSoFar', { share, minute, learned, upkeep: chips.learning.moreUpkeep })
     }
     case 'armoured': return t('chip.armoured.effect', { share, less: chips.armoured.lessOutput })
     case 'efficient': return t('chip.efficient.effect', { share, less: chips.efficient.lessOutput, most: upkeep.mostSaved })
@@ -87,6 +87,7 @@ export function upgradeEffect(spoke: Spoke, n: number): string {
       return value === 2 ? t('orbiter.repair.twice', { tiles }) : t('orbiter.repair.times', { tiles, times: plain(value) })
     }
     case 'standby': return t(value > 0 ? 'orbiter.standby.half' : 'orbiter.standby.never')
+    case 'automation': return t('orbiter.automation.effect', { hot: CONFIG.weather.harm.hotFrom, cold: CONFIG.weather.harm.coldBelow, seconds: value })
     case 'reach': return t('orbiter.reach.effect', { tiles: (command.buildRange ?? 0) + value, more: value })
     case 'relay': return t('orbiter.relay.effect', { more: value })
     case 'laser': return n ? t('orbiter.laser.faster', { seconds: plain(value) }) : t('orbiter.laser.first', { tiles: orbiter.laser.range, seconds: plain(value) })

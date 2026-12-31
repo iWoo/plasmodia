@@ -26,7 +26,7 @@ export const PLANET: ManualTab = {
             ['Higher mountains', 'No', 'Blocked'],
             ['Lakes and rivers', 'No. Water Generators beside them make more', 'Blocked'],
             ['Ice and meltwater pools', 'No', 'Blocked'],
-            ['Cold regions', 'Only after research', 'Polar slime, slow or still'],
+            ['Cold regions', 'Not for now', 'Polar slime, slow or still'],
             ['Geothermal vents', 'Geothermal Generators, once steaming', 'Drawn to them'],
           ],
         },

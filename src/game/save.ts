@@ -306,7 +306,8 @@ export function fromSaveText(text: string): Loaded | null {
         // (Older saves didn't count the metal spent: at least what the first one costs.)
         spent: b.spent === undefined ? def.cost.metal ?? 0 : Math.max(0, num(b.spent, 0) * units),
         // (In older saves it could warm or cool: both are on.)
-        mode: def.climate ? (b.mode === 'off' ? 'off' : 'on') : undefined,
+        mode: def.climate ? (b.mode === 'off' || b.mode === 'auto' ? b.mode : 'on') : undefined,
+        runLeft: def.climate && b.mode === 'auto' ? Math.max(0, num(b.runLeft, 0)) : undefined,
         defend: def.salvageRange && b.defend ? true : undefined,
         laserOff: b.type === CONFIG.startBuilding && b.laserOff ? true : undefined,
         idle: def.salvageRange ? Math.max(0, num(b.idle, 0)) : undefined,

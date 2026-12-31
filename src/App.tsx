@@ -41,6 +41,13 @@ import { useIdleUi } from './kit/useIdleUi'
 import { applyUiLook } from './uiLook'
 import { createPortal } from 'react-dom'
 
+/** A Climate Regulator's settings: the word on its button, and the tooltip when that's what it switches to next. */
+const CLIMATE_WORDS = {
+  on: { mode: 'card.climate.modeOn', switch: 'card.climate.switchOn' },
+  auto: { mode: 'card.climate.modeAuto', switch: 'card.climate.switchAuto' },
+  off: { mode: 'card.climate.modeOff', switch: 'card.climate.switchOff' },
+} as const
+
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
@@ -524,8 +531,8 @@ export default function App() {
           {sel.climate && (
             <>
               <div>{sel.climate.does}</div>
-              <button className={`climate-mode ${sel.climate.mode}`} title={t(sel.climate.mode === 'on' ? 'card.climate.switchOff' : 'card.climate.switchOn')} onClick={() => game.current?.switchClimate()}>
-                {rich('card.climate.control', { mode: <span>{t(sel.climate.mode === 'on' ? 'card.climate.modeOn' : 'card.climate.modeOff')}</span> })}
+              <button className={`climate-mode ${sel.climate.mode}`} title={t(CLIMATE_WORDS[sel.climate.next].switch)} onClick={() => game.current?.switchClimate()}>
+                {rich('card.climate.control', { mode: <span>{t(CLIMATE_WORDS[sel.climate.mode].mode)}</span> })}
               </button>
             </>
           )}

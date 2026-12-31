@@ -41,7 +41,7 @@ import { ADVICE, declineAdvice, shotShare } from './stalemate';
 import { awardFor, payAward, SPOKES, fitted, levelsOf, waitsFor, type Award, type Spoke, type Waits } from './orbiter';
 import { forgetWires, wireSignature } from './wireRender';
 import {
-  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, switchShots, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
+  atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, climateRuns, learningUpkeep, nextClimate, switchClimate, switchDefend, switchLaser, switchShots, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, isIdle, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
   type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotEnergy, shotLacks, shotUses, underOrbiter,
@@ -325,7 +325,7 @@ export interface Hud {
     /** How the ground it stands on changes what it makes, in words (empty: it doesn't). */
     terrain: string[];
     /** A Climate Regulator: whether it's switched on, and what it does, in words. */
-    climate: { mode: ClimateMode; does: string } | null;
+    climate: { mode: ClimateMode; next: ClimateMode; does: string } | null;
     /** A Thermal Siphon that can fire. */
     shot: ShotView | null;
     /** What a building that restores the planet does, line by line (null: another kind). */
@@ -2973,7 +2973,7 @@ export class Game {
         upkeep: this.upkeepLines(upkeepOf(w, s, true), cycle),
         unpaid: s.unpaid,
         decays: fitted(w, 'standby', 1) > 0,
-        climate: climateView(s),
+        climate: climateView(w, s),
         restores: restoringView(w, s),
         defend: this.defendView(s),
         weather: s.buildLeft > 0 || s.status !== 'ok' ? '' : harmTo(s) || (defOf(s.type).rainBonus && rainingOn(w, s) ? 'rain' : ''),
@@ -3147,7 +3147,7 @@ export class Game {
         waits: i >= working,
       })),
       // (Not done or under way yet, and any it needs done first.)
-      techs: TECH_KINDS.filter((kind) => !w.techs.includes(kind) && !w.research.some((p) => p.kind === kind) && (!techDef(kind).needs || w.techs.includes(techDef(kind).needs!))).map((kind) => {
+      techs: TECH_KINDS.filter((kind) => !techDef(kind).later && !w.techs.includes(kind) && !w.research.some((p) => p.kind === kind) && (!techDef(kind).needs || w.techs.includes(techDef(kind).needs!))).map((kind) => {
         const def = techDef(kind);
         return { kind, icon: techIcon(kind), time: def.researchTime, price: price(def.researchCost), affordable: this.affords(def.researchCost) };
       }),
@@ -3209,7 +3209,7 @@ function chipNotes(w: World, b: World['buildings'][number]): string[] {
     notes.push(t('chips.clusterNote', { share: cluster * n, count: n }));
   }
   const learning = chipsOf(w, b.type, 'learning');
-  if (learning.length) notes.push(t('chips.learningNote', { share: learning.reduce((sum, c) => sum + wholePct(c.learned ?? 0), 0) }));
+  if (learning.length) notes.push(t('chips.learningNote', { share: learning.reduce((sum, c) => sum + wholePct(c.learned ?? 0), 0), upkeep: wholePct(learningUpkeep(w, b.type)) }));
   for (const kind of WEATHER_CHIPS) {
     const share = weatherBonus(w, b, kind);
     if (share) notes.push(t(`chips.${kind}Note`, { share }));
@@ -3317,12 +3317,17 @@ function siphonNote(at: Pick<Building, 'type' | 'tx' | 'ty'>): string {
 }
 
 /** A Climate Regulator's setting, for its card (null: another kind of building). */
-function climateView(b: Building) {
+function climateView(w: World, b: Building) {
   const mode = climateMode(b);
-  if (!mode) return null;
+  const next = nextClimate(w, b);
+  if (!mode || !next) return null;
   const now = Math.round(climateOutside(b));
-  const does = mode === 'on' ? t('card.climate.on', { tiles: plain(climateRadius(b)), target: defOf(b.type).climate!.target, now }) : t('card.climate.off', { now });
-  return { mode, does };
+  const tiles = plain(climateRadius(b));
+  const { hotFrom, coldBelow } = CONFIG.weather.harm;
+  const does = climateRuns(b)
+    ? t('card.climate.on', { tiles, target: defOf(b.type).climate!.target, now })
+    : mode === 'auto' ? t('card.climate.standby', { tiles, hot: hotFrom, cold: coldBelow, now }) : t('card.climate.off', { now });
+  return { mode, next, does };
 }
 
 /** How the planet's recovery changes what a building makes, for its card (nothing to say below 1%). */
@@ -3433,8 +3438,8 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   if (w.sockets[b.type]?.length === 2 && next.tier >= CONFIG.chipSlots.tierFor3rd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 2, 3, Math.round);
   // (What its shots take, as an average.)
   if (def.shot) each((r) => t('upgrade.upkeep', { resource: resourceName(r), seconds: cycle }), shotUses(w, b)!, shotUses(w, next)!, cycle / def.shot.every, tenths, 'upkeep');
-  // (A Climate Regulator that's off, or an idle Salvager, uses nothing: what it would use when working.)
-  const running = (x: Building): Building => ({ ...x, mode: climateMode(x) === 'off' ? 'on' : x.mode, idle: 0 });
+  // (A Climate Regulator that's off or standing by, or an idle Salvager, uses nothing: what it would use when working.)
+  const running = (x: Building): Building => ({ ...x, mode: climateMode(x) ? 'on' : x.mode, idle: 0 });
   each((r) => t('upgrade.upkeep', { resource: resourceName(r), seconds: cycle }), upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, 'upkeep');
   return out;
 }

@@ -5,10 +5,14 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Chips rebalanced:** a Cluster chip gives +3% for each neighbour, up to 8 (it was +8%, up to 4). A new Learning chip learns up to 30% (it was 40%). Thermophile chips work from 30° (it was 50°). The Sentinel chip needs 6 expeditions (it was 3). Chips you already have keep their own strength.
-- **Research costs more:** the first chip of most kinds, Geothermal Power, Dense and Lattice Storage, and above all Cold-Weather Engineering, Water Treatment and Planetary Climate, which also take longer.
-- **Climate Regulator:** protecting a station is now a real choice. It covers 3 sectors at tier 1 (it was 8), up to 7 at tier 5, and uses 20 energy for each degree it holds back (it was 1). It also costs more, biomass included, and takes a minute to build. Regulators you already have change too.
-- **Update screens:** larger text on computers, and the words now lie on black blocks on top of the rings, so the dots never cross them.
+- **Chips rebalanced:** a new Cluster chip gives +3% per neighbour (was +8%), and up to 8 now count (was 4). A new Learning chip learns up to 30% (was 40%). A new Thermophile chip gives +40% (was +30%), and all of them work from 30° (was 50°). The Sentinel chip needs 6 expeditions (was 3). Chips you have keep their strength.
+- **Learning chips add upkeep** as they learn, up to 20% each. The ones you have do too.
+- **Research costs more:** most first chips, Geothermal Power, Dense and Lattice Storage, and above all Water Treatment and Planetary Climate.
+- **Climate Regulator:** protecting a station is now a real choice. It covers 3 sectors at tier 1 (was 8), up to 7 at tier 5, and uses 20 energy per degree (was 1). It costs more, biomass included. Regulators you have change too.
+- **Climate Automation:** a new orbiter upgrade, 25 Telemetry. Regulators set to automatic run only when a building in their circle would be too hot or too cold. Standing by uses no energy.
+- **The poles are closed for now:** Cold-Weather and Polar Engineering have left the lab until Biomass arrives. If you have them, you keep them. Without them, oceans wholly in the polar cold can't be cleaned yet, so Water stops short of 100%.
+- **The Lake Restorer is now the Hydro Electrolyzer,** since it cleans oceans too. It works as before.
+- **Update screens:** larger text on computers, on black blocks above the rings.
 
 ## v475 (2026-12-31)
 

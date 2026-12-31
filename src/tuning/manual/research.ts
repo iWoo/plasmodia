@@ -6,14 +6,13 @@ import { BUILDINGS, amounts, fine, line, n, name, percent, time } from './words'
 
 const C = CONFIG.chips;
 const SLOTS = CONFIG.chipSlots;
-const TECHS = Object.entries(CONFIG.techs) as [TechKind, TechDef][];
+const TECHS = (Object.entries(CONFIG.techs) as [TechKind, TechDef][]).filter(([, t]) => !t.later);
 
 /** What a technology does, from its numbers. */
 function gives(kind: TechKind, t: TechDef): string {
   const opens = BUILDINGS.find(([, b]) => b.tech === kind);
   if (opens) return name(`building.${opens[0]}`);
   if (t.storageBonus) return `+${percent(t.storageBonus)} storage of everything`;
-  if (t.coldBonus) return t.coldBonus >= 1 ? 'Build anywhere, even at the poles' : 'Build further into the cold';
   if (t.droneRange) return 'Drones reach further';
   if (t.droneSpeed) return `Drones fly ${percent(t.droneSpeed)} faster`;
   if (t.droneCarry) return `Drones carry ${percent(t.droneCarry)} more`;
@@ -21,7 +20,7 @@ function gives(kind: TechKind, t: TechDef): string {
 }
 const DOES: Record<ChipKind, string> = {
   cluster: `+${percent(C.cluster.strength)} output for each building of the same type touching it, up to ${n(C.cluster.most)}`,
-  learning: `Learns +${percent(C.learning.perMinute)} output a minute, up to ${percent(C.learning.strength)}. Moving it starts it again`,
+  learning: `Learns +${percent(C.learning.perMinute)} output a minute, up to ${percent(C.learning.strength)}, and costs up to ${percent(C.learning.moreUpkeep)} more upkeep. Moving it starts it again`,
   armoured: `+${percent(C.armoured.strength)} hit points, −${percent(C.armoured.lessOutput)} output`,
   efficient: `−${percent(C.efficient.strength)} upkeep, −${percent(C.efficient.lessOutput)} output`,
   insulated: `+${percent(C.insulated.strength)} output below ${n(C.insulated.below)}°`,
@@ -74,6 +73,7 @@ export const RESEARCH: ManualTab = {
           list: [
             `**Each further chip** of a kind costs ${fine(CONFIG.researchCostGrowth)} times the last.`,
             '**Several together:** what they add to output is added up. What they take off is multiplied, so output never reaches nothing.',
+            `**A Learning chip’s upkeep** rises as it learns: ${percent(C.learning.moreUpkeep)} more once it has learned everything, and each one adds its own.`,
             `**Upkeep** can’t be cut by more than ${percent(CONFIG.upkeep.mostSaved)}.`,
             '**They can be moved** freely in the Cortex.',
           ],

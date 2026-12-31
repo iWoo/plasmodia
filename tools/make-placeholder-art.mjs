@@ -1935,6 +1935,25 @@ icon('icons/orbiter-standby.png', [
   '...ooccccccoo...',
   '.....oooooo.....',
 ], { o: '#0c2a30', c: '#4ad0e0' });
+// Climate Automation: a thermometer between hot and cold.
+icon('icons/orbiter-automation.png', [
+  '......oooo......',
+  '.....owwwwo.....',
+  '.....owggwo.....',
+  '.r.r.owggwo.b.b.',
+  '..r..owggwo..b..',
+  '.rrr.owrrwo.bbb.',
+  '..r..owrrwo..b..',
+  '.r.r.owrrwo.b.b.',
+  '.....owrrwo.....',
+  '.....owrrwo.....',
+  '....owrrrrwo....',
+  '...owrrrrrrwo...',
+  '...owrlrrrrwo...',
+  '...owrrrrrrwo...',
+  '....owwwwwwo....',
+  '.....oooooo.....',
+], { o: '#20242c', w: '#eef2f8', g: '#7a8696', r: '#ff8a50', l: '#ffd0b0', b: '#4ad0e0' });
 // Relay: a mast sending both ways.
 icon('icons/orbiter-relay.png', [
   '..y..........y..',

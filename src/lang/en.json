@@ -380,12 +380,12 @@
     "description": "Startup log, as above: the soil remediator."
   },
   "boot.note.lakeRestorer.1": {
-    "defaultMessage": "Testing lake restorer pumps ... OK",
-    "description": "Startup log, as above: the lake restorer."
+    "defaultMessage": "Testing hydro electrolyzer pumps ... OK",
+    "description": "Startup log, as above: the hydro electrolyzer."
   },
   "boot.note.lakeRestorer.2": {
     "defaultMessage": "Measuring oxygen in the water ... OK",
-    "description": "Startup log, as above: the lake restorer."
+    "description": "Startup log, as above: the hydro electrolyzer."
   },
   "boot.note.siphon.1": {
     "defaultMessage": "Warming thermal siphon heat pipes ... OK",
@@ -596,7 +596,7 @@
     "description": "Name of a building. Its fungi break down pollution in the ground. Also used inside sentences, without an article."
   },
   "building.lakeRestorer.name": {
-    "defaultMessage": "Lake Restorer",
+    "defaultMessage": "Hydro Electrolyzer",
     "description": "Name of a building. Stands on a shore and cleans that lake or ocean. Also used inside sentences, without an article."
   },
   "building.siphon.name": {
@@ -728,7 +728,7 @@
     "description": "Name of a technology to research in the lab."
   },
   "tech.waterTreatment.effect": {
-    "defaultMessage": "Unlocks the Lake Restorer, which cleans the lake it's built beside",
+    "defaultMessage": "Unlocks the Hydro Electrolyzer, which cleans the lake or ocean it's built beside",
     "description": "What that technology does, in a few words."
   },
   "tech.planetaryClimate.name": {
@@ -744,7 +744,7 @@
     "description": "Name of a technology to research in the lab: using a sea's own currents to spread the cleaning."
   },
   "tech.circulation.effect": {
-    "defaultMessage": "Lake Restorers use a sea's own currents: large waters clear far faster, an ocean almost like a lake",
+    "defaultMessage": "Hydro Electrolyzers use a sea's own currents: large waters clear far faster, an ocean almost like a lake",
     "description": "What that technology does."
   },
   "tech.droneRange1.name": {
@@ -832,11 +832,11 @@
     "description": "What this chip does. share: how much more. most: how many neighbours count."
   },
   "chip.learning.effect": {
-    "defaultMessage": "Learns +{minute, number, percent} output a minute while fitted, up to {share, number, percent}. Moving it starts it again",
+    "defaultMessage": "Learns +{minute, number, percent} output a minute while fitted, up to {share, number, percent}. Upkeep rises with it, by up to {upkeep, number, percent}. Moving it starts it again",
     "description": "What this chip does. minute: how much it learns each minute. share: the most it can learn."
   },
   "chip.learning.effectSoFar": {
-    "defaultMessage": "+{learned, number, percent} output so far. Learns +{minute, number, percent} output a minute while fitted, up to {share, number, percent}. Moving it starts it again",
+    "defaultMessage": "+{learned, number, percent} output so far. Learns +{minute, number, percent} output a minute while fitted, up to {share, number, percent}. Upkeep rises with it, by up to {upkeep, number, percent}. Moving it starts it again",
     "description": "What this chip does. The same, once fitted. learned: what it has learned."
   },
   "chip.armoured.effect": {
@@ -1040,8 +1040,8 @@
     "description": "On the card of a selected building. More output, and why. count: buildings of the same type touching it."
   },
   "chips.learningNote": {
-    "defaultMessage": "+{share, number, percent}: Learning chip",
-    "description": "On the card of a selected building. More output, and why."
+    "defaultMessage": "+{share, number, percent}: Learning chip (+{upkeep, number, percent} upkeep)",
+    "description": "On the card of a selected building. More output, and why. In brackets: how much more upkeep the chip costs."
   },
   "chips.heatshieldNote": {
     "defaultMessage": "+{share, number, percent}: Thermophile chip, in the heat",
@@ -1164,7 +1164,7 @@
     "description": "Announcement title."
   },
   "notice.lake.ocean": {
-    "defaultMessage": "{tiles} sectors restored. The largest ocean has {ocean}: about {count} Lake Restorers for a whole spin",
+    "defaultMessage": "{tiles} sectors restored. The largest ocean has {ocean}: about {count} Hydro Electrolyzers for a whole spin",
     "description": "Announcement, only for the first lake: a small triumph, then a sobering number. tiles, ocean, count: numbers."
   },
   "notice.lake.text": {
@@ -1432,7 +1432,7 @@
     "description": "Tip about the tile under the mouse."
   },
   "place.cold": {
-    "defaultMessage": "Polar regions require advanced research",
+    "defaultMessage": "Too cold to build here: the polar regions are out of reach for now",
     "description": "Why a building can't go there."
   },
   "place.ice": {
@@ -1509,7 +1509,7 @@
   },
   "build.hint.lakeRestorer": {
     "defaultMessage": "Built on a shore, it cleans up to {tiles} sectors of that lake or ocean each spin, less while the soil is dirty. The bigger the water, the longer it takes",
-    "description": "Build button tooltip of the Lake Restorer. tiles: a number. A spin is a day on the planet."
+    "description": "Build button tooltip of the Hydro Electrolyzer. tiles: a number. A spin is a day on the planet."
   },
   "build.hint.siphon": {
     "defaultMessage": "Fires a laser that carries {share} of the planet's surplus heat into space each spin from warm ground, less from cooler ground: Thermal View shows where. Every {seconds} seconds, a shot takes {water} water to cool it. Dirty air traps heat, so siphons alone can't remove it all. It has to be at least {tiles} sectors from the Command Center, or its laser could hit the orbiter. With less heat, heatwaves and cold snaps get milder",
@@ -1705,15 +1705,15 @@
   },
   "card.lake.does": {
     "defaultMessage": "Cleans {tiles} sectors of water each spin",
-    "description": "The Lake Restorer's card. tiles: a number."
+    "description": "The Hydro Electrolyzer's card. tiles: a number."
   },
   "card.lake.now": {
     "defaultMessage": "This water: {tiles} sectors, {now} clean",
-    "description": "The Lake Restorer's card. tiles: its size. now: a percentage."
+    "description": "The Hydro Electrolyzer's card. tiles: its size. now: a percentage."
   },
   "card.lake.left": {
     "defaultMessage": "Clean in about {spins, plural, one {# spin} other {# spins}}",
-    "description": "The Lake Restorer's card. How long until this lake is clean at the present pace."
+    "description": "The Hydro Electrolyzer's card. How long until this lake is clean at the present pace."
   },
   "card.resting": {
     "defaultMessage": "Nothing to clean for now: it uses no upkeep",
@@ -1731,9 +1731,13 @@
     "defaultMessage": "Switched off: protects nothing and uses no energy. Outside it's {now}°.",
     "description": "Climate Regulator's card, switched off."
   },
+  "card.climate.standby": {
+    "defaultMessage": "Standing by, using no energy. It starts when a building within {tiles} sectors would be over {hot}° or below {cold}°. Outside it's {now}°.",
+    "description": "Climate Regulator's card, set to automatic, while there's nothing to protect."
+  },
   "card.climate.control": {
     "defaultMessage": "Climate control: {mode}",
-    "description": "Button on the Climate Regulator's card. mode: card.climate.modeOn or modeOff."
+    "description": "Button on the Climate Regulator's card. mode: card.climate.modeOn, modeAuto or modeOff."
   },
   "card.climate.modeOn": {
     "defaultMessage": "on",
@@ -1743,12 +1747,20 @@
     "defaultMessage": "off",
     "description": "The setting shown on the Climate Regulator's button."
   },
+  "card.climate.modeAuto": {
+    "defaultMessage": "automatic",
+    "description": "The setting shown on the Climate Regulator's button."
+  },
   "card.climate.switchOn": {
     "defaultMessage": "Switch it on",
     "description": "Tooltip on the Climate Regulator's button."
   },
   "card.climate.switchOff": {
     "defaultMessage": "Switch it off",
+    "description": "Tooltip on the Climate Regulator's button."
+  },
+  "card.climate.switchAuto": {
+    "defaultMessage": "Set it to automatic",
     "description": "Tooltip on the Climate Regulator's button."
   },
   "card.defend.control": {
@@ -2408,7 +2420,7 @@
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.advice.buildWater": {
-    "defaultMessage": "build a Lake Restorer on the shore of a lake that's still dirty. A small one clears within a few spins.",
+    "defaultMessage": "build a Hydro Electrolyzer on the shore of a lake that's still dirty. A small one clears within a few spins.",
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.advice.researchHeat": {
@@ -2440,7 +2452,7 @@
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.advice.ocean": {
-    "defaultMessage": "the largest ocean has {tiles} sectors. Cleaning it in one spin would take {count} Lake Restorers. Cleaner soil helps, but researching Circulation would change the sum.",
+    "defaultMessage": "the largest ocean has {tiles} sectors. Cleaning it in one spin would take {count} Hydro Electrolyzers. Cleaner soil helps, but researching Circulation would change the sum.",
     "description": "The Command Center's advice, a sobering calculation. tiles, count: large numbers. Follows \"Next:\"."
   },
   "recovery.advice.done": {
@@ -2615,6 +2627,10 @@
     "defaultMessage": "Standby",
     "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
   },
+  "orbiter.automation.name": {
+    "defaultMessage": "Climate Automation",
+    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
+  },
   "orbiter.reach.name": {
     "defaultMessage": "Reach",
     "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2). Keep it short."
@@ -2678,6 +2694,10 @@
   "orbiter.standby.never": {
     "defaultMessage": "Buildings switched off because their upkeep can't be paid don't decay",
     "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.automation.effect": {
+    "defaultMessage": "Climate Regulators can be set to automatic: they run only while a building in their circle would be over {hot}° or below {cold}°, and {seconds} seconds longer. Standing by uses no energy",
+    "description": "The orbiter's wheel: what the upgrade does."
   },
   "orbiter.reach.effect": {
     "defaultMessage": "Build up to {tiles} sectors from the Command Center, and its light reaches {more, plural, one {# sector} other {# sectors}} further",

@@ -17,7 +17,7 @@ const CHIPS: Record<ChipKind, { does: string; strength: string }> = {
     strength: `More output for each working building of the same type touching it, corners too (${fine(C.cluster.strength)} = ${percent(C.cluster.strength)} each). Up to ${n(C.cluster.most)} neighbours count, so one chip gives ${percent(C.cluster.strength * C.cluster.most)} at most.`,
   },
   learning: {
-    does: 'Output grows slowly for as long as the chip stays where it is. Moving it starts it again.',
+    does: 'Output grows slowly for as long as the chip stays where it is. It costs more upkeep as it learns. Moving it starts it again.',
     strength: `The most extra output it can learn (${fine(C.learning.strength)} = ${percent(C.learning.strength)}). At ${percent(C.learning.perMinute)} a minute, that takes ${n(C.learning.strength / C.learning.perMinute)} minutes of work.`,
   },
   armoured: {
@@ -65,8 +65,8 @@ const TECHS: Record<TechKind, string> = {
   storage3: storage('storage3'),
   storage4: storage('storage4'),
   geothermal: `Unlocks the ${name('building.geo')}: ${n(B.geo.produces.energy)} energy an income cycle, day and night, but only on a steaming geothermal vent, and it draws slime.`,
-  polar1: 'Building can go further into the cold toward the poles, though not onto the ice caps.',
-  polar2: 'Building can go anywhere, ice caps included.',
+  polar1: 'Not in the lab for now: it comes back with Biomass. Building can go further into the cold toward the poles, though not onto the ice caps.',
+  polar2: 'Not in the lab for now: it comes back with Biomass. Building can go anywhere, ice caps included.',
   climate: `Unlocks the ${name('building.climate')}, which keeps everything within ${n(B.climate.climate.radius)} sectors at a mild ${n(B.climate.climate.target)}°, safe from heat and cold.`,
   airChemistry: `Unlocks the ${name('building.scrubber')}, which cleans the planet's air.`,
   soilEcology: `Unlocks the ${name('building.soilRemediator')}, which cleans the planet's soil.`,

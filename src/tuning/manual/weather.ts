@@ -8,6 +8,7 @@ const W = CONFIG.weather;
 const RAIN = W.rain;
 const HEAT = CONFIG.recovery.heat;
 const REGULATOR = CONFIG.buildings.climate.climate!;
+const AUTOMATIC = CONFIG.orbiter.spokes.automation.levels[0].value;
 const COLD_SLIME = CONFIG.slime.cold;
 
 /** "30 to 45", from the mildest, without the minus. */
@@ -122,11 +123,12 @@ export const WEATHER: ManualTab = {
           list: [
             `**Climate Regulator:** keeps everything within ${n(REGULATOR.radius)} sectors (+${n(REGULATOR.radiusPerTier)} per tier) at ${n(REGULATOR.target)}°, whatever the weather.`,
             `**What it costs:** ${n(REGULATOR.energyPerDegree)} energy per income cycle for each degree its spot would otherwise be away from ${n(REGULATOR.target)}°, ${percent(REGULATOR.savesPerTier)} less per tier. So it’s cheap in mild weather and dear in extremes.`,
+            `**Automatic:** with the orbiter’s Climate Automation, a regulator can run only when a building in its circle would be over ${n(W.harm.hotFrom)}° or below ${n(W.harm.coldBelow)}°, and ${n(AUTOMATIC)} seconds longer. Standing by costs nothing, but ice can grow back meanwhile.`,
             `**Thermophile chips:** +${percent(CONFIG.chips.heatshield.strength)} output each where it’s over ${n(CONFIG.chips.heatshield.above!)}°. **Cryophile chips:** +${percent(CONFIG.chips.insulated.strength)} each where it’s below ${n(CONFIG.chips.insulated.below!)}°. Neither protects the building.`,
           ],
         },
       ],
-      settings: ['buildings.climate', 'climateCircle', 'chips.heatshield', 'chips.insulated'],
+      settings: ['buildings.climate', 'climateCircle', 'orbiter.spokes.automation', 'chips.heatshield', 'chips.insulated'],
     },
     {
       id: 'warnings',

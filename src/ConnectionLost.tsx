@@ -41,7 +41,7 @@ export function ConnectionLost(props: Props) {
     const find = <E extends HTMLElement>(what: string) => root.querySelector<E>(what)!
     const canvas = find<HTMLCanvasElement>('.welcome-rings')
     const g = canvas.getContext('2d')!
-    const [hail, foot, times, says, button] = ['.welcome-hail', '.welcome-foot', '.welcome-times', '.welcome-signal', 'button.restart'].map((what) => find(what))
+    const [hail, foot, times, says, button] = ['.welcome-hail', '.welcome-foot', '.welcome-times', '.welcome-signal mark', 'button.restart'].map((what) => find(what))
     const local = find('.attention')
     const chance = root.querySelector<HTMLElement>('.lost-chance')
     const look = CONFIG.ui.welcome
@@ -158,9 +158,9 @@ export function ConnectionLost(props: Props) {
       {critical && <LostWarning />}
       <canvas className="welcome-rings" />
       <div className="welcome-hail">
-        <div><span>{t('welcome.program')}</span></div>
-        <div>{t(critical ? 'update.lost' : 'update.desync')}</div>
-        <div>{critical ? <>{before}<em className="lost-chance" />{after}</> : t('update.choice')}</div>
+        <div><mark><span>{t('welcome.program')}</span></mark></div>
+        <div><mark>{t(critical ? 'update.lost' : 'update.desync')}</mark></div>
+        <div><mark>{critical ? <>{before}<em className="lost-chance" />{after}</> : t('update.choice')}</mark></div>
       </div>
       <div className="welcome-times">
         <div>{t('welcome.stationTime')}<b /></div>
@@ -168,7 +168,7 @@ export function ConnectionLost(props: Props) {
         <div>{t('welcome.localTime')}<b><LocalTime time={props.time} onHold={!!critical} /></b></div>
       </div>
       <div className="welcome-foot">
-        <div className="welcome-signal" />
+        <div className="welcome-signal"><mark /></div>
         <div className="welcome-press">
           <button type="button" className="restart">{t('update.hold')}</button>
           {!critical && <button type="button" className="continue" onClick={() => now.current.resume()}>{t('update.continue')}</button>}

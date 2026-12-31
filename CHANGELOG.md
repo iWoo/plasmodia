@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Update screens:** larger text on computers, and the words now lie on black blocks on top of the rings, so the dots never cross them.
+
 ## v475 (2026-12-31)
 
 - **Protocol:** "Study the slime" is now reached with your first Resonance unlock. Seeing slime wither no longer counts. If you've already reached it, it stays reached.

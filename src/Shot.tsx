@@ -13,7 +13,7 @@ export function Shot({ shot: { costs, paused, build, waits, timer }, onSwitch }:
         <Fragment key={c.resource}>
           {i > 0 && ' / '}
           <img className="res-icon" src={c.icon} alt={resourceName(c.resource)} title={resourceName(c.resource)} />
-          <span className={c.tooMuch ? 'shot-short' : ''}>{c.amount}{c.tooMuch && '*'}</span>
+          <span className={c.tooMuch ? 'over-cap' : ''} title={c.tooMuch ? t('price.overCap', { resource: resourceName(c.resource) }) : undefined}>{c.amount}</span>
         </Fragment>
       ))}
     </>
@@ -26,7 +26,6 @@ export function Shot({ shot: { costs, paused, build, waits, timer }, onSwitch }:
         </div>
       )}
       <div className="shot-costs">{rich('card.siphon.shot', { costs: list })}</div>
-      {build && <div className="shot-short">*{t('card.siphon.build')}</div>}
       {waits && <div className="dim">{t('card.siphon.waits', { resource: resourceName(waits) })}</div>}
       <button className={`climate-mode ${paused ? 'off' : 'on'}`} title={t(paused ? 'card.siphon.resume' : 'card.siphon.pause')} onClick={onSwitch}>
         {rich('card.siphon.control', { mode: <span>{t(paused ? 'card.siphon.paused' : 'card.siphon.on')}</span> })}

@@ -9,7 +9,7 @@ export function Warning({ kind, calm, title, text, toward, onClick, onWheel }: {
   /** Not a danger (rain): no sign, no triangle. */
   calm?: boolean
   title: string
-  text: string
+  text: React.ReactNode
   /** From the middle of the screen to its spot (screen points). */
   toward?: { x: number; y: number }
   onClick: () => void

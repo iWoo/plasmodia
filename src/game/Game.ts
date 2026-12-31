@@ -190,6 +190,9 @@ export interface Advice {
 }
 
 /** What a Thermal Siphon's card says about its shots. */
+/** What an amount is for that the station can't store: a Siphon's shot, the laser's, a new building or an upgrade. */
+export type StorageUse = 'shot' | 'laser' | 'build' | 'upgrade';
+
 export interface ShotView {
   /** What a shot takes. tooMuch: more than the station can store (and still leave what the rest needs). */
   costs: { resource: Resource; icon: string; amount: string; tooMuch: boolean }[];
@@ -363,6 +366,8 @@ export interface Hud {
   weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain'; toward?: { x: number; y: number } } | null;
   /** Buildings switched off for want of upkeep, or about to be (null: neither). */
   upkeepAlert: { title: string; text: string; toward?: { x: number; y: number } } | null;
+  /** Something takes more than the station can store: what it's for, and the amounts that don't fit (null: nothing to say now). */
+  storageAlert: { what: StorageUse; type: BuildingType; costs: { resource: Resource; icon: string; amount: string }[]; toward?: { x: number; y: number } } | null;
   lab: LabHud;
   /** The room of the orbiter the player is in (null: not aboard). */
   room: Room | null;
@@ -627,7 +632,10 @@ export class Game {
     if (this.stage) return;
     this.hudAt = 0;
     this.placing = this.placing === type ? null : type;
-    if (this.placing) this.selected = null;
+    if (this.placing) {
+      this.selected = null;
+      this.priceTooBig('build', type, buildCost(this.world, type));
+    }
   }
 
   /** Closes the card about the building that's selected. */
@@ -643,6 +651,7 @@ export class Game {
   carry(type: BuildingType, x: number, y: number, onMap: boolean) {
     if (this.stage || this.globe || atLimit(this.world, type)) return;
     this.hudAt = 0;
+    if (this.placing !== type) this.priceTooBig('build', type, buildCost(this.world, type));
     this.placing = type;
     this.selected = null;
     this.selectedSalvage = null;
@@ -694,7 +703,10 @@ export class Game {
 
   upgradeSelected() {
     this.hudAt = 0;
-    if (this.selected) tryUpgrade(this.world, this.selected);
+    const b = this.selected;
+    if (!b || tryUpgrade(this.world, b)) return;
+    const cost = upgradeCost(this.world, b);
+    if (cost) this.priceTooBig('upgrade', b.type, cost, b);
   }
 
   /** Open or close the lab window (it only opens if the field station has a lab). */
@@ -1151,6 +1163,8 @@ export class Game {
     this.weatherSpot = null;
     this.alertSpots.clear();
     this.warned.clear();
+    this.storage = null;
+    this.storageTold.clear();
     this.shutdowns = [];
     this.upkeepShown = this.upkeepSpot = null;
     this.upkeepHeard = -Infinity;
@@ -2154,8 +2168,8 @@ export class Game {
   }
 
   /** Clicking a warning: goes to its spot. */
-  goToAlert(which: 'slime' | 'weather' | 'upkeep') {
-    const spot = which === 'slime' ? this.alert : which === 'weather' ? this.weatherSpot : this.upkeepSpot;
+  goToAlert(which: 'slime' | 'weather' | 'upkeep' | 'storage') {
+    const spot = which === 'slime' ? this.alert : which === 'weather' ? this.weatherSpot : which === 'upkeep' ? this.upkeepSpot : this.storage?.at;
     if (spot) this.goTo(spot.tx, spot.ty);
   }
 
@@ -2557,6 +2571,46 @@ export class Game {
     return this.upkeepShown;
   }
 
+  /** What the popup about storage is saying, and until when (performance.now()). `at`: the building it's about. */
+  private storage: { key: string; what: StorageUse; type: BuildingType; costs: Amounts; at: Building | null; until: number } | null = null;
+  /** When each of these was last mentioned (performance.now()). */
+  private storageTold = new Map<string, number>();
+  private storageAt = 0;
+
+  /** Says that something takes more than the station can store, unless it was said a short while ago (CONFIG.ui.storageAlert). `costs`: only what doesn't fit. */
+  private storageShort(what: StorageUse, type: BuildingType, costs: Amounts, at: Building | null) {
+    const { seconds, remindSeconds } = CONFIG.ui.storageAlert;
+    const now = performance.now();
+    const key = `${what} ${type} ${Object.keys(costs).join()}`;
+    if (now < (this.storageTold.get(key) ?? -Infinity) + remindSeconds * 1000) return;
+    this.storageTold.set(key, now);
+    this.storage = { key, what, type, costs, at, until: now + seconds * 1000 };
+  }
+
+  /** The player wants something whose price can't be stored: says so. */
+  private priceTooBig(what: 'build' | 'upgrade', type: BuildingType, cost: Amounts, at: Building | null = null) {
+    const caps = capsOf(this.world);
+    const big = RESOURCES.filter((r) => (cost[r] ?? 0) > caps[r] && this.world.resources[r] < cost[r]!);
+    if (big.length) this.storageShort(what, type, Object.fromEntries(big.map((r) => [r, cost[r]])), at);
+  }
+
+  /** The popup about storage. Once a second it looks for a Siphon or the laser that can't fire for want of it. */
+  private storageAlert(): Hud['storageAlert'] {
+    const now = performance.now();
+    if (this.stage) return null;
+    if (this.storage && now >= this.storage.until) this.storage = null;
+    if (!this.storage && now >= this.storageAt) {
+      this.storageAt = now + 1000;
+      const w = this.world;
+      const siphon = w.buildings.find((b) => !b.paused && working(b) && !underOrbiter(w, b) && shotTooBig(w, b).length);
+      const command = commandOf(w);
+      if (siphon) this.storageShort('shot', siphon.type, Object.fromEntries(shotTooBig(w, siphon).map((r) => [r, shotUses(w, siphon)![r]])), siphon);
+      else if (command && !command.laserOff && fitted(w, 'laser') && shotEnergy(w) > capsOf(w).energy) this.storageShort('laser', command.type, { energy: shotEnergy(w) }, command);
+    }
+    const s = this.storage;
+    return s && { what: s.what, type: s.type, costs: RESOURCES.filter((r) => s.costs[r]).map((r) => ({ resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), amount: figure(s.costs[r]!) })) };
+  }
+
   /** The coming day, for the warnings before building or upgrading (worked out at most once a second). */
   private comingDay() {
     const now = performance.now();
@@ -2952,6 +3006,7 @@ export class Game {
       announcements: this.announcements(),
       weatherAlert: this.pointing(this.weatherAlert(), this.weatherSpot),
       upkeepAlert: this.pointing(this.upkeepAlert(), this.upkeepSpot),
+      storageAlert: this.pointing(this.storageAlert(), this.storage?.at ?? null),
       commandPointer: this.commandPointer(),
       alertArrows: this.alertArrows(),
       commandIcon: this.commandIcon(),
@@ -3018,7 +3073,8 @@ export class Game {
 
   /** Upkeep per income cycle, as icons and amounts (`k`: seconds, when `up` is per second). */
   private upkeepLines(up: Amounts, k = 1): UpkeepLine[] {
-    return RESOURCES.filter((r) => up[r]).map((r) => ({ resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), amount: tenths(up[r]! * k) }));
+    const caps = capsOf(this.world);
+    return RESOURCES.filter((r) => up[r]).map((r) => ({ resource: r, icon: this.fileFor(RESOURCE_ICONS[r]), amount: tenths(up[r]! * k), overCap: up[r]! * k > caps[r] }));
   }
 
   /** What the Command Center has to say about a stalemate (stalemate.ts), in words. */
@@ -3223,6 +3279,8 @@ export interface UpkeepLine {
   resource: Resource;
   icon: string;
   amount: number;
+  /** More than the station can store. */
+  overCap: boolean;
 }
 
 /** One thing an upgrade changes, as shown: only the difference. */
@@ -3311,13 +3369,22 @@ function nextTierLine(w: World): string | null {
 }
 
 /** A Thermal Siphon's shots, for its card (null: another kind of building, or it can't fire where it is). */
+/** The resources a shot takes more of than the station can store (and still leave what the rest needs). */
+function shotTooBig(w: World, b: Building): Resource[] {
+  const uses = shotUses(w, b);
+  if (!uses) return [];
+  const { leaves } = defOf(b.type).shot!;
+  const caps = capsOf(w);
+  return RESOURCES.filter((r) => (uses[r] ?? 0) > caps[r] * (1 - (leaves[r] ?? 0)));
+}
+
 function shotView(w: World, b: Building, iconOf: (r: Resource) => string): ShotView | null {
   const uses = shotUses(w, b);
   if (!uses || underOrbiter(w, b)) return null;
-  const { every, leaves } = defOf(b.type).shot!;
-  const caps = capsOf(w);
-  const costs = RESOURCES.filter((r) => uses[r]).map((r) => ({ resource: r, icon: iconOf(r), amount: figure(uses[r]!), tooMuch: uses[r]! > caps[r] * (1 - (leaves[r] ?? 0)) }));
-  const build = costs.some((c) => c.tooMuch);
+  const { every } = defOf(b.type).shot!;
+  const big = shotTooBig(w, b);
+  const costs = RESOURCES.filter((r) => uses[r]).map((r) => ({ resource: r, icon: iconOf(r), amount: figure(uses[r]!), tooMuch: big.includes(r) }));
+  const build = big.length > 0;
   const paused = !!b.paused;
   if (resting(w, b) || !working(b)) return { costs, paused, build, waits: null, timer: null };
   const wait = b.wait ?? every;

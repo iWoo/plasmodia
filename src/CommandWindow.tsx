@@ -12,12 +12,13 @@ import { t } from './lang/text'
 import { consoleLine, consoleStamp } from './messageText'
 import { amounts, resourceName } from './names'
 
-const TIPS = [
+const TIPS: (() => React.ReactNode)[] = [
   () => t('tip.dawn'),
   () => t('tip.kept'),
   () => t('tip.climate'),
   () => t('tip.slot', { needed: price(CONFIG.chipSlots.resourcesFor2nd), tier: CONFIG.chipSlots.tierFor3rd }),
   () => t('tip.slime'),
+  () => rich('tip.storage', { sign: <span className="over-cap">{t('alert.storage.title')}</span> }),
 ]
 /** The tip to show the next time. */
 let nextTip = 0
@@ -95,7 +96,7 @@ export function CommandWindow({ game, sel, spin, crt, setCrt, orbiterIcon }: {
           </div>
         )}
         <div className="command-tip">
-          <span>{t('tip.line', { tip: tips[tip]() })}</span>
+          <span>{rich('tip.line', { tip: <>{tips[tip]()}</> })}</span>
           <button onClick={() => setTip(tip + 1)}>{t('tip.next')}</button>
         </div>
         {(laser || resonance) && (
@@ -107,7 +108,7 @@ export function CommandWindow({ game, sel, spin, crt, setCrt, orbiterIcon }: {
             )}
             {laser?.needs && (
               <span className="laser-needs">
-                {rich('card.laser.storage', { energy: <><img className="res-icon" src={laser.needs.icon} alt={resourceName('energy')} />{plain(laser.needs.energy)}</> })}
+                {rich('card.laser.storage', { energy: <><img className="res-icon" src={laser.needs.icon} alt={resourceName('energy')} /><span className="over-cap">{plain(laser.needs.energy)}</span></> })}
               </span>
             )}
             {resonance && (

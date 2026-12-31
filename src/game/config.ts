@@ -2017,6 +2017,8 @@ export const CONFIG = {
      * warned about again once it's `closer` tiles nearer than last time (or right next to a building), or after remindSeconds.
      */
     alerts: { seconds: 8, closer: 2, remindSeconds: 120 },
+    /** The popup about something that takes more than the station can store: how long it stays, and how long until the same thing is mentioned again (seconds). */
+    storageAlert: { seconds: 8, remindSeconds: 300 },
     /** The zoom on the right (ZoomTether.tsx): pixels between two levels (at 100% interface size), and how long a level's name stays before it fades (seconds). */
     zoomTether: { gap: 20, nameSeconds: 2 },
     /**

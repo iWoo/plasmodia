@@ -94,6 +94,8 @@
 }
 .warning.heat { color: #ffc09a; border-color: #d8603a; }
 .warning.upkeep { color: #ffd9a8; border-color: #ffb050; }
+.warning.storage { color: #ffd9a8; border: 1px dashed var(--build-storage-edge, #c87a30); }
+.warning.storage .warning-title { animation: none; }
 .warning.cold { color: #cfeaff; border-color: #6ab0e0; }
 .warning.rain { color: #cfeaff; border-color: #4a7a9c; }
 .warning-title { color: #ffd24a; animation: alert-blink 1s steps(2, jump-none) infinite; }
@@ -252,7 +254,8 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 }
 .shortage { color: #ffb050; }
 .price .short { color: #ff8080; }
-.price .over-cap { text-decoration: underline dashed var(--build-storage-edge, #c87a30); }
+/* More than the station can store: the same everywhere (prices, shots, upkeep, the popup, the tip), so that players learn what it means. */
+.over-cap, .warning.storage .warning-title { color: #ff8080; text-decoration: underline dashed var(--build-storage-edge, #c87a30); text-underline-offset: 0.1875rem; }
 /* The build bar's tabs: a small stack at its left end. */
 .build-tabs { display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; flex: none; font-size: 0.8125rem; }
 .build-tabs button { padding: 0.125rem 0.5rem; }
@@ -339,7 +342,6 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .command-laser .climate-mode { margin: 0; }
 .laser-needs { color: #ffb050; }
 .shot-costs .res-icon { margin-right: 0.125rem; }
-.shot-short { color: #ff8080; }
 /* (Like the pips of the income under the resources.) */
 .shot-timer { height: 0.1875rem; margin: 0.3125rem 0; background: var(--income-pip-off, #2c3642); }
 .shot-timer i { display: block; height: 100%; background: var(--income-pip, #4ad0e0); }

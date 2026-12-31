@@ -32,7 +32,7 @@ export function Upkeep({ lines, cycle }: { lines: UpkeepLine[]; cycle: number })
   return (
     <span className="upkeep-lines">
       {lines.map((l) => (
-        <span key={l.resource} title={resourceName(l.resource)}>
+        <span key={l.resource} className={l.overCap ? 'over-cap' : ''} title={l.overCap ? t('price.overCap', { resource: resourceName(l.resource) }) : resourceName(l.resource)}>
           <img className="res-icon" src={l.icon} alt={resourceName(l.resource)} />
           {figure(l.amount)}
         </span>
@@ -83,7 +83,7 @@ export function ShortNotes({ lines }: { lines: ShortLine[] }) {
       {[...coming, ...stuck].map((l) => (
         <div key={l.resource}>
           <img className="res-icon" src={l.icon} alt={resourceName(l.resource)} />
-          <span>{shortWait(l)}</span>
+          <span className={l.overCap ? 'over-cap' : ''}>{shortWait(l)}</span>
         </div>
       ))}
     </div>
@@ -103,7 +103,7 @@ export function ShortLines({ lines }: { lines: ShortLine[] }) {
       <div className="place-short-bar">
         <div style={{ width: `${Math.min(100, (l.have / Math.max(1, l.need)) * 100)}%` }} />
       </div>
-      <div className="place-short-time">{shortWait(l)}</div>
+      <div className="place-short-time"><span className={l.overCap ? 'over-cap' : ''}>{shortWait(l)}</span></div>
     </div>
   ))
 }

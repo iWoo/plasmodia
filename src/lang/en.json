@@ -1312,7 +1312,7 @@
     "description": "Tooltip on a price."
   },
   "price.needsStorage": {
-    "defaultMessage": "needs more storage",
+    "defaultMessage": "insufficient storage",
     "description": "Under a resource there is too little of. Keep it short."
   },
   "price.noIncome": {
@@ -1406,6 +1406,26 @@
   "alert.upkeep.first": {
     "defaultMessage": "{building} off first",
     "description": "Warning. building: its name, without an article."
+  },
+  "alert.storage.title": {
+    "defaultMessage": "Insufficient storage",
+    "description": "Warning: something takes more of a resource than the station can store. Shown in red with a dashed line under it, like the amounts that don't fit. Also shown inside tip.storage."
+  },
+  "alert.storage.shot": {
+    "defaultMessage": "{building}: {costs} per shot",
+    "description": "Warning, after alert.storage.title. A Thermal Siphon can't fire. costs: icons and amounts, such as 20K."
+  },
+  "alert.storage.laser": {
+    "defaultMessage": "Laser: {costs} per shot",
+    "description": "Warning, after alert.storage.title. The Command Center's laser can't fire. costs: an icon and an amount."
+  },
+  "alert.storage.build": {
+    "defaultMessage": "{building}: {costs}",
+    "description": "Warning, after alert.storage.title. The price of a new building. costs: icons and amounts."
+  },
+  "alert.storage.upgrade": {
+    "defaultMessage": "{building} upgrade: {costs}",
+    "description": "Warning, after alert.storage.title. The price of a building's next tier. costs: icons and amounts."
   },
   "place.slime": {
     "defaultMessage": "Slime mould: nothing can be built here. It slowly spreads and damages buildings it touches.",
@@ -1641,7 +1661,7 @@
   },
   "card.siphon.build": {
     "defaultMessage": "Build storage",
-    "description": "The Thermal Siphon's card, after an asterisk, when the station can't store what a shot takes (that amount has an asterisk too)."
+    "description": "Tooltip on the line that fills until the Thermal Siphon's next shot: the station can't store what a shot takes, so the line is dashed."
   },
   "card.siphon.next": {
     "defaultMessage": "Next shot in {seconds} s",
@@ -2058,6 +2078,10 @@
   "tip.slime": {
     "defaultMessage": "Daylight stops the slime from spreading.",
     "description": "A tip for the player."
+  },
+  "tip.storage": {
+    "defaultMessage": "A dashed line means {sign}: an amount marked this way is more than your station can hold. Build storage to raise the limit.",
+    "description": "A tip for the player. sign: alert.storage.title, in red with a dashed line under it."
   },
   "tip.wither": {
     "defaultMessage": "Slime lives through its network: cut off from every vent, it withers.",

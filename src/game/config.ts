@@ -1393,7 +1393,7 @@ export const CONFIG = {
     // (Thermophile. Over weather.harm.hotFrom the building also loses hit points.)
     heatshield: {
       strength: 0.3,
-      above: 25,
+      above: 30,
       researchCost: { metal: 2400, food: 600 },
       researchTime: 60,
     },

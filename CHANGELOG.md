@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v482 (2026-12-31)
 
 - **Chips rebalanced:** a new Cluster chip gives +3% per neighbour (was +8%), and up to 8 now count (was 4). A new Learning chip learns up to 30% (was 40%). A new Thermophile chip gives +40% (was +30%), and all of them work from 30° (was 50°). The Sentinel chip needs 6 expeditions (was 3). Chips you have keep their strength.
 - **Learning chips add upkeep** as they learn, up to 20% each. The ones you have do too.

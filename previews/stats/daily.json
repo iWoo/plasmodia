@@ -736,10 +736,24 @@
     "typedTokens": 5641
   },
   "2026-12-31": {
-    "commits": 14,
-    "added": 2057,
-    "removed": 281,
+    "commits": 21,
+    "added": 2741,
+    "removed": 431,
     "versions": [
+      {
+        "name": "v482",
+        "date": "2026-12-31",
+        "titles": [
+          "Chips rebalanced",
+          "Learning chips add upkeep",
+          "Research costs more",
+          "Climate Regulator",
+          "Climate Automation",
+          "The poles are closed for now",
+          "The Lake Restorer is now the Hydro Electrolyzer,",
+          "Update screens"
+        ]
+      },
       {
         "name": "v475",
         "date": "2026-12-31",
@@ -775,13 +789,13 @@
         ]
       }
     ],
-    "changes": 13,
-    "messages": 18,
-    "words": 442,
-    "letters": 2541,
-    "claudeTokens": 205595,
-    "activeMinutes": 90,
-    "lines": 37677,
-    "typedTokens": 635
+    "changes": 21,
+    "messages": 25,
+    "words": 889,
+    "letters": 5313,
+    "claudeTokens": 304249,
+    "activeMinutes": 144,
+    "lines": 38211,
+    "typedTokens": 1328
   }
 }

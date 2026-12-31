@@ -31,6 +31,8 @@ export interface TuningOptions {
   titles?: (path: string) => string | undefined;
   /** Settings that are a list of amounts (like a price): these names (`keys`) get a row for every kind there is (id -> name), even if it's not used yet. */
   amounts?: { keys: string[]; names: Record<string, string> };
+  /** Where a setting's mechanics are described (manualPage.ts), by path: a link beside its heading. */
+  manual?: (path: string) => { name: string; href: string } | undefined;
 }
 
 let options: TuningOptions;
@@ -39,24 +41,36 @@ let edits: Map<string, number | string>;
 const slug = () => options.name.toLowerCase();
 const storeKey = () => `${slug()}.tuning.edits`;
 const rows: Row[] = [];
-const rowViews = new Map<string, { tr: HTMLTableRowElement; refresh: () => void }>();
+/** Every place a setting is shown: the manual can show one under several subjects. */
+const rowViews = new Map<string, (() => void)[]>();
+function addView(path: string, refresh: () => void) {
+  const views = rowViews.get(path);
+  if (views) views.push(refresh);
+  else rowViews.set(path, [refresh]);
+}
+const refreshRow = (path: string) => rowViews.get(path)?.forEach((refresh) => refresh());
+function refreshAll() {
+  for (const path of rowViews.keys()) refreshRow(path);
+  updateCount();
+}
 
 // ---------- Turning CONFIG into sections and rows ----------
 
-type Item = { kind: 'section' | 'group'; title: string; doc: string } | { kind: 'row'; row: Row };
+type Heading = { kind: 'section' | 'group'; title: string; doc: string; path: string };
+type Item = Heading | { kind: 'row'; row: Row };
 
 function collect(): Item[] {
   const items: Item[] = [];
   const entries = Object.entries(options.config) as [string, unknown][];
 
   // Loose numbers at the top level go together under "General".
-  items.push({ kind: 'section', title: 'General', doc: '' });
+  items.push({ kind: 'section', title: 'General', doc: '', path: '' });
   for (const [key, value] of entries) {
     if (typeof value === 'number') items.push(rowItem(key, value, key));
   }
   for (const [key, value] of entries) {
     if (typeof value === 'number' || (!isObject(value) && !Array.isArray(value))) continue;
-    items.push({ kind: 'section', title: humanize(key), doc: docs.get(key) ?? '' });
+    items.push({ kind: 'section', title: humanize(key), doc: docs.get(key) ?? '', path: key });
     walk(key, key, value, items);
   }
   return items;
@@ -82,7 +96,7 @@ function walk(key: string, path: string, value: unknown, items: Item[]) {
     // Objects under a section (a building, a chip) get their own heading.
     if (path.includes('.') && hasNumbers) {
       const name = options.titles?.(path) ?? (typeof value.name === 'string' ? value.name : humanize(key));
-      items.push({ kind: 'group', title: name, doc: docs.get(path) ?? '' });
+      items.push({ kind: 'group', title: name, doc: docs.get(path) ?? '', path });
     }
     for (const [k, v] of children) walk(k, `${path}.${k}`, v, items);
   }
@@ -175,14 +189,14 @@ function makeColorRow(row: Row & { prev: string }): HTMLTableRowElement {
     change.textContent = changeText(row);
     tr.classList.toggle('changed', v !== row.prev);
     box.classList.remove('bad');
-    updateCount();
   };
   const set = (v: string) => {
     v = v.toLowerCase();
     if (v === row.prev) edits.delete(row.path);
     else edits.set(row.path, v);
     storeEdits();
-    refresh();
+    refreshRow(row.path);
+    updateCount();
   };
   picker.addEventListener('input', () => set(picker.value));
   box.addEventListener('input', () => {
@@ -192,7 +206,7 @@ function makeColorRow(row: Row & { prev: string }): HTMLTableRowElement {
   });
   box.addEventListener('blur', refresh);
   reset.addEventListener('click', () => set(row.prev));
-  rowViews.set(row.path, { tr, refresh });
+  addView(row.path, refresh);
   return tr;
 }
 
@@ -222,14 +236,14 @@ function makeRow(row: Row): HTMLTableRowElement {
     change.textContent = changeText(row);
     tr.classList.toggle('changed', v !== row.prev);
     box.classList.remove('bad');
-    updateCount();
   };
 
   const set = (v: number) => {
     if (v === row.prev) edits.delete(row.path);
     else edits.set(row.path, v);
     storeEdits();
-    refresh();
+    refreshRow(row.path);
+    updateCount();
   };
 
   slider.addEventListener('input', () => set(snap(Number(slider.value), Number(slider.step))));
@@ -241,7 +255,7 @@ function makeRow(row: Row): HTMLTableRowElement {
   box.addEventListener('blur', refresh);
   reset.addEventListener('click', () => set(row.prev as number));
 
-  rowViews.set(row.path, { tr, refresh });
+  addView(row.path, refresh);
   return tr;
 }
 
@@ -334,35 +348,51 @@ function filterRows(text: string) {
 const search = el('input', { type: 'search', placeholder: 'Search settings…', className: 'search' });
 const changedOnly = el('input', { type: 'checkbox' });
 
-function build() {
-  const items = collect();
+/** The table of these settings, with their headings. */
+function tableOf(items: Item[]): HTMLTableElement {
+  const heading = (item: Heading) => {
+    const to = item.path ? options.manual?.(item.path) : undefined;
+    // (Not where it's the same place as for the heading above it.)
+    const above = item.path.includes('.') && options.manual?.(item.path.replace(/\.[^.]+$/, ''));
+    const link = above && above.href === to?.href ? undefined : to;
+    return el(
+      'tr',
+      { className: item.kind },
+      el('th', { colSpan: 5 }, item.title, link ? el('a', { className: 'manual-link', href: link.href, textContent: link.name }) : '', item.doc ? el('span', { className: 'doc', textContent: '  ' + item.doc }) : ''),
+    );
+  };
   const table = el('table');
   table.append(
     el('thead', {}, el('tr', {}, ...['Setting', 'Previous', 'Slider', 'New value', 'Change'].map((t) => el('th', { textContent: t })))),
   );
   let tbody = el('tbody');
   for (const item of items) {
-    if (item.kind === 'row') {
-      tbody.append(makeRow(item.row));
-    } else if (item.kind === 'section') {
+    if (item.kind === 'section') {
       tbody = el('tbody');
       table.append(tbody);
-      tbody.append(el('tr', { className: 'section' }, el('th', { colSpan: 5 }, item.title, item.doc ? el('span', { className: 'doc', textContent: '  ' + item.doc }) : '')));
-    } else {
-      tbody.append(el('tr', { className: 'group' }, el('th', { colSpan: 5 }, item.title, item.doc ? el('span', { className: 'doc', textContent: '  ' + item.doc }) : '')));
     }
+    tbody.append(item.kind === 'row' ? makeRow(item.row) : heading(item));
   }
+  return table;
+}
 
+function copyButton() {
+  const button = el('button', { className: 'primary', textContent: 'Copy for Claude', title: 'Copies the changed settings as a short message to paste into the chat' });
+  button.addEventListener('click', () => void copyPrompt(button));
+  return button;
+}
+
+function build() {
+  const table = tableOf(collect());
   const exportBtn = el('button', { textContent: 'Export file' });
   exportBtn.addEventListener('click', exportFile);
-  const copyBtn = el('button', { className: 'primary', textContent: 'Copy for Claude', title: 'Copies the changed settings as a short message to paste into the chat' });
-  copyBtn.addEventListener('click', () => void copyPrompt(copyBtn));
+  const copyBtn = copyButton();
   const resetAll = el('button', { textContent: 'Reset all' });
   resetAll.addEventListener('click', () => {
     if (edits.size && confirm('Put every setting back to its previous value?')) {
       edits.clear();
       storeEdits();
-      rowViews.forEach((v) => v.refresh());
+      refreshAll();
     }
   });
   search.addEventListener('input', () => filterRows(search.value));
@@ -382,17 +412,63 @@ function build() {
   );
   // On a narrow window the table scrolls sideways instead of being cut off.
   document.getElementById('tuning')!.append(header, el('div', { className: 'scroll' }, table));
+  dropOldEdits();
+  refreshAll();
+}
 
-  // Edits for settings that no longer exist are dropped.
-  for (const path of [...edits.keys()]) if (!rowViews.has(path)) edits.delete(path);
+/** Edits for settings that no longer exist are dropped. */
+function dropOldEdits() {
+  const paths = new Set(rows.map((r) => r.path));
+  for (const path of [...edits.keys()]) if (!paths.has(path)) edits.delete(path);
   storeEdits();
-  rowViews.forEach((v) => v.refresh());
+}
+
+function start(o: TuningOptions) {
+  options = o;
+  docs = readDocs(o.source);
+  edits = loadEdits();
+  // The tuning page and the manual share their edits: read again after a change in another tab, or on coming back to this page.
+  const again = () => {
+    edits = loadEdits();
+    refreshAll();
+  };
+  window.addEventListener('storage', (e) => e.key === storeKey() && again());
+  window.addEventListener('pageshow', (e) => e.persisted && again());
+}
+
+/** For the manual (manualPage.ts): the settings a few at a time, with the same edits as the tuning page. */
+export function settingsParts(o: TuningOptions) {
+  start(o);
+  const items = collect();
+  dropOldEdits();
+  updateCount();
+  return {
+    count: countEl,
+    copy: copyButton(),
+    /** The table of the settings `wanted` picks by path, and how many there are. */
+    table(wanted: (path: string) => boolean) {
+      const kept: Item[] = [];
+      // (A heading waits until there's a setting to go under it. Its notes are left out where only a part of it is shown.)
+      let section: Heading | null = null;
+      let group: Heading | null = null;
+      for (const item of items) {
+        if (item.kind === 'row') {
+          if (!wanted(item.row.path)) continue;
+          for (const h of [section, group]) if (h) kept.push(wanted(h.path) ? h : { ...h, doc: '' });
+          section = group = null;
+          kept.push(item);
+        } else if (item.kind === 'section') [section, group] = [item, null];
+        else group = item;
+      }
+      const table = tableOf(kept);
+      for (const item of kept) if (item.kind === 'row') refreshRow(item.row.path);
+      return { table, size: kept.filter((i) => i.kind === 'row').length };
+    },
+  };
 }
 
 /** Builds the page inside the element with id "tuning". */
 export function tuningPage(o: TuningOptions) {
-  options = o;
-  docs = readDocs(o.source);
-  edits = loadEdits();
+  start(o);
   build();
 }

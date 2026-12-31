@@ -103,8 +103,8 @@ function languages(): Plugin {
 
 export default defineConfig({
   plugins: [react(), pageBuild(), buildFile(), labPages(), languages()],
-  // The game, the tuning page and the localization page.
-  build: { rollupOptions: { input: ['index.html', 'tuning.html', 'localization.html'] } },
+  // The game, the tuning page, the manual and the localization page.
+  build: { rollupOptions: { input: ['index.html', 'tuning.html', 'manual.html', 'localization.html'] } },
   // Relative paths, so the built game works at any web address.
   base: './',
   // Read in the game as __BUILD__ (worked out when the dev server starts or the game is built).
@@ -115,5 +115,5 @@ export default defineConfig({
     watch: { usePolling: true, interval: 1000, binaryInterval: 1000, ignored: ['**/pixel-game-starter/**', '**/dist/**', '**/screenshots/**'] },
   },
   // (Only this game's pages: not the starter template's, in its own folder in here.)
-  optimizeDeps: { entries: ['index.html', 'tuning.html', 'localization.html'] },
+  optimizeDeps: { entries: ['index.html', 'tuning.html', 'manual.html', 'localization.html'] },
 })

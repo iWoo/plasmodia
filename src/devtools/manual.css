@@ -1,0 +1,37 @@
+/* The manual only (manual.html), on top of tuning.css. */
+html:has(#manual) { scroll-padding-top: 14rem; }
+#manual header { padding-bottom: 0; }
+#manual .count { margin-left: 0; }
+#manual nav { display: flex; gap: 0.25rem; margin-top: 0.625rem; flex-wrap: wrap; }
+#manual nav a { flex: none; padding: 0.5rem 0.75rem; color: #9aa8b8; text-decoration: none; border: 1px solid transparent; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; }
+#manual nav a:hover { color: #e8eef4; border-color: #3a4656; }
+#manual nav a.unwritten { color: #6f7c8c; }
+#manual nav a[aria-current] { color: #8fd3ff; background: #0b0e14; border-color: #3a4656 #3a4656 #8fd3ff; }
+#manual main { max-width: 72rem; margin: 0 auto; padding: 0.5rem 1rem 6rem; line-height: 1.55; }
+#manual h2 { margin: 1rem 0 0.25rem; font-size: 1.375rem; color: #8fd3ff; }
+#manual h3 { margin: 2.25rem 0 0.5rem; font-size: 1.0625rem; color: #c9b6ff; }
+#manual article p, #manual li { max-width: 80ch; }
+#manual article p { margin: 0.5rem 0; }
+#manual .about { color: #9aa8b8; }
+#manual .to-write { color: #ffd23f; }
+#manual ul { margin: 0.5rem 0; padding-left: 1.25rem; }
+#manual li { margin: 0.25rem 0; }
+#manual b { color: #fff; }
+#manual details { margin-top: 0.75rem; border: 1px solid #28323f; border-radius: 4px; line-height: normal; }
+#manual summary { padding: 0.625rem 0.75rem; color: #8fd3ff; cursor: pointer; }
+#manual details .scroll { padding: 0 0.75rem 0.75rem; }
+
+/* A table of facts (not of settings): always a real table, scrolling sideways on a phone. */
+#manual .facts { overflow-x: auto; margin: 0.75rem 0; }
+#manual .facts table { display: table; min-width: 44rem; }
+#manual .facts thead { display: table-header-group; }
+#manual .facts tbody { display: table-row-group; }
+#manual .facts tr { display: table-row; }
+#manual .facts :is(th, td) { display: table-cell; padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; border-bottom: 1px solid #1f2733; }
+#manual .facts th { font-weight: normal; color: #9aa8b8; }
+#manual .facts thead th { color: #8fd3ff; border-bottom: 2px solid #3a4656; }
+@media (max-width: 47rem) {
+  html:has(#manual) { scroll-padding-top: 7.5rem; }
+  #manual nav { flex-wrap: nowrap; overflow-x: auto; }
+  #manual nav a { padding: 0.625rem 0.75rem; }
+}

@@ -46,12 +46,13 @@
 .upkeep-lines > span { margin-right: 0.5em; }
 /* Beside the upgrade button: how long until there's enough for it, or what's in the way. */
 .upgrade-buy { display: flex; align-items: center; gap: 0.625rem; }
-.short-notes { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; font-size: 0.75rem; line-height: 1.25; color: #aab6c6; font-variant-numeric: tabular-nums; }
+.short-notes { display: flex; flex-direction: column; gap: 0.3125rem; min-width: 0; font-size: 0.75rem; line-height: 1.25; color: #aab6c6; font-variant-numeric: tabular-nums; }
 .short-notes > div { display: flex; align-items: center; gap: 0.25rem; }
 .short-notes .res-icon { flex: none; margin-right: 0; }
 /* Under each resource of a price: how much of it is there. */
-.price > span:has(.price-bar) { position: relative; }
-.price-bar { position: absolute; left: 0; right: 0; bottom: -0.1875rem; height: 2px; background: #ffffff26; }
+/* (Room of its own for the line under each: clear of the dashes of .over-cap, and of whatever comes below.) */
+.price > span:has(.price-bar) { position: relative; padding-bottom: 0.4375rem; }
+.price-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #ffffff26; }
 .price-bar > i { display: block; height: 100%; background: #ffb050; transition: width 0.1s linear; }
 /* What the next tier changes, under the upgrade button: only the differences. */
 .upgrade-changes { margin-top: 0.375rem; font-size: 0.8125rem; }

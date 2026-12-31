@@ -332,7 +332,7 @@ document.getElementById('localization')!.append(
   el(
     'header',
     {},
-    el('h1', {}, el('a', { href: './lab/index.html', textContent: 'Research Lab' }), ' / Localization'),
+    el('h1', {}, el('a', { href: './lab/index.html', textContent: 'Research Lab' }), ` / Localization  ·  build v${__BUILD__}`),
     el('p', { textContent: 'Every text a player reads. Edit the English or the French, press Copy changes for Claude, and paste it into the chat. Keep anything in { } exactly as it is: the game puts a value there (# is the number). Edits are kept in this browser; nothing here changes the game directly.' }),
     el('div', { className: 'bar' }, search, filter, copy, undoAll, counter),
     byHand,

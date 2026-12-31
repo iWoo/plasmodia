@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Protocol:** "Study the slime" is now reached with your first Resonance unlock. Seeing slime wither no longer counts. If you've already reached it, it stays reached.
+
 ## v470 (2026-12-31)
 
 - **Recovery history:** the game now notes, once a spin, how far each part of the planet has recovered and what your station made and used. Graphs will come later. Options → Expeditions has a button to copy it all as text.

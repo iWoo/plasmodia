@@ -37,7 +37,8 @@ export function goalDone(w: World, goal: Goal): boolean {
     case 'lab': return w.techs.length > 0 || Object.values(w.researched).some((n) => !!n) || w.buildings.some((b) => b.type === 'lab' && b.buildLeft === 0);
     case 'learn': return o.expeditions > 0 || o.telemetry > 0 || spent();
     case 'allocate': return spent();
-    case 'slime': return o.sawWither || resonanceLevel(o, 'slime') > 0;
+    // (Only the first Resonance unlock: seeing slime wither isn't enough.)
+    case 'slime': return resonanceLevel(o, 'slime') > 0;
     case 'begin': return lowestPart(w) >= CONFIG.protocol.begun;
     case 'lake': return cleanLakes(w).clean > 0;
     case 'quarter': case 'half': case 'most': return lowestPart(w) >= CONFIG.protocol.marks[goal];

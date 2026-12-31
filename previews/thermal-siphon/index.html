@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Thermal Siphon: preview</title>
+    <!-- Pictures for the Thermal Siphon. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Thermal Siphon<!--build--></p>
+    <h1>Which Thermal Siphon?</h1>
+    <p>A tall cone on three legs, seen from straight above. The left and right halves mirror each other exactly. Click one to see it among the other buildings.</p>
+    <div id="cards"></div>
+    <h2>In a station</h2>
+    <canvas id="view" aria-label="The chosen Siphon among other buildings"></canvas>
+    <div class="choice"><span>Size of a tile</span><input id="zoom" type="range" min="16" max="128" step="16" value="64" aria-label="Size of a tile" /><output id="size"></output></div>
+    <div class="done"><button id="save">Save the picture (PNG, 32 x 32)</button><button id="copy">Copy my choice</button></div>
+    <pre id="text"></pre>
+  </body>
+</html>

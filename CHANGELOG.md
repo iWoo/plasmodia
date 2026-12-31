@@ -5,6 +5,10 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v467 (2026-12-31)
+
+- Nothing new in the game: this build only adds a design page for how the Thermal Siphon's beam looks as you zoom out. No need to hurry to update.
+
 ## v464 (2026-12-31)
 
 - **Playing with high-tier buildings? Start a new expedition after updating.** They now make less and use much more, so some may switch off. The planet's recovery, Telemetry upgrades and chip slots all stay.

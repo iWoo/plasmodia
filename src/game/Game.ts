@@ -189,6 +189,18 @@ export interface Advice {
   lines: string[];
 }
 
+/** What a Thermal Siphon's card says about its shots. */
+export interface ShotView {
+  /** What a shot takes. tooMuch: more than the station can store (and still leave what the rest needs). */
+  costs: { resource: Resource; icon: string; amount: string; tooMuch: boolean }[];
+  /** There's too little storage for a shot. */
+  build: boolean;
+  /** It's ready, but there's too little of this resource now. */
+  waits: Resource | null;
+  /** How far along it is to the next shot (0 to 1), or whether its beam is on (null: it isn't working). */
+  timer: { firing: boolean; share: number; seconds: number } | null;
+}
+
 export interface Hud {
   /** The arrow toward the Command Center when it's off screen (see Game.commandPointer). */
   commandPointer: { x: number; y: number; angle: number; tiles: number } | null;
@@ -308,6 +320,8 @@ export interface Hud {
     terrain: string[];
     /** A Climate Regulator: whether it's switched on, and what it does, in words. */
     climate: { mode: ClimateMode; does: string } | null;
+    /** A Thermal Siphon that can fire. */
+    shot: ShotView | null;
     /** What a building that restores the planet does, line by line (null: another kind). */
     restores: string[] | null;
     /** A Salvager that can defend: whether it does now, and what its drones do then (null: it can't). */
@@ -2873,6 +2887,7 @@ export class Game {
         key: `${s.tx},${s.ty}`,
         name: buildingName(s.type),
         isLab: s.type === 'lab',
+        shot: shotView(w, s, (r) => this.fileFor(RESOURCE_ICONS[r])),
         isCommand: s.type === CONFIG.startBuilding,
         console: s.type === CONFIG.startBuilding ? { version: this.logVersion, icon: this.fileFor(defOf(s.type).sprite), stripes: this.fileFor('ui.crt-mask'), settings: this.fileFor('ui.settings') } : null,
         resonance: s.type === CONFIG.startBuilding ? this.resonanceReading() : null,
@@ -3261,7 +3276,7 @@ function restoringView(w: World, b: Building): string[] | null {
     const now = temperatureAt(b);
     return [
       t('card.siphon.does', { share: smallShare(draws(b)) }),
-      shotLine(w, b),
+      ...(underOrbiter(w, b) ? [t('card.siphon.unsafe', { tiles: def.orbiterRadius ?? 0 })] : []),
       t('card.siphon.ground', { now: Math.round(now), strength: percent(Math.round(warmth(now) * 100)) }),
       t('card.siphon.limit', { now: recovered(recoveryOf(w, 'heat')), limit: percent(Math.floor(heatLimit(w) * 100)) }),
       ...rest,
@@ -3287,16 +3302,23 @@ function nextTierLine(w: World): string | null {
   return next && t('card.nextTier', { tier: next.tier, percent: percent(Math.round(next.from * 100)), now: percent(plain(Math.floor(recoveryIndex(w) * 1000) / 10)) });
 }
 
-/** What a Thermal Siphon's shot takes, and when the next one is, for its card. */
-function shotLine(w: World, b: Building): string {
-  const uses = shotUses(w, b)!;
-  const lacks = shotLacks(w, b);
-  const amounts = { water: figure(uses.water ?? 0), biomass: figure(uses.food ?? 0) };
-  const every = defOf(b.type).shot!.every;
-  if (underOrbiter(w, b)) return t('card.siphon.unsafe', { tiles: defOf(b.type).orbiterRadius ?? 0 });
-  if (resting(w, b) || !working(b)) return t('card.siphon.shot', { ...amounts, seconds: every });
-  const left = Math.ceil(b.wait ?? every);
-  return left <= 0 && lacks ? t('card.siphon.waits', { ...amounts, resource: resourceName(lacks) }) : t('card.siphon.next', { ...amounts, seconds: left });
+/** A Thermal Siphon's shots, for its card (null: another kind of building, or it can't fire where it is). */
+function shotView(w: World, b: Building, iconOf: (r: Resource) => string): ShotView | null {
+  const uses = shotUses(w, b);
+  if (!uses || underOrbiter(w, b)) return null;
+  const { every, leaves } = defOf(b.type).shot!;
+  const caps = capsOf(w);
+  const costs = RESOURCES.filter((r) => uses[r]).map((r) => ({ resource: r, icon: iconOf(r), amount: figure(uses[r]!), tooMuch: uses[r]! > caps[r] * (1 - (leaves[r] ?? 0)) }));
+  const build = costs.some((c) => c.tooMuch);
+  if (resting(w, b) || !working(b)) return { costs, build, waits: null, timer: null };
+  const wait = b.wait ?? every;
+  const { open, on, close } = CONFIG.siphonBeam.seconds;
+  const beam = open + on + close;
+  const firing = b.firedAt !== undefined && w.time - b.firedAt < beam;
+  // (It fills from the end of one beam to the start of the next.)
+  const span = b.firedAt === undefined ? every : every - beam;
+  const share = firing ? 1 : Math.min(1, Math.max(0, (span - wait) / span));
+  return { costs, build, waits: wait <= 0 && !build ? shotLacks(w, b) : null, timer: { firing, share: Math.round(share * 200) / 200, seconds: Math.ceil(wait) } };
 }
 
 /** What the Command Center would do next to restore the planet, in words. */

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Game, type GlobeCamera, type Hud } from './game/Game'
 import { CONFIG, type BuildingType, PLANET_NAME } from './game/config'
 import { clock, fmt, roughTime } from './format'
@@ -29,6 +29,7 @@ import { ZoomTether } from './ZoomTether'
 import { Drawer } from './kit/Drawer'
 import { useMedia } from './kit/useMedia'
 import { Resources } from './Resources'
+import { Shot } from './Shot'
 import { DayClock } from './DayClock'
 import { OrbitStats } from './OrbitStats'
 import { Recovery } from './Recovery'
@@ -526,7 +527,12 @@ export default function App() {
               </button>
             </>
           )}
-          {sel.restores?.map((line) => <div key={line}>{line}</div>)}
+          {sel.restores?.map((line, i) => (
+            <Fragment key={line}>
+              <div>{line}</div>
+              {i === 0 && sel.shot && <Shot shot={sel.shot} />}
+            </Fragment>
+          ))}
           {!sel.isLab && !sel.climate && !sel.restores && sel.stores.length === 0 && <div>
             {sel.status !== 'ok'
               ? t('card.makesNothingOff')

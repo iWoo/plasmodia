@@ -21,7 +21,7 @@ What the first sums show:
 
 | | Thermal Siphon |
 |---|---|
-| Does | On warm ground, takes out 0.5% of the surplus heat each spin, like the Air Scrubber with the air |
+| Does | On warm ground, takes out 0.25% of the surplus heat left each spin (it was 0.5%, like the Air Scrubber with the air) |
 | **Where** | **The warmer the ground, the better:** full strength from 30 degrees, down to 30% at 5 degrees or colder. Thermal View shows where; while placing, the card shows the strength it would have |
 | In a heatwave | Up to half as strong again, but the heat still harms it |
 | Held back by | Dirty air, which traps heat: with the air as dirty as at first, Siphons alone stop at 50% |

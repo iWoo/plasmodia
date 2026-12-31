@@ -338,6 +338,12 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .command-laser { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; }
 .command-laser .climate-mode { margin: 0; }
 .laser-needs { color: #ffb050; }
+.shot-costs .res-icon { margin-right: 0.125rem; }
+.shot-short { color: #ff8080; }
+/* (Like the pips of the income under the resources.) */
+.shot-timer { height: 0.1875rem; margin: 0.3125rem 0; background: var(--income-pip-off, #2c3642); }
+.shot-timer i { display: block; height: 100%; background: var(--income-pip, #4ad0e0); }
+.shot-timer.firing i { background: #ffb050; }
 .command-orbiter { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.375rem; }
 .command-orbiter img { width: 1.375rem; margin-right: 0.25rem; image-rendering: pixelated; }
 /* Its tabs: folders along a line, the open one joined to the page below. */

@@ -1632,19 +1632,23 @@
     "description": "The Soil Remediator's card. now: a percentage of recovery. slow: a percentage."
   },
   "card.siphon.does": {
-    "defaultMessage": "Beams {share} of the surplus heat into space each spin",
-    "description": "The Thermal Siphon's card. share: a percentage. A spin is a day on the planet."
+    "defaultMessage": "Beams {share} of the remaining surplus heat into space each spin",
+    "description": "The Thermal Siphon's card. share: a percentage of what's left. A spin is a day on the planet."
   },
   "card.siphon.shot": {
-    "defaultMessage": "Each shot, every {seconds} seconds, takes {water} water and {biomass} biomass",
-    "description": "The Thermal Siphon's card, while it isn't firing. It works in shots of its laser; the water cools it, and the biomass is grown into a living dye that the laser shines through."
+    "defaultMessage": "{costs} per shot",
+    "description": "The Thermal Siphon's card. costs: icons and amounts, such as 20K / 7.5K. It works in shots of its laser: water cools it, and biomass is grown into a living dye that the laser shines through."
+  },
+  "card.siphon.build": {
+    "defaultMessage": "Build storage",
+    "description": "The Thermal Siphon's card, after an asterisk, when the station can't store what a shot takes (that amount has an asterisk too)."
   },
   "card.siphon.next": {
-    "defaultMessage": "Each shot takes {water} water and {biomass} biomass. Next in {seconds} s",
-    "description": "The Thermal Siphon's card, counting down to its next shot. s: short for seconds."
+    "defaultMessage": "Next shot in {seconds} s",
+    "description": "The Thermal Siphon's card: tooltip on the line that fills until the next shot. s: short for seconds."
   },
   "card.siphon.waits": {
-    "defaultMessage": "Each shot takes {water} water and {biomass} biomass. Waiting for more: {resource}",
+    "defaultMessage": "Waiting for more: {resource}",
     "description": "The Thermal Siphon's card: it's ready to fire, but the station has too little of a resource. resource: its name."
   },
   "card.siphon.unsafe": {

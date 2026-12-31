@@ -1164,12 +1164,12 @@ export const CONFIG = {
    *   beams widen more toward you, and narrow sooner going away. widest: at most this many times as wide as at the ground.
    */
   siphonBeam: {
-    seconds: { open: 0.2, on: 2.4, close: 0.5 }, steps: 6,
+    seconds: { open: 0.2, on: 4.3, close: 0.5 }, steps: 6,
     wide: [4, 2] as [number, number], bright: [0.55, 0.05] as [number, number],
     layers: [{ wide: 3, alpha: 0.14, color: 2 }, { wide: 2, alpha: 0.3, color: 2 }, { wide: 1, alpha: 0.85, color: 1 }, { wide: 0.5, alpha: 1, color: 0 }],
     opening: [32, 29] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'],
     glow: { reach: 5, alpha: 0.75, grain: 2, most: 6 },
-    steam: { after: 2.8, seconds: 1.4, fps: 15, from: 26, to: 66, blast: 0.45, puffs: 48, size: [4, 14] as [number, number], alpha: 0.5, color: '#e6eef6' },
+    steam: { after: 4.7, seconds: 1.4, fps: 15, from: 26, to: 66, blast: 0.45, puffs: 48, size: [4, 14] as [number, number], alpha: 0.5, color: '#e6eef6' },
     orbit: { wide: [1, 0.35] as [number, number], glow: 1.5, camera: 1.6, widest: 14 },
   },
 
@@ -2319,7 +2319,7 @@ export const CONFIG = {
       // (Its laser shines through a living dye, grown from biomass and burned up by each shot; the water cools it. It's for stations that already make plenty, so it and its upgrades cost a lot.)
       shot: { every: 60, uses: { water: 20000, food: 7500 }, leaves: { water: 0.2 } },
       orbiterRadius: 30,
-      draws: 0.005,
+      draws: 0.0025,
       cost: { metal: 4800, energy: 4200 },
       upgradeCost: { metal: 5700, energy: 5100 },
       upgradeGrowth: 2.8,

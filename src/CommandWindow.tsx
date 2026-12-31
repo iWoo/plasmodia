@@ -3,14 +3,14 @@
 // Tried out in previews/command-center/; its numbers are CONFIG.console.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { clock, fmt, price, spinText } from './format'
+import { clock, fmt, plain, price, spinText } from './format'
 import { CONFIG } from './game/config'
 import { ROOMS, type Game, type Hud } from './game/Game'
 import { groupOf, isWarning, MESSAGE_GROUPS, type LogEntry, type MessageGroup } from './game/messages'
 import { rich } from './lang/rich'
 import { t } from './lang/text'
 import { consoleLine, consoleStamp } from './messageText'
-import { amounts } from './names'
+import { amounts, resourceName } from './names'
 
 const TIPS = [
   () => t('tip.dawn'),
@@ -104,6 +104,11 @@ export function CommandWindow({ game, sel, spin, crt, setCrt, orbiterIcon }: {
               <button className={`climate-mode ${laser.on ? 'on' : 'off'}`} title={t(laser.on ? 'card.laser.pause' : 'card.laser.resume')} onClick={() => game?.switchLaser()}>
                 {rich('card.laser.control', { mode: <span>{t(laser.on ? 'card.laser.on' : 'card.laser.paused')}</span> })}
               </button>
+            )}
+            {laser?.needs && (
+              <span className="laser-needs">
+                {rich('card.laser.storage', { energy: <><img className="res-icon" src={laser.needs.icon} alt={resourceName('energy')} />{plain(laser.needs.energy)}</> })}
+              </span>
             )}
             {resonance && (
               <span className="dim">

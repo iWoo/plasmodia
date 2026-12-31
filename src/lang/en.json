@@ -1555,6 +1555,10 @@
     "defaultMessage": "Switch it back on: it burns slime that comes near, for energy",
     "description": "Tooltip on the laser's button."
   },
+  "card.laser.storage": {
+    "defaultMessage": "{energy} required. Build storage.",
+    "description": "The Command Center's window, beside the laser's button: a shot takes more energy than the station can store. energy: the energy icon and a number. Keep it short."
+  },
   "card.building": {
     "defaultMessage": "Under construction: ready in {time}",
     "description": "Card of the chosen building."

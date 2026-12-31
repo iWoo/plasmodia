@@ -285,8 +285,8 @@ export interface Hud {
     console: { version: number; icon: string; stripes: string; settings: string } | null;
     /** The Command Center: what its laser knows about the slime (null: it has no laser, and nothing's been learned). next: sectors for the next milestone (null: it knows everything). energy: what a shot uses. */
     resonance: { level: number; burned: number; next: number | null; energy: number } | null;
-    /** The Command Center: whether its laser is on (null: it has none), and what it says about a stalemate (null: nothing). */
-    laser: { on: boolean } | null;
+    /** The Command Center: whether its laser is on (null: it has none), and what a shot needs when that's more than the station can store (null: it can). And what it says about a stalemate (null: nothing). */
+    laser: { on: boolean; needs: { icon: string; energy: number } | null } | null;
     tier: number;
     maxTier: number;
     /** What it takes before it can be upgraded further (null: nothing, or it's at the top). */
@@ -2876,7 +2876,7 @@ export class Game {
         isCommand: s.type === CONFIG.startBuilding,
         console: s.type === CONFIG.startBuilding ? { version: this.logVersion, icon: this.fileFor(defOf(s.type).sprite), stripes: this.fileFor('ui.crt-mask'), settings: this.fileFor('ui.settings') } : null,
         resonance: s.type === CONFIG.startBuilding ? this.resonanceReading() : null,
-        laser: s.type === CONFIG.startBuilding && fitted(w, 'laser') ? { on: !s.laserOff } : null,
+        laser: s.type === CONFIG.startBuilding && fitted(w, 'laser') ? { on: !s.laserOff, needs: shotEnergy(w) > capsOf(w).energy ? { icon: this.fileFor(RESOURCE_ICONS.energy), energy: shotEnergy(w) } : null } : null,
         tier: s.tier,
         maxTier: Math.max(s.tier, mostTiers(s.type)),
         nextTier: s.tier < mostTiers(s.type) && !up ? nextTierLine(w) : null,

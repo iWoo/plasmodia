@@ -388,6 +388,7 @@
   "card.laser.paused": "en pause",
   "card.laser.pause": "Le mettre en pause pour économiser l'énergie : le blob pourra s'approcher",
   "card.laser.resume": "Le réactiver : il brûle le blob qui s'approche, en échange d'énergie",
+  "card.laser.storage": "{energy} requis. Construire du stockage.",
   "card.building": "En construction : fin dans {time}",
   "card.overgrown": "Sous le blob : à l'arrêt. Début de la digestion dans {time}",
   "card.consumed": "Digestion par le blob : destruction dans {time}",

@@ -11,7 +11,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - Dirty air traps heat, so the temperature can't recover fully until the air does.
 - **Calmer weather:** as the temperature recovers, new heatwaves and cold snaps get milder, down to half as strong.
 - **The slime gets hungry:** as the soil recovers there's less for it to feed on, so it wanders less, grows up to twice as fast, and heads straight for heat and for your nearest building. Spread out with care, and keep your defences up.
-- **A faster laser uses more energy:** the laser's upgrades now make each shot, the drones' too, take 1, 2, 4 and 8 times as much. A new station may have to build energy storage before an upgraded laser can fire. Slime Resonance still makes shots cheaper.
+- **A faster laser uses more energy:** the laser's upgrades now make each shot, the drones' too, take 1, 2, 4 and 8 times as much. A new station may have to build energy storage before an upgraded laser can fire: the Command Center's window says so. Slime Resonance still makes shots cheaper.
 - **Restoring the planet opens higher tiers:** buildings can reach tier 3 at first, tier 4 from 25% Recovery Index, and tier 5 from 60%. Higher tiers are for later planets. Buildings that are higher already keep their tier.
 - Each upgrade costs 2.5 times the last one, instead of 2.2.
 - **Higher tiers make less and use more:** output and storage grow 1.5 times with each tier instead of 1.6, and upkeep 1.7 times instead of 1.3. Check your income after updating: a station with high tiers may need more energy and water.

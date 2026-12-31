@@ -388,6 +388,7 @@
   "card.laser.paused": "paused",
   "card.laser.pause": "Pause it to save energy: the slime can then come closer",
   "card.laser.resume": "Switch it back on: it burns slime that comes near, for energy",
+  "card.laser.storage": "{energy} required. Build storage.",
   "card.building": "Under construction: ready in {time}",
   "card.overgrown": "Overgrown by slime: switched off. Being consumed in {time}",
   "card.consumed": "Being consumed by slime: destroyed in {time}",

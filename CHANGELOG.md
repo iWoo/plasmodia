@@ -5,19 +5,17 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Playing with high-tier buildings? Start a new expedition after updating.** Upgraded buildings now make less and use much more, so a large station may run short of energy and water, and buildings may switch off. The planet's recovery, your Telemetry upgrades and your chip slots all stay.
-- **The planet's temperature can be restored.** Research Planetary Climate (after Climate Engineering) and build Thermal Siphons, which beam the planet's surplus heat into space. The warmer the ground, the better they work: Thermal View shows where, and so does the tip while you place one. But the warmest ground is also where heatwaves do the most harm.
-- The Thermal Siphon is a tall tower on three obsidian legs, two sectors wide and two high. Once a minute it fires a steady laser beam into space, which lights up the ground around it and can be seen from orbit, then vents steam from three ports to cool down. Higher tiers have a wider, brighter beam. Its card shows when the next shot comes, marks what you can't store enough of, and has a switch to pause it. Each shot takes 20,000 water to cool it and 7,500 biomass for its living laser dye (more at higher tiers), and it waits when either is short. It and its upgrades cost more than other buildings.
-- **Mind the orbiter:** it hangs right over the Command Center, so a Thermal Siphon has to stand at least 30 sectors away. A red circle shows how far while you place one.
-- Dirty air traps heat, so the temperature can't recover fully until the air does.
-- **Calmer weather:** as the temperature recovers, new heatwaves and cold snaps get milder, down to half as strong.
-- **The slime gets hungry:** as the soil recovers there's less for it to feed on, so it wanders less, grows up to twice as fast, and heads straight for heat and for your nearest building. Spread out with care, and keep your defences up.
-- **A faster laser uses more energy:** the laser's upgrades now make each shot, the drones' too, take 1, 2, 4 and 8 times as much. A new station may have to build energy storage before an upgraded laser can fire: the Command Center's window says so. Slime Resonance still makes shots cheaper.
-- **Restoring the planet opens higher tiers:** buildings can reach tier 3 at first, tier 4 from 25% Recovery Index, and tier 5 from 60%. Higher tiers are for later planets. Buildings that are higher already keep their tier.
-- **Insufficient storage has one sign:** a red amount with a dashed line under it is more than your station can hold. A popup and a new Command Center tip explain it.
-- Each upgrade costs 2.5 times the last one, instead of 2.2.
-- **Higher tiers make less and use more:** output and storage grow 1.5 times with each tier instead of 1.6, and upkeep 1.7 times instead of 1.3. Check your income after updating: a station with high tiers may need more energy and water.
-- **Chip slots swapped:** a second slot now opens once a type of building has made 250,000 resources in all, and the third the first time one reaches tier 5. Slots already open stay open.
+## v464 (2026-12-31)
+
+- **Playing with high-tier buildings? Start a new expedition after updating.** They now make less and use much more, so some may switch off. The planet's recovery, Telemetry upgrades and chip slots all stay.
+- **Restore the planet's temperature:** research Planetary Climate, then build Thermal Siphons. Once a minute, each beams heat into space for 20,000 water and 7,500 biomass (more at higher tiers). They work best on warm ground, and must stand at least 30 sectors from the Command Center: the orbiter hangs right above it. Dirty air traps heat, so clean it too.
+- **Calmer weather:** heatwaves and cold snaps get milder as the temperature recovers.
+- **Hungry slime:** as the soil recovers, slime grows up to twice as fast and heads for heat and your nearest building.
+- **Laser upgrades use more energy:** each shot, the drones' too, takes 1, 2, 4 or 8 times as much. You may need energy storage first.
+- **Recovery opens higher tiers:** tier 3 at first, tier 4 from 25% Recovery Index, tier 5 from 60%. Higher buildings keep their tier.
+- **Tiers cost more:** each upgrade costs 2.5 times the last (was 2.2). Per tier, output and storage grow 1.5 times (was 1.6) and upkeep 1.7 times (was 1.3).
+- **Chip slots:** the second opens once a type of building has made 250,000 resources, the third at tier 5. Open slots stay open.
+- **Insufficient storage has one sign:** a red amount with a dashed line is more than your station can hold.
 - Everything that restores the planet works 18% faster.
 
 ## v436 (2026-12-30)

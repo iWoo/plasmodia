@@ -673,9 +673,9 @@
     "typedTokens": 4728
   },
   "2026-12-30": {
-    "commits": 32,
-    "added": 1288,
-    "removed": 441,
+    "commits": 57,
+    "added": 2464,
+    "removed": 805,
     "versions": [
       {
         "name": "v436",
@@ -727,12 +727,42 @@
       }
     ],
     "changes": 25,
-    "messages": 44,
-    "words": 2410,
-    "letters": 13746,
-    "claudeTokens": 395064,
-    "activeMinutes": 225,
-    "lines": 35089,
-    "typedTokens": 3437
+    "messages": 82,
+    "words": 3995,
+    "letters": 22564,
+    "claudeTokens": 647688,
+    "activeMinutes": 376,
+    "lines": 35901,
+    "typedTokens": 5641
+  },
+  "2026-12-31": {
+    "commits": 3,
+    "added": 5,
+    "removed": 4,
+    "versions": [
+      {
+        "name": "v464",
+        "date": "2026-12-31",
+        "titles": [
+          "Playing with high-tier buildings? Start a new expedition after updating.",
+          "Restore the planet's temperature",
+          "Calmer weather",
+          "Hungry slime",
+          "Laser upgrades use more energy",
+          "Recovery opens higher tiers",
+          "Tiers cost more",
+          "Chip slots",
+          "Insufficient storage has one sign"
+        ]
+      }
+    ],
+    "changes": 10,
+    "messages": 7,
+    "words": 110,
+    "letters": 631,
+    "claudeTokens": 10615,
+    "activeMinutes": 13,
+    "lines": 35902,
+    "typedTokens": 158
   }
 }

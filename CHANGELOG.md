@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v475 (2026-12-31)
+
 - **Protocol:** "Study the slime" is now reached with your first Resonance unlock. Seeing slime wither no longer counts. If you've already reached it, it stays reached.
 
 ## v470 (2026-12-31)

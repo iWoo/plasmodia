@@ -66,7 +66,7 @@ function paintGlow(ctx: CanvasRenderingContext2D) {
   // (Falls off quickly, then slowly, as light does.)
   for (let i = 0; i <= 10; i++) {
     const far = i / 10;
-    light.addColorStop(far, `${cfg.colors[far < 0.15 ? 1 : 2]}${Math.round(255 * (1 - far) ** 2).toString(16).padStart(2, '0')}`);
+    light.addColorStop(far, `${cfg.colors[2]}${Math.round(255 * (1 - far) ** 2).toString(16).padStart(2, '0')}`);
   }
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, r * 2, r * 2);

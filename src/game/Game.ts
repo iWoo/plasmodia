@@ -47,6 +47,7 @@ import {
   type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotEnergy, shotLacks, shotUses, underOrbiter,
 } from './world';
 import { historyText } from './history';
+import { archiveOf, archiveStamp } from './archive';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
 import { makeSaveFile, saveFileName, type ImportedGame } from './saveFile';
@@ -136,7 +137,7 @@ export interface OrbiterHud {
 }
 
 /** The orbiter's rooms, from left to right. */
-export const ROOMS = ['telemetry', 'cortex'] as const;
+export const ROOMS = ['telemetry', 'cortex', 'archive'] as const;
 export type Room = (typeof ROOMS)[number];
 
 /** What the Cortex shows: chips in store, and each building type's slots (open or not). */
@@ -1397,6 +1398,11 @@ export class Game {
 
   /** The name of an exported file (game/saveFile.ts). */
   exportName = () => saveFileName(this.world);
+
+  /** What the Archive shows (game/archive.ts), and whether there's something new. */
+  archive = () => archiveOf(this.world);
+  archiveStamp = () => archiveStamp(this.world);
+  resourceIcons = () => Object.fromEntries(RESOURCES.map((r) => [r, this.fileFor(RESOURCE_ICONS[r])])) as Record<Resource, string>;
 
   /** The planet's history and the expeditions' numbers as text to copy (history.ts). */
   historyText = () => historyText(this.world, VERSION, loadExpeditions());

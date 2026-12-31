@@ -698,6 +698,39 @@ body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem)
 .ship-tabs { display: flex; gap: 0.25rem; }
 .ship-tabs button { padding: 0.25rem 0.625rem; }
 .ship-tabs button[aria-pressed=true] { color: #0a1018; background: #4ad0e0; border-color: #4ad0e0; }
+/* The Archive (Archive.tsx): a screen on the wall, with its graphs. */
+.archive { position: absolute; inset: 0; padding: 0.75rem calc(0.75rem + env(safe-area-inset-right)) calc(0.75rem + env(safe-area-inset-bottom)) calc(0.75rem + env(safe-area-inset-left)); font-variant-numeric: tabular-nums; }
+.archive-screen { box-sizing: border-box; height: 100%; max-width: 70rem; margin: 0 auto; padding: 0.625rem; display: flex; flex-direction: column; gap: 0.5rem; background: #071018; border: 2px solid #3a4656; border-radius: 0.375rem; }
+.archive-tabs { flex-wrap: wrap; font-size: 0.8125rem; }
+.archive-gap { flex: 1; }
+.archive-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.375rem; overflow: auto; overscroll-behavior: contain; }
+.archive p { margin: 0; font-size: 0.75rem; }
+.archive b { font-weight: normal; color: #fff; }
+/* What the graph says at the spin pointed at. */
+.archive-reading { display: flex; flex-wrap: wrap; gap: 0.125rem 1rem; font-size: 0.8125rem; color: #8a96a2; }
+.archive-reading > span { white-space: nowrap; }
+.archive-reading i { display: inline-block; width: 0.75rem; height: 0.1875rem; margin-right: 0.375rem; vertical-align: 0.25rem; }
+.archive-graph { position: relative; flex: 1 0 14rem; touch-action: pan-y; cursor: crosshair; }
+.archive-graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 0.6875rem; }
+.archive-graph:focus-visible { outline: 1px solid #ffb050; }
+.archive-uses { display: grid; grid-template-columns: max-content 1fr max-content; gap: 0.25rem 0.625rem; align-items: center; font-size: 0.8125rem; }
+.archive-uses > div { display: contents; }
+.archive-uses i { display: block; height: 0.625rem; min-width: 1px; }
+.archive-uses b { text-align: right; }
+.archive-table { overflow: auto; }
+.archive table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.archive th { position: sticky; top: 0; font-weight: normal; color: #4ad0e0; background: #071018; vertical-align: bottom; }
+.archive td, .archive th { padding: 0.25rem 0.5rem; text-align: right; border-bottom: 1px solid #16222e; }
+.archive td { white-space: nowrap; }
+.archive td:first-child, .archive th:first-child { text-align: left; }
+@media (max-width: 700px) {
+  .archive { padding: 0.375rem calc(0.375rem + env(safe-area-inset-right)) calc(0.375rem + env(safe-area-inset-bottom)) calc(0.375rem + env(safe-area-inset-left)); }
+  .archive-screen { padding: 0.5rem; }
+  .archive-tabs { font-size: 0.75rem; }
+  .archive-tabs button { padding: 0.25rem 0.4375rem; }
+  .archive-reading, .archive table, .archive-uses { font-size: 0.75rem; }
+  .archive td, .archive th { padding: 0.25rem 0.375rem; }
+}
 /* Telemetry: the ship in the middle, its upgrades on spokes round it (OrbiterWindow.tsx). */
 .orbiter { position: absolute; inset: 0; }
 /* Dragging moves the wheel (not the browser's own scrolling: a mouse can't drag that). */

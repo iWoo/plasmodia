@@ -1,8 +1,9 @@
-// Aboard the orbiter: its rooms (Telemetry and the Cortex) side by side, with a bulkhead between them, and a bar along
+// Aboard the orbiter: its rooms (Telemetry, the Cortex and the Archive) side by side, with a bulkhead between them, and a bar along
 // the top to go from one to the other or leave. Which room is open, and the trip up from the planet: Game.openShip.
 // The move (picked on previews/orbiter-rooms/): CONFIG.ui.ship. To add a room: ROOMS in game/Game.ts, and here.
 
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Archive } from './Archive'
 import { Cortex } from './Cortex'
 import { drawWindow } from './cortexArt'
 import { Drawing } from './Drawing'
@@ -55,7 +56,7 @@ export function ShipRooms({ room, hud, game }: { room: Room; hud: Hud; game: Gam
       <div className={`ship-rooms${at === room ? '' : ' moving'}`} ref={box}>
         {ROOMS.filter((r) => r === room || r === at).map((r) => (
           <div key={r} className="ship-room" data-part={r}>
-            {r === 'telemetry' ? <OrbiterWindow orbiter={hud.orbiter} game={game} /> : <Cortex chips={hud.chips} game={game} />}
+            {r === 'telemetry' ? <OrbiterWindow orbiter={hud.orbiter} game={game} /> : r === 'cortex' ? <Cortex chips={hud.chips} game={game} /> : <Archive game={game} />}
           </div>
         ))}
         {at !== room && <div className="ship-wall" data-part="wall" />}

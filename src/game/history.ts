@@ -68,20 +68,25 @@ export function settle(before: number, change: number, pending: number, upkeep: 
 /** Spins played on this planet, all expeditions together. */
 export const spinsPlayed = (w: World) => (w.history.before + w.time) / CONFIG.day.length;
 
-/** Notes how things stand, once a spin (`now`: whatever the time, as when an expedition ends). */
-export function keepHistory(w: World, now = false) {
+/** How things stand now, as a row. */
+export function historyRow(w: World): number[] {
   const h = w.history;
-  const spin = spinsPlayed(w);
-  const last = h.rows[h.rows.length - 1];
-  if (last && !now && Math.floor(spin) <= Math.floor(last[0])) return;
   let slime = 0;
   for (const s of w.slime) slime += s;
   const part = (p: Parameters<typeof recoveryOf>[1]) => Math.round(recoveryOf(w, p) * 1e5) / 1e5;
-  h.rows.push([
-    Math.round(spin * 100) / 100, h.expedition, part('air'), part('soil'), part('water'), part('heat'), part('life'),
+  return [
+    Math.round(spinsPlayed(w) * 100) / 100, h.expedition, part('air'), part('soil'), part('water'), part('heat'), part('life'),
     ...RESOURCES.map((r) => Math.round(h.made[r])), ...RESOURCES.map((r) => Math.round(h.used[r])), w.buildings.length, slime,
-  ]);
-  thin(h.rows);
+  ];
+}
+
+/** Notes how things stand, once a spin (`now`: whatever the time, as when an expedition ends). */
+export function keepHistory(w: World, now = false) {
+  const { rows } = w.history;
+  const last = rows[rows.length - 1];
+  if (last && !now && Math.floor(spinsPlayed(w)) <= Math.floor(last[0])) return;
+  rows.push(historyRow(w));
+  thin(rows);
 }
 
 /** Too many rows: leaves out every other one of the older half, but never the first or last of an expedition. */
@@ -138,9 +143,9 @@ export function historyText(w: World, version: string, expeditions: ExpeditionRe
   const uses = USES.flatMap((u) => RESOURCES.map((r) => `${u}.${r}`));
   const line = (r: Omit<ExpeditionRecord, 'version' | 'endedAt' | 'how'>, how: string, build: string) =>
     [build, how, Math.round((r.time / CONFIG.day.length) * 100) / 100, r.built, r.lost, r.highestTier, Math.round(r.gathered), ...(r.recovered ?? ['', '']),
-      ...RESOURCES.map((x) => r.counts?.made[x] ?? ''), ...USES.flatMap((u) => RESOURCES.map((x) => r.counts?.used[u][x] ?? '')), r.partial ? 'partial' : ''].join();
+      ...RESOURCES.map((x) => r.counts?.made[x] ?? ''), ...USES.flatMap((u) => RESOURCES.map((x) => r.counts?.used[u][x] ?? '')), r.partial ? 'partial' : '', r.burned ?? ''].join();
   const s = w.stats;
-  const now = { time: Math.max(0, w.time - s.startedAt), built: s.built, lost: s.lost, highestTier: s.highestTier, peakRate: s.peakRate, gathered: s.gathered, chips: s.chips, ...countsForRecord(w) };
+  const now = { time: Math.max(0, w.time - s.startedAt), built: s.built, lost: s.lost, highestTier: s.highestTier, peakRate: s.peakRate, gathered: s.gathered, chips: s.chips, burned: s.cleared, ...countsForRecord(w) };
   return [
     `Plasmodia history, ${version}`,
     `Spins played: ${Math.round(spinsPlayed(w) * 100) / 100}. Recovery Index: ${Math.round(recoveryIndex(w) * 1000) / 10}%`,
@@ -148,7 +153,7 @@ export function historyText(w: World, version: string, expeditions: ExpeditionRe
     COLUMNS.join(),
     ...w.history.rows.map((r) => r.join()),
     '',
-    ['build', 'ended', 'spins', 'built', 'lost', 'tier', 'gathered', 'recovered.from', 'recovered.to', ...RESOURCES.map((r) => `made.${r}`), ...uses, 'counted'].join(),
+    ['build', 'ended', 'spins', 'built', 'lost', 'tier', 'gathered', 'recovered.from', 'recovered.to', ...RESOURCES.map((r) => `made.${r}`), ...uses, 'counted', 'burned'].join(),
     ...(w.landing ? [] : [line(now, 'now', version)]),
     ...expeditions.slice(0, 50).map((r) => line(r, r.how, r.version)),
   ].join('\n');

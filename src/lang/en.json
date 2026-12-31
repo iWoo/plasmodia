@@ -1991,6 +1991,130 @@
     "defaultMessage": "Cortex",
     "description": "A room of the orbiter, on a button: where chips are fitted. The same word as the Cortex's title."
   },
+  "ship.room.archive": {
+    "defaultMessage": "Archive",
+    "description": "A room of the orbiter, on a button: graphs of past expeditions. Keep it short."
+  },
+  "archive.tab.recovery": {
+    "defaultMessage": "Recovery",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. A button: how far the planet has recovered."
+  },
+  "archive.tab.resources": {
+    "defaultMessage": "Resources",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. A button: what was made and used."
+  },
+  "archive.tab.expeditions": {
+    "defaultMessage": "Expeditions",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. A button: the list of expeditions."
+  },
+  "archive.all": {
+    "defaultMessage": "All spins",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. A button: shows the whole history. A spin is a day on the planet. Very short."
+  },
+  "archive.lately": {
+    "defaultMessage": "Last {count}",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. A button: shows only this many spins, the latest. Very short."
+  },
+  "archive.table": {
+    "defaultMessage": "Table",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. A button: shows the numbers as a table instead of a graph."
+  },
+  "archive.at": {
+    "defaultMessage": "Spin {spin} · Expedition {number}",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Over a graph: the moment pointed at. spin, number: whole numbers."
+  },
+  "archive.tooFew": {
+    "defaultMessage": "Nothing to show yet: the first graph needs two spins.",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. In place of a graph."
+  },
+  "archive.recovery.about": {
+    "defaultMessage": "How far each part of the planet has recovered, spin by spin",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Read aloud: what a graph shows."
+  },
+  "archive.recovery.life": {
+    "defaultMessage": "Biomass joins once life can return. It already counts in the Recovery Index, so that stops at 80% for now.",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Under the graph of recovery."
+  },
+  "archive.resources.about": {
+    "defaultMessage": "What was made and used, spin by spin",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Read aloud: what a graph shows."
+  },
+  "archive.made": {
+    "defaultMessage": "Made",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Before an amount of a resource, or over a column of them."
+  },
+  "archive.used": {
+    "defaultMessage": "Used",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Before an amount of a resource, or over a column of them."
+  },
+  "archive.buildings": {
+    "defaultMessage": "Buildings",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Before how many buildings there were, or over a column of that."
+  },
+  "archive.usedFor": {
+    "defaultMessage": "What it was used for, in all expeditions",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Under a graph of a resource, over a list such as Upgrades 1.2M."
+  },
+  "archive.use.build": {
+    "defaultMessage": "Building",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. What a resource was used for, before an amount."
+  },
+  "archive.use.upgrade": {
+    "defaultMessage": "Upgrades",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. What a resource was used for, before an amount."
+  },
+  "archive.use.research": {
+    "defaultMessage": "Research",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. What a resource was used for, before an amount."
+  },
+  "archive.use.upkeep": {
+    "defaultMessage": "Upkeep",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. What a resource was used for, before an amount."
+  },
+  "archive.use.laser": {
+    "defaultMessage": "Lasers",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. What a resource was used for, before an amount."
+  },
+  "archive.use.siphon": {
+    "defaultMessage": "Siphons",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. What a resource was used for, before an amount."
+  },
+  "archive.spin": {
+    "defaultMessage": "Spin",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Over a column of a table: which spin."
+  },
+  "archive.number": {
+    "defaultMessage": "No.",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Over a column of a table: the expedition's number. Very short."
+  },
+  "archive.status": {
+    "defaultMessage": "Status",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Over a column of a table: how the expedition ended, or that it's under way."
+  },
+  "archive.spins": {
+    "defaultMessage": "Spins",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Over a column of a table: how many spins the expedition lasted."
+  },
+  "archive.built": {
+    "defaultMessage": "Built",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Over a column of a table: how many buildings were built."
+  },
+  "archive.lost": {
+    "defaultMessage": "Lost",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Over a column of a table: how many buildings were lost."
+  },
+  "archive.burned": {
+    "defaultMessage": "Slime neutralized",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. Over a column of a table: how many sectors of slime the lasers and drones burned."
+  },
+  "archive.how.now": {
+    "defaultMessage": "Under way",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. An expedition's status."
+  },
+  "archive.how.lost": {
+    "defaultMessage": "Lost",
+    "description": "The Archive, a room of the orbiter with graphs of the planet's history. An expedition's status: its Command Center was lost."
+  },
   "command.aboard": {
     "defaultMessage": "Aboard the orbiter",
     "description": "The Command Center's window. Tooltip of the orbiter's picture, beside the buttons to its rooms."

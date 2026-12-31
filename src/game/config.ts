@@ -2070,6 +2070,19 @@ export const CONFIG = {
      * how far it goes past before it settles (a share of the way), and how loud the door is (0 to 1).
      */
     ship: { moveSeconds: 0.4, overshoot: 0.03, doorVolume: 0.7 },
+    /**
+     * The Archive, in the orbiter (archiveGraph.ts; picked on previews/archive/).
+     * - pixel: how large its pixels are (screen points). lately: how many spins "last" shows.
+     * - stripes: the colours of recovery, from nothing to all of it, in this many flat steps.
+     * - made, used: the bars of what was made and used. mark: the line at the spin pointed at. shade: behind every other expedition.
+     * - words, names, bright: its texts. axis, grid: its lines.
+     */
+    archive: {
+      pixel: 2, lately: 50, steps: 10,
+      stripes: ['#0e1e2c', '#1c768c', '#aafaff'],
+      made: '#199e70', used: '#d95926', mark: '#ffb050', shade: '#0e1b28',
+      words: '#8a96a2', names: '#c0cad6', bright: '#ffffff', axis: '#24384a', grid: '#122230',
+    },
     /** Resource amounts roll up to a higher number like an odometer, over this many seconds (going down is instant). */
     odometer: { seconds: 0.6 },
     /**

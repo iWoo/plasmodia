@@ -25,6 +25,8 @@ export interface ExpeditionRecord {
   peakRate: number;
   gathered: number;
   chips: number;
+  /** Slime sectors burned by lasers and drones (missing in older records). */
+  burned?: number;
   /** Telemetry it paid (missing in older records). */
   telemetry?: number;
   /** How big a unit of resource was (older records: 1; see RESOURCE_UNITS). */
@@ -76,7 +78,7 @@ function parse(text: string): ExpeditionRecord[] {
 export function readExpeditions(text: string): ExpeditionRecord[] {
   const numbers = ['endedAt', 'time', 'built', 'lost', 'highestTier', 'peakRate', 'gathered', 'chips'] as const;
   return parse(text).filter(
-    (r) => typeof r.version === 'string' && ['overrun', 'ended', 'update', 'lost'].includes(r.how) && numbers.every((k) => Number.isFinite(r[k])) && (r.telemetry === undefined || Number.isFinite(r.telemetry)),
+    (r) => typeof r.version === 'string' && ['overrun', 'ended', 'update', 'lost'].includes(r.how) && numbers.every((k) => Number.isFinite(r[k])) && [r.telemetry, r.burned].every((v) => v === undefined || Number.isFinite(v)),
   );
 }
 
@@ -128,6 +130,7 @@ export function recordExpedition(w: World, how: ExpeditionRecord['how']): Expedi
     units: RESOURCE_UNITS,
     how,
     ...expeditionStats(w),
+    burned: w.stats.cleared,
     // (Between expeditions, the last one has been paid already.)
     telemetry: w.landing ? 0 : awardFor(w).total,
     ...countsForRecord(w),

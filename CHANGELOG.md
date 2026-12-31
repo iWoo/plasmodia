@@ -3,6 +3,11 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **The Archive:** a third room aboard the orbiter, beside Telemetry and the Cortex. See how each part of the planet has recovered, spin by spin, and what your station made and used. Point at a graph, or slide a finger along it, to read any spin.
+- **Your expeditions,** in the same room: how each ended, how long it lasted, buildings built and lost, and slime neutralized. The slime is kept from now on, so earlier expeditions show a dash.
+
 ## v482 (2026-12-31)
 
 - **Chips rebalanced:** a new Cluster chip gives +3% per neighbour (was +8%), and up to 8 now count (was 4). A new Learning chip learns up to 30% (was 40%). A new Thermophile chip gives +40% (was +30%), and all of them work from 30° (was 50°). The Sentinel chip needs 6 expeditions (was 3). Chips you have keep their strength.

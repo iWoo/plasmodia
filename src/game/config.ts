@@ -92,6 +92,8 @@ export interface BuildingDef {
   hitPointsPerTier?: number;
   /** Each further one costs this much times the last (instead of buildCostGrowth). */
   costGrowth?: number;
+  /** Each upgrade costs this much times the last (instead of upgradeCostGrowth). */
+  upgradeGrowth?: number;
   /** Has to be researched in the lab before it can be built (a key of CONFIG.techs). */
   tech?: TechKind;
   /** A scrubber: the share of the pollution left in the air that it takes out in a day, at tier 1 (recovery.ts; each tier recovery.tierGrowth times more). */
@@ -100,6 +102,11 @@ export interface BuildingDef {
   heals?: number;
   /** A thermal siphon: the share of the planet's surplus heat that it beams into space in a day, at tier 1 on warm ground (recovery.heat.warmth). */
   draws?: number;
+  /**
+   * It works in shots instead of all the time (a thermal siphon). every: seconds between them. uses: what each takes at tier 1 (higher
+   * tiers more, like upkeep). leaves: it waits unless this share of the station's storage would still be there after the shot (0.2 = 20%).
+   */
+  shot?: { every: number; uses: Amounts; leaves: Amounts };
   /** A lake restorer (it has to touch a lake or an ocean): how many tiles of water it cleans in a day, at tier 1. */
   restores?: number;
   /** Makes more as a part of the planet recovers: up to `most` more (0.5 = 50%) once that part is at 100%. */
@@ -1119,12 +1126,22 @@ export const CONFIG = {
   steam: { perSecond: [3, 14], surgeSeconds: 3, life: [1.5, 3.5], size: [3, 12], spread: 6, windFollow: 1, alpha: 0.35, color: '#e6eef6' },
 
   /**
-   * The Thermal Siphon's laser, which carries heat up into space (siphonRender.ts): a bolt that leaves its opening and fades as it rises.
-   * Only looks. every: seconds between bolts. steps and fps: how many pictures a bolt has, and how many show a second.
+   * The Thermal Siphon's laser, which carries heat up into space each time it fires, and the steam it vents to cool down (siphonRender.ts).
+   * Only looks: when it fires is in its `shot`.
+   * - steps and fps: how many pictures a bolt has, and how many show a second (the steam too).
    * - length: how high it can be seen (game pixels; up the screen). bolt: how long the bolt itself is (of the length, 1 = all).
    * - opening: where it leaves the building (game pixels from the tile's top-left corner). colors: middle first.
+   * - steam: three jets, between the legs. after: seconds after the shot. seconds: how long it shows. from, to: where a jet starts and
+   *   ends (game pixels from the opening). blast: how long it's pushed out (of its time). puffs: in each jet. size: of a puff, new and
+   *   old. alpha: how solid. color.
+   * - orbit: from space, bolts straight out from the planet. seconds: how long one lasts. height: how far it goes (planet radiuses; much
+   *   taller than its true scale). squares: how many it's made of. size: of each (the ship's art pixels).
    */
-  siphonBeam: { every: 5, steps: 12, fps: 15, length: 72, bolt: 0.6, opening: [16, 13] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'] },
+  siphonBeam: {
+    steps: 12, fps: 15, length: 72, bolt: 0.6, opening: [16, 13] as [number, number], colors: ['#fff0e8', '#ff7a5a', '#d8304a'],
+    steam: { after: 0.5, seconds: 1.4, from: 9, to: 36, blast: 0.45, puffs: 48, size: [3, 9] as [number, number], alpha: 0.45, color: '#e6eef6' },
+    orbit: { seconds: 2, height: 0.4, squares: 26, size: 2 },
+  },
 
   /**
    * Wind across the map, in three bands from top to bottom: the top and bottom thirds blow
@@ -2260,10 +2277,12 @@ export const CONFIG = {
       tilesWide: 1,
       tilesHigh: 1,
       produces: {},
-      upkeep: { energy: 40, water: 10 },
+      // (The water cools it after each shot. It's for stations that already make plenty, so it and its upgrades cost a lot.)
+      shot: { every: 60, uses: { water: 1000, energy: 480 }, leaves: { water: 0.2 } },
       draws: 0.005,
-      cost: { metal: 1600, energy: 1400 },
-      upgradeCost: { metal: 1900, energy: 1700 },
+      cost: { metal: 4800, energy: 4200 },
+      upgradeCost: { metal: 5700, energy: 5100 },
+      upgradeGrowth: 2.5,
       maxTier: 10,
       hitPoints: 120,
       light: { height: 10, glints: [[16, 8]] },

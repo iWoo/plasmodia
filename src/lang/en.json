@@ -1468,8 +1468,8 @@
     "description": "Build button tooltip of the Lake Restorer. tiles: a number. A spin is a day on the planet."
   },
   "build.hint.siphon": {
-    "defaultMessage": "Beams {share} of the planet's surplus heat into space each spin from warm ground, less from cooler ground: Thermal View shows where. Dirty air traps heat, so siphons alone can't remove it all. With less heat, heatwaves and cold snaps get milder",
-    "description": "Build button tooltip of the Thermal Siphon. share: a percentage. A spin is a day on the planet."
+    "defaultMessage": "Fires a laser that carries {share} of the planet's surplus heat into space each spin from warm ground, less from cooler ground: Thermal View shows where. Every {seconds} seconds, a shot takes {water} water to cool it. Dirty air traps heat, so siphons alone can't remove it all. With less heat, heatwaves and cold snaps get milder",
+    "description": "Build button tooltip of the Thermal Siphon. share: a percentage. A spin is a day on the planet. water: how much each shot takes."
   },
   "site.wreck": {
     "defaultMessage": "{wreck}: {tiles, plural, one {# sector} other {# sectors}} away",
@@ -1602,6 +1602,18 @@
   "card.siphon.does": {
     "defaultMessage": "Beams {share} of the surplus heat into space each spin",
     "description": "The Thermal Siphon's card. share: a percentage. A spin is a day on the planet."
+  },
+  "card.siphon.shot": {
+    "defaultMessage": "Each shot, every {seconds} seconds, takes {water} water and {energy} energy",
+    "description": "The Thermal Siphon's card, while it isn't firing. It works in shots of its laser; the water cools it."
+  },
+  "card.siphon.next": {
+    "defaultMessage": "Each shot takes {water} water and {energy} energy. Next in {seconds} s",
+    "description": "The Thermal Siphon's card, counting down to its next shot. s: short for seconds."
+  },
+  "card.siphon.waits": {
+    "defaultMessage": "Each shot takes {water} water and {energy} energy. Waiting for more: {resource}",
+    "description": "The Thermal Siphon's card: it's ready to fire, but the station has too little of a resource. resource: its name."
   },
   "card.siphon.ground": {
     "defaultMessage": "It's {now}° here, so it works at {strength} strength",

@@ -68,7 +68,7 @@ The drones share the Salvager's flying code, with their own look and payload, so
 - **Plants** at every zoom and from orbit: five biomes in the chosen greens, moss first, outward from where the drones sowed (`roadmap.md`, Plants).
 - **Seeder drones** flying out, dropping payloads, and a puff of soil where one burrows.
 - **Animals** only at the closest zoom: flocks, herds and swimmers. Swimmers only where the water is clean.
-- **Siphons** fire a bolt up into space (built, close up: `siphonRender.ts`). Idea: visible from orbit too, sticking out of the globe.
+- **Siphons** fire a bolt into space with each shot, then vent three jets of steam. From orbit, the bolts stick straight out of the globe (built: `siphonRender.ts`).
 - **At 100%:** the Command Center announces that the planet is newly restored. The real ending is step 4.
 
 ## 5. How long it takes
@@ -92,7 +92,7 @@ Station size hardly matters at the end: far-off lakes and slow-growing plants se
 Each piece works by itself, and is shown to the user before the next.
 
 1. **The Pace page (built):** `previews/pace/`, `lab/pages.js`. Nothing in the game changes.
-2. **Heat (built):** the goal and difficulties, the Siphon, its research, milder weather, advice, saves.
+2. **Heat (built; Siphons work in shots since December 30: `shot` in their definition, `updateShot`; three times the first prices, and upgrades 2.5 times dearer each):** the goal and difficulties, the Siphon, its research, milder weather, advice, saves.
    `config.ts`, `recovery.ts`, `weather.ts`, `ice.ts`, `world.ts`, `save.ts`, the placing hint, the language files, a placeholder picture.
 3. **Life, the rules:** areas, the Seeder and its drones, its research, the slime's slower pace, biomes and species, advice, saves.
    The same files, `droneRender.ts`, and a new `plants.ts` (rules only, no drawing).

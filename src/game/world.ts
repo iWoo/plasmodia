@@ -47,6 +47,10 @@ export interface Building {
   drones?: Drone[];
   /** A Salvager: seconds with nothing to do (see isIdle). */
   idle?: number;
+  /** A Thermal Siphon: seconds until its next shot (0: ready, and waiting for what it takes). none: it has just been built. */
+  wait?: number;
+  /** Its last shot (World.time), for drawing. */
+  firedAt?: number;
 }
 
 /**
@@ -585,6 +589,33 @@ export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   return perSecond(uses, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - upkeepSaved(w, b.type)));
 }
 
+/** What a building's shot takes at its tier, with its type's chips (null: it doesn't work in shots). */
+export function shotUses(w: World, b: Building): Amounts | null {
+  const { shot } = defOf(b.type);
+  return shot ? scale(shot.uses, CONFIG.upkeep.growth ** (b.tier - 1) * (1 - upkeepSaved(w, b.type)), true) : null;
+}
+
+/** The first resource a building's shot has to wait for, if any: there must be enough left for the rest of the station. */
+export function shotLacks(w: World, b: Building): Resource | null {
+  const uses = shotUses(w, b);
+  if (!uses) return null;
+  const caps = capsOf(w);
+  const leaves = defOf(b.type).shot!.leaves;
+  return RESOURCES.find((r) => uses[r] && w.resources[r] - uses[r] < (leaves[r] ?? 0) * caps[r]) ?? null;
+}
+
+/** Counts down to a building's next shot, and fires once it's paid for. True: it fired. */
+export function updateShot(w: World, b: Building, dt: number): boolean {
+  const { shot } = defOf(b.type);
+  if (!shot || !working(b)) return false;
+  b.wait = Math.max(0, (b.wait ?? shot.every) - dt);
+  if (b.wait > 0 || shotLacks(w, b)) return false;
+  pay(w, shotUses(w, b)!);
+  b.wait = shot.every;
+  b.firedAt = w.time;
+  return true;
+}
+
 /** Not enough of a resource for the upkeep: switches off the newest buildings using it until income covers the rest. */
 function switchOff(w: World, r: Resource) {
   for (let n = w.buildings.length - 1; n >= 0 && productionRates(w)[r] < 0; n--) {
@@ -830,7 +861,7 @@ export function buildCost(w: World, type: BuildingType): Amounts {
 export function upgradeCost(w: World, b: Building): Amounts | null {
   const def = defOf(b.type);
   if (b.tier >= def.maxTier) return null;
-  return scale(def.upgradeCost, priceGrowth(w, CONFIG.upgradeCostGrowth) ** (b.tier - 1), true);
+  return scale(def.upgradeCost, priceGrowth(w, def.upgradeGrowth ?? CONFIG.upgradeCostGrowth) ** (b.tier - 1), true);
 }
 
 export function countOf(w: World, type: BuildingType) {

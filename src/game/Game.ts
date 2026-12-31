@@ -44,7 +44,7 @@ import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, switchClimate, switchDefend, switchLaser, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, isIdle, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
-  type Building, type Chip, type Notice, type Salvage, type Vent, type World,
+  type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotLacks, shotUses,
 } from './world';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
@@ -3256,6 +3256,7 @@ function restoringView(w: World, b: Building): string[] | null {
     const now = temperatureAt(b);
     return [
       t('card.siphon.does', { share: smallShare(draws(b)) }),
+      shotLine(w, b),
       t('card.siphon.ground', { now: Math.round(now), strength: percent(Math.round(warmth(now) * 100)) }),
       t('card.siphon.limit', { now: recovered(recoveryOf(w, 'heat')), limit: percent(Math.floor(heatLimit(w) * 100)) }),
       ...rest,
@@ -3272,6 +3273,17 @@ function restoringView(w: World, b: Building): string[] | null {
     t('card.lake.now', { tiles: figure(size), now: recovered(1 - left) }),
     ...(left > 0 && effort > 0 ? [t('card.lake.left', { spins: Math.ceil((left * waterWork(w, size)) / effort) })] : rest),
   ];
+}
+
+/** What a Thermal Siphon's shot takes, and when the next one is, for its card. */
+function shotLine(w: World, b: Building): string {
+  const uses = shotUses(w, b)!;
+  const lacks = shotLacks(w, b);
+  const amounts = { water: figure(uses.water ?? 0), energy: figure(uses.energy ?? 0) };
+  const every = defOf(b.type).shot!.every;
+  if (resting(w, b) || !working(b)) return t('card.siphon.shot', { ...amounts, seconds: every });
+  const left = Math.ceil(b.wait ?? every);
+  return left <= 0 && lacks ? t('card.siphon.waits', { ...amounts, resource: resourceName(lacks) }) : t('card.siphon.next', { ...amounts, seconds: left });
 }
 
 /** What the Command Center would do next to restore the planet, in words. */
@@ -3304,6 +3316,8 @@ function upgradeChanges(w: World, b: Building, cycle: number, iconOf: (r: Resour
   add(t('upgrade.hp'), maxHp(w, b), maxHp(w, next), Math.ceil, String);
   // (The type's second chip slot opens at a certain tier: openChipSlots in world.ts.)
   if (w.sockets[b.type]?.length === 1 && next.tier >= CONFIG.chipSlots.tierFor2nd) add(t('chips.buildingSlots', { building: buildingName(b.type) }), 1, 2, Math.round);
+  // (What its shots take, as an average.)
+  if (def.shot) each((r) => t('upgrade.upkeep', { resource: resourceName(r), seconds: cycle }), shotUses(w, b)!, shotUses(w, next)!, cycle / def.shot.every, tenths, 'upkeep');
   // (A Climate Regulator that's off, or an idle Salvager, uses nothing: what it would use when working.)
   const running = (x: Building): Building => ({ ...x, mode: climateMode(x) === 'off' ? 'on' : x.mode, idle: 0 });
   each((r) => t('upgrade.upkeep', { resource: resourceName(r), seconds: cycle }), upkeepOf(w, running(b), true), upkeepOf(w, running(next), true), cycle, tenths, 'upkeep');
@@ -3332,7 +3346,7 @@ function buildHint(w: World, type: BuildingType): string {
   if (def.scrubs) return t('build.hint.scrubber', { share: smallShare(def.scrubs * paceOf('air')) });
   if (def.heals) return t('build.hint.soilRemediator', { share: smallShare(def.heals * paceOf('soil')) });
   if (def.restores) return t('build.hint.lakeRestorer', { tiles: figure(Math.round(def.restores * paceOf('water'))) });
-  if (def.draws) return t('build.hint.siphon', { share: smallShare(def.draws * paceOf('heat')) });
+  if (def.draws) return t('build.hint.siphon', { share: smallShare(def.draws * paceOf('heat')), water: figure(def.shot?.uses.water ?? 0), seconds: def.shot?.every ?? 0 });
   if (def.climate) {
     const c = def.climate;
     return t('build.hint.climate', { tiles: plain(c.radius), seconds: cycleSeconds(), energy: plain(c.energyPerDegree), target: c.target });

@@ -133,7 +133,7 @@ function printed(slot: number, share: number, all: Dot[]): HTMLCanvasElement {
 }
 
 /** One art pixel of the ship, in canvas pixels: whole, so its pixels stay even. `unit`: canvas pixels per screen point. */
-function artPixel(unit: number) {
+export function artPixel(unit: number) {
   return Math.max(1, Math.round(CONFIG.globe.far.ship.scale * unit));
 }
 

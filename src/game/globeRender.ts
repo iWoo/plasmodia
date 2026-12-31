@@ -42,7 +42,8 @@ import { thermalPacked, thermalStamp } from './thermal';
 import { drawSky, skySignature, type SkyTurn } from './sky';
 import { drawSun, drawSunlight } from './skySun';
 import { drawLens, lensBusy } from './lens';
-import { drawDrop, drawShip, type ShipView } from './shipRender';
+import { artPixel, drawDrop, drawShip, type ShipView } from './shipRender';
+import { drawOrbitShots, orbitShots } from './siphonRender';
 import type { World } from './world';
 import { freeWhenIdle } from '../engine/idle';
 
@@ -245,15 +246,18 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     // On the camera's lens, over everything: flare and frost when the sun is at the planet's edge.
     drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null);
   }, true);
-  if (!ship) return;
-  // The ship, at the screen's full sharpness (the globe itself is drawn coarser).
+  const shots = orbitShots(w);
+  if (!ship && !shots.length) return;
+  // The siphons' bolts and the ship, at the screen's full sharpness (the globe itself is drawn coarser).
   r.drawSharp((ctx, sw, sh) => {
-    const unit = sw / Math.max(1, ship.screenWidth);
+    const g = globeGeometry(sw, sh);
+    const unit = sw / Math.max(1, ship ? ship.screenWidth : window.innerWidth);
+    if (shots.length) drawOrbitShots(ctx, w, shots, (b, out) => globePoint(b.tx, b.ty, sw, sh, camX, tilt, out), artPixel(unit), { x: g.cx, y: g.cy, r: g.r });
+    if (!ship) return;
     const at = shipPoint(ship, sw, sh, camX, tilt, unit);
     ctx.save();
     if (at.z <= 0) {
       // Round the back: only what sticks out past the planet's edge.
-      const g = globeGeometry(sw, sh);
       ctx.beginPath();
       ctx.rect(0, 0, sw, sh);
       ctx.arc(g.cx, g.cy, g.r, 0, Math.PI * 2);

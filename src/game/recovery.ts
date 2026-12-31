@@ -10,14 +10,14 @@
 // - Water: each lake or ocean on its own, by restorers on its shore, the slower the more water it has, and slower while dirty
 //   soil washes into it. Research (Circulation) makes size matter far less. Ponds clear by themselves as air and soil do, and
 //   lakes slowly do too, once both are cleaner. Oceans never do.
-// - Heat: siphons beam a share of the surplus into space each spin, the warmer their ground the more. Dirty air traps heat, so it
+// - Heat: siphons beam a share of the surplus into space each spin, in shots, the warmer their ground the more. Dirty air traps heat, so it
 //   can't get lower than the air lets it (heatFloor). As it goes, heatwaves and cold snaps get milder (calm, used by weather.ts).
 
 import { CONFIG, type BuildingType, type RecoveryPart } from './config';
 import { tileIndex, tileOf } from './grid';
 import { TERRAIN } from './terrain';
 import { waterBodies } from './waterBodies';
-import { coldPace, defOf, temperatureAt, working, type Building, type World } from './world';
+import { coldPace, defOf, temperatureAt, updateShot, working, type Building, type World } from './world';
 
 /** What still pollutes the planet (see above). */
 export interface Pollution {
@@ -161,12 +161,10 @@ export function updateRecovery(w: World, dt: number) {
   const spins = dt / CONFIG.day.length;
   let air = 0;
   let soil = 0;
-  let heat = 0;
   const work = new Map<number, number>();
   for (const b of w.buildings) {
     air += scrubs(b, true);
     soil += heals(b, true);
-    heat += draws(b, true);
     const water = restores(b, true);
     if (!water) continue;
     const k = lakeBeside(w, b.tx, b.ty);
@@ -190,8 +188,13 @@ export function updateRecovery(w: World, dt: number) {
   });
   const floor = airFloor(w);
   if (air && p.air > floor) p.air = floor + less(p.air - floor, air * spins);
+  // Heat: each shot takes its part of what its siphon beams away in a spin.
   const trapped = heatFloor(w);
-  if (heat && p.heat > trapped) p.heat = trapped + less(p.heat - trapped, heat * spins);
+  for (const b of w.buildings) {
+    const { shot } = defOf(b.type);
+    if (!shot || p.heat <= trapped || !updateShot(w, b, dt)) continue;
+    p.heat = trapped + less(p.heat - trapped, draws(b, true) * (shot.every / CONFIG.day.length));
+  }
 }
 
 /** One's clean: says so, the first time with what the biggest one left would take. */

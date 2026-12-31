@@ -16,7 +16,7 @@ import { newWeather, updateWeather, type Weather } from './weather';
 import { outsideTemperature, readyWeather, settleIce, stepIce, tileTemperature, type ClimateSource } from './ice';
 import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighbours, tileIndex, tileOf, wrapX } from './grid';
 import { updateProtocol } from './protocol';
-import { lakeBeside, newPollution, recoveryBonus, recoveryOf, resting, tierLimit, updateRecovery, type Pollution } from './recovery';
+import { hunger, lakeBeside, newPollution, recoveryBonus, recoveryOf, resting, tierLimit, updateRecovery, type Pollution } from './recovery';
 import { START_PHASE, daylight, daylightColumns, noonX, spinAt, timeAt } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
@@ -269,8 +269,9 @@ export interface World {
     /** How far each tile is from the heat the slime senses (see heatField), and what it was worked out from. */
     heat: Float32Array | null;
     heatKey: string;
-    /** How far each tile is from the Command Center (for the slime's pull toward it). */
-    toCommand: Float32Array | null;
+    /** How far each tile is from the nearest building (for the slime's pull toward it), and the buildings it was worked out from (stationField). */
+    toStation: Float32Array | null;
+    stationOf: Set<Building>;
     /** The noon column at the last slow update (for vents waking as noon passes). */
     lastNoon: number;
     /** The wreck or ruin on each tile that has one. */
@@ -314,7 +315,7 @@ export interface World {
 }
 
 /** Something finished or earned: a higher tier opened by the planet's recovery, a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, a slime vent sealed, slime seen withering for the first time, buildings the slime let go of, or a stalemate (step: see ADVICE). */
-export type Notice = { kind: 'tier'; tier: number } | { kind: 'lake'; size: number; first: boolean; at: { tx: number; ty: number } } | { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
+export type Notice = { kind: 'hungry' } | { kind: 'tier'; tier: number } | { kind: 'lake'; size: number; first: boolean; at: { tx: number; ty: number } } | { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -471,7 +472,8 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     heatAt: new Map(),
     heat: null,
     heatKey: '',
-    toCommand: null,
+    toStation: null,
+    stationOf: new Set(),
     lastNoon: noonX(dayPhase),
     salvageAt: new Map(),
     salvaging: new Map(),
@@ -1153,13 +1155,15 @@ function updateSlime(w: World, dt: number) {
   }
   wakeHeatVents(w);
   heatField(w);
+  // (The hungrier, the faster.)
+  const haste = 1 + (cfg.hunger.speed - 1) * hunger(w);
   for (const v of w.vents) {
     v.growIn -= dt;
     // (Each move takes longer uphill, less downhill.)
     // (Each geothermal vent its patch has covered feeds it: it grows faster.)
     if (v.sealed) continue;
     const { cut } = w.cache.wither;
-    const fed = 1 + cfg.seek.feedBoost * (cut.size ? v.food.filter((i) => !cut.has(i)).length : v.food.length);
+    const fed = haste * (1 + cfg.seek.feedBoost * (cut.size ? v.food.filter((i) => !cut.has(i)).length : v.food.length));
     while (v.growIn <= 0) v.growIn += (cfg.secondsPerTile * grow(w, v)) / fed;
   }
   for (const b of [...w.buildings]) {
@@ -1527,12 +1531,19 @@ function slimeMoveCost(w: World, from: number, to: number): number {
 export function grow(w: World, v: Vent): number {
   const seek = CONFIG.slime.seek;
   const heat = w.cache.heat;
-  const home = w.cache.toCommand;
+  const home = w.cache.toStation;
+  // The hungrier it is, the better it aims.
+  const h = hunger(w);
+  const { pull, stationPull, tip, tipShare } = CONFIG.slime.hunger;
+  const heatPull = seek.pull + (pull - seek.pull) * h;
+  const homePull = seek.stationPull + (stationPull - seek.stationPull) * h;
   const reach = Math.max(1, seek.reach);
   const far = Math.max(1, MAP_W / 2);
   const moves: { from: { tx: number; ty: number }; to: { tx: number; ty: number }; i: number; cost: number; weight: number }[] = [];
   for (let tries = 0; tries < seek.tries && moves.length < 6; tries++) {
-    const fi = v.patch[Math.floor(Math.random() * v.patch.length)];
+    // (From anywhere in the patch, or when it's hungry, more and more often from its newest tiles.)
+    const among = h && Math.random() < h * tipShare ? Math.min(tip, v.patch.length) : v.patch.length;
+    const fi = v.patch[v.patch.length - 1 - Math.floor(Math.random() * among)];
     if (w.cache.wither.cut.has(fi)) continue;
     const from = tileOf(fi);
     const next = neighbours(from.tx, from.ty);
@@ -1548,10 +1559,10 @@ export function grow(w: World, v: Vent): number {
     const degrees = tileTemperature(i);
     if (degrees <= stopsAt || neighbours(to.tx, to.ty).some((n) => w.ice[tileIndex(n.tx, n.ty)])) continue;
     const cost = slimeMoveCost(w, fi, i) * Math.max(1, (slowsFrom - stopsAt) / (degrees - stopsAt));
-    // Easier moves much more often; and toward heat it senses, and a little toward the Command Center.
+    // Easier moves much more often; and toward heat it senses, and a little toward the nearest building.
     let weight = 1 / (cost * cost);
-    if (heat) weight *= Math.exp(seek.pull * (1 - Math.min(reach, heat[i]) / reach));
-    if (home) weight *= Math.exp(seek.commandPull * (1 - Math.min(far, home[i]) / far));
+    if (heat) weight *= Math.exp(heatPull * (1 - Math.min(reach, heat[i]) / reach));
+    if (home) weight *= Math.exp(homePull * (1 - Math.min(far, home[i]) / far));
     moves.push({ from, to, i, cost, weight });
   }
   if (!moves.length) return 1;
@@ -1631,12 +1642,11 @@ function wakeHeatVents(w: World) {
 /**
  * How far each tile is from the heat the slime senses, going round mountains and lakes:
  * steaming geothermal vents not yet covered by slime, and Geothermal Generators (which smell
- * closer: generatorBonus). Worked out again only when those change. Also, once, how far each
- * tile is from the Command Center.
+ * closer: generatorBonus). Worked out again only when those change.
  */
 function heatField(w: World) {
   const c = w.cache;
-  if (!c.toCommand) c.toCommand = distances(w, [{ i: w.home.ty * MAP_W + w.home.tx, start: 0 }]);
+  stationField(w);
   const sources: { i: number; start: number }[] = [];
   for (const h of w.heatVents) {
     const i = h.ty * MAP_W + h.tx;
@@ -1651,10 +1661,36 @@ function heatField(w: World) {
   c.heat = sources.length ? distances(w, sources, CONFIG.slime.seek.reach) : null;
 }
 
+/** How far each tile is from the nearest building. A new building only changes what's nearer to it than to the others; after a loss, all of it is worked out again. */
+function stationField(w: World) {
+  const c = w.cache;
+  const source = (b: Building) => ({ i: b.ty * MAP_W + b.tx, start: 0 });
+  if (c.stationOf.size) {
+    const here = new Set(w.buildings);
+    for (const b of c.stationOf) if (!here.has(b)) c.toStation = null;
+  }
+  if (!c.toStation) {
+    if (!w.buildings.length) return;
+    c.toStation = distances(w, w.buildings.map(source));
+    c.stationOf = new Set(w.buildings);
+    return;
+  }
+  for (const b of w.buildings) {
+    if (c.stationOf.has(b)) continue;
+    c.stationOf.add(b);
+    spreadFrom(w, c.toStation, [source(b)]);
+  }
+}
+
 /** Steps from the nearest of `sources` (each starting at its own whole-number value) to every tile, round obstacles (Infinity where unreachable, or further than `most`). */
 function distances(w: World, sources: { i: number; start: number }[], most = Infinity): Float32Array {
-  const size = MAP_W * MAP_H;
-  const dist = new Float32Array(size).fill(Infinity);
+  const dist = new Float32Array(MAP_W * MAP_H).fill(Infinity);
+  spreadFrom(w, dist, sources, most);
+  return dist;
+}
+
+/** Lowers the distances in `dist` wherever one of these sources is nearer. */
+function spreadFrom(w: World, dist: Float32Array, sources: { i: number; start: number }[], most = Infinity) {
   // Every step costs the same, so it spreads out in rings: one list per distance.
   const lowest = Math.min(...sources.map((s) => Math.round(s.start)));
   const rings: number[][] = [];
@@ -1664,24 +1700,28 @@ function distances(w: World, sources: { i: number; start: number }[], most = Inf
     dist[s.i] = d;
     (rings[d - lowest] ??= []).push(s.i);
   }
+  const { terrain } = w;
+  const last = MAP_W * (MAP_H - 1);
   for (let r = 0; r < rings.length; r++) {
     const ring = rings[r];
     if (!ring) continue;
     const d = r + lowest;
     if (d >= most) break;
+    const reach = (j: number) => {
+      if (d + 1 >= dist[j] || isObstacle(terrain[j])) return;
+      dist[j] = d + 1;
+      (rings[r + 1] ??= []).push(j);
+    };
     for (const i of ring) {
       if (dist[i] < d) continue;
+      // (The four tiles beside it, as in neighbours, but without making lists: this runs over the whole map.)
       const tx = i % MAP_W;
-      const ty = (i - tx) / MAP_W;
-      for (const n of neighbours(tx, ty)) {
-        const j = n.ty * MAP_W + n.tx;
-        if (isObstacle(w.terrain[j]) || d + 1 >= dist[j]) continue;
-        dist[j] = d + 1;
-        (rings[r + 1] ??= []).push(j);
-      }
+      reach(tx ? i - 1 : i + MAP_W - 1);
+      reach(tx < MAP_W - 1 ? i + 1 : i - MAP_W + 1);
+      if (i >= MAP_W) reach(i - MAP_W);
+      if (i < last) reach(i + MAP_W);
     }
   }
-  return dist;
 }
 
 /** Directions in World.slimeFrom: which neighbour a slime tile grew from. */

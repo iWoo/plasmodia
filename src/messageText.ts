@@ -35,6 +35,7 @@ export function messageWords(m: Message): { title: string; text: string } {
       return { title: t('notice.resonance.title', { level: m.level }), text: t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { energy: price(energy), every: doubleEvery }) }
     }
     case 'sealed': return { title: t('notice.sealed.title'), text: t('notice.sealed.text') }
+    case 'hungry': return { title: t('notice.hungry.title'), text: t('notice.hungry.text') }
     case 'wither': return { title: t('notice.wither.title'), text: t('notice.wither.text') }
     case 'rescued': return { title: t('notice.rescued.title', { count: m.count }), text: t('notice.rescued.text', { building: buildingName(m.type), more: m.count - 1 }) }
     case 'desync': return { title: t('alert.desync.title'), text: t('alert.desync.text') }
@@ -52,7 +53,7 @@ export function consoleLine(m: Message) {
   const { title, text } = messageWords(m)
   if (!text) return title
   const upkeep = m.kind === 'off' || m.kind === 'runsOut'
-  const sentences = m.kind === 'sealed' || m.kind === 'wither' || m.kind === 'rescued' || m.kind === 'stalemate'
+  const sentences = m.kind === 'sealed' || m.kind === 'hungry' || m.kind === 'wither' || m.kind === 'rescued' || m.kind === 'stalemate'
   return t(upkeep ? 'console.upkeepLine' : sentences ? 'console.sentences' : 'console.line', { title, text })
 }
 

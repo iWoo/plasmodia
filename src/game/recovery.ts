@@ -62,6 +62,12 @@ export function recoveryOf(w: World, part: RecoveryPart): number {
 /** The Recovery Index, 0 to 1: the average of its parts. */
 export const recoveryIndex = (w: World) => RECOVERY_PARTS.reduce((sum, p) => sum + recoveryOf(w, p), 0) / RECOVERY_PARTS.length;
 
+/** How hungry the slime is, from 0 (as at first) to 1: it goes up as its food, the pollution in the soil, goes (slime.hunger). */
+export function hunger(w: World): number {
+  const { from } = CONFIG.slime.hunger;
+  return Math.max(0, (1 - w.pollution.soil - from) / (1 - from));
+}
+
 /** The highest tier buildings can be upgraded to: it goes up as the planet recovers. */
 export function tierLimit(w: World): number {
   const index = recoveryIndex(w);
@@ -186,7 +192,9 @@ export function updateRecovery(w: World, dt: number) {
     const k = lakeBeside(w, b.tx, b.ty);
     if (k >= 0) work.set(k, (work.get(k) ?? 0) + water);
   }
+  const fedBefore = hunger(w) === 0;
   if (soil) p.soil = less(p.soil, soil * soilPace(w) * spins);
+  if (fedBefore && hunger(w) > 0) w.notices.push({ kind: 'hungry' });
   for (const [k, each] of work) {
     if (p.water[k] <= 0) continue;
     const before = p.water[k];

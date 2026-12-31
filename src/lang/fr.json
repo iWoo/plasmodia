@@ -297,6 +297,8 @@
   "notice.tier.hint": "Cliquer pour aller au Centre de contrôle",
   "notice.wither.title": "Observation notée",
   "notice.wither.text": "Coupé de sa source, le blob dépérit",
+  "notice.hungry.title": "Le blob change de cap",
+  "notice.hungry.text": "Le sol plus propre le nourrit moins. Il s'étend plus vite, droit vers les sources et les bâtiments",
   "notice.rescued.title": "{count, plural, one {Bâtiment récupéré} other {# bâtiments récupérés}}",
   "notice.rescued.text": "Le blob a lâché prise : {building}{more, plural, =0 {} one { et # autre} other { et # autres}}",
   "notice.stalemate.title": "Impasse",

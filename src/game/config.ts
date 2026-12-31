@@ -1293,13 +1293,22 @@ export const CONFIG = {
      *   mountains and lakes, the way slime has to go).
      * - pull: how strongly growth is drawn toward that heat (0 = not at all).
      * - generatorBonus: a Geothermal Generator smells this many tiles closer than a bare vent.
-     * - commandPull: a weak, map-wide pull toward the Command Center.
+     * - stationPull: a weak, map-wide pull toward the nearest building.
      * - feedBoost: a slime vent's patch grows this much faster for each geothermal vent it has
      *   covered (0.5 = 50%). A covered vent stops drawing other slime but keeps feeding its patch.
      * - feedFlow: how much thicker the tubes on the way to a covered vent are drawn.
      * - tries: how many spots of the patch it looks at each time it grows.
      */
-    seek: { reach: 60, pull: 4, generatorBonus: 25, commandPull: 1.2, feedBoost: 0.5, feedFlow: 200, tries: 30 },
+    seek: { reach: 60, pull: 4, generatorBonus: 25, stationPull: 1.2, feedBoost: 0.5, feedFlow: 200, tries: 30 },
+    /**
+     * The slime lives off what pollutes the soil: the cleaner the soil, the hungrier it gets, and the straighter and faster it goes for
+     * steaming vents and the station (`hunger` in recovery.ts).
+     * - from: how clean the soil is when it starts (0.1 = 10%); at its most when the soil is all clean.
+     * - pull, stationPull: what those of `seek` become by then. speed: how many times faster it grows by then.
+     * - tip: the hungrier, the more often it looks for a way on from this many of its newest tiles, so it grows in fingers. tipShare: how
+     *   often by then (below 1, or fingers in a dead end would never find another way).
+     */
+    hunger: { from: 0.1, pull: 12, stationPull: 20, speed: 2, tip: 40, tipShare: 0.7 },
     /** Hit points a building loses per second for each slime tile touching one of its sides. */
     damagePerSecond: 0.25,
     /** Seconds a building at 0 hit points stays overgrown (switched off; the Command Center is lost at once instead) before it starts being consumed. */

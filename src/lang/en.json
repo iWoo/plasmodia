@@ -1191,6 +1191,14 @@
     "defaultMessage": "Cut off from its vent, slime withers",
     "description": "Announcement: burning through a narrow part of the slime kills everything beyond it. Only the first time."
   },
+  "notice.hungry.title": {
+    "defaultMessage": "The slime is changing course",
+    "description": "Announcement title: as the soil gets cleaner, the slime finds less to live on."
+  },
+  "notice.hungry.text": {
+    "defaultMessage": "With cleaner soil there's less for it to feed on. It's growing faster, straight for vents and buildings",
+    "description": "Announcement, after its title. It gets hungrier the cleaner the soil gets."
+  },
   "notice.rescued.title": {
     "defaultMessage": "{count, plural, one {Building recovered} other {# buildings recovered}}",
     "description": "Announcement title: buildings that were covered in slime work again."

@@ -27,7 +27,7 @@ export type Message =
   | { kind: 'tech'; tech: TechKind }
   | { kind: 'slot'; type: BuildingType }
   | { kind: 'resonance'; level: number }
-  | { kind: 'sealed' | 'wither' }
+  | { kind: 'sealed' | 'wither' | 'hungry' }
   | { kind: 'rescued'; type: BuildingType; count: number }
   | { kind: 'stalemate'; step: number; share: number };
 
@@ -43,14 +43,14 @@ export const MESSAGE_GROUPS = ['defence', 'research', 'recovery', 'weather', 'st
 export type MessageGroup = (typeof MESSAGE_GROUPS)[number];
 
 const GROUP_OF: Record<Message['kind'], MessageGroup> = {
-  slime: 'defence', resonance: 'defence', sealed: 'defence', wither: 'defence', stalemate: 'defence',
+  slime: 'defence', resonance: 'defence', sealed: 'defence', wither: 'defence', hungry: 'defence', stalemate: 'defence',
   chip: 'research', tech: 'research', slot: 'research',
   recovered: 'recovery', lakes: 'recovery', tier: 'recovery',
   heat: 'weather', cold: 'weather', rain: 'weather',
   deployed: 'station', goal: 'station', off: 'station', runsOut: 'station', rescued: 'station',
   desync: 'station', newBuild: 'station', resync: 'station',
 };
-const WARNINGS: Message['kind'][] = ['slime', 'heat', 'cold', 'off', 'runsOut', 'stalemate', 'desync'];
+const WARNINGS: Message['kind'][] = ['slime', 'hungry', 'heat', 'cold', 'off', 'runsOut', 'stalemate', 'desync'];
 
 export const groupOf = (m: Message) => GROUP_OF[m.kind];
 export const isWarning = (m: Message) => WARNINGS.includes(m.kind);

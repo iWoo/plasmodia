@@ -2216,6 +2216,7 @@ export class Game {
       case 'stalemate': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.stalemate.hint') };
       case 'tier': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.tier.hint') };
       case 'lake': return { icon: this.fileFor(defOf('lakeRestorer').sprite), hint: t('notice.sealed.hint') };
+      case 'hungry': return { icon: this.fileFor('building.lab'), hint: t('notice.tier.hint') };
       case 'wither': return { icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
       case 'rescued': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
       case 'sealed': return { icon: this.fileFor(spokes.targeting.icon), hint: t('notice.sealed.hint') };
@@ -2238,7 +2239,7 @@ export class Game {
     if (n.kind === 'lake' || n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
     // (The advice is in the restoration protocol: App.tsx opens it. On phones a card would hide it.)
     if (n.kind === 'stalemate') return this.closeCard();
-    const command = n.kind === 'resonance' || n.kind === 'tier';
+    const command = n.kind === 'resonance' || n.kind === 'tier' || n.kind === 'hungry';
     const b = command ? commandOf(w) : labOf(w);
     if (n.kind === 'slot') return this.openShip('cortex', { side: n.type });
     this.placing = null;

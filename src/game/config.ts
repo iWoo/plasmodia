@@ -1675,8 +1675,6 @@ export const CONFIG = {
    * - losses: a Command Center lost to it counts as this many burned, the first `most` times.
    */
   resonance: {
-    /** The laser's upgrades multiply a shot's energy, but never to more than this share of the energy the station can hold (or a small station's could never fire). */
-    mostOfStorage: 0.5,
     /** Shots it takes to seal a slime vent, once that's possible (the last of orbiter.spokes.targeting). They stay counted on the vent. */
     sealShots: 10,
     levels: [

@@ -1393,9 +1393,8 @@ function laserTarget(w: World, command: Building, range: number): number {
 
 /** The energy a shot at slime takes, the laser's or a drone's. `level`: with the laser upgraded this far. */
 export function shotEnergy(w: World, level = w.orbiter.levels.laser): number {
-  const { energy } = shotAt(w.orbiter, 'slime');
-  const times = level > 0 ? (levelsOf('laser')[level - 1].energy ?? 1) : 1;
-  return times === 1 ? energy : Math.max(energy, Math.min(energy * times, Math.floor(capsOf(w).energy * CONFIG.resonance.mostOfStorage)));
+  // (It can be more than a new station can hold, on purpose: it has to build energy storage first.)
+  return shotAt(w.orbiter, 'slime').energy * (levelsOf('laser')[level - 1]?.energy ?? 1);
 }
 
 /**

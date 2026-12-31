@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Chips rebalanced:** a Cluster chip gives +3% for each neighbour, up to 8 (it was +8%, up to 4). A new Learning chip learns up to 30% (it was 40%). Thermophile chips work from 25° (it was 50°). The Sentinel chip needs 6 expeditions (it was 3). Chips you already have keep their own strength.
+- **Research costs more:** the first chip of most kinds, Geothermal Power, Dense and Lattice Storage, and above all Cold-Weather Engineering, Water Treatment and Planetary Climate, which also take longer.
 - **Update screens:** larger text on computers, and the words now lie on black blocks on top of the rings, so the dots never cross them.
 
 ## v475 (2026-12-31)

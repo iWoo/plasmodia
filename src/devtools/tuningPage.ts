@@ -30,6 +30,8 @@ export interface TuningOptions {
   hints: SliderHints;
   /** Headings for things whose name isn't in the config: by path, such as "buildings.mine". */
   titles?: (path: string) => string | undefined;
+  /** Descriptions for settings and headings, by path, in place of the config's own comments. */
+  describe?: (path: string) => string | undefined;
   /** Settings that are a list of amounts (like a price): these names (`keys`) get a row for every kind there is (id -> name), even if it's not used yet. */
   amounts?: { keys: string[]; names: Record<string, string> };
   /** What to cover until someone chooses to see it. */
@@ -99,7 +101,7 @@ function walk(key: string, path: string, value: unknown, items: Item[]) {
     // Objects under a section (a building, a chip) get their own heading.
     if (path.includes('.') && hasNumbers) {
       const name = options.titles?.(path) ?? (typeof value.name === 'string' ? value.name : humanize(key));
-      items.push({ kind: 'group', title: name, doc: docs.get(path) ?? '', path });
+      items.push({ kind: 'group', title: name, doc: options.describe?.(path) ?? docs.get(path) ?? '', path });
     }
     for (const [k, v] of children) walk(k, `${path}.${k}`, v, items);
   }
@@ -120,7 +122,7 @@ function rowItem(key: string, prev: number, path: string, doc?: string): Item {
 
 function docOf(path: string): string {
   const last = path.split('.').pop()!;
-  return docs.get(path) ?? docs.get('*.' + last) ?? '';
+  return options.describe?.(path) ?? docs.get(path) ?? docs.get('*.' + last) ?? '';
 }
 
 function isAmounts(key: string, v: unknown): boolean {

@@ -186,8 +186,8 @@ export type ChipPictures = 'molecules' | 'icons' | 'curves';
 
 export interface ChipDef {
   /**
-   * How strong a researched chip is. cluster: more output for each neighbour (0.08 = 8%);
-   * learning: the most it can learn (0.4 = 40% more output); armoured: more hit points (1 =
+   * How strong a researched chip is. cluster: more output for each neighbour (0.03 = 3%);
+   * learning: the most it can learn (0.3 = 30% more output); armoured: more hit points (1 =
    * twice as many); efficient: upkeep saved (0.3 = 30%); heatshield, insulated: more output
    * while it's hot or cold (0.3 = 30%). (Chips found later can be stronger.)
    * The last two keep the ids they had when they protected against the weather, because saves and
@@ -1360,27 +1360,27 @@ export const CONFIG = {
   /** Computer chips (their names and words are in src/lang/en.json, by id; so are those of techs, buildings and wrecks). Several of a kind on a building type add up; what they take off its output is multiplied (0.8 x 0.8), and what they save in upkeep stops at upkeep.mostSaved. */
   chips: {
     cluster: {
-      strength: 0.08,
-      most: 4,
-      researchCost: { energy: 800, metal: 600 },
+      strength: 0.03,
+      most: 8,
+      researchCost: { energy: 600, metal: 1200, water: 3400 },
       researchTime: 60,
     },
     learning: {
-      strength: 0.4,
+      strength: 0.3,
       perMinute: 0.01,
-      researchCost: { energy: 800, water: 600 },
+      researchCost: { energy: 1200, water: 600, food: 3400 },
       researchTime: 60,
     },
     armoured: {
       strength: 1,
       lessOutput: 0.2,
-      researchCost: { metal: 800, food: 600 },
+      researchCost: { energy: 1200, metal: 3400, food: 600 },
       researchTime: 60,
     },
     efficient: {
       strength: 0.3,
       lessOutput: 0.1,
-      researchCost: { metal: 800, water: 600 },
+      researchCost: { metal: 800, water: 3400, food: 1200 },
       researchTime: 60,
     },
     // (Cryophile. Twice the heat one's: the cold itself halves a building's speed, so each is worth 30% too.)
@@ -1393,8 +1393,8 @@ export const CONFIG = {
     // (Thermophile. Over weather.harm.hotFrom the building also loses hit points.)
     heatshield: {
       strength: 0.3,
-      above: 50,
-      researchCost: { metal: 700, water: 500 },
+      above: 25,
+      researchCost: { metal: 2400, food: 600 },
       researchTime: 60,
     },
     // (For anything that flies or works by itself: only the Salvagers' drones so far.)
@@ -1410,9 +1410,9 @@ export const CONFIG = {
       strength: 1,
       only: ['salvager'],
       limit: 1,
-      needs: { burned: 300, expeditions: 3 },
-      researchCost: { energy: 2500, metal: 2000 },
-      researchTime: 120,
+      needs: { burned: 300, expeditions: 6 },
+      researchCost: { energy: 25000, food: 12500 },
+      researchTime: 240,
     },
   } satisfies Record<ChipKind, ChipDef>,
   /** One-off research in the lab that unlocks things. */
@@ -1425,27 +1425,27 @@ export const CONFIG = {
     },
     geothermal: {
       sprite: 'building.geo',
-      researchCost: { metal: 1200, energy: 800 },
+      researchCost: { metal: 3200, energy: 800, water: 2400 },
       researchTime: 90,
     },
     storage2: {
       sprite: 'building.tank',
-      researchCost: { metal: 2200, energy: 1800, water: 800 },
+      researchCost: { metal: 4200, energy: 2800, water: 1800 },
       researchTime: 120,
       needs: 'storage1',
       storageBonus: 0.5,
     },
     storage3: {
       sprite: 'building.silo',
-      researchCost: { metal: 5600, energy: 4800, water: 2000, food: 2000 },
+      researchCost: { metal: 8400, energy: 5600, water: 3600 },
       researchTime: 240,
       needs: 'storage2',
       storageBonus: 1,
     },
     polar1: {
       sprite: 'building.tank',
-      researchCost: { metal: 3000, energy: 3000, water: 1000 },
-      researchTime: 180,
+      researchCost: { metal: 30000, energy: 30000, water: 10000 },
+      researchTime: 600,
       needs: 'storage2',
       coldBonus: 0.3,
     },
@@ -1483,14 +1483,14 @@ export const CONFIG = {
     },
     waterTreatment: {
       sprite: 'building.lakeRestorer',
-      researchCost: { metal: 3500, energy: 3500, water: 2500 },
-      researchTime: 180,
+      researchCost: { metal: 35000, energy: 25000, water: 2500, food: 80000 },
+      researchTime: 280,
       needs: 'storage2',
     },
     planetaryClimate: {
       sprite: 'building.siphon',
-      researchCost: { metal: 6000, energy: 6000, water: 3000 },
-      researchTime: 240,
+      researchCost: { metal: 20000, energy: 80000, water: 24000, food: 120000 },
+      researchTime: 480,
       needs: 'climate',
     },
     circulation: {

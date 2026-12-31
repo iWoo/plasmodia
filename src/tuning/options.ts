@@ -7,6 +7,7 @@ import texts from '../lang/en.json';
 import { HINTS } from './hints';
 import { manualLink } from './manualTabs';
 import { SPOILERS } from './spoilers';
+import { summary } from './summaries';
 
 /** Where the names of a list's things are (src/lang/en.json; without its notes, see vite.config.ts). */
 const NAMES: Record<string, string> = { buildings: 'building', techs: 'tech', chips: 'chip', 'salvage.wrecks': 'wreck', 'orbiter.spokes': 'orbiter', 'orbiter.firsts': 'first' };
@@ -25,6 +26,7 @@ export const TUNING: TuningOptions = {
   home: { name: 'Research Lab', href: './lab/index.html' },
   hints: HINTS,
   titles,
+  describe: summary,
   amounts: { keys: ['produces', 'cost', 'upgradeCost', 'researchCost', 'startResources'], names: Object.fromEntries(RESOURCES.map((r) => [r, words[`resource.${r}.name`]])) },
   manual: manualLink,
   spoilers: SPOILERS,

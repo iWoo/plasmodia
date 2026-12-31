@@ -3,7 +3,7 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
-## Unreleased
+## v484 (2026-12-31)
 
 - **The Archive:** a third room aboard the orbiter, beside Telemetry and the Cortex. See how each part of the planet has recovered, spin by spin, and what your station made and used. Point at a graph, or slide a finger along it, to read any spin.
 - **Your expeditions,** in the same room: how each ended, how long it lasted, buildings built and lost, and slime neutralized. The slime is kept from now on, so earlier expeditions show a dash.

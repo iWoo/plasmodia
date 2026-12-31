@@ -736,10 +736,18 @@
     "typedTokens": 5641
   },
   "2026-12-31": {
-    "commits": 21,
-    "added": 2741,
-    "removed": 431,
+    "commits": 23,
+    "added": 3236,
+    "removed": 448,
     "versions": [
+      {
+        "name": "v484",
+        "date": "2026-12-31",
+        "titles": [
+          "The Archive",
+          "Your expeditions,"
+        ]
+      },
       {
         "name": "v482",
         "date": "2026-12-31",
@@ -789,13 +797,13 @@
         ]
       }
     ],
-    "changes": 21,
+    "changes": 23,
     "messages": 25,
     "words": 889,
     "letters": 5313,
-    "claudeTokens": 304249,
-    "activeMinutes": 144,
-    "lines": 38211,
+    "claudeTokens": 336182,
+    "activeMinutes": 152,
+    "lines": 38689,
     "typedTokens": 1328
   }
 }

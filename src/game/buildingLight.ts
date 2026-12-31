@@ -6,7 +6,7 @@
 // gets matching shadows. Most buildings' shadows are their shape stretched from the
 // building out along the sun's direction, as a solid thing standing up casts. Buildings up on
 // a pole (solar panels) cast their shape moved away, joined back to the building by the pole's
-// shadow. Each shadow shape is made once and kept (by building, direction and length).
+// shadow. A tower's shadow is put together from its parts, each stretched from its own height. Each shadow shape is made once and kept (by building, direction and length).
 //
 // A shadow that falls on something higher (a higher terrace, or another building) moves back
 // toward the building that casts it, as it would on a raised surface: the sun sits a bit north
@@ -17,7 +17,7 @@
 
 import type { Assets, Frame, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
-import { CONFIG, type BuildingType } from './config';
+import { CONFIG, type BuildingType, type Tower } from './config';
 import { MAP_H, MAP_W, deltaX, tileIndex } from './grid';
 import { noonX, steppedNoon, sunAt } from './sun';
 import { defOf, type Building, type World } from './world';
@@ -223,6 +223,8 @@ interface Shape {
   y: number;
 }
 const shapes = new Map<string, Shape>();
+/** The pixels all of them hold together. */
+let kept = 0;
 const masks = new Map<Frame, HTMLCanvasElement>();
 
 /** A building's shadow shape for a shadow reaching (ox, oy) art pixels from it. Made once and kept. */
@@ -230,7 +232,6 @@ function shadowShape(type: BuildingType, sprite: Sprite, ox: number, oy: number)
   const key = `${type}|${ox}|${oy}`;
   let shape = shapes.get(key);
   if (shape) return shape;
-  if (shapes.size > 3000) shapes.clear();
   const f = sprite.frames[0];
   const mask = maskOf(f);
   const x0 = Math.min(0, ox);
@@ -238,8 +239,16 @@ function shadowShape(type: BuildingType, sprite: Sprite, ox: number, oy: number)
   const canvas = document.createElement('canvas');
   canvas.width = f.w + Math.abs(ox);
   canvas.height = f.h + Math.abs(oy);
+  const pixels = canvas.width * canvas.height;
+  if (kept + pixels > CONFIG.sunlight.keptPixels) {
+    shapes.clear();
+    kept = 0;
+  }
+  kept += pixels;
   const ctx = canvas.getContext('2d')!;
-  if (defOf(type).light?.pole) {
+  const light = defOf(type).light;
+  if (light?.tower) paintTower(ctx, mask, light.tower, light.height, ox, oy, -x0, -y0);
+  else if (light?.pole) {
     // Up on a pole: the shape moved away, and the pole's shadow joining it back to the building.
     ctx.drawImage(mask, ox - x0, oy - y0);
     ctx.strokeStyle = '#000';
@@ -260,6 +269,35 @@ function shadowShape(type: BuildingType, sprite: Sprite, ox: number, oy: number)
   shape = { key, canvas, x: x0, y: y0 };
   shapes.set(key, shape);
   return shape;
+}
+
+/** A tower's shadow, reaching (ox, oy) at its full height: a cone, the arms that stick out of it higher up, and the low rest of the picture. (left, top): where the building's picture is. */
+function paintTower(ctx: CanvasRenderingContext2D, mask: HTMLCanvasElement, tower: Tower, height: number, ox: number, oy: number, left: number, top: number) {
+  const { at, radius, arms, armWidth, armHeights, low } = tower;
+  /** Paints one part at each step between two heights, moved along the shadow. */
+  const extrude = (from: number, to: number, paint: (x: number, y: number, up: number) => void) => {
+    const steps = Math.max(1, Math.ceil((Math.max(Math.abs(ox), Math.abs(oy)) * (to - from)) / height));
+    for (let i = 0; i <= steps; i++) {
+      const up = (from + ((to - from) * i) / steps) / height;
+      paint(left + ox * up, top + oy * up, up);
+    }
+  };
+  extrude(0, low, (x, y) => ctx.drawImage(mask, Math.round(x), Math.round(y)));
+  ctx.fillStyle = ctx.strokeStyle = '#000';
+  extrude(0, height, (x, y, up) => {
+    ctx.beginPath();
+    ctx.arc(x + at[0], y + at[1], radius[0] + (radius[1] - radius[0]) * up, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.lineWidth = armWidth;
+  extrude(armHeights[0], armHeights[1], (x, y) => {
+    ctx.beginPath();
+    for (const arm of arms) {
+      ctx.moveTo(x + at[0], y + at[1]);
+      ctx.lineTo(x + arm[0], y + arm[1]);
+    }
+    ctx.stroke();
+  });
 }
 
 /** A picture's shape, filled black. */

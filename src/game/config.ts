@@ -23,6 +23,16 @@ export const RECOVERY_ICON = 'icon.recovery';
 /** An amount of some resources, e.g. { metal: 10, energy: 5 }. */
 export type Amounts = Partial<Record<Resource, number>>;
 
+/** A tall cone on a building, for its shadow (art pixels): see `light` below. */
+export interface Tower {
+  at: [number, number];
+  radius: [number, number];
+  arms: [number, number][];
+  armWidth: number;
+  armHeights: [number, number];
+  low: number;
+}
+
 export interface BuildingDef {
   /** Art, by manifest name. */
   sprite: string;
@@ -60,9 +70,11 @@ export interface BuildingDef {
    * height: how tall it stands, in art pixels (longer shadows).
    * pole: it stands up high on a single pole: its shadow is its shape moved away, joined back by the pole's shadow.
    * highlights: domes and glass ([x, y, radius]): a soft patch of light on the side facing the sun.
+   * tower: a tall cone in the middle of a low building, for its shadow. at: its middle. radius: at the ground and at the top. arms: parts
+   *   that stick out of it to these spots, as wide as armWidth, between the two armHeights. low: how high the rest of the picture stands.
    * glints: spots of metal or glass ([x, y]) that glint for a few seconds around noon.
    */
-  light?: { height: number; pole?: boolean; highlights?: [number, number, number][]; glints?: [number, number][] };
+  light?: { height: number; pole?: boolean; tower?: Tower; highlights?: [number, number, number][]; glints?: [number, number][] };
   /**
    * What it uses up per income cycle while it works, at tier 1 (each tier uses CONFIG.upkeep.growth times more).
    * When the field station can't pay, the newest buildings switch off (see CONFIG.upkeep).
@@ -408,6 +420,8 @@ export const CONFIG = {
     northSun: 0.35,
     /** Longest shadow, as times the building's height (when the sun is low). */
     maxLength: 3,
+    /** The most kept shadow shapes may hold together (pixels; 4 bytes each). Tall buildings' are large. */
+    keptPixels: 6_000_000,
     /** Width of a pole's shadow (solar panels), in art pixels. */
     poleWidth: 3,
     /** A shadow falling on higher ground moves back toward the building by this many art pixels per height step. */
@@ -2311,7 +2325,7 @@ export const CONFIG = {
       upgradeGrowth: 2.8,
       maxTier: 10,
       hitPoints: 120,
-      light: { height: 18, glints: [[32, 16]] },
+      light: { height: 72, tower: { at: [32, 29], radius: [20, 9], arms: [[32, 3], [9, 42], [55, 42]], armWidth: 8, armHeights: [32, 40], low: 5 }, glints: [[32, 16]] },
       buildTime: 30,
       tech: 'planetaryClimate',
     },

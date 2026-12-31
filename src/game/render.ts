@@ -26,6 +26,9 @@ import { drawSiphonBeams, drawSiphonSteam } from './siphonRender';
 import { drawDrones } from './droneRender';
 import { drawWreck, drawWreckShadows, drawWrecksFar } from './wreckRender';
 
+/** How far past the map's seam things still reach onto the screen: the longest shadow (game pixels). */
+const SEAM = Math.max(CONFIG.map.tileSize * 2, ...Object.values(CONFIG.buildings).map((d) => (('light' in d && d.light?.height) || 0) * CONFIG.sunlight.maxLength));
+
 /** What the player is pointing at or has chosen (Game.ts works this out). */
 export interface Pointer {
   /** The tile under the mouse, or null when it's off the map or over a menu. */
@@ -118,7 +121,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   // Only draw what is on screen (the map is big). The map wraps left-right, so near the seam
   // things are drawn again on the copy of the map next door (each copy is an x offset).
   const v = r.view;
-  const copies = copiesInView(v.x, v.w, ts * 2);
+  const copies = copiesInView(v.x, v.w, SEAM);
   // (When only the simple land shows, they're on it already.)
   if (drawn.far < 1) {
     if (!small) drawWires(r, copies, drawn.far);
@@ -376,14 +379,14 @@ function drawPlacingHint(r: PixelRenderer, w: World, type: BuildingType, hover: 
  * The buildings on screen, or near enough to it that their shadows might be (each copy of
  * the map on screen: see copiesInView).
  */
-export function buildingsOnScreen(r: PixelRenderer, w: World, copies = copiesInView(r.view.x, r.view.w, CONFIG.map.tileSize * 2)): Placed[] {
+export function buildingsOnScreen(r: PixelRenderer, w: World, copies = copiesInView(r.view.x, r.view.w, SEAM)): Placed[] {
   const ts = CONFIG.map.tileSize;
   const v = r.view;
-  // (Shadows reach out at most this far.)
-  const reach = ts * 2;
   const out: Placed[] = [];
   for (const b of w.buildings) {
     const def = defOf(b.type);
+    // (Its shadow reaches out at most this far.)
+    const reach = Math.max(ts * 2, (def.light?.height ?? 0) * CONFIG.sunlight.maxLength);
     const y = b.ty * ts;
     for (const off of copies) {
       const x = b.tx * ts + off;

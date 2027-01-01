@@ -637,7 +637,7 @@
   "recovery.advice.buildAir": "build an Air Scrubber to start on the air.",
   "recovery.advice.researchSoil": "the soil keeps giving pollution back to the air. Research Soil Ecology in the lab.",
   "recovery.advice.buildSoil": "build a Soil Remediator to start on the soil.",
-  "recovery.advice.researchWater": "the lakes keep giving pollution back to the air. Research Water Treatment in the lab, after Dense Storage.",
+  "recovery.advice.researchWater": "the lakes keep giving pollution back to the air. Research Water Treatment in the lab, after Geothermal Power.",
   "recovery.advice.buildWater": "build a Bioremediator on the shore of a lake that's still dirty. A small one clears within a few spins.",
   "recovery.advice.researchHeat": "the planet holds too much heat, which feeds its heatwaves and cold snaps. Research Planetary Climate in the lab, after Climate Engineering.",
   "recovery.advice.buildHeat": "build a Thermal Siphon on warm ground to start on the heat. Thermal View shows where it's warmest.",

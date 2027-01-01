@@ -637,7 +637,7 @@
   "recovery.advice.buildAir": "construire un Épurateur d'air pour commencer à purifier l'air.",
   "recovery.advice.researchSoil": "le sol rejette sans cesse de la pollution dans l'air. Rechercher l'Écologie des sols au labo.",
   "recovery.advice.buildSoil": "construire un Assainisseur de sol pour commencer à dépolluer le sol.",
-  "recovery.advice.researchWater": "les lacs rejettent sans cesse de la pollution dans l'air. Rechercher le Traitement de l'eau au labo, après le Stockage dense.",
+  "recovery.advice.researchWater": "les lacs rejettent sans cesse de la pollution dans l'air. Rechercher le Traitement de l'eau au labo, après l'Énergie géothermique.",
   "recovery.advice.buildWater": "construire un Bioremédiateur au bord d'un lac encore pollué. Un petit lac se nettoie en quelques rotations.",
   "recovery.advice.researchHeat": "la planète retient trop de chaleur, ce qui nourrit canicules et vagues de froid. Rechercher le Climat planétaire au labo, après l'Ingénierie climatique.",
   "recovery.advice.buildHeat": "construire un Siphon thermique sur un sol chaud pour commencer à évacuer la chaleur. La Vue thermique montre où il fait le plus chaud.",

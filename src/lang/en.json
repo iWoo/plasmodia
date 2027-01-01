@@ -2552,7 +2552,7 @@
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.advice.researchWater": {
-    "defaultMessage": "the lakes keep giving pollution back to the air. Research Water Treatment in the lab, after Dense Storage.",
+    "defaultMessage": "the lakes keep giving pollution back to the air. Research Water Treatment in the lab, after Geothermal Power.",
     "description": "The Command Center's advice. Follows \"Next:\"."
   },
   "recovery.advice.buildWater": {

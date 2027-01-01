@@ -19,8 +19,7 @@ const DOES: Record<Spoke, string> = {
   automation: `Climate Regulators get an automatic setting: they run only when something in their circle needs it, and ${n(last('automation'))} seconds longer`,
   reach: `Build up to ${n(FAR + last('reach'))} sectors from the Command Center, instead of ${n(FAR)}`,
   relay: `Build up to ${n(CONFIG.buildRange.radius + last('relay'))} sectors from every other building, instead of ${n(CONFIG.buildRange.radius)}`,
-  laser: `The Command Center burns slime by itself, down to every ${n(last('laser'))} seconds. Faster shots take more energy`,
-  targeting: `The laser reaches up to ${n(Math.max(...levels('targeting').map((l) => l.value)))} sectors, instead of ${n(O.laser.range)}. ||The last upgrade seals slime vents||`,
+  laser: `The Command Center burns slime by itself: at first within ${n(levels('laser')[0].tiles ?? 0)} sectors every ${n(levels('laser')[0].value)} seconds, in the end within ${n(Math.max(...levels('laser').map((l) => l.tiles ?? 0)))} every ${n(last('laser'))}. Each level takes a little more energy a shot. ||The last one seals slime vents||`,
   cargo: `Land with up to ${percent(last('cargo'))} of what the station can hold, on top of the usual`,
   economy: `Prices grow up to ${percent(last('economy'))} less with each building and upgrade`,
   biopower: `Bioreactors from tier ${n(O.biopower.fromTier)} also make energy`,
@@ -79,7 +78,6 @@ export const ORBITER: ManualTab = {
       text: [
         'Bought between expeditions and kept for good, on every planet. They can be paid for bit by bit, but not taken back.',
         { table: [['Upgrade', 'What it does', 'Telemetry for each level'], ...SPOKES.map((s) => [name(`orbiter.${s}`), DOES[s], levels(s).map((l) => n(l.cost)).join(', ')])] },
-        '**Targeting** needs the first Laser upgrade.',
       ],
       settings: ['orbiter'],
     },

@@ -63,7 +63,7 @@ export const SALVAGE: ManualTab = {
         {
           list: [
             '**Target:** the slime nearest to any building within its range.',
-            `**Shots:** ${n(D.defend.shots)} a flight, and ${n(CONFIG.chips.capacitor.strength)} more with each Capacitor chip. Each needs as much energy as a shot from the Command Center’s laser, and a drone only leaves when there’s enough for one.`,
+            `**Shots:** ${n(D.defend.shots)} a flight, and ${n(CONFIG.chips.capacitor.strength)} more with each Capacitor chip. Each needs as much energy as a shot from the Command Center’s laser at level 1, and a drone only leaves when there’s enough for one.`,
             `**Colours:** cyan lights are salvaging, orange are defending. A drone finishes the trip it’s on before it changes.`,
           ],
         },

@@ -90,8 +90,7 @@ export function upgradeEffect(spoke: Spoke, n: number): string {
     case 'automation': return t('orbiter.automation.effect', { hot: CONFIG.weather.harm.hotFrom, cold: CONFIG.weather.harm.coldBelow, seconds: value })
     case 'reach': return t('orbiter.reach.effect', { tiles: (command.buildRange ?? 0) + value, more: value })
     case 'relay': return t('orbiter.relay.effect', { more: value })
-    case 'laser': return n ? t('orbiter.laser.faster', { seconds: plain(value) }) : t('orbiter.laser.first', { tiles: orbiter.laser.range, seconds: plain(value) })
-    case 'targeting': return levels[n].seals ? t('orbiter.targeting.seals', { shots: CONFIG.resonance.sealShots }) : t('orbiter.targeting.effect', { tiles: value })
+    case 'laser': return t(n ? 'orbiter.laser.more' : 'orbiter.laser.first', { tiles: levels[n].tiles ?? 0, seconds: plain(value) })
     case 'cargo': return t('orbiter.cargo.effect', { share: value })
     case 'economy': return t('orbiter.economy.effect', { share: value })
     case 'biopower': {

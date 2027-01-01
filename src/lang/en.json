@@ -2895,23 +2895,27 @@
     "defaultMessage": "The Command Center burns away a slime sector within {tiles} sectors every {seconds} seconds",
     "description": "Orbiter window: what an upgrade does."
   },
-  "orbiter.laser.faster": {
-    "defaultMessage": "The laser fires every {seconds} seconds",
-    "description": "Orbiter window: what an upgrade does."
+  "orbiter.laser.more": {
+    "defaultMessage": "The laser reaches {tiles} sectors and fires every {seconds} seconds",
+    "description": "Orbiter window: what an upgrade of the laser does."
   },
   "orbiter.laser.uses": {
-    "defaultMessage": "Each shot uses {energy} energy, the drones' too.",
-    "description": "Orbiter window, under what an upgrade of the laser does: the energy a shot takes with that upgrade."
+    "defaultMessage": "{energy} energy a shot",
+    "description": "Orbiter window, under what an upgrade of the laser does: the energy each shot takes with it."
   },
-  "orbiter.targeting.name": {
-    "defaultMessage": "Targeting",
-    "description": "Orbiter window: a kind of upgrade, followed by its number (Hull 2): how far the laser reaches. Keep it short."
+  "orbiter.laser.change": {
+    "defaultMessage": "{before} → {after} energy a shot",
+    "description": "Orbiter window, under what an upgrade of the laser does: the energy each shot takes now, and with that upgrade."
   },
-  "orbiter.targeting.effect": {
-    "defaultMessage": "The laser reaches {tiles} sectors",
-    "description": "Orbiter window: what an upgrade does."
+  "orbiter.laser.resonance": {
+    "defaultMessage": "Your Resonance is already counted.",
+    "description": "Orbiter window, after the energy a shot takes. Resonance: what the laser learned by burning slime, which makes shots cheaper."
   },
-  "orbiter.targeting.seals": {
+  "orbiter.laser.drones": {
+    "defaultMessage": "Drones' shots stay at {energy}.",
+    "description": "Orbiter window, after the energy a shot takes: the laser's upgrades don't make the drones' shots dearer. {energy}: an amount of energy."
+  },
+  "orbiter.laser.seals": {
     "defaultMessage": "Resonates the ground until it collapses: {shots} shots on a slime vent, from the laser or drones, seal it for good",
     "description": "Orbiter window: what an upgrade does."
   },

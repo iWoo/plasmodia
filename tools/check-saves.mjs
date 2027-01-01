@@ -43,6 +43,15 @@ try {
   const standby = (had, standbySteps) => readOrbiter({ telemetry: 0, levels: { standby: had }, paid: { standby: 15 }, standbySteps }, [], 0);
   if ([standby(0), standby(1), standby(2), standby(2, 3)].map((o) => o.levels.standby).join() !== '0,1,3,2') throw new Error('Standby comes back from an older save with the wrong steps.');
   if (standby(1).telemetry !== 4) throw new Error("What was paid toward Standby's old second step should come back.");
+  // The laser, from when its reach (Targeting) was a line of its own: all that was spent still counts.
+  const laser = (had, reach, paid = 0, burned = 0) => {
+    const o = readOrbiter({ telemetry: 0, levels: { laser: had, targeting: reach }, paid: { laser: paid }, resonance: { slime: burned } }, [], 0);
+    return [o.levels.laser, o.paid.laser, o.telemetry].join('/');
+  };
+  const lasers = [laser(0, 0), laser(0, 0, 3), laser(1, 0), laser(2, 0), laser(1, 3), laser(4, 4, 0, 900), laser(4, 4, 100), laser(1, 5, 0, 900), laser(4, 5, 0, 900)].join(' ');
+  if (lasers !== '0/0/0 0/3/0 1/0/0 2/2/0 3/18/0 5/39/0 5/139/0 6/0/0 6/0/0') throw new Error(`The laser comes back from an older save with the wrong upgrades: ${lasers}`);
+  const now = readOrbiter({ telemetry: 7, levels: { laser: 4 }, paid: { laser: 20 }, laserSteps: 6 }, [], 0);
+  if (now.levels.laser !== 4 || now.paid.laser !== 20 || now.telemetry !== 7) throw new Error("The laser's upgrades come back from a save changed.");
   // A Climate Regulator set to automatic, running for a little longer.
   const regulator = save.world.buildings.find((b) => b.type === 'climate');
   if (!regulator) throw new Error('The late stage should have a Climate Regulator.');

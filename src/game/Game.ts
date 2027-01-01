@@ -44,7 +44,7 @@ import {
   atLimit, buildCost, buildingAt, canAfford, canPlace, chipDef, climateEnergy, climateMode, climateOutside, climateRadius, climateRuns, learningUpkeep, nextClimate, switchClimate, switchDefend, switchLaser, switchShots, giveUpCommand, keepLearned, laserPaused, canDefend, defending, droneShots, chipNeeds, enoughOf, chipFits, createWorld, cycleSeconds, defOf, labOf, maxHp, outputOf, terrainEffect,
   productionRates, researchCost, researchTime, capsOf, commandOf, spinNow, isIdle, storageBonus, storedBy, socketChip, techDef, tryBuild, tryResearch, tryResearchTech, tryUpgrade, unlocked, unsocketChip, turnWhileWaiting, updateWorld, upgradeCost,
   investUpgrade, chooseSite, describeSite, droneCount, droneRange, findSites, mostOf, projectProgress, workingLabs, labFree, loadCargo, readyIn, salvageRate, slotLock, type SlotLock, slotProgress, chipCharge, isTech, newExpedition, printRack, printSeconds, printWhileAway, printingSlot, takeFromRack, placeProblem, slimeNear, CHIP_TOTALS, chipTotals, type ChipTotals, chipsOf, chipSum, weatherBonus, WEATHER_CHIPS, clusterOf, rainingOn, suffersAt, temperatureAt, salvageAt, salvageSize, upkeepOf, working,
-  type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotEnergy, shotLacks, shotUses, underOrbiter,
+  type Building, type Chip, type Notice, type Salvage, type Vent, type World, droneEnergy, shotEnergy, shotLacks, shotUses, underOrbiter,
 } from './world';
 import { historyText } from './history';
 import { archiveOf, archiveStamp } from './archive';
@@ -134,8 +134,10 @@ export interface OrbiterHud {
   levels: Record<Spoke, number>;
   paid: Record<Spoke, number>;
   icons: Record<Spoke, string>;
-  /** The energy a shot uses with each of the laser's upgrades (it falls with Resonance). */
+  /** The energy a shot uses with each of the laser's upgrades, what a drone's uses, and whether Resonance makes them cheaper by now. */
   shotEnergy: number[];
+  droneEnergy: number;
+  resonates: boolean;
   /** What each spoke's next upgrade waits for, besides Telemetry (null: nothing). */
   waits: Record<Spoke, Waits | null>;
   /** Telemetry's picture. */
@@ -1356,6 +1358,8 @@ export class Game {
       levels: { ...w.orbiter.levels },
       paid: { ...w.orbiter.paid },
       shotEnergy: levelsOf('laser').map((_, i) => shotEnergy(w, i + 1)),
+      droneEnergy: droneEnergy(w),
+      resonates: resonanceLevel(w.orbiter, 'slime') > 0,
       waits: Object.fromEntries(SPOKES.map((s) => [s, waitsFor(w.orbiter, s)])) as Record<Spoke, Waits | null>,
       icons: Object.fromEntries(SPOKES.map((s) => [s, this.fileFor(CONFIG.orbiter.spokes[s].icon)])) as Record<Spoke, string>,
       icon: this.fileFor('icon.telemetry'),
@@ -2275,7 +2279,7 @@ export class Game {
       case 'hungry': return { icon: this.fileFor('building.lab'), hint: t('notice.tier.hint') };
       case 'wither': return { icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
       case 'rescued': case 'cutOff': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
-      case 'sealed': return { icon: this.fileFor(spokes.targeting.icon), hint: t('notice.sealed.hint') };
+      case 'sealed': return { icon: this.fileFor('icon.orbiter.targeting'), hint: t('notice.sealed.hint') };
       case 'tech': return { icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
       case 'chip': return { icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
       case 'newBuild': return { icon: this.fileFor(defOf(CONFIG.startBuilding).sprite), hint: t('notice.newBuild.hint') };
@@ -3145,7 +3149,7 @@ export class Game {
     const w = this.world;
     if (!canDefend(w, b.type)) return null;
     if (!defending(w, b)) return { on: false, does: '' };
-    const energy = shotEnergy(w);
+    const energy = droneEnergy(w);
     if (working(b) && w.resources.energy < energy) return { on: true, does: t('card.defend.noEnergy', { energy: price(energy) }) };
     if (working(b) && w.cache.defending.get(b)?.any === false) return { on: true, does: t('card.defend.waiting', { tiles: Math.floor(droneRange(w, b)) }) };
     return { on: true, does: t('card.defend.does', { shots: droneShots(w, b.type), energy: price(energy) }) };

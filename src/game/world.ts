@@ -4,7 +4,7 @@ import type { LogEntry } from './messages';
 import { besideCut, findCutOff, maySplit } from './wither';
 import { countBurned, learnFromLoss, shotAt } from './resonance';
 import { progressed, updateStalemate } from './stalemate';
-import { canSeal, fitted, leftToPay, levelsOf, newOrbiter, reservePower, waitsFor, type Orbiter, type Spoke } from './orbiter';
+import { canSeal, fitted, laserReach, leftToPay, levelsOf, newOrbiter, reservePower, waitsFor, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode, type Lifeform,
@@ -1458,8 +1458,8 @@ function updateLaser(w: World, dt: number) {
   laser.wait = Math.max(0, laser.wait - dt);
   const command = commandOf(w);
   if (laser.wait > 0 || !command || !working(command) || command.laserOff) return;
-  const range = fitted(w, 'targeting', CONFIG.orbiter.laser.range);
-  const spots = shoot(w, () => laserTarget(w, command, range));
+  const range = laserReach(w.orbiter);
+  const spots = shoot(w, shotEnergy(w), () => laserTarget(w, command, range));
   if (!spots) return;
   laser.shot = { spots, at: w.time };
   laser.wait = every;
@@ -1505,19 +1505,21 @@ function laserTarget(w: World, command: Building, range: number): number {
   return best;
 }
 
-/** The energy a shot at slime takes, the laser's or a drone's. `level`: with the laser upgraded this far. */
+/** The energy a drone's shot at slime takes: Resonance's price. */
+export const droneEnergy = (w: World) => shotAt(w.orbiter, 'slime').energy;
+
+/** The energy a shot of the Command Center's laser takes. `level`: with it upgraded this far. */
 export function shotEnergy(w: World, level = w.orbiter.levels.laser): number {
   // (It can be more than a new station can hold, on purpose: it has to build energy storage first.)
-  return shotAt(w.orbiter, 'slime').energy * (levelsOf('laser')[level - 1]?.energy ?? 1);
+  return Math.round(shotAt(w.orbiter, 'slime').energy * (levelsOf('laser')[level - 1]?.energy ?? 1));
 }
 
 /**
- * One shot, from the Command Center's laser or a drone: burns the slime tile `aim` gives (-1: none), and sometimes
+ * One shot, from the Command Center's laser or a drone, for this much energy: burns the slime tile `aim` gives (-1: none), and sometimes
  * a second one (Resonance). Returns the tiles it hit, or null if there was nothing to hit or too little energy.
  */
-function shoot(w: World, aim: () => number): { tx: number; ty: number }[] | null {
+function shoot(w: World, energy: number, aim: () => number): { tx: number; ty: number }[] | null {
   const { doubleEvery } = shotAt(w.orbiter, 'slime');
-  const energy = shotEnergy(w);
   if (w.resources.energy < energy) return null;
   const most = doubleEvery && (w.cache.laser.fired + 1) % doubleEvery === 0 ? 2 : 1;
   const hit: number[] = [];
@@ -2214,7 +2216,7 @@ function droneFires(w: World, d: Drone): boolean {
   const mine = tileIndex(from.tx, from.ty);
   taken.delete(mine);
   // (What it aimed at may be gone by now, burned by another: then what's nearest to it.)
-  const spots = shoot(w, () => nearestSlime(w, from, reach, taken));
+  const spots = shoot(w, droneEnergy(w), () => nearestSlime(w, from, reach, taken));
   if (!spots) return false;
   d.beam = { spots, at: w.time };
   d.shots!--;
@@ -2377,7 +2379,7 @@ function updateDrones(w: World) {
           if (defending(w, b)) {
             const plan = w.cache.defending.get(b);
             // (One leaves at a time; and only with the energy for a shot.)
-            if (!plan || plan.next < 0 || !w.slime[plan.next] || !working(b) || w.resources.energy < shotEnergy(w)) break;
+            if (!plan || plan.next < 0 || !w.slime[plan.next] || !working(b) || w.resources.energy < droneEnergy(w)) break;
             sortie(w, b, d, plan.next, Math.max(end, t - 0.1));
             plan.next = -1;
             continue;

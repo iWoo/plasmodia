@@ -1717,7 +1717,7 @@ export const CONFIG = {
    * - losses: a Command Center lost to it counts as this many burned, the first `most` times.
    */
   resonance: {
-    /** Shots it takes to seal a slime vent, once that's possible (the last of orbiter.spokes.targeting). They stay counted on the vent. */
+    /** Shots it takes to seal a slime vent, once that's possible (the last of orbiter.spokes.laser). They stay counted on the vent. */
     sealShots: 10,
     levels: [
       { from: 0, energy: 1000, doubleEvery: 0 },
@@ -1769,8 +1769,8 @@ export const CONFIG = {
     repairRange: 6,
     /** The Command Center's own salvage drone: how far it reaches (tiles). */
     droneRange: 10,
-    /** The laser: how far it reaches (tiles) without Targeting, and its beam: how long it shows (seconds) and its colours, middle first. */
-    laser: { range: 5, beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
+    /** The laser's beam: how long it shows (seconds) and its colours, middle first. */
+    laser: { beamSeconds: 0.35, colors: ['#fff4d8', '#ffb050', '#ff6a2a'] },
     /** Orbital survey: from its first level, slime is reported from this many tiles further away (slime.alert.range). */
     surveyAlert: 6,
     /**
@@ -1840,27 +1840,18 @@ export const CONFIG = {
           value: i + 1,
         })),
       },
-      // value: seconds between shots.
+      // The Command Center's laser. value: seconds between shots. tiles: how far it reaches. energy: how many times Resonance's
+      // price a shot takes (not the drones': theirs never rises). seals: shots can seal slime vents from then on, the
+      // drones' too (resonance.sealShots). burned: slime sectors burned in all it takes first.
       laser: {
         icon: 'icon.orbiter.laser',
         levels: [
-          { cost: 5, value: 15, energy: 1 },
-          { cost: 14, value: 10, energy: 2 },
-          { cost: 32, value: 7, energy: 4 },
-          { cost: 70, value: 5, energy: 8 },
-        ],
-      },
-      // value: how far the laser reaches (tiles). needs: another spoke's upgrades that must come first. seals: shots
-      // can seal slime vents from then on, the drones' too (resonance.sealShots). burned: slime sectors burned in all it takes first.
-      targeting: {
-        icon: 'icon.orbiter.targeting',
-        needs: { spoke: 'laser', level: 1 },
-        levels: [
-          { cost: 6, value: 6 },
-          { cost: 16, value: 7 },
-          { cost: 36, value: 8 },
-          { cost: 75, value: 9 },
-          { cost: 120, value: 9, seals: true, burned: 800 },
+          { cost: 5, value: 15, tiles: 5, energy: 1 },
+          { cost: 12, value: 14, tiles: 6, energy: 1.1 },
+          { cost: 28, value: 12, tiles: 7, energy: 1.3 },
+          { cost: 60, value: 10, tiles: 8, energy: 1.5 },
+          { cost: 110, value: 8, tiles: 9, energy: 1.75 },
+          { cost: 160, value: 7, tiles: 9, energy: 2, seals: true, burned: 800 },
         ],
       },
       // value: more starting resources, as a share of what the field station can hold.

@@ -24,6 +24,7 @@ Sectors of slime burned, by anything, in all expeditions together. Kept per life
 - Shown on the Command Center's window ("Slime resonance 2 · 140/300"); each milestone is announced.
 
 ## Telemetry: Targeting
+**Since 2027-01-01 part of the Laser's own line** (six upgrades: reach, speed, and sealing last). What follows is how it was.
 Built (2026-12-28). A spoke of its own (French: Ciblage): the laser's range, 5 sectors, then 6, 7, 8 and 9. Costs 6, 16, 36, 75. Needs the Laser's first level.
 Its fifth and last upgrade makes **sealing vents** possible: 120 Telemetry, and 800 slime sectors burned in all.
 

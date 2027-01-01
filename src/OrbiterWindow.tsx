@@ -295,7 +295,8 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
             <div>
               <div className="title">{spokeName(pick.spoke)} {pick.n + 1}</div>
               <div>{upgradeEffect(pick.spoke, pick.n)}</div>
-              {pick.spoke === 'laser' && <div className="dim">{t('orbiter.laser.uses', { energy: price(orbiter.shotEnergy[pick.n]) })}</div>}
+              {pick.level.seals && <div>{t('orbiter.laser.seals', { shots: CONFIG.resonance.sealShots })}</div>}
+              {pick.spoke === 'laser' && <ShotEnergy orbiter={orbiter} n={pick.n} />}
             </div>
             {pick.owned ? (
               <div className="orbiter-have">{t('orbiter.fitted')}</div>
@@ -337,6 +338,19 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Under an upgrade of the laser: the energy a shot takes now and with it, with Resonance counted, and what the drones' shots take. */
+function ShotEnergy({ orbiter, n }: { orbiter: OrbiterHud; n: number }) {
+  const has = orbiter.levels.laser
+  const after = price(orbiter.shotEnergy[n])
+  return (
+    <div className="dim">
+      <div>{has > 0 && n >= has ? t('orbiter.laser.change', { before: price(orbiter.shotEnergy[has - 1]), after }) : t('orbiter.laser.uses', { energy: after })}</div>
+      {orbiter.resonates && <div>{t('orbiter.laser.resonance')}</div>}
+      {n > 0 && <div>{t('orbiter.laser.drones', { energy: price(orbiter.droneEnergy) })}</div>}
     </div>
   )
 }

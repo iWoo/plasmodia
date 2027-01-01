@@ -7,8 +7,8 @@ import { fine, minutes, n, percent, time } from './words';
 
 const S = CONFIG.slime;
 const H = S.hunger;
-const L = CONFIG.orbiter.spokes.laser.levels;
-const T: readonly SpokeLevel[] = CONFIG.orbiter.spokes.targeting.levels;
+const L: readonly SpokeLevel[] = CONFIG.orbiter.spokes.laser.levels;
+const sealing = L[L.length - 1];
 const R = CONFIG.resonance;
 const G = CONFIG.geothermal;
 const chips = CONFIG.chips;
@@ -91,16 +91,16 @@ export const SLIME: ManualTab = {
       title: 'The Command Center’s laser',
       text: [
         'An upgrade of the orbiter. It burns the nearest slime sector in range, by itself, whenever there’s enough energy for a shot.',
-        { table: [['Laser', 'Telemetry', 'Fires every', 'Energy a shot'], ...L.map((l, i) => [`Level ${i + 1}`, n(l.cost), `${n(l.value)} seconds`, `×${n(l.energy)}`])] },
+        { table: [['Laser', 'Telemetry', 'Reaches', 'Fires every', 'Energy a shot'], ...L.map((l, i) => [`Level ${i + 1}`, n(l.cost), `${n(l.tiles ?? 0)} sectors`, `${n(l.value)} seconds`, `×${n(l.energy ?? 1)}`])] },
         {
           list: [
             `**The first shots take ${n(R.levels[0].energy)} energy** at level 1: more than some new stations can store, so build energy storage early. ||Resonance makes them cheaper.||`,
-            `**Range:** ${n(CONFIG.orbiter.laser.range)} sectors, up to ${n(Math.max(...T.map((t) => t.value)))} with Targeting.`,
+            '**The drones’ shots don’t get dearer:** they always take what a level 1 shot takes.',
             '**It can be paused** in the Command Center’s window, to save energy.',
           ],
         },
       ],
-      settings: ['orbiter.laser', 'orbiter.spokes.laser', 'orbiter.spokes.targeting'],
+      settings: ['orbiter.laser', 'orbiter.spokes.laser'],
     },
     {
       id: 'others',
@@ -151,7 +151,7 @@ export const SLIME: ManualTab = {
       text: [
         {
           list: [
-            `**With the last Targeting upgrade** (${n(T[T.length - 1].cost)} Telemetry, and ${n(T[T.length - 1].burned!)} sectors burned), shots can collapse a slime vent for good.`,
+            `**With the last Laser upgrade** (${n(sealing.cost)} Telemetry, and ${n(sealing.burned ?? 0)} sectors burned), shots can collapse a slime vent for good.`,
             `**It takes ${n(R.sealShots)} shots,** from the laser and drones together, and they stay counted.`,
             `**Vents come first** once this is possible, unless slime is within ${n(CONFIG.drones.defend.sealBefore)} sectors of a building.`,
             'What had grown from the vent then withers, unless it touches slime from another.',

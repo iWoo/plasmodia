@@ -1493,7 +1493,7 @@ export const CONFIG = {
       sprite: 'building.lakeRestorer',
       researchCost: { metal: 35000, energy: 25000, water: 2500, food: 80000 },
       researchTime: 280,
-      needs: 'storage2',
+      needs: 'geothermal',
     },
     planetaryClimate: {
       sprite: 'building.siphon',

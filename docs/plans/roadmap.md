@@ -24,7 +24,7 @@ The Recovery Index is the average of five parts (Soil joined the four below in s
 |---|---|---|---|---|---|
 | Atmosphere | Air Scrubber: filters greenhouse gases and pollutants out of the air | Energy, metal | Air Chemistry: after Geothermal Power | Solar Panels make more | Haze clears |
 | Temperature | Thermal Siphon: on the warmest ground, draws out stored heat and beams it off the planet | Energy, water | Planetary Climate: after Climate Engineering | Heatwaves and cold snaps get milder | Calmer weather; a faint shimmer at night |
-| Water | Lake Restorer, on the shore of a lake (below): binds the nutrients that feed algae, and brings oxygen back | Energy, metal | Water Treatment: after Dense Storage | Water Generators make more | Lakes go from toxic bloom to clear |
+| Water | Lake Restorer, on the shore of a lake (below): binds the nutrients that feed algae, and brings oxygen back | Energy, metal | Water Treatment: after Geothermal Power | Water Generators make more | Lakes go from toxic bloom to clear |
 | Biomass | Seeder: its drones drop payloads that burrow and sprout; moss first | Biomass, water | Native Ecology: after Water Treatment; nothing grows until the other three parts average 20% | Plants all but stop the slime | Green spreads over the land |
 
 **The idea behind it:** the planet holds too much energy, and extreme weather is only the symptom. Restoring it means geoengineering on the scale of a planet: the principles are real, the scale and speed are science fiction.

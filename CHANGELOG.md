@@ -7,6 +7,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 - **The Hydro Electrolyzer is now the Bioremediator:** bacteria digest what they can, and supercritical water burns away the rest. It now runs on energy and biomass (30 and 8 at tier 1) instead of energy and metal (20 and 8), so keep some Bioreactors growing.
 - **The Research Lab's window** now gives the right reason when research stops. It blamed slime even when the station couldn't pay the lab's upkeep.
+- **Water Treatment** now appears in the lab right after Geothermal Power, like the other ways to restore the planet. Its price is the same.
 
 ## v484 (2026-12-31)
 

@@ -15,7 +15,7 @@ const FAR = CONFIG.buildings.command.buildRange;
 const DOES: Record<Spoke, string> = {
   hull: `The Command Center gets up to ${n(last('hull'))} more hit points (it has ${n(CONFIG.buildings.command.hitPoints)})`,
   repair: `Buildings within ${n(O.repairRange)} sectors of it mend up to ${n(last('repair'))} times as fast`,
-  standby: 'Buildings without upkeep decay half as fast, then not at all',
+  standby: `Switched-off and cut-off buildings decay half as fast. Then reserve power: cut-off ones keep running for ${n(CONFIG.orbiter.spokes.standby.levels[1].reserve ?? 0)} seconds. Then no decay at all`,
   automation: `Climate Regulators get an automatic setting: they run only when something in their circle needs it, and ${n(last('automation'))} seconds longer`,
   reach: `Build up to ${n(FAR + last('reach'))} sectors from the Command Center, instead of ${n(FAR)}`,
   relay: `Build up to ${n(CONFIG.buildRange.radius + last('relay'))} sectors from every other building, instead of ${n(CONFIG.buildRange.radius)}`,

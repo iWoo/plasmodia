@@ -203,14 +203,15 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const x = b.tx * ts + off;
     const y = b.ty * ts;
     if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-    // (Switched off for want of upkeep: dimmed, with a red mark in its top-right corner.)
+    // (Switched off for want of upkeep or a route to the Command Center: dimmed, with a red mark in its top-right corner.)
     const doing = climateNow(b);
     // (A Salvager's lights: its mode, while it has something to do.)
     const mode = def.modeSprites && modeLights(w, b);
     const usual = mode ? def.modeSprites![mode] : def.sprite;
     const picture = doing === 'off' ? def.climate!.offSprite : doing === 'cool' ? def.climate!.coolSprite : usual;
-    r.drawSprite(assets.get(picture), x + bw / 2, y + bh / 2, 0, w.time, b.unpaid ? 0.55 : 1);
-    if (b.unpaid) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
+    const dark = b.unpaid || b.cutOff === 0;
+    r.drawSprite(assets.get(picture), x + bw / 2, y + bh / 2, 0, w.time, dark ? 0.55 : 1);
+    if (dark) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
     // The labs' projects: each has a line of its own in the picture, the same in every lab.
     if (def.progressBars && w.research.length && b.type === 'lab' && working(b)) {
       const sprite = assets.get(def.sprite);

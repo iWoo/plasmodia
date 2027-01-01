@@ -118,6 +118,21 @@ export const ECONOMY: ManualTab = {
       settings: ['upkeep'],
     },
     {
+      id: 'connection',
+      title: 'The connection to the Command Center',
+      text: [
+        {
+          list: [
+            '**Every building needs a route** to the Command Center, from building to building, each step within building range (the longer of the two buildings’ ranges). Any route will do: losing one building in the middle changes nothing if there’s another way round.',
+            '**Any finished building passes it on,** even overgrown or switched off. Only losing one breaks a route.',
+            '**Cut off,** a building makes, uses and stores nothing, decays like one without upkeep, and nothing can be built from it. Its wires turn red. It comes back on as soon as it has a route again.',
+            `**Reserve power** (the orbiter’s Standby) keeps cut-off buildings running as usual for ${n(CONFIG.orbiter.spokes.standby.levels[1].reserve ?? 0)} seconds. It’s full again once they’re reconnected.`,
+          ],
+        },
+      ],
+      settings: ['wires'],
+    },
+    {
       id: 'ground',
       title: 'Where to build',
       text: [

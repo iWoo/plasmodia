@@ -35,6 +35,14 @@ try {
   // The planet's history (game/history.ts): as it was, and an older save without one begins it.
   const again = fromSaveText(JSON.stringify(save)).world;
   if (!w.history.rows.length || JSON.stringify(again.history) !== JSON.stringify(w.history)) throw new Error("The planet's history comes back from a save changed.");
+  // A building cut off from the Command Center, on reserve power; and Standby, from when it had two steps.
+  save.world.buildings.at(-1).cutOff = 12;
+  if (fromSaveText(JSON.stringify(save)).world.buildings.at(-1).cutOff !== 12) throw new Error("A cut-off building's reserve power comes back from a save changed.");
+  delete save.world.buildings.at(-1).cutOff;
+  const { readOrbiter } = await load('orbiter');
+  const standby = (had, standbySteps) => readOrbiter({ telemetry: 0, levels: { standby: had }, paid: { standby: 15 }, standbySteps }, [], 0);
+  if ([standby(0), standby(1), standby(2), standby(2, 3)].map((o) => o.levels.standby).join() !== '0,1,3,2') throw new Error('Standby comes back from an older save with the wrong steps.');
+  if (standby(1).telemetry !== 4) throw new Error("What was paid toward Standby's old second step should come back.");
   // A Climate Regulator set to automatic, running for a little longer.
   const regulator = save.world.buildings.find((b) => b.type === 'climate');
   if (!regulator) throw new Error('The late stage should have a Climate Regulator.');

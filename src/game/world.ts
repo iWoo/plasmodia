@@ -4,7 +4,7 @@ import type { LogEntry } from './messages';
 import { besideCut, findCutOff, maySplit } from './wither';
 import { countBurned, learnFromLoss, shotAt } from './resonance';
 import { progressed, updateStalemate } from './stalemate';
-import { canSeal, fitted, leftToPay, levelsOf, newOrbiter, waitsFor, type Orbiter, type Spoke } from './orbiter';
+import { canSeal, fitted, leftToPay, levelsOf, newOrbiter, reservePower, waitsFor, type Orbiter, type Spoke } from './orbiter';
 import { pressureDistance, pressureSpot } from './pressure';
 import {
   CHIP_TYPES, CONFIG, RESOURCES, TECH_KINDS, WRECK_KINDS, type Amounts, type BuildingDef, type BuildingType, type ChipDef, type ChipKind, type ClimateMode, type Lifeform,
@@ -18,6 +18,7 @@ import { MAP_H, MAP_PX_W, MAP_W, POLE_ROWS, START_TILE, deltaX, distance, neighb
 import { updateProtocol } from './protocol';
 import { hunger, lakeBeside, newPollution, recoveryBonus, recoveryIndex, recoveryOf, resting, tierLimit, updateRecovery, type Pollution } from './recovery';
 import { carryHistory, countMadeOf, countUsed, keepHistory, newCounts, newHistory, nextInHistory, none, settle, type Counts, type History, type Use } from './history';
+import { connected } from './connection';
 import { START_PHASE, daylight, daylightColumns, noonX, spinAt, timeAt } from './sun';
 import { LEVEL, isMountain, isObstacle, isWater, makeTerrain, type PlanetTerrain } from './terrain';
 
@@ -36,6 +37,8 @@ export interface Building {
   buildLeft: number;
   /** Switched off: the field station couldn't pay its upkeep. It makes nothing and slowly decays until it can be paid again. */
   unpaid: boolean;
+  /** No route to the Command Center (connection.ts): seconds of reserve power left. At 0 it's off and decays. none: it's connected. */
+  cutOff?: number;
   /** A Climate Regulator: whether it's switched on (none: on). */
   mode?: ClimateMode;
   /** A Climate Regulator set to automatic: seconds it goes on running (none: it's standing by). */
@@ -276,6 +279,8 @@ export interface World {
     upkeep: Record<Resource, number>;
     upkept: Record<Resource, number>;
     constructing: Set<Building>;
+    /** A building was finished or lost: see whether all the others still have a route to the Command Center. */
+    checkConnection: boolean;
     light: Float32Array;
     /** The geothermal vent on each tile that has one. */
     heatAt: Map<number, HeatVent>;
@@ -330,7 +335,7 @@ export interface World {
 }
 
 /** Something finished or earned: a higher tier opened by the planet's recovery, a chip made, a technology researched, a chip slot opened (`slot`: 0 = the first; at: a building of that type), a Resonance milestone, a slime vent sealed, slime seen withering for the first time, buildings the slime let go of, or a stalemate (step: see ADVICE). */
-export type Notice = { kind: 'hungry' } | { kind: 'tier'; tier: number } | { kind: 'lake'; size: number; first: boolean; at: { tx: number; ty: number } } | { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
+export type Notice = { kind: 'hungry' } | { kind: 'cutOff'; type: BuildingType; count: number; seconds: number; at: { tx: number; ty: number } } | { kind: 'tier'; tier: number } | { kind: 'lake'; size: number; first: boolean; at: { tx: number; ty: number } } | { kind: 'chip'; chip: ChipKind } | { kind: 'tech'; tech: TechKind } | { kind: 'slot'; type: BuildingType; slot: number; at: { tx: number; ty: number } | null } | { kind: 'resonance'; life: Lifeform; level: number } | { kind: 'sealed'; at: { tx: number; ty: number } } | { kind: 'wither'; at: { tx: number; ty: number } } | { kind: 'rescued'; type: BuildingType; count: number; at: { tx: number; ty: number } } | { kind: 'stalemate'; step: number; share: number };
 
 export const defOf = (type: BuildingType): BuildingDef => CONFIG.buildings[type];
 
@@ -486,6 +491,7 @@ function newCache(dayPhase: number, buildings: Building[]): World['cache'] {
     upkeep: none(),
     upkept: none(),
     constructing: new Set(buildings.filter((b) => b.buildLeft > 0)),
+    checkConnection: true,
     light: daylightColumns(dayPhase),
     heatAt: new Map(),
     heat: null,
@@ -551,6 +557,7 @@ export function updateWorld(w: World, dt: number) {
     updateLearning(w, SLOW_STEP);
     updateProtocol(w, SLOW_STEP);
     updateRecovery(w, SLOW_STEP);
+    updateConnection(w, SLOW_STEP);
     updateDecay(w, SLOW_STEP);
     updateHeat(w, SLOW_STEP);
     updateWeather(w, SLOW_STEP);
@@ -566,6 +573,7 @@ export function updateWorld(w: World, dt: number) {
     if (b.buildLeft === 0) {
       w.cache.constructing.delete(b);
       w.cache.rates = null;
+      w.cache.checkConnection = true;
     }
   }
   // Income builds up during each cycle and is paid out at its end.
@@ -610,7 +618,7 @@ export function updateWorld(w: World, dt: number) {
 /** What a building uses up per second just now: nothing unless it's finished, not overgrown, switched on and has something to do. */
 export function upkeepOf(w: World, b: Building, evenIfOff = false): Amounts {
   const def = defOf(b.type);
-  if ((!def.upkeep && !def.climate) || (def.climate && !climateRuns(b)) || b.buildLeft > 0 || b.status !== 'ok' || (b.unpaid && !evenIfOff) || resting(w, b) || isIdle(b)) return {};
+  if ((!def.upkeep && !def.climate) || (def.climate && !climateRuns(b)) || b.buildLeft > 0 || b.status !== 'ok' || ((b.unpaid || b.cutOff === 0) && !evenIfOff) || resting(w, b) || isIdle(b)) return {};
   if (def.climate) return perSecond({ energy: climateEnergy(b) });
   const bio = biopower(w, b);
   const uses: Amounts = bio ? { ...def.upkeep, water: (def.upkeep?.water ?? 0) + CONFIG.orbiter.biopower.water } : def.upkeep ?? {};
@@ -663,7 +671,7 @@ function switchOff(w: World, r: Resource) {
 function switchOnOne(w: World) {
   const rates = productionRates(w);
   const b = w.buildings.find((x) => {
-    if (!x.unpaid) return false;
+    if (!x.unpaid || x.cutOff === 0) return false;
     const up = upkeepOf(w, x, true);
     return RESOURCES.every((r) => {
       const need = up[r] ?? 0;
@@ -675,8 +683,32 @@ function switchOnOne(w: World) {
   buildingChanged(w, b);
 }
 
+/** Buildings that lose their last route to the Command Center run on reserve power for a while, if there is any, then switch off until they have one again. */
+function updateConnection(w: World, dt: number) {
+  for (const b of w.buildings) {
+    if (!b.cutOff) continue;
+    b.cutOff = Math.max(0, b.cutOff - dt);
+    if (!b.cutOff) buildingChanged(w, b);
+  }
+  if (!w.cache.checkConnection) return;
+  w.cache.checkConnection = false;
+  const joined = connected(w);
+  if (!joined) return;
+  const reserve = reservePower(w.orbiter);
+  const lost: Building[] = [];
+  for (const b of w.buildings) {
+    if (b.buildLeft > 0 || joined.has(b) === (b.cutOff === undefined)) continue;
+    b.cutOff = joined.has(b) ? undefined : reserve;
+    if (b.cutOff !== undefined) lost.push(b);
+    buildingChanged(w, b);
+  }
+  if (!lost.length) return;
+  const [{ type, tx, ty }] = lost;
+  w.notices.push({ kind: 'cutOff', type, count: lost.length, seconds: reserve, at: { tx, ty } });
+}
+
 /**
- * Switched-off buildings decay (less with the orbiter's standby upgrades); one that falls apart is left as a ruin. Working ones with no
+ * Switched-off and cut-off buildings decay (less with the orbiter's standby upgrades); one that falls apart is left as a ruin. Working ones with no
  * slime touching them slowly mend (not while they're too hot).
  */
 function updateDecay(w: World, dt: number) {
@@ -687,7 +719,7 @@ function updateDecay(w: World, dt: number) {
   const near = (b: Building) => !!command && working(command) && distance(b.tx, b.ty, command.tx, command.ty) <= CONFIG.orbiter.repairRange;
   for (const b of [...w.buildings]) {
     if (b.status !== 'ok') continue;
-    if (!b.unpaid) {
+    if (!b.unpaid && b.cutOff !== 0) {
       const full = maxHp(w, b);
       if (b.buildLeft <= 0 && b.hp < full && slimeTouching(w, b) === 0 && suffersAt(b, temperatureAt(b)) !== 'hot') b.hp = Math.min(full, b.hp + CONFIG.upkeep.repairPerSecond * (near(b) ? faster : 1) * dt);
       continue;
@@ -719,9 +751,9 @@ export function spinNow(w: World): { day: number; time: number } | null {
   return { day: spinAt(w.dayPhase, x, w.time - w.stats.startedAt), time: Math.floor(((timeAt(w.dayPhase, x) + 0.5) % 1) * 1000) / 10 };
 }
 
-/** Whether a building is finished and working (not being built, not overgrown, not switched off for want of upkeep). */
+/** Whether a building is finished and working (not being built, not overgrown, not switched off for want of upkeep or a route to the Command Center). */
 export function working(b: Building) {
-  return b.status === 'ok' && b.buildLeft <= 0 && !b.unpaid;
+  return b.status === 'ok' && b.buildLeft <= 0 && !b.unpaid && b.cutOff !== 0;
 }
 
 /** How much more of each resource one building holds, at its tier (nothing while it's being built or overgrown). */
@@ -1879,6 +1911,7 @@ function destroy(w: World, b: Building) {
   forTiles(b, (i) => (w.tiles[i] = undefined));
   w.buildings.splice(w.buildings.indexOf(b), 1);
   w.cache.constructing.delete(b);
+  w.cache.checkConnection = true;
   buildingChanged(w, b);
   w.stats.lost++;
 }

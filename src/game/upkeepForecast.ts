@@ -41,7 +41,7 @@ function addBuilding(day: Day, w: World, b: Building, k = 1) {
 export function dayAhead(w: World, finished: boolean): Day {
   const day = newDay();
   for (const b of w.buildings) {
-    if (b.status !== 'ok' || b.unpaid || (b.buildLeft > 0 && !finished)) continue;
+    if (b.status !== 'ok' || b.unpaid || b.cutOff === 0 || (b.buildLeft > 0 && !finished)) continue;
     addBuilding(day, w, b.buildLeft > 0 ? { ...b, buildLeft: 0 } : b);
   }
   return day;
@@ -108,7 +108,7 @@ export function shortageIfBuilt(w: World, day: Day, type: BuildingType, cost: Am
 
 /** What would run out after a building's next upgrade. `day`: dayAhead(w, true). */
 export function shortageIfUpgraded(w: World, day: Day, b: Building, cost: Amounts): Shortage | null {
-  if (b.status !== 'ok' || b.buildLeft > 0 || b.unpaid) return null;
+  if (b.status !== 'ok' || b.buildLeft > 0 || b.unpaid || b.cutOff === 0) return null;
   const change = newDay();
   addBuilding(change, w, { ...b, tier: b.tier + 1 });
   addBuilding(change, w, b, -1);

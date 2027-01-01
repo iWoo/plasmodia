@@ -86,7 +86,7 @@ export function upgradeEffect(spoke: Spoke, n: number): string {
       if (value < 2) return t('orbiter.repair.faster', { tiles, share: value - 1 })
       return value === 2 ? t('orbiter.repair.twice', { tiles }) : t('orbiter.repair.times', { tiles, times: plain(value) })
     }
-    case 'standby': return t(value > 0 ? 'orbiter.standby.half' : 'orbiter.standby.never')
+    case 'standby': return value > 0 && levels[n].reserve ? t('orbiter.standby.reserve', { seconds: levels[n].reserve }) : t(value > 0 ? 'orbiter.standby.half' : 'orbiter.standby.never')
     case 'automation': return t('orbiter.automation.effect', { hot: CONFIG.weather.harm.hotFrom, cold: CONFIG.weather.harm.coldBelow, seconds: value })
     case 'reach': return t('orbiter.reach.effect', { tiles: (command.buildRange ?? 0) + value, more: value })
     case 'relay': return t('orbiter.relay.effect', { more: value })

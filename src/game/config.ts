@@ -932,6 +932,8 @@ export const CONFIG = {
    */
   wires: {
     color: '#5a7a8a',
+    /** Between buildings with no route to the Command Center. */
+    cutColor: '#a03c3c',
     /** Width in art pixels (32 to a tile). */
     width: 1.5,
     /** How solid they are. */
@@ -1792,12 +1794,14 @@ export const CONFIG = {
           { cost: 35, value: 4 },
         ],
       },
-      // value: how fast switched-off buildings decay, as a share of upkeep.decayPerSecond.
+      // value: how fast switched-off and cut-off buildings decay, as a share of upkeep.decayPerSecond. reserve: seconds that buildings
+      // without a route to the Command Center (connection.ts) keep running.
       standby: {
         icon: 'icon.orbiter.standby',
         levels: [
           { cost: 6, value: 0.5 },
-          { cost: 18, value: 0 },
+          { cost: 12, value: 0.5, reserve: 30 },
+          { cost: 18, value: 0, reserve: 30 },
         ],
       },
       // Climate Regulators can be set to automatic. value: seconds they go on after the danger has passed.

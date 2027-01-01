@@ -29,6 +29,8 @@ export type Message =
   | { kind: 'resonance'; level: number }
   | { kind: 'sealed' | 'wither' | 'hungry' }
   | { kind: 'rescued'; type: BuildingType; count: number }
+  /** Buildings with no route to the Command Center any more (type: the first of them). seconds: of reserve power. */
+  | { kind: 'cutOff'; type: BuildingType; count: number; seconds: number }
   | { kind: 'stalemate'; step: number; share: number };
 
 /** A message, and when it came: the expedition's spin, and the time in hundredths of a spin. */
@@ -47,10 +49,10 @@ const GROUP_OF: Record<Message['kind'], MessageGroup> = {
   chip: 'research', tech: 'research', slot: 'research',
   recovered: 'recovery', lakes: 'recovery', tier: 'recovery',
   heat: 'weather', cold: 'weather', rain: 'weather',
-  deployed: 'station', goal: 'station', off: 'station', runsOut: 'station', rescued: 'station',
+  deployed: 'station', goal: 'station', off: 'station', runsOut: 'station', rescued: 'station', cutOff: 'station',
   desync: 'station', newBuild: 'station', resync: 'station',
 };
-const WARNINGS: Message['kind'][] = ['slime', 'hungry', 'heat', 'cold', 'off', 'runsOut', 'stalemate', 'desync'];
+const WARNINGS: Message['kind'][] = ['slime', 'hungry', 'heat', 'cold', 'off', 'runsOut', 'cutOff', 'stalemate', 'desync'];
 
 export const groupOf = (m: Message) => GROUP_OF[m.kind];
 export const isWarning = (m: Message) => WARNINGS.includes(m.kind);
@@ -68,6 +70,7 @@ export function messageOf(w: World, n: Notice | UpdateMessage): Message {
     case 'slot': return { kind: 'slot', type: n.type };
     case 'resonance': return { kind: 'resonance', level: n.level };
     case 'rescued': return { kind: 'rescued', type: n.type, count: n.count };
+    case 'cutOff': return { kind: 'cutOff', type: n.type, count: n.count, seconds: n.seconds };
     case 'stalemate': return { kind: 'stalemate', step: n.step, share: Math.round(n.share * 100) / 100 };
     case 'newBuild': case 'resync': return n;
     default: return { kind: n.kind };
@@ -108,6 +111,7 @@ function isMessage(what: unknown): what is Message {
     case 'slot': return building();
     case 'resonance': return isNumber(m.level) && !!CONFIG.resonance.levels[m.level];
     case 'rescued': return building() && isNumber(m.count);
+    case 'cutOff': return building() && isNumber(m.count) && isNumber(m.seconds);
     case 'stalemate': return isNumber(m.step) && isNumber(m.share);
     case 'newBuild': return isNumber(m.build);
     case 'resync': return isNumber(m.from) && isNumber(m.to);

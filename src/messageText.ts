@@ -38,6 +38,7 @@ export function messageWords(m: Message): { title: string; text: string } {
     case 'hungry': return { title: t('notice.hungry.title'), text: t('notice.hungry.text') }
     case 'wither': return { title: t('notice.wither.title'), text: t('notice.wither.text') }
     case 'rescued': return { title: t('notice.rescued.title', { count: m.count }), text: t('notice.rescued.text', { building: buildingName(m.type), more: m.count - 1 }) }
+    case 'cutOff': return { title: t('notice.cutOff.title', { count: m.count }), text: t(m.seconds ? 'notice.cutOff.reserve' : 'notice.cutOff.text', { building: buildingName(m.type), more: m.count - 1, seconds: m.seconds }) }
     case 'desync': return { title: t('alert.desync.title'), text: t('alert.desync.text') }
     case 'newBuild': return { title: t('notice.newBuild.title'), text: t('notice.newBuild.text', { build: m.build }) }
     case 'resync': return { title: t('notice.resync.title'), text: t('notice.resync.text', { from: m.from, to: m.to }) }
@@ -53,7 +54,7 @@ export function consoleLine(m: Message) {
   const { title, text } = messageWords(m)
   if (!text) return title
   const upkeep = m.kind === 'off' || m.kind === 'runsOut'
-  const sentences = m.kind === 'sealed' || m.kind === 'hungry' || m.kind === 'wither' || m.kind === 'rescued' || m.kind === 'stalemate'
+  const sentences = m.kind === 'sealed' || m.kind === 'hungry' || m.kind === 'wither' || m.kind === 'rescued' || m.kind === 'cutOff' || m.kind === 'stalemate'
   return t(upkeep ? 'console.upkeepLine' : sentences ? 'console.sentences' : 'console.line', { title, text })
 }
 

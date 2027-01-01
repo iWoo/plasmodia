@@ -560,7 +560,10 @@ export default function App() {
           )}
           {sel.salvaging && <div className="dim">{sel.salvaging}</div>}
           {sel.upkeep.length > 0 && <div className="dim">{rich('card.upkeep', { upkeep: <Upkeep lines={sel.upkeep} cycle={sel.cycle} /> })}</div>}
-          {sel.unpaid && (
+          {sel.cutOff !== null && (
+            <div className="problem">{sel.cutOff ? t('card.cutOff.reserve', { time: clock(sel.cutOff) }) : t(sel.decays ? 'card.cutOff.decaying' : 'card.cutOff')}</div>
+          )}
+          {sel.unpaid && sel.cutOff !== 0 && (
             <div className="problem">{t(sel.decays ? 'card.unpaidDecaying' : 'card.unpaid')}</div>
           )}
           {sel.weather === 'hot' && <div className="problem">{t('card.hot')}</div>}

@@ -36,6 +36,8 @@ export interface Orbiter {
   expeditions: number;
   /** Whether slime cut off from its vent has been seen withering (announced the first time ever). */
   sawWither: boolean;
+  /** How many steps Standby had when this was saved (older saves: none, it had two: see readOrbiter). */
+  standbySteps: number;
 }
 
 /** One level of a spoke. `value`: what the spoke does at this level (see each spoke in CONFIG.orbiter). */
@@ -44,6 +46,8 @@ export interface SpokeLevel {
   value: number;
   /** laser: how many times the energy a shot takes (the drones' too). */
   energy?: number;
+  /** standby: seconds cut-off buildings keep running. */
+  reserve?: number;
   /** targeting: from this one on, vents can be sealed. */
   seals?: boolean;
   /** Slime sectors burned in all before it can be bought. */
@@ -54,7 +58,7 @@ const noLife = () => Object.fromEntries(LIFEFORMS.map((l) => [l, 0])) as Record<
 
 export function newOrbiter(): Orbiter {
   const none = () => Object.fromEntries(SPOKES.map((s) => [s, 0])) as Record<Spoke, number>;
-  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [], goals: [], resonance: noLife(), losses: noLife(), expeditions: 0, sawWither: false };
+  return { telemetry: 0, levels: none(), paid: none(), firsts: [], protocol: [], goals: [], resonance: noLife(), losses: noLife(), expeditions: 0, sawWither: false, standbySteps: levelsOf('standby').length };
 }
 
 export const levelsOf = (spoke: Spoke): readonly SpokeLevel[] => CONFIG.orbiter.spokes[spoke].levels;
@@ -79,6 +83,9 @@ export function waitsFor(o: Orbiter, spoke: Spoke): Waits | null {
   if (needs && o.levels[needs.spoke] < needs.level) return needs;
   return next.burned && o.resonance.slime < next.burned ? { burned: o.resonance.slime, of: next.burned } : null;
 }
+
+/** Seconds that buildings cut off from the Command Center keep running. */
+export const reservePower = (o: Orbiter) => levelsOf('standby')[o.levels.standby - 1]?.reserve ?? 0;
 
 /** Whether shots can seal slime vents by now. */
 export const canSeal = (o: Orbiter) => levelsOf('targeting').slice(0, o.levels.targeting).some((l) => l.seals);
@@ -131,7 +138,7 @@ export function payAward(w: World): Award {
  */
 export function readOrbiter(saved: unknown, techs: unknown[], past: number): Orbiter {
   const o = newOrbiter();
-  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown; goals?: unknown; resonance?: Record<string, unknown>; losses?: Record<string, unknown>; expeditions?: unknown; sawWither?: unknown };
+  const s = (saved && typeof saved === 'object' ? saved : {}) as { telemetry?: unknown; standbySteps?: unknown; levels?: Record<string, unknown>; paid?: Record<string, unknown>; firsts?: unknown; protocol?: unknown; goals?: unknown; resonance?: Record<string, unknown>; losses?: Record<string, unknown>; expeditions?: unknown; sawWither?: unknown };
   const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
   o.telemetry = count(s.telemetry);
   o.expeditions = count(s.expeditions ?? past);
@@ -146,6 +153,12 @@ export function readOrbiter(saved: unknown, techs: unknown[], past: number): Orb
     o.levels[spoke] = Math.min(levelsOf(spoke).length, Math.max(had, count(s.levels?.[spoke])));
     // (Always something left to pay, in case the price has come down since.)
     o.paid[spoke] = Math.max(0, Math.min((nextLevel(o, spoke)?.cost ?? 0) - 1, count(s.paid?.[spoke])));
+  }
+  // (Reserve power came in between Standby's two steps, on 2026-12-31: who had both gets it for free, and what was paid
+  // toward the old second step beyond the new one's price comes back.)
+  if (!s.standbySteps) {
+    if (o.levels.standby === 2) o.levels.standby = 3;
+    if (o.levels.standby === 1) o.telemetry += Math.max(0, count(s.paid?.standby) - o.paid.standby);
   }
   if (Array.isArray(s.firsts)) o.firsts = FIRSTS.filter((f) => (s.firsts as unknown[]).includes(f));
   if (Array.isArray(s.protocol)) o.protocol = PROTOCOL_STEPS.filter((p) => (s.protocol as unknown[]).includes(p));

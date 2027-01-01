@@ -943,6 +943,10 @@
     "defaultMessage": "{labs, plural, one {The lab is switched off} other {The labs are switched off}}: the field station can't pay the upkeep. Research has stopped.",
     "description": "Lab window. A warning, when no lab works for want of upkeep."
   },
+  "lab.cutOff": {
+    "defaultMessage": "{labs, plural, one {The lab is cut off} other {The labs are cut off}} from the Command Center: research has stopped.",
+    "description": "Lab window. A warning, when no lab has a route to the Command Center."
+  },
   "lab.building": {
     "defaultMessage": "{labs, plural, one {The lab is} other {The labs are}} still being built: research hasn't started.",
     "description": "Lab window. When no lab is finished yet."
@@ -1210,6 +1214,18 @@
   "notice.hungry.text": {
     "defaultMessage": "With cleaner soil there's less for it to feed on. It's growing faster, straight for vents and buildings",
     "description": "Announcement, after its title. It gets hungrier the cleaner the soil gets."
+  },
+  "notice.cutOff.title": {
+    "defaultMessage": "{count, plural, one {Building cut off} other {# buildings cut off}}",
+    "description": "Announcement title: buildings that have lost their last route to the Command Center."
+  },
+  "notice.cutOff.text": {
+    "defaultMessage": "No route to the Command Center: {building}{more, plural, =0 {} other { and # more}}",
+    "description": "Announcement. building: a building's name; more: how many others besides it."
+  },
+  "notice.cutOff.reserve": {
+    "defaultMessage": "No route to the Command Center: {building}{more, plural, =0 {} other { and # more}}. Reserve power lasts {seconds} seconds",
+    "description": "Announcement. building: a building's name; more: how many others besides it. seconds: a number, 30."
   },
   "notice.rescued.title": {
     "defaultMessage": "{count, plural, one {Building recovered} other {# buildings recovered}}",
@@ -1626,6 +1642,18 @@
   "card.upkeep": {
     "defaultMessage": "Upkeep: {upkeep}",
     "description": "Card of the chosen building. upkeep: icons with amounts."
+  },
+  "card.cutOff": {
+    "defaultMessage": "Cut off: no route to the Command Center. It comes back on once it has one.",
+    "description": "Card of the chosen building."
+  },
+  "card.cutOff.decaying": {
+    "defaultMessage": "Cut off: no route to the Command Center. Decaying until it has one.",
+    "description": "Card of the chosen building."
+  },
+  "card.cutOff.reserve": {
+    "defaultMessage": "Cut off: no route to the Command Center. Reserve power: {time} left",
+    "description": "Card of the chosen building. time: minutes and seconds."
   },
   "card.unpaidDecaying": {
     "defaultMessage": "Switched off: the field station can't pay its upkeep. Decaying until it can.",
@@ -2840,11 +2868,15 @@
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.standby.half": {
-    "defaultMessage": "Buildings switched off because their upkeep can't be paid decay half as fast",
+    "defaultMessage": "Switched-off and cut-off buildings decay half as fast",
+    "description": "Orbiter window: what an upgrade does."
+  },
+  "orbiter.standby.reserve": {
+    "defaultMessage": "Reserve power: buildings cut off from the Command Center keep running for {seconds} seconds",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.standby.never": {
-    "defaultMessage": "Buildings switched off because their upkeep can't be paid don't decay",
+    "defaultMessage": "Switched-off and cut-off buildings don't decay",
     "description": "Orbiter window: what an upgrade does."
   },
   "orbiter.automation.effect": {

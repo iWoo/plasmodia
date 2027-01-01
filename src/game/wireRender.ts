@@ -4,13 +4,15 @@
 //
 // Close up, wires that stay put are painted into the map pictures under the buildings (terrainRender.ts
 // keeps those), so they cost nothing per frame. Zoomed out, they're drawn over the simple land. A wire
-// fading out (a building lost) is drawn every frame, until it's gone.
+// fading out (a building lost) is drawn every frame, until it's gone. Between buildings with no route to the Command
+// Center (connection.ts) they're red.
 
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
+import { linked } from './connection';
 import { blockAt, farChanged, type GroundView } from './farCells';
 import { MAP_W, deltaX, tileIndex } from './grid';
-import { defOf, buildRadius, tilesApart, type Building, type World } from './world';
+import { defOf, buildRadius, type Building, type World } from './world';
 
 interface Wire {
   /** The two ends: tile positions of the buildings' middles (b's x is moved the short way round, so it can be past the map's edge). */
@@ -20,6 +22,8 @@ interface Wire {
   by: number;
   /** Which way, and how much, the S bends (from the two buildings, so it's the same every time). */
   bend: number;
+  /** No route to the Command Center. */
+  cut: boolean;
   key: string;
 }
 
@@ -51,13 +55,7 @@ function connect(w: World): Wire[] {
   const best = new Float64Array(n).fill(Infinity);
   const from = new Int32Array(n).fill(-1);
   const wires: Wire[] = [];
-  const near = (i: number, j: number) => {
-    const a = bs[i];
-    const b = bs[j];
-    const da = defOf(a.type);
-    const db = defOf(b.type);
-    return tilesApart(a.tx, a.ty, da.tilesWide, da.tilesHigh, b.tx, b.ty, db.tilesWide, db.tilesHigh) <= Math.max(range[i], range[j]);
-  };
+  const near = (i: number, j: number) => linked(bs[i], range[i], bs[j], range[j]);
   const length = (i: number, j: number) => {
     const a = middle(bs[i]);
     const b = middle(bs[j]);
@@ -77,7 +75,8 @@ function connect(w: World): Wire[] {
         const b = middle(bs[i]);
         const ia = tileIndex(bs[from[i]].tx, bs[from[i]].ty);
         const ib = tileIndex(bs[i].tx, bs[i].ty);
-        wires.push({ ax: a.x, ay: a.y, bx: a.x + deltaX(a.x, b.x), by: b.y, bend: hash(Math.min(ia, ib), Math.max(ia, ib)), key: `${Math.min(ia, ib)}-${Math.max(ia, ib)}` });
+        const cut = [bs[from[i]], bs[i]].some((x) => x.cutOff !== undefined);
+        wires.push({ cut, ax: a.x, ay: a.y, bx: a.x + deltaX(a.x, b.x), by: b.y, bend: hash(Math.min(ia, ib), Math.max(ia, ib)), key: `${Math.min(ia, ib)}-${Math.max(ia, ib)}${cut ? ' cut' : ''}` });
       }
       for (let k = 0; k < n; k++) {
         if (joined[k] || !near(i, k)) continue;
@@ -109,7 +108,7 @@ function touchWire(w: World, wire: Wire) {
  * start fading out. Call once a frame, before the map is drawn.
  */
 export function updateWires(w: World) {
-  const signature = w.buildings.map((b) => `${b.tx},${b.ty},${buildRadius(w, b)}`).join(';');
+  const signature = w.buildings.map((b) => `${b.tx},${b.ty},${buildRadius(w, b)}${b.cutOff === undefined ? '' : ' cut'}`).join(';');
   if (net?.signature === signature) return;
   const wires = connect(w);
   const before = new Map((net?.wires ?? []).map((x) => [x.key, x]));
@@ -140,10 +139,10 @@ function trace(ctx: CanvasRenderingContext2D, wire: Wire, ox: number, oy: number
   ctx.bezierCurveTo(ax + dx / 3 + nx, ay + dy / 3 + ny, ax + (dx * 2) / 3 - nx, ay + (dy * 2) / 3 - ny, bx, by);
 }
 
-function stroke(ctx: CanvasRenderingContext2D, p: number, alpha: number) {
+function stroke(ctx: CanvasRenderingContext2D, p: number, alpha: number, cut: boolean) {
   const cfg = CONFIG.wires;
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = cfg.color;
+  ctx.strokeStyle = cut ? cfg.cutColor : cfg.color;
   ctx.lineWidth = Math.max(1, (cfg.width * p) / CONFIG.map.tileSize);
   ctx.lineCap = 'round';
   ctx.stroke();
@@ -155,10 +154,16 @@ function stroke(ctx: CanvasRenderingContext2D, p: number, alpha: number) {
  */
 export function paintWires(ctx: CanvasRenderingContext2D, tx0: number, ty0: number, size: number, p: number) {
   if (!net?.wires.length) return;
+  const { wires } = net;
   ctx.save();
+  for (const cut of [false, true]) paintSome(ctx, wires.filter((x) => x.cut === cut), cut, tx0, ty0, size, p);
+  ctx.restore();
+}
+
+function paintSome(ctx: CanvasRenderingContext2D, wires: Wire[], cut: boolean, tx0: number, ty0: number, size: number, p: number) {
   ctx.beginPath();
   let any = false;
-  for (const wire of net.wires) {
+  for (const wire of wires) {
     const x0 = Math.min(wire.ax, wire.bx) - 1;
     const x1 = Math.max(wire.ax, wire.bx) + 1;
     const y0 = Math.min(wire.ay, wire.by) - 1;
@@ -171,8 +176,7 @@ export function paintWires(ctx: CanvasRenderingContext2D, tx0: number, ty0: numb
       any = true;
     }
   }
-  if (any) stroke(ctx, p, CONFIG.wires.alpha);
-  ctx.restore();
+  if (any) stroke(ctx, p, CONFIG.wires.alpha, cut);
 }
 
 /** Zoomed out: the wires over the simple land. `shown`: how much of that land shows (0 to 1). */
@@ -181,12 +185,15 @@ export function drawWires(r: GroundView, copies: number[], shown: number) {
   const { wires } = net;
   const p = CONFIG.map.tileSize * r.worldScale;
   r.drawRaw((ctx) => {
-    ctx.beginPath();
-    for (const off of copies) {
-      const o = r.toFrame(off, 0);
-      for (const wire of wires) trace(ctx, wire, o.x, o.y, p);
+    for (const cut of [false, true]) {
+      if (!wires.some((x) => x.cut === cut)) continue;
+      ctx.beginPath();
+      for (const off of copies) {
+        const o = r.toFrame(off, 0);
+        for (const wire of wires) if (wire.cut === cut) trace(ctx, wire, o.x, o.y, p);
+      }
+      stroke(ctx, p, CONFIG.wires.alpha * shown, cut);
     }
-    stroke(ctx, p, CONFIG.wires.alpha * shown);
   });
 }
 
@@ -207,7 +214,7 @@ export function drawFadingWires(r: PixelRenderer, copies: number[]) {
         const o = r.toFrame(off, 0);
         trace(ctx, f.wire, o.x, o.y, p);
       }
-      stroke(ctx, p, CONFIG.wires.alpha * (1 - (now - f.since) / seconds));
+      stroke(ctx, p, CONFIG.wires.alpha * (1 - (now - f.since) / seconds), f.wire.cut);
     }
   });
 }

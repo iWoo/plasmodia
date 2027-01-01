@@ -11,7 +11,7 @@ import { Price } from './Price'
 
 const TABS = ['chips', 'techs', 'learned'] as const
 /** What it says when no lab works, by the reason. */
-const STOPPED = { unpaid: 'lab.unpaid', overgrown: 'lab.overgrown', building: 'lab.building', mixed: 'lab.stopped' } as const
+const STOPPED = { unpaid: 'lab.unpaid', cutOff: 'lab.cutOff', overgrown: 'lab.overgrown', building: 'lab.building', mixed: 'lab.stopped' } as const
 /** The tab it opens at: the last one looked at. */
 let lastTab: (typeof TABS)[number] = 'chips'
 

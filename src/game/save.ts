@@ -303,6 +303,7 @@ export function fromSaveText(text: string): Loaded | null {
         // (Older saves didn't have building work: their buildings are finished.)
         buildLeft: Math.max(0, num(b.buildLeft, 0)),
         unpaid: !!b.unpaid,
+        cutOff: b.cutOff === undefined ? undefined : Math.max(0, num(b.cutOff, 0)),
         // (Older saves didn't count the metal spent: at least what the first one costs.)
         spent: b.spent === undefined ? def.cost.metal ?? 0 : Math.max(0, num(b.spent, 0) * units),
         // (In older saves it could warm or cool: both are on.)

@@ -97,7 +97,7 @@ export interface ChipView {
 
 /** Why none of the labs works. */
 function whyLabsStopped(w: World): LabHud['stopped'] {
-  const reasons = new Set(w.buildings.filter((b) => b.type === 'lab').map((b) => (b.status !== 'ok' ? 'overgrown' : b.buildLeft > 0 ? 'building' : 'unpaid')));
+  const reasons = new Set(w.buildings.filter((b) => b.type === 'lab').map((b) => (b.status !== 'ok' ? 'overgrown' : b.buildLeft > 0 ? 'building' : b.cutOff === 0 ? 'cutOff' : 'unpaid')));
   return reasons.size > 1 ? 'mixed' : ([...reasons][0] ?? null);
 }
 
@@ -108,7 +108,7 @@ export interface LabHud {
   labs: number;
   works: number;
   /** Why no lab works (null: one does). mixed: each for a reason of its own. */
-  stopped: 'unpaid' | 'overgrown' | 'building' | 'mixed' | null;
+  stopped: 'unpaid' | 'cutOff' | 'overgrown' | 'building' | 'mixed' | null;
   /** Another project can start. */
   free: boolean;
   /** The chips and technologies being made, oldest first. waits: for a lab to work again. */
@@ -348,6 +348,8 @@ export interface Hud {
     /** Switched off: the field station can't pay its upkeep. `decays`: it's losing hit points. */
     unpaid: boolean;
     decays: boolean;
+    /** No route to the Command Center: whole seconds of reserve power left (null: it has one). */
+    cutOff: number | null;
     /** Too hot (losing hit points) or too cold (working slower) for it, or making more in the rain. */
     weather: 'hot' | 'cold' | 'rain' | '';
     /** Null at the top tier. */
@@ -2173,7 +2175,7 @@ export class Game {
       ice: ice / size,
       water: water / size,
       land: (size - ice - water) / size,
-      offline: w.buildings.filter((b) => b.status !== 'ok' || b.unpaid).length,
+      offline: w.buildings.filter((b) => b.status !== 'ok' || b.unpaid || b.cutOff === 0).length,
       slimeNear: slimeNear(w, this.alertRange()),
       lastExpedition: expeditions[0] ?? null,
       total,
@@ -2272,7 +2274,7 @@ export class Game {
       case 'lake': return { icon: this.fileFor(defOf('lakeRestorer').sprite), hint: t('notice.sealed.hint') };
       case 'hungry': return { icon: this.fileFor('building.lab'), hint: t('notice.tier.hint') };
       case 'wither': return { icon: this.fileFor('building.lab'), hint: t('notice.sealed.hint') };
-      case 'rescued': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
+      case 'rescued': case 'cutOff': return { icon: this.fileFor(defOf(n.type).sprite), hint: t('notice.sealed.hint') };
       case 'sealed': return { icon: this.fileFor(spokes.targeting.icon), hint: t('notice.sealed.hint') };
       case 'tech': return { icon: this.fileFor(techDef(n.tech).sprite), hint: t('notice.tech.hint') };
       case 'chip': return { icon: this.chipPicture(n.chip), hint: t('notice.chip.hint') };
@@ -2290,7 +2292,7 @@ export class Game {
     const { notice: n } = found;
     if (n.kind === 'newBuild' || n.kind === 'resync' || n.kind === 'desync') return;
     const w = this.world;
-    if (n.kind === 'lake' || n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued') return this.goTo(n.at.tx, n.at.ty);
+    if (n.kind === 'lake' || n.kind === 'sealed' || n.kind === 'wither' || n.kind === 'rescued' || n.kind === 'cutOff') return this.goTo(n.at.tx, n.at.ty);
     // (The advice is in the restoration protocol: App.tsx opens it. On phones a card would hide it.)
     if (n.kind === 'stalemate') return this.closeCard();
     const command = n.kind === 'resonance' || n.kind === 'tier' || n.kind === 'hungry';
@@ -2986,6 +2988,7 @@ export class Game {
         terrain: [...terrainEffect(w, s.type, s.tx, s.ty).notes.map(groundNote), ...recoveryNote(w, s.type), ...chipNotes(w, s), ...(isIdle(s) ? [t('card.idle')] : [])],
         upkeep: this.upkeepLines(upkeepOf(w, s, true), cycle),
         unpaid: s.unpaid,
+        cutOff: s.cutOff === undefined ? null : Math.ceil(s.cutOff),
         decays: fitted(w, 'standby', 1) > 0,
         climate: climateView(w, s),
         restores: restoringView(w, s),

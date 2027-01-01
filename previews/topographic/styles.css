@@ -1,0 +1,55 @@
+:root { --back: #0b0f16; --panel: #131a24; --line: #2c3a4c; --text: #c0cad6; --accent: #4ad0e0; --picked: #ffb050; }
+* { box-sizing: border-box; }
+html { background: var(--back); color-scheme: dark; }
+body { max-width: 80rem; margin: 0 auto; padding: 1rem 1rem calc(3rem + env(safe-area-inset-bottom)); color: var(--text); font: 0.875rem/1.5 ui-monospace, Consolas, monospace; }
+a { color: var(--accent); }
+h1 { margin: 0; font-size: 1.25rem; line-height: 1.3; font-weight: normal; color: #fff; }
+h2 { margin: 1.5rem 0 0.5rem; font-size: 1rem; font-weight: normal; color: var(--accent); }
+.home { margin: 0 0 0.75rem; }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 0.25rem; padding: 0.5rem 0.75rem; cursor: pointer; }
+button:hover { border-color: #fff; }
+button.picked { border-color: var(--picked); color: var(--picked); }
+img, #topo canvas, #icons canvas { image-rendering: pixelated; }
+
+#view { position: relative; height: clamp(24rem, 66vh, 44rem); overflow: hidden; border: 1px solid var(--line); border-radius: 0.25rem; user-select: none; -webkit-user-select: none; }
+#view > canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#view > canvas.placing { cursor: crosshair; }
+#top { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; align-items: center; gap: 0.5rem; color: #fff; text-shadow: 0 1px 2px #000; }
+#top > * { display: flex; align-items: center; gap: 0.375rem; min-height: 2.5rem; padding: 0.25rem 0.375rem; }
+#top button { background: none; border-color: transparent; color: #fff; }
+#top button.on { border-color: #c38a52; }
+#top #topo.on { border-color: var(--lines, #a8dfe8); }
+#top img, #topo canvas { width: 1.5rem; height: 1.5rem; }
+#says { position: absolute; left: 0.5rem; right: 0.5rem; bottom: calc(100% + 0.375rem); margin: 0; text-align: center; color: #fff; pointer-events: none; }
+#says span { display: inline-block; padding: 0.125rem 0.5rem; background: #0b0f16cc; border-radius: 0.25rem; }
+#says span:empty { display: none; }
+#bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; padding: 0.375rem; background: #0b0f16d9; border-top: 1px solid var(--line); }
+#bar button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.25rem; min-width: 3.5rem; font-size: 0.625rem; line-height: 1.2; }
+#bar img { width: 2rem; height: 2rem; }
+#bar #auto { flex-basis: 100%; flex-direction: row; gap: 0.5rem; padding: 0.25rem; min-height: 1.75rem; font-size: 0.75rem; border-color: transparent; background: none; }
+#auto i { width: 2rem; height: 1rem; border-radius: 0.5rem; background: #46535f; position: relative; }
+#auto i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+#auto.on i { background: var(--accent); }
+#auto.on i::after { left: 18px; }
+
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.line output { min-width: 11rem; text-align: center; color: #fff; }
+#speed { margin: 0.5rem 0 0; font-size: 0.75rem; color: #8a96a2; }
+#icons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#icons button { display: flex; align-items: center; gap: 0.75rem; }
+#icons canvas { width: 3rem; height: 3rem; }
+#icons canvas.small { width: 1.5rem; height: 1.5rem; }
+
+.choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.625rem; }
+.choice > span:first-child { flex: 0 0 17rem; }
+.choice input[type='range'] { flex: 1 1 10rem; max-width: 20rem; height: 2rem; accent-color: var(--accent); }
+.choice input[type='color'] { width: 4rem; height: 2rem; padding: 0; background: none; border: 1px solid var(--line); }
+.done { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+#copy { color: var(--accent); border-color: var(--accent); }
+pre { padding: 0.75rem; white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 0.25rem; }
+@media (max-width: 48rem) {
+  #bar { display: grid; grid-template-columns: repeat(5, 1fr); }
+  #bar button { min-width: 0; font-size: 0.5625rem; }
+  #bar #auto { grid-column: 1 / -1; }
+  .choice > span:first-child { flex-basis: 100%; }
+}

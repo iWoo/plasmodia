@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Topographic view: preview</title>
+    <!-- A map of the heights, and marks for where a building earns a bonus. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Topographic view<!--build--></p>
+    <h1>A map of the heights, to see through the haze</h1>
+    <p>The two icons at the top right switch Thermal View and Topographic View on and off. Choose a building at the bottom, then point at the ground (or slide a finger) to see where it can go and what it would earn. Auto view switches to the view that building needs, and back again after. With nothing chosen, drag to look around. The planet is a stand-in, and it ignores how far from your station you can build.</p>
+    <div id="view">
+      <canvas aria-label="The map"></canvas>
+      <div id="top">
+        <span><img src="./art/recovery.png" alt="Recovery Index" />12.4%</span>
+        <button type="button" id="thermal" aria-label="Thermal View"><img src="./art/temperature.png" alt="" />16°</button>
+        <button type="button" id="topo" aria-label="Topographic View"><canvas width="16" height="16"></canvas></button>
+      </div>
+      <div id="bar"><p id="says" role="status"></p></div>
+    </div>
+    <div class="line"><span>Zoom</span><button type="button" id="out" aria-label="Zoom out">−</button><output id="zoom"></output><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="other">Another planet</button></div>
+    <p id="speed"></p>
+    <h2>The icon beside the thermometer</h2>
+    <div id="icons"></div>
+    <div id="choices"></div>
+  </body>
+</html>

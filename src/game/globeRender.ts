@@ -31,18 +31,18 @@ import { coldLayer } from './cold';
 import { coldJob } from './jobs';
 import { LEVEL, TERRAIN, isWater, planetRows } from './terrain';
 import { lightFromHeight, noonX } from './sun';
-import { planetPixels } from './terrainRender';
+import { markChanged, planetPixels } from './terrainRender';
 import { coolColour } from './terrainPixels';
 import { slimeStain } from './slimeRender';
 import { wetLook } from './waterLook';
-import { drawHaze, flatHazeNow, hazeSignature } from './haze';
+import { drawHaze, flatHazeNow, hazeSignature, getHazeReady } from './haze';
 import { iceColour } from './iceRender';
 import { cloudLayer } from './rainRender';
 import { stormKey } from './rain';
 import { thermalPacked, thermalStamp } from './thermal';
 import { drawSky, skySignature, type SkyTurn } from './sky';
-import { drawSun, drawSunlight } from './skySun';
-import { drawLens, lensBusy } from './lens';
+import { drawSun, drawSunlight, getSunReady } from './skySun';
+import { drawLens, lensBusy, getFrostReady } from './lens';
 import { artPixel, drawDrop, drawShip, type ShipView } from './shipRender';
 import { drawOrbitShots, orbitShots } from './siphonRender';
 import { defOf, type World } from './world';
@@ -75,7 +75,7 @@ let spare: Uint32Array | null = null;
 let startedAt = 0;
 let askedAt = 0;
 /** For each globe pixel, worked out in advance: which pixel of the picture, and how the light falls there. */
-let disc: {
+type Disc = {
   size: number;
   tilt: number;
   /** Index into the globe picture, for each pixel on the globe. */
@@ -88,7 +88,8 @@ let disc: {
   cosLat: Float32Array;
   /** Shading toward the edge of the globe. */
   edge: Float32Array;
-} | null = null;
+};
+let disc: Disc | null = null;
 /** The globe picture. */
 const pic = document.createElement('canvas');
 const picCtx = pic.getContext('2d')!;
@@ -221,7 +222,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     drawSky(ctx, fw, fh, turn);
     drawSun(ctx, fw, fh, turn, 1, sunFrame(assets));
     const g = globeGeometry(fw, fh);
-    const size = Math.max(16, Math.min(lighter ? CONFIG.globe.lighterDetail : CONFIG.globe.detail, Math.round((resizing ? g.r / sizeNow : g.r) * 2)));
+    const size = discSize(resizing ? g.r / sizeNow : g.r);
     // (While it changes size, the same picture is stretched: working it out anew each frame is slow.)
     updateTexture(assets, w);
     const rv = revealNow(w, viewCol(camX));
@@ -446,7 +447,7 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
 
 function renderGlobe(size: number, w: World, camX: number, tilt: number, rv: Reveal | null) {
   usedGlobe();
-  if (!disc || disc.size !== size || disc.tilt !== tilt) prepareDisc(size, tilt);
+  prepareDisc(size, tilt);
   const d = disc!;
   const view4 = Math.round(viewCol(camX) * 4);
   // (The sun in quarter columns, like the view: in "still in space" both move together, so
@@ -503,18 +504,28 @@ function cosTable() {
   return cosCache;
 }
 
-/** Works out, for each pixel of a globe `size` pixels across, tipped by `tilt` (radians), which spot of the planet it shows. */
-function prepareDisc(size: number, tilt: number) {
+/** How many pixels across the globe's picture is, at this radius in the frame. */
+const discSize = (r: number) => Math.max(16, Math.min(lighter ? CONFIG.globe.lighterDetail : CONFIG.globe.detail, Math.round(r * 2)));
+
+/** The disc on its way: how many of its rows are done, and how many pixels that is. */
+let making: (Disc & { rows: number; n: number }) | null = null;
+/**
+ * Works out, for each pixel of a globe `size` pixels across, tipped by `tilt` (radians), which spot of the planet it shows
+ * (unless that's there already). Until this time (performance.now): then the rest comes next time. Whether it's done.
+ */
+function prepareDisc(size: number, tilt: number, until = Infinity): boolean {
+  if (disc?.size === size && disc.tilt === tilt) return true;
   // (Room for every pixel of the square; only those on the round globe are kept.)
   const all = size * size;
-  const out = new Int32Array(all);
-  const rowBase = new Int32Array(all);
-  const col4 = new Int32Array(all);
-  const cosLat = new Float32Array(all);
-  const edge = new Float32Array(all);
-  let n = 0;
+  if (making?.size !== size || making.tilt !== tilt)
+    making = { size, tilt, rows: 0, n: 0, out: new Int32Array(all), rowBase: new Int32Array(all), col4: new Int32Array(all), cosLat: new Float32Array(all), edge: new Float32Array(all) };
+  const { out, rowBase, col4, cosLat, edge } = making;
+  let { n } = making;
   const half = size / 2;
-  for (let py = 0; py < size; py++)
+  for (; making.rows < size; making.rows++) {
+    making.n = n;
+    if (performance.now() >= until) return false;
+    const py = making.rows;
     for (let px = 0; px < size; px++) {
       const x = (px + 0.5 - half) / half;
       const y = (py + 0.5 - half) / half;
@@ -529,6 +540,7 @@ function prepareDisc(size: number, tilt: number) {
       edge[n] = 0.62 + 0.38 * Math.sqrt(ll.z);
       n++;
     }
+  }
   disc = {
     size,
     tilt,
@@ -539,7 +551,9 @@ function prepareDisc(size: number, tilt: number) {
     cosLat: cosLat.slice(0, n),
     edge: edge.slice(0, n),
   };
+  making = null;
   picKey = '';
+  return true;
 }
 
 // ---------- The reveal ----------
@@ -574,7 +588,7 @@ function revealNow(w: World, view: number): Reveal | null {
   if (!revealDecided) {
     revealDecided = true;
     // Right after loading, or the detailed picture isn't ready yet.
-    if (!ready || firstFrame < 0 || now - firstFrame < 1500) reveal = { start: now, readyAt: null, ...standIn(w, view, early?.sums ?? null) };
+    if (!ready || firstFrame < 0 || now - firstFrame < 1500) reveal = { start: now, readyAt: null, ...(early?.standIn?.view === view ? early.standIn : standIn(w, view, early?.sums ?? null)) };
   }
   if (!reveal) return null;
   if (ready && reveal.readyAt === null) reveal.readyAt = now;
@@ -694,7 +708,7 @@ function standIn(w: World, view: number, ready: Sums | null) {
     order[s] = (ring + along / sw) / steps;
     rowDone[s] = (ring + 1) / steps;
   }
-  return { sw, sh, proxy, order, rowDone, colS, rowS };
+  return { view, sw, sh, proxy, order, rowDone, colS, rowS };
 }
 
 // ---------- Getting ready beforehand ----------
@@ -706,25 +720,39 @@ let early: {
   cold: Float32Array | null;
   /** The stand-in picture's colours (null: not ready yet). */
   sums: Sums | null;
+  /** The map column that will face you, and the stand-in picture for it (null: not ready yet). */
+  view: number;
+  standIn: ReturnType<typeof standIn> | null;
   /** Each step makes another piece. 'wait': there's nothing to do until something comes from the background. */
   steps: Generator<'wait' | undefined, void>;
   done: boolean;
 } | null = null;
 
-/** Makes more of what the globe needs for this world, for about `ms` milliseconds. Call every frame while the globe isn't shown yet. */
-export function getGlobeReady(assets: Assets, w: World, ms: number) {
+/**
+ * Makes more of what the globe needs for this world, for about `ms` milliseconds. Call every frame while the globe isn't shown yet.
+ * frame: how big the frame will be; camX and tilt: how it will be seen. (Should any of them change, only what depends on it is made again.)
+ */
+export function getGlobeReady(assets: Assets, w: World, frame: { w: number; h: number }, camX: number, tilt: number, ms: number) {
+  const until = performance.now() + ms;
+  const view = viewCol(camX);
   if (early?.w !== w) {
-    const e: NonNullable<typeof early> = { w, cold: null, sums: null, steps: makeEarly(assets, w), done: false };
+    const e: NonNullable<typeof early> = { w, cold: null, sums: null, view, standIn: null, steps: makeEarly(assets, w), done: false };
     early = e;
     void coldJob(w.coldSeed).then((cold) => (e.cold ??= cold));
   }
-  moreEarly(ms);
+  early!.view = view;
+  const { r } = globeGeometry(frame.w, frame.h);
+  if (prepareDisc(discSize(r), tilt, until)) {
+    moreEarly(until);
+    // (While the background is busy, or after the rest.)
+    if (performance.now() < until) getHazeReady(w, r, tilt, CONFIG.globe.frameScale, until);
+  }
   // (So it counts as being shown already, and isn't all made again at once: updateTexture.)
   askedAt = performance.now();
 }
 
-function moreEarly(ms: number) {
-  const until = performance.now() + ms;
+/** Goes on until this time (performance.now), one step at least. */
+function moreEarly(until: number) {
   while (early && !early.done) {
     const { done, value } = early.steps.next();
     if (done) early.done = true;
@@ -736,6 +764,15 @@ function* makeEarly(assets: Assets, w: World): Generator<'wait' | undefined, voi
   const PIECE = 10;
   // (Asks the background for it.)
   planetPixels(assets, w);
+  yield;
+  getSunReady();
+  yield;
+  const frost = assets.get('fx.lensfrost').frames[0];
+  if (frost) getFrostReady(frost);
+  yield;
+  // (No map pictures are made yet, so this only empties the list.)
+  markChanged(w);
+  yield;
   let cold = early!.cold;
   for (; !cold; cold = early!.cold) yield 'wait';
   const sums = newSums();
@@ -743,10 +780,13 @@ function* makeEarly(assets: Assets, w: World): Generator<'wait' | undefined, voi
     sumRows(sums, w, cold, row, Math.min(TH, row + PIECE));
     yield;
   }
-  early!.sums = sums;
   const t = new Uint32Array(TW * TH);
   const mine: Surface = { data: t, cold, seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0, thermal: 0, storms: '' };
   tex = mine;
+  early!.sums = sums;
+  yield;
+  early!.standIn = standIn(w, early!.view, sums);
+  yield;
   let planet = planetPixels(assets, w);
   for (; !planet; planet = planetPixels(assets, w)) yield 'wait';
   // (What changes from here on, while it's being made, shows in the picture after.)
@@ -775,7 +815,7 @@ function updateTexture(assets: Assets, w: World) {
     // (The stand-in is needed now. The rest goes on a little each frame: it covers the planet until that's ready.)
     early.cold ??= coldLayer(w.coldSeed);
     while (!early.sums) moreEarly(0);
-    moreEarly(CONFIG.globe.readyMs);
+    moreEarly(performance.now() + CONFIG.globe.readyMs);
     askedAt = performance.now();
     if (!early.done) return;
   }

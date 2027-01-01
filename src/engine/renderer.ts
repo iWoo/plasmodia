@@ -229,6 +229,12 @@ export class PixelRenderer {
     }
   }
 
+  /** How big the frame will be for drawRaw's `atScreenSize` drawings at this zoom and farFrame: to get things ready before the first frame. */
+  get frameSize() {
+    const k = this.farShrink;
+    return { w: Math.ceil(this.screen.width / this.bufferScale) * k, h: Math.ceil(this.screen.height / this.bufferScale) * k };
+  }
+
   private sharp: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | null = null;
   /**
    * Draws over this frame at the screen's full sharpness, however small the frame itself is

@@ -119,6 +119,9 @@ function updateFlares(now: number) {
   for (let i = flares.length - 1; i >= 0; i--) if (now - flares[i].born >= flares[i].life) flares.splice(i, 1);
 }
 
+/** Makes the sun's glow beforehand, so its first frame doesn't have to. */
+export const getSunReady = () => void glowPicture();
+
 /** The glow picture: one pixel per sky pixel, its strength in `bands` steps (pixel art, no smooth fade). */
 function glowPicture() {
   const g = CONFIG.sun.glow;

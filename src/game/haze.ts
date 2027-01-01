@@ -187,8 +187,9 @@ const used = freeWhenIdle(() => {
 
 /** The table on its way, and how many of its rows are done. */
 let making: { size: number; tilt: number; rows: number; at: number[]; u: number[]; row: number[]; edge: number[]; cosLat: number[] } | null = null;
-/** Makes the table, until it's done or this time has come (performance.now): then the rest comes next time. */
+/** Makes the table, unless it's there, until it's done or this time has come (performance.now): then the rest comes next time. */
 function makeTable(size: number, tilt: number, until = Infinity) {
+  if (table?.size === size && table.tilt === tilt) return;
   const outer = 1 + CONFIG.haze.reach;
   if (making?.size !== size || making.tilt !== tilt) making = { size, tilt, rows: 0, at: [], u: [], row: [], edge: [], cosLat: [] };
   const { at, u, row, edge, cosLat } = making;
@@ -217,6 +218,14 @@ function makeTable(size: number, tilt: number, until = Infinity) {
   making = null;
 }
 
+/** How many pixels across the haze's picture is, round a globe of this radius. */
+const ballSize = (full: number, frameScale: number) => Math.max(16, Math.min(480, Math.round((full * (1 + CONFIG.haze.reach) * 2) / Math.max(1, CONFIG.haze.pixel / frameScale))));
+
+/** Gets the haze ready beforehand, until this time (performance.now): call it again for the rest. */
+export function getHazeReady(w: World, full: number, tilt: number, frameScale: number, until: number) {
+  if (hazy(w) && readyLayers(until)) makeTable(ballSize(full, frameScale), tilt, until);
+}
+
 /**
  * The haze round the globe. g: where the globe is in the frame; full: its radius at its usual size, while it's changing
  * size (it's stretched meanwhile). view: the map column facing you. alpha: how solid all of it is (at 0 it only gets ready, a little each frame).
@@ -226,15 +235,9 @@ export function drawHaze(ctx: CanvasRenderingContext2D, w: World, g: { cx: numbe
   used();
   const cfg = CONFIG.haze;
   const outer = 1 + cfg.reach;
-  const step = Math.max(1, cfg.pixel / frameScale);
-  const size = Math.max(16, Math.min(480, Math.round((full * outer * 2) / step)));
-  const fits = table?.size === size && table.tilt === tilt;
-  if (alpha <= 0) {
-    const until = performance.now() + CONFIG.globe.readyMs;
-    if (readyLayers(until) && !fits) makeTable(size, tilt, until);
-    return;
-  }
-  if (!fits) makeTable(size, tilt);
+  if (alpha <= 0) return getHazeReady(w, full, tilt, frameScale, performance.now() + CONFIG.globe.readyMs);
+  const size = ballSize(full, frameScale);
+  makeTable(size, tilt);
   // (In quarter tiles, like the globe under it.)
   const turned = Math.round(view * 4) / 4;
   const noon = Math.round(noonX(w.dayPhase) * 4) / 4;

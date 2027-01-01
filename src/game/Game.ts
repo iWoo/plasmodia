@@ -2793,7 +2793,10 @@ export class Game {
 
   private render(frameDt: number) {
     if (this.welcome) {
-      getGlobeReady(this.assets, this.world, CONFIG.globe.readyMs);
+      // (The planet appears in far orbit.)
+      setGlobeSize(CONFIG.globe.far.scale, false);
+      this.renderer.farFrame = CONFIG.globe.frameScale;
+      getGlobeReady(this.assets, this.world, this.renderer.frameSize, this.camX, this.globeTilt, CONFIG.globe.readyMs);
       return this.updateHud(null);
     }
     if (this.held) return this.renderHeld(this.held);

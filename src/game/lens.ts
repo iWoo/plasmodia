@@ -463,6 +463,9 @@ function frostTile(frost: Frame): Tile[] {
   return tileOf.sizes;
 }
 
+/** Makes the frost's tile beforehand, so the first frame with the lens doesn't have to. */
+export const getFrostReady = (frost: Frame) => void frostTile(frost);
+
 export function tileSizes(data: Uint8ClampedArray, w: number, h: number): Tile[] {
   const px = new Float32Array(w * h * 4);
   for (let i = 0; i < px.length; i += 4) {

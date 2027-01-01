@@ -46,6 +46,7 @@ Change: for frames a second, more is better; for everything else, less is.
 | Dec 22-29 | Memory, close up | The same | 80 MB | 62 MB | −22% |
 | Dec 22-29 | Memory: art in the atlas | The lens frost as a 256x256 tile that repeats | 11 MB | 2 MB | −82% |
 | Dec 31 | Welcome screen: the name froze in mid-flight as the planet appeared. Its cold pattern, stand-in picture, detailed picture and haze were each made all at once (processor slowed 4×, phone size, two runs after) | Made beforehand on the welcome screen: the cold pattern in the background, the rest in pieces of about 4 ms a frame (`globe.readyMs`) | 1267 ms longest frame | 250-333 ms | −74% to −80% |
+| Dec 31 | The same moment: the planet's first frame still worked out its disc, haze noise, lens frost tile, sun glow, stand-in order and the map's first changes | Those made beforehand in pieces too (`getGlobeReady`); two runs after | 250-333 ms longest frame | 150-183 ms, like the ordinary frames there | about −40% |
 
 "Lighter" sharpness also saves 10-12 MB close up and 34 MB on the globe.
 

@@ -47,6 +47,8 @@ Change: for frames a second, more is better; for everything else, less is.
 | Dec 22-29 | Memory: art in the atlas | The lens frost as a 256x256 tile that repeats | 11 MB | 2 MB | −82% |
 | Dec 31 | Welcome screen: the name froze in mid-flight as the planet appeared. Its cold pattern, stand-in picture, detailed picture and haze were each made all at once (processor slowed 4×, phone size, two runs after) | Made beforehand on the welcome screen: the cold pattern in the background, the rest in pieces of about 4 ms a frame (`globe.readyMs`) | 1267 ms longest frame | 250-333 ms | −74% to −80% |
 | Dec 31 | The same moment: the planet's first frame still worked out its disc, haze noise, lens frost tile, sun glow, stand-in order and the map's first changes | Those made beforehand in pieces too (`getGlobeReady`); two runs after | 250-333 ms longest frame | 150-183 ms, like the ordinary frames there | about −40% |
+| Jan 1 | Water at Region (16px), a phone screen full of it: every sector's ripples shrunk and drawn one by one, 2,700 drawings a frame | Kept pictures of 8x8 sectors (`waterRender.ts`), painted again only when the ripples move (2.5 times a second) | 30.7 ms | 6.0 ms | −80% |
+| Jan 1 | The same at Station (32px) | The same | 4.9 ms | 2.3 ms | −53% |
 
 "Lighter" sharpness also saves 10-12 MB close up and 34 MB on the globe.
 
@@ -59,8 +61,9 @@ frames a second to start with on phones.
 **What costs most now** (same save, Region and Area): the night layer (6-7 ms), the slime's glow at Region (6), haze (5), the
 detailed land at Area (5-9), water at Area (3-4), rain (2-3). Look here first if a phone is slow.
 
-**To look into:** with a lot of water on screen, water at Region (16px) took 16.5 ms a frame, with over 2,000 drawings (late stage, afternoon, December 30).
-Most likely one picture per water sector.
+**Water, what was tried** (January 1, a screen of ripples by itself): one by one 12 ms, from a copy shrunk beforehand 7.5 ms, as blocks
+0.6 ms. So the number of drawings cost more than their pixels. Most of what's left at noon is the sparkles. The blocks hold up to about 13 MB at
+Region on a phone, and are let go of when they leave the screen.
 
 ## On the real iPhone 13
 

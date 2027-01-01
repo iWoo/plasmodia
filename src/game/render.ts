@@ -3,9 +3,7 @@
 import type { Assets, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG, type BuildingType } from './config';
-import { MAP_H, MAP_W, copiesInView, deltaX, tileIndex, wrapX } from './grid';
-import { noonX } from './sun';
-import { isWater } from './terrain';
+import { MAP_W, copiesInView, tileIndex, wrapX } from './grid';
 import type { ShipView } from './shipRender';
 import { drawGlobe, drawMorph, noteFrame, type MorphView, type SkyAngles } from './globeRender';
 import { drawNight } from './nightRender';
@@ -18,6 +16,7 @@ import { drawPaintedLights, modeLights } from './lightRender';
 import { canPlace, climateNow, climateRadius, climateWorks, commandOf, defOf, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { overgrowthSprite } from './overgrowth';
+import { drawWater } from './waterRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
 import { drawFlatHaze } from './haze';
@@ -257,7 +256,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
   if (slimeFar > 0) drawSlimeGlow(r, w, copies, slimeFar);
   // (After the night, so the beam glows in the dark.)
   if (!small) drawLaser(r, w, copies);
-  drawSiphonBeams(r, w, copies);
+  // (While the map curls up, drawMorph has them.)
+  if (!morph) drawSiphonBeams(r, w, copies);
 
   // Thermal View: each tile tinted by its temperature (thermal.ts), over the night so it can be read.
   const thermal = thermalPicture();
@@ -449,86 +449,4 @@ function outline(r: PixelRenderer, tx: number, ty: number, tw: number, th: numbe
   r.fillRect(x, y + h - 1, w, 1, color);
   r.fillRect(x, y, 1, h, color);
   r.fillRect(x + w - 1, y, 1, h, color);
-}
-
-// ---------- Water moving on lakes ----------
-
-/** How often the water's look changes (0 = none on screen last frame), for Game.ts's frameSignature. */
-let waterFps = 0;
-export function waterSignature(w: World): number {
-  return waterFps ? Math.floor(w.time * waterFps) : 0;
-}
-
-/** Lake tiles with lake all round them (open water, away from any shore). Worked out once per map. */
-const openWaters = new WeakMap<Uint8Array, Uint8Array>();
-function openWater(terrain: Uint8Array): Uint8Array {
-  let open = openWaters.get(terrain);
-  if (open) return open;
-  open = new Uint8Array(terrain.length);
-  for (let ty = 1; ty < MAP_H - 1; ty++)
-    for (let tx = 0; tx < MAP_W; tx++) {
-      let all = true;
-      for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1 && all; dx++) all = isWater(terrain[tileIndex(tx + dx, ty + dy)]);
-      if (all) open[ty * MAP_W + tx] = 1;
-    }
-  openWaters.set(terrain, open);
-  return open;
-}
-
-/**
- * Slow ripples over open water when zoomed in, and sparkles where the sun is high. A few
- * frames a second at most (low-fi, and the screen only needs drawing again that often).
- */
-function drawWater(r: PixelRenderer, assets: Assets, w: World, copies: number[]) {
-  const cfg = CONFIG.water;
-  const ts = CONFIG.map.tileSize;
-  waterFps = 0;
-  if (r.worldScale * ts < cfg.minTilePx) return;
-  const ripples = assets.get('terrain.water');
-  const sparkle = assets.get('terrain.sparkle');
-  const looks = Math.floor(ripples.frames.length / 4);
-  const open = openWater(w.terrain);
-  const v = r.view;
-  const noon = noonX(w.dayPhase);
-  const step = Math.floor(w.time * cfg.rippleFps);
-  let sparkled = false;
-  let drew = false;
-  for (const off of copies) {
-    const x0 = Math.max(Math.floor((v.x - off) / ts), Math.floor(-off / ts));
-    const x1 = Math.min(Math.floor((v.x + v.w - off) / ts), Math.floor(-off / ts) + MAP_W - 1);
-    const y0 = Math.max(1, Math.floor(v.y / ts));
-    const y1 = Math.min(MAP_H - 2, Math.floor((v.y + v.h) / ts));
-    for (let ty = y0; ty <= y1; ty++)
-      for (let tx = x0; tx <= x1; tx++) {
-        const wx = wrapX(tx);
-        if (!open[ty * MAP_W + wx]) continue;
-        const h = tileHash(wx, ty);
-        const cx = tx * ts + ts / 2 + off;
-        const cy = ty * ts + ts / 2;
-        if (looks) {
-          drew = true;
-          r.drawSprite(onePiece(ripples, (h % looks) * 4 + ((step + (h >>> 8)) % 4)), cx, cy);
-        }
-        // Sunlight glinting off the water, near noon only.
-        if (Math.abs(deltaX(noon, wx)) < cfg.sparkleTiles && (h >>> 16) / 65536 < cfg.sparkleShare) {
-          sparkled = true;
-          r.drawSprite(sparkle, cx + ((h >>> 4) % 20) - 10, cy + ((h >>> 12) % 20) - 10, 0, w.time + (h % 97) / 12);
-        }
-      }
-  }
-  waterFps = sparkled ? sparkle.fps : drew ? cfg.rippleFps : 0;
-}
-
-/** One frame of a sheet as a sprite of its own (made once, then kept). */
-const pieces = new Map<Sprite, Sprite[]>();
-function onePiece(sheet: Sprite, frame: number): Sprite {
-  let list = pieces.get(sheet);
-  if (!list) pieces.set(sheet, (list = []));
-  return (list[frame] ??= { ...sheet, frames: [sheet.frames[frame]] });
-}
-/** A steady "random" number for a tile, so its look doesn't change each time it's drawn. */
-function tileHash(tx: number, ty: number): number {
-  let h = Math.imul(tx, 374761393) + Math.imul(ty, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return (h ^ (h >>> 16)) >>> 0;
 }

@@ -6,6 +6,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 ## Unreleased
 
 - **Clearer notices:** a new Resonance level now shows the energy a shot took before and takes now, and says so when shots learn to burn a second sector. The stalemate notice says that our shots at the slime are what use the energy, not the slime.
+- **Thermal Siphon beams in true perspective:** at every zoom they now fan out from the middle of the view and widen toward you, and they stay visible while the map curls up into the globe.
+- **Telemetry for huge totals pays less:** 122 million resources gathered now pay about 340 instead of 630. Small expeditions pay about the same as before.
+- **Smoother water:** lakes that fill the screen take much less work to draw, above all on phones. Ripples also no longer stop at the line where the map wraps around.
 
 ## v505 (2027-01-01)
 

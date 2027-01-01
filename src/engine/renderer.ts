@@ -359,6 +359,15 @@ export class PixelRenderer {
     ctx.globalAlpha = 1;
   }
 
+  /** Copies a kept picture that's already at the screen's scale (worldScale) with its top left corner at a world position. */
+  drawKept(image: CanvasImageSource, x: number, y: number) {
+    const ws = this.worldScale;
+    const smooth = this.ctx.imageSmoothingEnabled;
+    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.drawImage(image, Math.round((x - this.originX) * ws), Math.round((y - this.originY) * ws));
+    this.ctx.imageSmoothingEnabled = smooth;
+  }
+
   /**
    * Draw a frame (anchored at the current origin) `k` times its art size. Shrunk by a
    * tier size step while the detail factor is settled, it uses a crisp shrunk copy

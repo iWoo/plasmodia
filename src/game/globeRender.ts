@@ -26,7 +26,7 @@ import type { Assets } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { drawGlitch } from '../engine/glitch';
 import { CONFIG } from './config';
-import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
+import { deltaX, GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
 import { coldLayer } from './cold';
 import { coldJob } from './jobs';
 import { LEVEL, TERRAIN, isWater, planetRows } from './terrain';
@@ -45,7 +45,7 @@ import { drawSun, drawSunlight, getSunReady } from './skySun';
 import { drawLens, lensBusy, getFrostReady } from './lens';
 import { artPixel, drawDrop, drawShip, type ShipView } from './shipRender';
 import { drawOrbitShots, orbitShots } from './siphonRender';
-import { defOf, type World } from './world';
+import { defOf, type Building, type World } from './world';
 import { freeWhenIdle } from '../engine/idle';
 
 /** The globe's picture: TW across (= the map, 360 degrees), TH down (180 degrees). */
@@ -254,7 +254,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
   r.drawSharp((ctx, sw, sh) => {
     const g = globeGeometry(sw, sh);
     const unit = sw / Math.max(1, ship ? ship.screenWidth : window.innerWidth);
-    if (shots.length) drawOrbitShots(ctx, w, shots, (b) => globePoint(b.tx + (defOf(b.type).tilesWide - 1) / 2, b.ty + (defOf(b.type).tilesHigh - 1) / 2, sw, sh, camX, tilt), artPixel(unit), { x: g.cx, y: g.cy, r: g.r });
+    if (shots.length) drawOrbitShots(ctx, w, shots, (b) => globePoint(b.tx + (defOf(b.type).tilesWide - 1) / 2, b.ty + (defOf(b.type).tilesHigh - 1) / 2, sw, sh, camX, tilt), artPixel(unit), { x: g.cx, y: g.cy, g: 1, globe: g.r, ball: g.r });
     if (!ship) return;
     const at = shipPoint(ship, sw, sh, camX, tilt, unit);
     ctx.save();
@@ -440,6 +440,35 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     // The glitch, over everything on the canvas (the flat map under it too).
     const gl = CONFIG.glitch;
     drawGlitch(ctx, fw, fh, Math.min(1, m.glitch + (rv?.glitch ?? 0)) * gl.strength, Math.floor((performance.now() / 1000) * gl.rate), gl);
+    drawMorphShots(r, w, m, fw);
+  });
+}
+
+/** The siphons' beams while the map curls up, turning with the ground they stand on (the same sums as drawMorph). */
+function drawMorphShots(r: PixelRenderer, w: World, m: MorphView, fw: number) {
+  const shots = orbitShots(w);
+  if (!shots.length) return;
+  r.drawSharp((ctx, sw, sh) => {
+    const { g } = m;
+    const geo = globeGeometry(sw, sh);
+    const tilePx = (m.tilePx * sw) / fw;
+    const s = 0.001 + 0.999 * g;
+    const sLat = Math.min(1, s + 0.6 * s * s);
+    const ball = (((tilePx * TW) / (2 * Math.PI)) * (1 - g) + geo.r * g) / s;
+    const tau = m.tilt * g * sLat;
+    const at = (b: Building) => {
+      const def = defOf(b.type);
+      const lon = (2 * Math.PI * deltaX(m.camX / CONFIG.map.tileSize, b.tx + def.tilesWide / 2)) / TW;
+      const lat = (0.5 - (b.ty + def.tilesHigh / 2 + BAND_TOP) / TH) * Math.PI;
+      const onBall = (lat - m.tilt * (1 - g)) * sLat;
+      const pz = Math.cos(onBall) * Math.cos(lon * s);
+      return {
+        x: geo.cx + Math.cos(onBall) * Math.sin(lon * s) * ball,
+        y: geo.cy - (Math.sin(onBall) * Math.cos(tau) - pz * Math.sin(tau)) * ball,
+        z: Math.sin(onBall) * Math.sin(tau) + pz * Math.cos(tau),
+      };
+    };
+    drawOrbitShots(ctx, w, shots, at, artPixel(sw / Math.max(1, window.innerWidth)), { x: geo.cx, y: geo.cy, g, globe: geo.r, ball }, tilePx);
   });
 }
 

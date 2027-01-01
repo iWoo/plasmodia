@@ -1,6 +1,6 @@
-// The Thermal Siphon's laser, each time it fires (world.ts updateShot): a steady beam from its opening straight up into space, further than
-// can be seen, and its light on the ground around it. Then three jets of steam from the ports between its legs as it cools down. Higher tiers have a
-// wider, brighter beam. The beam is a few plain rectangles, and the glow and steam are painted once and kept, so many can fire at once.
+// The Thermal Siphon's laser, each time it fires (world.ts updateShot): a steady beam from its opening out into space, in true
+// perspective (away from the middle of the view, widening toward you), and its light on the ground around it. Then three jets of steam from the ports between its legs as it cools down. Higher tiers have a
+// wider, brighter beam. A beam is four plain shapes, and the glow and steam are painted once and kept, so many can fire at once.
 // Only looks. CONFIG.siphonBeam.
 
 import type { Sprite } from '../engine/assets';
@@ -128,7 +128,84 @@ export function drawSiphonSteam(r: PixelRenderer, w: World, onScreen: { b: Build
   }
 }
 
-/** Their beams and the light on the ground, over the night. A beam goes on up past the top of the screen, also when its siphon is below the screen. */
+/** Where a beam leaves the ground in the picture. z: how much that spot faces you (1: straight at you, below 0: round the back). */
+export interface BeamSpot {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** What the beams are seen in: the middle of the view, how far the map is curled up (0: flat, 1: a globe), the globe's radius, and the ball's now. */
+export interface BeamView {
+  x: number;
+  y: number;
+  g: number;
+  globe: number;
+  ball: number;
+}
+
+const smooth = (t: number) => {
+  const k = Math.min(1, Math.max(0, t));
+  return k * k * (3 - 2 * k);
+};
+
+/**
+ * One beam, in perspective. On the map you look straight down, so each goes away from the middle of the view and widens toward you.
+ * On the globe, one coming toward you widens until it's off the screen, and one going away narrows to a point. `wide`: at the ground (pixels).
+ */
+function drawBeam(ctx: CanvasRenderingContext2D, view: BeamView, p: BeamSpot, wide: number, open: number, bright: number) {
+  const { widest, camera } = cfg.orbit;
+  let dx = p.x - view.x;
+  let dy = p.y - view.y;
+  const out = Math.hypot(dx, dy);
+  if (out < 0.01) [dx, dy] = [0, -1];
+  // How much wider it gets (times its width at the ground) for each pixel further along. In perspective that's even along the picture.
+  const flat = 1 / Math.max(1, out);
+  const round = p.z / (Math.max(0.02, out / view.globe) * camera * view.globe);
+  const slope = flat + (round - flat) * view.g;
+  // (Round the back: only what sticks out past the planet's edge.)
+  const from = p.z < 0 ? Math.max(0, view.ball - out) : 0;
+  const far = Math.hypot(ctx.canvas.width, ctx.canvas.height) * 1.5;
+  // (Going away: it ends where it has no width left.)
+  const to = slope < 0 ? Math.min(far, -1 / slope) : far;
+  if (to <= from) return;
+  const width = wide * open;
+  const at = (d: number) => width * Math.min(widest, Math.max(0, 1 + d * slope));
+  // (From here on it widens no more.)
+  const full = slope > 0 ? Math.min(to, (widest - 1) / slope) : to;
+  // Almost straight at you, there's no direction left to see: a round light instead.
+  const head = slope > 0 && p.z > 0 ? smooth((width * widest * slope - 1) / 3) : 0;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(Math.atan2(dy, dx));
+  for (const layer of cfg.layers) {
+    ctx.fillStyle = cfg.colors[layer.color];
+    const half = (d: number) => Math.max(1, at(d) * layer.wide) / 2;
+    if (head < 1) {
+      ctx.globalAlpha = layer.alpha * bright * (1 - head);
+      const end = slope < 0 ? 0 : half(to);
+      ctx.beginPath();
+      ctx.moveTo(from, -half(from));
+      ctx.lineTo(full, -half(full));
+      ctx.lineTo(to, -end);
+      ctx.lineTo(to, end);
+      ctx.lineTo(full, half(full));
+      ctx.lineTo(from, half(from));
+      // (Round at the bottom.)
+      if (!from) ctx.arc(0, 0, half(0), Math.PI / 2, (Math.PI * 3) / 2);
+      ctx.fill();
+    }
+    if (head > 0) {
+      ctx.globalAlpha = layer.alpha * bright * head;
+      ctx.beginPath();
+      ctx.arc(0, 0, (width * widest * layer.wide) / 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/** The beams on the map and the light on the ground, over the night. (A beam goes away from the middle of the view, so one from outside it never shows.) */
 export function drawSiphonBeams(r: PixelRenderer, w: World, copies: number[]) {
   const ts = CONFIG.map.tileSize;
   const [ox, oy] = cfg.opening;
@@ -139,7 +216,7 @@ export function drawSiphonBeams(r: PixelRenderer, w: World, copies: number[]) {
   for (const b of w.buildings) {
     if (!defOf(b.type).shot) continue;
     const y = b.ty * ts + oy;
-    if (y < v.y - reach) continue;
+    if (y < v.y - reach || y > v.y + v.h + reach) continue;
     for (const off of copies) {
       const x = b.tx * ts + off + ox;
       if (x < v.x - reach || x > v.x + v.w + reach) continue;
@@ -149,84 +226,47 @@ export function drawSiphonBeams(r: PixelRenderer, w: World, copies: number[]) {
     }
   }
   if (!on.length) return;
-  const lit = on.filter(({ y }) => y < v.y + v.h + reach).slice(0, cfg.glow.most);
   r.brightening(() => {
-    for (const { b, x, y, open } of lit) r.drawSprite(glowPicture(), x, y, 0, 0, cfg.glow.alpha * brightness(b) * open, false, cfg.glow.grain);
+    for (const { b, x, y, open } of on.slice(0, cfg.glow.most)) r.drawSprite(glowPicture(), x, y, 0, 0, cfg.glow.alpha * brightness(b) * open, false, cfg.glow.grain);
   });
-  for (const { b, x, y, open } of on) {
-    const bottom = Math.min(y, v.y + v.h + 1);
-    if (bottom <= v.y) continue;
-    const wide = atTier(cfg.wide, b.tier) * open;
-    for (const layer of cfg.layers) {
-      const half = Math.max(0.5, Math.round((wide * layer.wide) / 2));
-      const color = cfg.colors[layer.color];
-      const alpha = layer.alpha * brightness(b);
-      r.fillRect(x - half, v.y - 1, half * 2, bottom - v.y + 1, color, alpha);
-      // (Round at the bottom, close up.)
-      if (r.worldScale >= 1 && y < v.y + v.h) for (let k = 0; k < half; k++) r.fillRect(x - Math.round(Math.sqrt(half ** 2 - (k + 0.5) ** 2)), bottom + k, 2 * Math.round(Math.sqrt(half ** 2 - (k + 0.5) ** 2)), 1, color, alpha);
-    }
-  }
+  r.drawRaw((ctx, fw, fh) => {
+    for (const { b, x, y, open } of on) drawBeam(ctx, { x: fw / 2, y: fh / 2, g: 0, globe: 1, ball: 1 }, { ...r.toFrame(x, y), z: 1 }, atTier(cfg.wide, b.tier) * r.worldScale, open, brightness(b));
+  });
 }
 
-// ---------- From orbit ----------
+// ---------- While the map curls up, and from orbit ----------
 
-/** The siphons whose beams show from orbit now. */
-export const orbitShots = (w: World): Building[] => w.buildings.filter((b) => sinceShot(w, b, BEAM_LASTS) >= 0);
+/** The siphons whose beams show from orbit now. (All of them can be seen there, so they all count for the signature.) */
+export function orbitShots(w: World): Building[] {
+  shown = w.buildings.filter((b) => defOf(b.type).shot);
+  return shown.filter((b) => sinceShot(w, b, BEAM_LASTS) >= 0);
+}
 
 /**
- * Their beams, straight out from the planet, in perspective: one coming toward you widens until it's off the screen, one going away
- * narrows to a point. `at`: where a building is in the picture, and whether it's on the side
- * facing you (z above 0). `px`: the size of an art pixel. `planet`: hides what's behind it.
+ * Their beams, straight out from the planet, and the light on the ground. `at`: where a building is in the picture. `px`: the size of an art
+ * pixel. `tilePx`: a sector's size on the map it curls up from (only while it does).
  */
-export function drawOrbitShots(ctx: CanvasRenderingContext2D, w: World, shots: Building[], at: (b: Building) => { x: number; y: number; z: number }, px: number, planet: { x: number; y: number; r: number }) {
-  const far = Math.hypot(ctx.canvas.width, ctx.canvas.height);
+export function drawOrbitShots(ctx: CanvasRenderingContext2D, w: World, shots: Building[], at: (b: Building) => BeamSpot, px: number, view: BeamView, tilePx = 0) {
   const light = glowPicture().frames[0];
   // (How large the glow is on a planet this size: the map goes once round it.)
-  const reach = ((cfg.glow.reach * cfg.orbit.glow) / CONFIG.map.width) * 2 * Math.PI * planet.r;
-  for (const b of shots) {
-    const open = openness(w, b);
-    const ground = at(b);
-    const dx = ground.x - planet.x;
-    const dy = ground.y - planet.y;
-    const front = ground.z > 0;
-    const out = Math.hypot(dx, dy);
+  const curl = 1 + (cfg.orbit.glow - 1) * view.g;
+  const all = shots.map((b) => ({ b, p: at(b), open: openness(w, b) })).sort((a, b) => a.p.z - b.p.z);
+  for (const { b, p, open } of all) {
+    if (p.z <= 0) continue;
+    const round = (2 * Math.PI * (view.globe * view.g)) / CONFIG.map.width;
+    const reach = cfg.glow.reach * curl * (round + tilePx * (1 - view.g));
     ctx.save();
-    // Turned so that the beam goes along x, from the planet's middle.
-    ctx.translate(planet.x, planet.y);
-    ctx.rotate(Math.atan2(dy, dx));
-    if (front) {
-      ctx.globalAlpha = cfg.glow.alpha * brightness(b) * open;
-      // (Flatter toward the planet's edge, where you see the ground from the side.)
-      const flat = reach * Math.max(0.15, ground.z);
-      ctx.drawImage(light.image, light.sx, light.sy, light.w, light.h, out - flat, -reach, flat * 2, reach * 2);
-    }
-    // (Round the back: only what sticks out past the planet's edge.)
-    const from = front ? out : planet.r;
-    // In perspective a beam's width changes evenly along the picture, so it's a shape with four corners. `slope`: how much wider (times
-    // its width at the ground) each pixel further out.
-    const slope = ground.z / (Math.max(0.02, out / planet.r) * cfg.orbit.camera * planet.r);
-    const scaleAt = (x: number) => 1 + (x - out) * slope;
-    // (Going away: it ends where it has no width left.)
-    const to = slope < 0 ? Math.min(far, out - 1 / slope) : far;
-    const wide = atTier(cfg.orbit.wide, b.tier) * open * px;
-    const near = wide * scaleAt(from);
-    const end = wide * Math.min(cfg.orbit.widest, Math.max(0, scaleAt(to)));
-    if (to <= from) {
-      ctx.restore();
-      continue;
-    }
-    for (const layer of cfg.layers) {
-      ctx.globalAlpha = layer.alpha * brightness(b);
-      ctx.fillStyle = cfg.colors[layer.color];
-      const a = Math.max(1, near * layer.wide) / 2;
-      const z = (end * layer.wide) / 2;
-      ctx.beginPath();
-      ctx.moveTo(from, -a);
-      ctx.lineTo(to, -z);
-      ctx.lineTo(to, z);
-      ctx.lineTo(from, a);
-      ctx.fill();
-    }
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.atan2(p.y - view.y, p.x - view.x));
+    ctx.globalAlpha = cfg.glow.alpha * brightness(b) * open;
+    // (Flatter toward the planet's edge, where you see the ground from the side.)
+    const flat = reach * Math.max(0.15, p.z);
+    ctx.drawImage(light.image, light.sx, light.sy, light.w, light.h, -flat, -reach, flat * 2, reach * 2);
     ctx.restore();
+  }
+  // (Those going away first, so the ones coming toward you are over them.)
+  for (const { b, p, open } of all) {
+    const flat = (atTier(cfg.wide, b.tier) * tilePx) / CONFIG.map.tileSize;
+    drawBeam(ctx, view, p, flat * (1 - view.g) + atTier(cfg.orbit.wide, b.tier) * px * view.g, open, brightness(b));
   }
 }

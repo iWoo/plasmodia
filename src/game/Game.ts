@@ -23,7 +23,8 @@ import { MAP_H, MAP_PX_H, MAP_PX_W, MAP_W, START_TILE, deltaX, distance, tileInd
 import { DISCOVERIES, GOAL_STAGES, discovered, goalDone, goalStage, lowestPart, markGoals, type Discovery, type GoalStage } from './goals';
 import { PROTOCOL_STEPS, SCANS, scanShare, stepCount, type Goal, type ProtocolStep, type Scan } from './protocol';
 import { START_PHASE, noonX, timeAt } from './sun';
-import { drawWorld, isAnimated, waterSignature, type Pointer, buildingsOnScreen } from './render';
+import { drawWorld, isAnimated, type Pointer, buildingsOnScreen } from './render';
+import { waterSignature } from './waterRender';
 import { forgetCells } from './farCells';
 import { iceLookChanged } from './iceRender';
 import { overgrowthStep } from './overgrowth';

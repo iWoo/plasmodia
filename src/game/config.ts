@@ -1180,9 +1180,9 @@ export const CONFIG = {
    * - steam: three jets, from the ports between the legs. after: seconds after the shot starts. seconds: how long it shows. fps: pictures a second. from,
    *   to: where a jet starts and ends (game pixels from the opening). blast: how long it's pushed out (of its time). puffs: in each jet.
    *   size: of a puff, new and old. alpha: how solid. color.
-   * - orbit: from space, beams straight out from the planet. wide: as above, in the ship's art pixels. glow: how much larger than its true
-   *   scale the light on the ground is. camera: how far away you are, for the perspective (planet radiuses from its middle): nearer makes
-   *   beams widen more toward you, and narrow sooner going away. widest: at most this many times as wide as at the ground.
+   * - orbit: the perspective, and how they look from space. wide: as above, in the ship's art pixels. glow: how much larger than its true
+   *   scale the light on the ground is. camera: how far away you are from the globe (planet radiuses from its middle): nearer makes
+   *   beams widen more toward you, and narrow sooner going away. widest: at most this many times as wide as at the ground (on the map too).
    */
   siphonBeam: {
     seconds: { open: 0.2, on: 4.3, close: 0.5 }, steps: 6,
@@ -1747,13 +1747,13 @@ export const CONFIG = {
      * The Telemetry an expedition pays when it ends, added together and rounded down.
      * Each is (amount / per) to the power of `power`. Below a power of 1 they grow more slowly the more there is, so waiting pays little:
      * - time: spins (days on the planet: day.length) it lasted. 1 spin pays 1.5, 4 pay 3.7, 18 pay 10, 68 pay 23.
-     * - gathered: resources gathered. 6,000 (about 5 minutes) pays 1, 100,000 6, 1 million 28.
+     * - gathered: resources gathered. 6,000 (about 5 minutes) pays 1, 100,000 6, 1 million 24, 122 million 343.
      * - cleared: slime tiles shot by the laser (enemies from waves are meant to count here too).
      * - restored: how much of the Recovery Index it added (0.01 = 1%): each 1% pays the same, so a whole planet pays 100.
      */
     award: {
       time: { per: 0.54, power: 0.65 },
-      gathered: { per: 6000, power: 0.65 },
+      gathered: { per: 3000, power: 0.55 },
       cleared: { per: 25, power: 0.65 },
       restored: { per: 0.01, power: 1 },
     },

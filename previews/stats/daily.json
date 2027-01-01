@@ -827,17 +827,25 @@
     "typedTokens": 2564
   },
   "2027-01-01": {
-    "commits": 2,
-    "added": 28,
-    "removed": 10,
-    "versions": [],
-    "changes": 0,
-    "messages": 3,
-    "words": 257,
-    "letters": 1469,
-    "claudeTokens": 27706,
-    "activeMinutes": 10,
-    "lines": 39072,
-    "typedTokens": 367
+    "commits": 7,
+    "added": 161,
+    "removed": 79,
+    "versions": [
+      {
+        "name": "v500",
+        "date": "2027-01-01",
+        "titles": [
+          "Cut-off buildings are easier to spot"
+        ]
+      }
+    ],
+    "changes": 1,
+    "messages": 8,
+    "words": 517,
+    "letters": 3057,
+    "claudeTokens": 91281,
+    "activeMinutes": 45,
+    "lines": 39136,
+    "typedTokens": 764
   }
 }

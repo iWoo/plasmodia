@@ -1,7 +1,7 @@
 {
-  "safeFrom": 429,
+  "safeFrom": 505,
   "why": {
-    "en": "Critical update system test.",
-    "fr": "Test du système de mise à jour critique."
+    "en": "Major balance change: the laser's Telemetry upgrades are now one line, with new costs and energy use.",
+    "fr": "Changement d'équilibre majeur : les améliorations du laser en Télémétrie forment maintenant une seule ligne, avec de nouveaux coûts et une nouvelle consommation d'énergie."
   }
 }

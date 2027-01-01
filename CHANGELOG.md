@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v505 (2027-01-01)
+
 - **One laser line in Telemetry:** Laser and Targeting are now a single line of six upgrades, 375 Telemetry in all. Each one improves reach (5 to 9 sectors), speed (a shot every 15 to 7 seconds) or both, and the last one still seals slime vents.
 - **Lasers use far less energy when upgraded:** a fully upgraded shot now takes 2 times the energy of a basic one, not 8 times. It also fires a little slower than before: every 7 seconds, not 5.
 - **Drones' shots no longer get dearer** when you upgrade the laser.

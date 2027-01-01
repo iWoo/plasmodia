@@ -498,7 +498,7 @@ export const CONFIG = {
   haze: { color: '#b0714a', thick: 0.5, tint: 0.6, patchy: 1, driftSeconds: 120, reach: 0.08, shades: 16, pixel: 2 },
 
   /**
-   * Aurorae (auroraRender.ts; chosen on previews/aurorae): now and then the sun bursts, and some minutes later curtains of light stand
+   * Aurorae (auroraRender.ts; its preview page is in private/previews/aurorae): now and then the sun bursts, and some minutes later curtains of light stand
    * round both poles, seen from orbit. Only looks.
    * - every: one burst in each stretch of this many spins, at another moment each time.
    * - warn: seconds before the burst that the field station notices the sun is more active.

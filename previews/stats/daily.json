@@ -827,10 +827,23 @@
     "typedTokens": 2564
   },
   "2027-01-01": {
-    "commits": 23,
-    "added": 1955,
-    "removed": 543,
+    "commits": 26,
+    "added": 2300,
+    "removed": 611,
     "versions": [
+      {
+        "name": "v521",
+        "date": "2027-01-01",
+        "titles": [
+          "Clearer notices",
+          "Thermal Siphon beams in true perspective",
+          "Telemetry for huge totals pays less",
+          "Smoother water",
+          "Status Report",
+          "Frozen lakes look frozen",
+          "Snow without lines"
+        ]
+      },
       {
         "name": "v505",
         "date": "2027-01-01",
@@ -852,13 +865,13 @@
         ]
       }
     ],
-    "changes": 8,
-    "messages": 32,
-    "words": 1903,
-    "letters": 10902,
-    "claudeTokens": 371601,
-    "activeMinutes": 186,
-    "lines": 40466,
-    "typedTokens": 2726
+    "changes": 15,
+    "messages": 36,
+    "words": 2178,
+    "letters": 12390,
+    "claudeTokens": 418442,
+    "activeMinutes": 221,
+    "lines": 40743,
+    "typedTokens": 3098
   }
 }

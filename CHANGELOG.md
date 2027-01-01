@@ -7,7 +7,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## v524 (2027-01-01)
 
-- **Solar activity:** the field station now notices when the sun is about to become more active, 10 seconds ahead. Click the notice to watch from orbit.
+- Small improvements behind the scenes.
 
 ## v521 (2027-01-01)
 

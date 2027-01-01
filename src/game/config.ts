@@ -1151,7 +1151,7 @@ export const CONFIG = {
      * sparkles). tiles: how far either side of noon; perTile: how many glints each sector of the edge has; share: how many of them
      * flash at each turn, right at noon (0 to 1); every: seconds between a glint's turns; fade: seconds a flash lasts, in `steps` steps; strength: how bright it starts (0 to 1).
      */
-    glitter: { tiles: 30, perTile: 3, share: 0.6, every: 0.8, fade: 0.5, steps: 4, strength: 1, colour: '#ffffff' },
+    glitter: { tiles: 20, perTile: 3, share: 0.6, every: 0.8, fade: 0.5, steps: 4, strength: 0.7, colour: '#ffffff' },
   },
 
   /**
@@ -2496,8 +2496,10 @@ export type WreckKind = 'ship' | 'mech' | 'factory' | 'dropship' | 'satellite' |
 /** A kind of wreck (CONFIG.salvage.wrecks). */
 export interface WreckDef {
   sprite: string;
+  /** Size in grid tiles (separate from the image size). */
   tilesWide: number;
   tilesHigh: number;
+  /** Metal in it to salvage. */
   metal: number;
   /** How many on each planet, set by hand (otherwise worked out: CONFIG.salvage.skew). */
   count?: number;

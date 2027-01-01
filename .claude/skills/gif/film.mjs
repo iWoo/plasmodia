@@ -4,19 +4,20 @@
 // --try: six moments and a short burst only, and a guess of the GIF's length and file size. --large: the user has agreed to a GIF over the
 // limits below; without it, filming one stops before it starts.
 //
+// The same for every game: what's particular to this one (how to open it, its map, its zooms) is in game.mjs.
+//
 // The scene file's `export default` has:
 //   name                the GIF's name
-//   prepare(t)          sets the game up (t: tools/game-test.mjs) and gives the sector in the middle: { tx, ty }
-//   sectors             [across, down]: how much of the map to show; leave it out for the whole screen
+//   prepare(t)          sets the game up (t: from game.mjs) and gives what goes in the middle: { tx, ty }, in tiles
+//   sectors             [across, down]: how many tiles of the map to show; leave it out for the whole screen
 //   seconds             how long it films, in game time at normal speed
 // and, if wanted:
-//   stage, conditions   where the test game starts (docs/testing.md); without a stage, a new game
-//   zoom ('32px'), screen ('computer'), fps (10), speed (1: game seconds for each second of GIF), width (about 640), last (ms)
+//   fps (10), speed (1: game seconds for each second of GIF), width (about 640), last (ms the last picture stays: 1000)
 //   each(t, s)          done before every picture, s: seconds of game time so far
 //   caption(s)          a text for the bottom left corner
 //   interface (false)   true shows the panels and buttons
-//   weather (false)     true leaves it on
 //   out                 a folder other than screenshots/gifs
+//   anything that game.mjs reads (its top says what)
 //
 // Time stands still between pictures, so the GIF runs evenly however slow filming is. (Not for animations made with CSS: those keep
 // real time.)
@@ -25,7 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { finish, openGame } from '../../../tools/game-test.mjs';
+import { aim, close, open } from './game.mjs';
 
 /** Over any of these, the user is asked first. */
 const LIMITS = { seconds: 45, width: 800, megabytes: 9 };
@@ -59,33 +60,20 @@ if (!trying) check();
 
 const pictures = mkdtempSync(join(tmpdir(), `gif-${scene.name}-`));
 
-const t = await openGame({ screen: scene.screen, stage: scene.stage ?? null, conditions: scene.conditions ?? [], name: scene.name, shots: pictures + '-problems' });
+const t = await open(scene, pictures + '-problems');
 const { page } = t;
-if (!scene.weather) await t.rules([], ({ w }) => void Object.assign(w.weather, { events: [], storms: [], nextIn: 1e9, nextStormIn: 1e9 }));
-await t.zoom(scene.zoom ?? '32px');
 const middle = await scene.prepare(t);
-if (middle) await t.goTo(middle);
+/** The part of the screen to film (undefined: all of it). */
+const clip = await aim(t, scene, middle);
 if (!scene.interface) await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
 await page.waitForTimeout(1500);
 
-// ---------- Which part of the screen ----------
-
-let clip;
-if (scene.sectors) {
-  clip = await page.evaluate(([tx, ty, across, down]) => {
-    const g = globalThis.__g;
-    const ts = 32;
-    const wide = 800 * ts;
-    let x = (tx + 0.5) * ts;
-    x += Math.round((g.camX - x) / wide) * wide;
-    const y = (ty + 0.5) * ts;
-    const box = g.canvas.getBoundingClientRect();
-    const a = g.renderer.worldToScreen(x - (across * ts) / 2, y - (down * ts) / 2);
-    const b = g.renderer.worldToScreen(x + (across * ts) / 2, y + (down * ts) / 2);
-    return { x: Math.round(a.x + box.left), y: Math.round(a.y + box.top), width: Math.round(b.x - a.x), height: Math.round(b.y - a.y) };
-  }, [middle.tx, middle.ty, ...scene.sectors]);
+if (clip) {
   const screen = page.viewportSize();
-  t.need('all of it fits on the screen', clip.x >= 0 && clip.y >= 0 && clip.x + clip.width <= screen.width && clip.y + clip.height <= screen.height, JSON.stringify(clip));
+  if (clip.x < 0 || clip.y < 0 || clip.x + clip.width > screen.width || clip.y + clip.height > screen.height) {
+    console.log('STOPPED: not all of it is on the screen. Fewer sectors, a closer look from further away, or further from the edge of the map.', JSON.stringify(clip));
+    process.exit(2);
+  }
 }
 
 // ---------- Filming, with a clock moved on by hand ----------
@@ -171,4 +159,4 @@ if (trying) {
   mkdirSync(folder, { recursive: true });
   console.log(makeGif(pictures, gif));
 }
-await finish();
+await close();

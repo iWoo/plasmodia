@@ -1,8 +1,24 @@
-// What each setting in the Look window does, for its tooltip (src/LookPanel.tsx): only the ones
+// What each setting does, for the Look window's tooltips (src/LookPanel.tsx), the tuning page and the manual: only the ones
 // that don't have a comment of their own in config.ts (many share one for their whole group).
 // Keyed by path; * stands for any one word, and a list's settings share one description.
 
 const DESCRIPTIONS: Record<string, string> = {
+  // ---- Small settings whose group's comment covers several ----
+  'weather.most': 'At most this many heatwaves and cold snaps on the planet at once.',
+  'weather.rain.most': 'At most this many rainstorms on the planet at once.',
+  'siphonBeam.glow.most': "At most this many beams light the ground at once (each is a see-through layer, which takes time to draw).",
+  'slime.look.jitter': "How far each point of the slime's tubes is shifted off the middle of its sector (0 = a straight grid).",
+  'history.most': 'Rows of history kept, one each Spin. Past that, every other older one is left out.',
+  'protocol.marks.most': 'The last of the three marks: this much of air, soil and water restored (0.75 = 75%).',
+  'resonance.losses.burned': 'A Command Center lost to the slime counts as this many sectors burned.',
+  'resonance.losses.most': 'Only this many lost Command Centers count.',
+  'drones.sparks.light.radius': 'How far a hot spark lights the ground at night (game pixels).',
+  'drones.sparks.light.strength': 'How bright that light is at first (0 to 1). It fades as the spark cools.',
+  'buildings.solar.recoveryBonus.most': "The most extra output, once the planet's air is at 100% (0.5 = 50%).",
+  'buildings.water.recoveryBonus.most': "The most extra output, once the planet's water is at 100% (0.5 = 50%).",
+  'buildings.bio.recoveryBonus.most': "The most extra output, once the planet's soil is at 100% (0.5 = 50%).",
+  'buildings.siphon.light.tower.south': 'Its shadow falls at least this far south, per pixel of height (at noon other shadows are shorter).',
+
   // ---- Nebula ----
   'sky.nebula.gas.color': 'The glowing gas at its brightest.',
   'sky.nebula.gas.shades': 'How many flat shades the gas is drawn in, from its faintest up to its full colour.',

@@ -12,8 +12,9 @@ and nobody's save is touched. The dev server must be running (`npm run dev`; don
    - **If the user didn't say how long or how fast, ask before filming,** once, with the choices worked out. For example, a full day is
      300 s at normal speed: "10 s at 30x, 20 s at 15x, or the whole 5 minutes?" Recommend one.
    - Choose the rest sensibly (size, zoom, pictures a second), and say what you chose.
-2. **Write a small scene file in the scratch folder** (not the project). Its parts are at the top of `film.mjs`; an example is
-   `example-scene.mjs`. For setting things up (buildings, time of day, research), use the helper `t`: `docs/testing.md`.
+2. **Write a small scene file in the scratch folder** (not the project). Its parts are at the top of `film.mjs` and
+   `game.mjs` (the only file that knows this game); an example is `example-scene.mjs`. For setting things up (buildings, time of day,
+   research), use the helper `t`: `docs/testing.md`.
    Show the game as it is. If anything was changed for the film (speed, brightness, a rule), say so to the user.
 3. **Try it first:** `node .claude/skills/gif/film.mjs <scene.mjs> --try` films six moments only, into one picture, `sheet.png`. Look at it:
    is the right thing in the middle, in the light, not covered, and **plain to see**?

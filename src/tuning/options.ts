@@ -4,6 +4,7 @@ import type { TuningOptions } from '../devtools/tuningPage';
 import { CONFIG, RESOURCES } from '../game/config';
 import configSource from '../game/config.ts?raw';
 import texts from '../lang/en.json';
+import { describe } from './descriptions';
 import { FOLDERS } from './folders';
 import { HINTS } from './hints';
 import { manualLink } from './manualTabs';
@@ -27,7 +28,8 @@ export const TUNING: TuningOptions = {
   home: { name: 'Research Lab', href: './lab/index.html' },
   hints: HINTS,
   titles,
-  describe: summary,
+  describe: (path) => summary(path) ?? describe(path),
+  kinds: { BuildingDef: 'buildings', TechDef: 'techs', ChipDef: 'chips', WreckDef: 'salvage.wrecks' },
   amounts: { keys: ['produces', 'cost', 'upgradeCost', 'researchCost', 'startResources'], names: Object.fromEntries(RESOURCES.map((r) => [r, words[`resource.${r}.name`]])) },
   manual: manualLink,
   folders: FOLDERS,

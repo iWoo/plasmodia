@@ -3,7 +3,7 @@
 // and attach it): Claude then puts the new numbers into the file. Nothing here changes the game directly.
 // Each game has a small page that calls tuningPage with its own config.
 
-import { readDocs } from './docs';
+import { readDocs, sharedDoc } from './docs';
 import { settingsFolder, type FolderRules, type Thing } from './folders';
 import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap, type Row, type SliderHints } from './settings';
 import { coverBar, isSpoiler, safely, setSpoilers, spoilerSwitch, type SpoilerRules } from './spoilers';
@@ -24,6 +24,8 @@ export interface TuningOptions {
   titles?: (path: string) => string | undefined;
   /** Descriptions for settings and headings, by path, in place of the config's own comments. */
   describe?: (path: string) => string | undefined;
+  /** Where the things described by an interface in the config's file are, such as { BuildingDef: 'buildings' }: they share its comments. */
+  kinds?: Record<string, string>;
   /** Settings that are a list of amounts (like a price): these names (`keys`) get a row for every kind there is (id -> name), even if it's not used yet. */
   amounts?: { keys: string[]; names: Record<string, string> };
   /** How the manual puts long lists of settings in folders. */
@@ -115,8 +117,7 @@ function rowItem(key: string, prev: number, path: string, doc?: string): Item {
 }
 
 function docOf(path: string): string {
-  const last = path.split('.').pop()!;
-  return options.describe?.(path) ?? docs.get(path) ?? docs.get('*.' + last) ?? '';
+  return options.describe?.(path) ?? docs.get(path) ?? sharedDoc(docs, options.kinds ?? {}, path) ?? '';
 }
 
 function isAmounts(key: string, v: unknown): boolean {

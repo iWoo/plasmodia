@@ -935,11 +935,22 @@ export const CONFIG = {
   wires: {
     color: '#5a7a8a',
     /** Between buildings with no route to the Command Center. */
-    cutColor: '#a03c3c',
+    cutColor: '#ff5040',
     /** Width in art pixels (32 to a tile). */
     width: 1.5,
+    /** Width of the red ones. */
+    cutWidth: 2.5,
     /** How solid they are. */
     alpha: 0.8,
+    /** How solid the red ones are. */
+    cutAlpha: 1,
+    /** The "no connection" mark in the top-right corner of a cut-off building (the picture `icon.cut-off`). */
+    cutMark: {
+      /** Its size: 1 = as drawn, about half a sector. */
+      size: 1,
+      /** Zoomed out, when a sector is this many pixels or fewer, it's drawn twice as large so it can still be seen. */
+      doubleBelow: 16,
+    },
     /** How far each S curve bends to the side, as a share of the wire's length. */
     curve: 0.18,
     /** Seconds a wire takes to fade out when the network changes (a building lost). */

@@ -139,11 +139,12 @@ function trace(ctx: CanvasRenderingContext2D, wire: Wire, ox: number, oy: number
   ctx.bezierCurveTo(ax + dx / 3 + nx, ay + dy / 3 + ny, ax + (dx * 2) / 3 - nx, ay + (dy * 2) / 3 - ny, bx, by);
 }
 
-function stroke(ctx: CanvasRenderingContext2D, p: number, alpha: number, cut: boolean) {
+/** Draws the traced wires. `shown`: 1 = as solid as the settings say, 0 = gone. */
+function stroke(ctx: CanvasRenderingContext2D, p: number, shown: number, cut: boolean) {
   const cfg = CONFIG.wires;
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = (cut ? cfg.cutAlpha : cfg.alpha) * shown;
   ctx.strokeStyle = cut ? cfg.cutColor : cfg.color;
-  ctx.lineWidth = Math.max(1, (cfg.width * p) / CONFIG.map.tileSize);
+  ctx.lineWidth = Math.max(1, ((cut ? cfg.cutWidth : cfg.width) * p) / CONFIG.map.tileSize);
   ctx.lineCap = 'round';
   ctx.stroke();
 }
@@ -176,7 +177,7 @@ function paintSome(ctx: CanvasRenderingContext2D, wires: Wire[], cut: boolean, t
       any = true;
     }
   }
-  if (any) stroke(ctx, p, CONFIG.wires.alpha, cut);
+  if (any) stroke(ctx, p, 1, cut);
 }
 
 /** Zoomed out: the wires over the simple land. `shown`: how much of that land shows (0 to 1). */
@@ -192,7 +193,7 @@ export function drawWires(r: GroundView, copies: number[], shown: number) {
         const o = r.toFrame(off, 0);
         for (const wire of wires) if (wire.cut === cut) trace(ctx, wire, o.x, o.y, p);
       }
-      stroke(ctx, p, CONFIG.wires.alpha * shown, cut);
+      stroke(ctx, p, shown, cut);
     }
   });
 }
@@ -214,7 +215,7 @@ export function drawFadingWires(r: PixelRenderer, copies: number[]) {
         const o = r.toFrame(off, 0);
         trace(ctx, f.wire, o.x, o.y, p);
       }
-      stroke(ctx, p, CONFIG.wires.alpha * (1 - (now - f.since) / seconds), f.wire.cut);
+      stroke(ctx, p, 1 - (now - f.since) / seconds, f.wire.cut);
     }
   });
 }

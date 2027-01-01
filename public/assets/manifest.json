@@ -323,6 +323,9 @@
     "ship.rack": {
       "file": "ship/rack.png"
     },
+    "icon.cut-off": {
+      "file": "icons/cut-off.png"
+    },
     "icon.telemetry": {
       "file": "icons/telemetry.png"
     },

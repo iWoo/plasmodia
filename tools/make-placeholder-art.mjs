@@ -1705,6 +1705,22 @@ icon('icons/temperature.png', [
   '................',
 ], { o: '#2a1c20', w: '#eef2f8', g: '#7a8696', r: '#e0483c', l: '#ffb0a0' });
 
+// No route to the Command Center: a plug pulled out of its socket, on a red plate.
+icon('icons/cut-off.png', [
+  '.oooooooooooooo.',
+  'orrrrrrrrrrrrrro',
+  'orrrwwrrrrwwrrro',
+  'orrwwwwwrrwwwrro',
+  'orrwwwrrrrwwwrro',
+  'owwwwwrrrrwwwwwo',
+  'owwwwwrrrrwwwwwo',
+  'orrwwwrrrrwwwrro',
+  'orrwwwwwrrwwwrro',
+  'orrrwwrrrrwwrrro',
+  'orrrrrrrrrrrrrro',
+  '.oooooooooooooo.',
+], { o: '#2a0c10', r: '#d8342c', w: '#ffffff' });
+
 // ---------- The orbiter's upgrades (one picture per spoke of its wheel), and Telemetry ----------
 // Telemetry: a dish sending a signal.
 icon('icons/telemetry.png', [

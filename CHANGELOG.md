@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Cut-off buildings are easier to spot:** their red wires are brighter and thicker, and each one carries a small red mark with a pulled plug.
+
 ## v497 (2026-12-31)
 
 - **Stay connected:** every building now needs a route back to the Command Center, from building to building. Any route will do, so losing one in the middle changes nothing if there's another way round. Cut off, a building stops and slowly decays, its wires turn red, and you can't build from it until it's reconnected. Outposts that are already on their own will switch off.

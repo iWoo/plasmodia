@@ -203,7 +203,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const x = b.tx * ts + off;
     const y = b.ty * ts;
     if (x + bw < v.x || y + bh < v.y || x > v.x + v.w || y > v.y + v.h) continue;
-    // (Switched off for want of upkeep or a route to the Command Center: dimmed, with a red mark in its top-right corner.)
+    // (Switched off for want of upkeep or a route to the Command Center: dimmed. For upkeep, a red dot in its top-right corner; cut off has a mark of its own, drawn over the night below.)
     const doing = climateNow(b);
     // (A Salvager's lights: its mode, while it has something to do.)
     const mode = def.modeSprites && modeLights(w, b);
@@ -211,7 +211,7 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
     const picture = doing === 'off' ? def.climate!.offSprite : doing === 'cool' ? def.climate!.coolSprite : usual;
     const dark = b.unpaid || b.cutOff === 0;
     r.drawSprite(assets.get(picture), x + bw / 2, y + bh / 2, 0, w.time, dark ? 0.55 : 1);
-    if (dark) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
+    if (dark && b.cutOff === undefined) r.fillRect(x + bw - 6, y + 3, 3, 3, COLORS.hpLow);
     // The labs' projects: each has a line of its own in the picture, the same in every lab.
     if (def.progressBars && w.research.length && b.type === 'lab' && working(b)) {
       const sprite = assets.get(def.sprite);
@@ -286,6 +286,12 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
       const left = b.buildLeft / def.buildTime;
       const top = -Math.PI / 2;
       r.fillPie(x + bw / 2, y + bh / 2, Math.min(bw, bh) / 2, top, top + left * Math.PI * 2, COLORS.building, BUILDING_ALPHA);
+    }
+    // No route to the Command Center: a mark in its top-right corner, under the health bar.
+    if (b.cutOff !== undefined && !small) {
+      const mark = assets.get('icon.cut-off');
+      const size = CONFIG.wires.cutMark.size * (tilePx <= CONFIG.wires.cutMark.doubleBelow ? 2 : 1);
+      r.drawSprite(mark, x + bw - 1 - mark.anchorX * size, y + 4 + mark.anchorY * size, 0, 0, 1, false, size);
     }
     // A health bar along the top once it's damaged.
     if (damaged) {

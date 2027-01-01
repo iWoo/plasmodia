@@ -45,14 +45,34 @@ const GREY = [179, 198, 212];
 const BLUE = [104, 158, 190];
 const DEEP = [38, 74, 98];
 
-/** c: { u, v, water: the water's own colour there, px: one pixel in sectors, size: times the usual, blue, detail: 0 to 1 } */
+/** The water's own colour as it looks through ice: paler, but a little stronger in colour, so polluted, clean and other water can be told apart. */
+function through(water) {
+  const grey = (water[0] + water[1] + water[2]) / 3;
+  return water.map((v) => Math.max(0, Math.min(255, (grey + (v - grey) * 2) * 0.62 + 78)));
+}
+/** What's seen in the cracks: the water itself, darker. */
+const crack = (water, seen) => mix(DEEP, water.map((v) => v * 0.6), seen);
+
+/** Long drifts of snow, all lying one way: 0 (bare) to 1. */
+function drifts(u, v, size) {
+  const along = u * 0.94 + v * 0.34;
+  const across = (v * 0.94 - u * 0.34) * 3.2;
+  return noise(along, across, 3.4 * size, 61) * 0.65 + noise(along, across, 1.3 * size, 62) * 0.35;
+}
+
+/**
+ * c: { u, v, water: the water's own colour there, px: one pixel in sectors, size: times the usual, blue, detail: 0 to 1,
+ * seen: how much the water shows through, 0 to 1; shore: how far land is, in sectors; reach, thick: the snow beside land }
+ */
 export const ICE = {
   today: { name: 'As it is now', about: 'The same as ice on land.', at: null },
   clear: {
     name: 'Clear ice',
     about: 'Dark and see-through, with a few long white cracks. Real lakes freeze like this in calm cold: "black ice".',
-    at({ u, v, water, px, size, blue, detail }) {
-      let c = mix(water, mix([150, 176, 192], BLUE, blue), 0.34 + 0.12 * steps(noise(u, v, 4, 11), 2));
+    at({ u, v, water, px, size, blue, detail, seen }) {
+      // (The ice takes its colour from the water under it, as far as that shows through.)
+      const own = mix([126, 140, 150], BLUE, blue);
+      let c = mix(mix(own, through(water), seen), WHITE, 0.08 * steps(noise(u, v, 4, 11), 2));
       const bend = (k) => (noise(u, v, 1.1, k) - 0.5) * 0.7;
       const main = plate(u + bend(21), v + bend(22), 5 * size, 31);
       const fine = plate(u + bend(23), v + bend(24), 2.2 * size, 35);
@@ -62,15 +82,26 @@ export const ICE = {
       return c;
     },
   },
+  shores: {
+    name: 'Clear ice with snowy shores',
+    about: 'The same clear ice, with drifts of snow piled up beside land and thinning out toward the middle.',
+    at(c) {
+      const clear = ICE.clear.at(c);
+      if (c.reach <= 0 || c.shore > c.reach * 1.5) return clear;
+      // (Ragged, along the drifts, so the sectors' squares don't show.)
+      const snow = 1 - c.shore / c.reach + (drifts(c.u, c.v, 0.7) - 0.45) * 1.5;
+      return mix(clear, WHITE, steps(snow * 1.4, 4) * c.thick);
+    },
+  },
   plates: {
     name: 'Broken plates',
     about: 'Large flat plates with dark water in the cracks between them, like sea ice in spring.',
-    at({ u, v, px, size, blue, detail }) {
+    at({ u, v, water, px, size, blue, detail, seen }) {
       const bend = (k) => (noise(u, v, 0.8, k) - 0.5) * 0.35;
       const p = plate(u + bend(51), v + bend(52), 2.1 * size, 55);
       const lit = plate(u - px * 1.5 + bend(51), v - px * 1.5 + bend(52), 2.1 * size, 55);
-      const base = mix(mix(WHITE, GREY, 0.7), BLUE, blue * 0.55);
-      if (p.edge < Math.max(0.055, px * 0.55)) return mix(base, DEEP, 0.35 + 0.5 * detail);
+      const base = mix(mix(mix(WHITE, GREY, 0.7), BLUE, blue * 0.55), through(water), seen * 0.35);
+      if (p.edge < Math.max(0.055, px * 0.55)) return mix(base, crack(water, seen), 0.35 + 0.5 * detail);
       const c = mix(base, p.id > 0.5 ? WHITE : BLUE, steps(Math.abs(p.id - 0.5) * 2, 3) * 0.4 * detail);
       // (The upper left edge of each catches the light.)
       return lit.id !== p.id ? mix(c, WHITE, 0.6 * detail) : c;
@@ -79,11 +110,9 @@ export const ICE = {
   snow: {
     name: 'Wind-blown snow',
     about: 'Blue ice swept bare in places, with long drifts of snow lying across it, all one way.',
-    at({ u, v, size, blue, detail }) {
-      const along = u * 0.94 + v * 0.34;
-      const across = (v * 0.94 - u * 0.34) * 3.2;
-      const drift = noise(along, across, 3.4 * size, 61) * 0.65 + noise(along, across, 1.3 * size, 62) * 0.35;
-      const bare = mix(GREY, BLUE, 0.25 + 0.75 * blue);
+    at({ u, v, water, size, blue, detail, seen }) {
+      const drift = drifts(u, v, size);
+      const bare = mix(mix(GREY, BLUE, blue), through(water), seen * 0.6);
       const t = (drift - 0.5) * (2 + 5 * detail) + 0.5;
       return mix(bare, WHITE, steps(t, 3) * (0.35 + 0.6 * detail));
     },
@@ -91,12 +120,12 @@ export const ICE = {
   pancake: {
     name: 'Pancake ice',
     about: 'Round plates with raised rims, packed side by side: what moving water freezes into.',
-    at({ u, v, px, size, blue, detail }) {
+    at({ u, v, water, px, size, blue, detail, seen }) {
       const p = plate(u, v, 0.85 * size, 71);
-      const base = mix(GREY, BLUE, blue * 0.7);
+      const base = mix(mix(GREY, BLUE, blue * 0.7), through(water), seen * 0.35);
       // (Round where there's room, flattened where two press together. Slush in between.)
       const inside = Math.min(p.edge, (0.56 + 0.1 * p.id) * 0.85 * size - p.d);
-      if (inside < Math.max(0.03, px * 0.5)) return mix(base, DEEP, 0.3 + 0.5 * detail);
+      if (inside < Math.max(0.03, px * 0.5)) return mix(base, crack(water, seen), 0.3 + 0.5 * detail);
       if (inside < Math.max(0.03, px * 0.5) + Math.max(0.07, px)) return mix(base, WHITE, 0.3 + 0.6 * detail);
       return mix(base, WHITE, steps(p.id, 2) * 0.25);
     },

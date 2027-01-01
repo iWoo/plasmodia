@@ -40,6 +40,14 @@
       }
     }
   },
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": {
+      "label": "Plasmodia (dev server)",
+      "onAutoForward": "silent",
+      "requireLocalPort": true
+    }
+  },
   "remoteUser": "node",
   "mounts": [
     "source=claude-code-bashhistory-${devcontainerId},target=/commandhistory,type=volume",

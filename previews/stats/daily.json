@@ -736,10 +736,20 @@
     "typedTokens": 5641
   },
   "2026-12-31": {
-    "commits": 36,
+    "commits": 37,
     "added": 3789,
     "removed": 636,
     "versions": [
+      {
+        "name": "v497",
+        "date": "2026-12-31",
+        "titles": [
+          "Stay connected",
+          "Reserve power",
+          "A new tip",
+          "Smoother welcome"
+        ]
+      },
       {
         "name": "v491",
         "date": "2026-12-31",
@@ -807,13 +817,27 @@
         ]
       }
     ],
-    "changes": 27,
+    "changes": 31,
     "messages": 42,
     "words": 1760,
     "letters": 10254,
-    "claudeTokens": 482523,
-    "activeMinutes": 256,
+    "claudeTokens": 484631,
+    "activeMinutes": 259,
     "lines": 39054,
     "typedTokens": 2564
+  },
+  "2027-01-01": {
+    "commits": 2,
+    "added": 28,
+    "removed": 10,
+    "versions": [],
+    "changes": 0,
+    "messages": 3,
+    "words": 257,
+    "letters": 1469,
+    "claudeTokens": 27706,
+    "activeMinutes": 10,
+    "lines": 39072,
+    "typedTokens": 367
   }
 }

@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v500 (2027-01-01)
+
 - **Cut-off buildings are easier to spot:** their red wires are brighter and thicker, and each one carries a small red mark with a pulled plug.
 
 ## v497 (2026-12-31)

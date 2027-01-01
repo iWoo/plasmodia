@@ -131,7 +131,7 @@
   "end.ended.course": "Cap sur un nouveau site d'atterrissage de {planet}",
   "end.uplink": "Ouverture de la liaison avec l'orbiteur ... OK",
   "end.request": "Demande de largage d'un nouveau Centre de contrôle ...",
-  "end.paid": "Télémétrie reçue : +{amount}",
+  "end.paid": "Télémétrie totale reçue : +{amount}",
   "end.paidNone": "Télémétrie reçue : aucune, expédition trop courte",
   "end.paidFirst": "{goal} : +{amount}",
   "end.taught": "Relevés sur le blob récupérés : Résonance +{amount}",

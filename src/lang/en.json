@@ -528,7 +528,7 @@
     "description": "Log when an expedition ends, shown in capitals like an old computer console. Drop: landing it from orbit."
   },
   "end.paid": {
-    "defaultMessage": "Telemetry received: +{amount}",
+    "defaultMessage": "Total Telemetry received: +{amount}",
     "description": "Log when an expedition ends, shown in capitals like an old computer console. Telemetry: what expeditions earn, spent on upgrades. French: Télémétrie."
   },
   "end.paidNone": {

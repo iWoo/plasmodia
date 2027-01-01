@@ -131,7 +131,7 @@
   "end.ended.course": "Setting course for a new landing site on {planet}",
   "end.uplink": "Opening uplink to orbiter ... OK",
   "end.request": "Requesting new Command Center drop ...",
-  "end.paid": "Telemetry received: +{amount}",
+  "end.paid": "Total Telemetry received: +{amount}",
   "end.paidNone": "Telemetry received: none, the expedition was too short",
   "end.paidFirst": "{goal}: +{amount}",
   "end.taught": "Slime readings recovered: Resonance +{amount}",

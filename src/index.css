@@ -553,7 +553,8 @@ body:has(.look-drawer.open) .sky-corner { right: calc(min(26rem, 100vw - 4rem) +
 /* (A line too long for the console goes on below, indented; statistics only break between them.) */
 .boot-part { white-space: nowrap; }
 /* (The strip is as wide as its words; the room at its end is for the cursor.) */
-.boot-line { flex: none; align-self: flex-start; box-sizing: border-box; max-width: 100%; background: rgb(0 0 0 / 0.5); padding: 0 0.9em 0 2.5ch; text-indent: -2ch; overflow-wrap: anywhere; }
+/* (pre-wrap keeps the two spaces in front of what a total is made of.) */
+.boot-line { white-space: pre-wrap; flex: none; align-self: flex-start; box-sizing: border-box; max-width: 100%; background: rgb(0 0 0 / 0.5); padding: 0 0.9em 0 2.5ch; text-indent: -2ch; overflow-wrap: anywhere; }
 .boot-line.warn { color: #ffb050; }
 .boot-console.folded .boot-line { padding-left: 0.5ch; text-indent: 0; }
 .boot-cursor {

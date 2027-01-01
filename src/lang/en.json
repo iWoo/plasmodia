@@ -1149,15 +1149,15 @@
   },
   "notice.resonance.title": {
     "defaultMessage": "Resonance {level}",
-    "description": "Announcement, in one short line: Resonance 2 · 40% less energy a shot. The laser has learned more about the slime. Very short."
+    "description": "Announcement, in one short line: Resonance 2 · Burning slime taught us to use less energy. The laser has learned more about the slime. Very short."
   },
   "notice.resonance.text": {
-    "defaultMessage": "{saved} less energy a shot",
-    "description": "Announcement, after its title: how much less energy the laser's shots use than at first (a percentage)."
+    "defaultMessage": "Burning slime taught us to use less energy: {before} → {after} a shot",
+    "description": "Announcement, after its title (Resonance 2): the energy a shot of the laser took until now, and takes from now on."
   },
   "notice.resonance.double": {
-    "defaultMessage": "{saved} less energy a shot, 1 in {every} hits twice",
-    "description": "Announcement, after its title: how much less energy the laser's shots use than at first (a percentage), and that one in so many burns a second sector. Very short."
+    "defaultMessage": "Burning slime taught us to use less energy: {before} → {after} a shot. 1 shot in {every} now also burns a second sector",
+    "description": "Announcement, after its title (Resonance 2): the energy a shot of the laser took until now and takes from now on, and something new: one shot in so many burns two sectors."
   },
   "notice.resonance.hint": {
     "defaultMessage": "Click to see the Command Center",
@@ -1240,8 +1240,8 @@
     "description": "Title of the Command Center's announcement and advice: neither the station nor the slime gains ground."
   },
   "notice.stalemate.observed": {
-    "defaultMessage": "The slime takes {share}% of our energy",
-    "description": "Announcement, after its title (Observation logged): the share of the energy that goes into shots at the slime. Very short. The space before % in French is a fixed one."
+    "defaultMessage": "Our shots at the slime use {share}% of the energy we make",
+    "description": "Announcement, after its title (Observation logged): the share of the energy we make that goes into shots at the slime. The space before % in French is a fixed one."
   },
   "notice.stalemate.text": {
     "defaultMessage": "The Command Center has a recommendation",

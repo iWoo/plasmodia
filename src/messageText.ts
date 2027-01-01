@@ -1,8 +1,9 @@
 // The words of the Command Center's messages (game/messages.ts), for its console and for the announcements on screen.
 
-import { percent, plain } from './format'
+import { plain, price } from './format'
 import { CONFIG } from './game/config'
 import type { LogEntry, Message } from './game/messages'
+import { levelsOf } from './game/orbiter'
 import { ADVICE } from './game/stalemate'
 import { t } from './lang/text'
 import { anyOf, buildingName, chipName, goalName, resourceName, techName } from './names'
@@ -31,8 +32,16 @@ export function messageWords(m: Message): { title: string; text: string } {
     case 'tech': return { title: t('notice.tech.title'), text: techName(m.tech) }
     case 'slot': return { title: t('notice.slot.title'), text: t('notice.slot.text', { building: buildingName(m.type) }) }
     case 'resonance': {
-      const { energy, doubleEvery } = CONFIG.resonance.levels[m.level]
-      return { title: t('notice.resonance.title', { level: m.level }), text: t(doubleEvery ? 'notice.resonance.double' : 'notice.resonance.text', { saved: percent(Math.round((1 - energy / CONFIG.resonance.levels[0].energy) * 100)), every: doubleEvery }) }
+      const levels = CONFIG.resonance.levels
+      const now = levels[m.level]
+      const before = levels[Math.max(0, m.level - 1)]
+      // (What a shot of the laser takes, as its window shows it: with its upgrades.)
+      const times = levelsOf('laser')[(m.laser ?? 0) - 1]?.energy ?? 1
+      const change = { before: price(Math.round(before.energy * times)), after: price(Math.round(now.energy * times)) }
+      const title = t('notice.resonance.title', { level: m.level })
+      // (Burning a second sector: only said when it's new.)
+      if (now.doubleEvery && !before.doubleEvery) return { title, text: t('notice.resonance.double', { ...change, every: now.doubleEvery }) }
+      return { title, text: t('notice.resonance.text', change) }
     }
     case 'sealed': return { title: t('notice.sealed.title'), text: t('notice.sealed.text') }
     case 'hungry': return { title: t('notice.hungry.title'), text: t('notice.hungry.text') }
@@ -54,7 +63,7 @@ export function consoleLine(m: Message) {
   const { title, text } = messageWords(m)
   if (!text) return title
   const upkeep = m.kind === 'off' || m.kind === 'runsOut'
-  const sentences = m.kind === 'sealed' || m.kind === 'hungry' || m.kind === 'wither' || m.kind === 'rescued' || m.kind === 'cutOff' || m.kind === 'stalemate'
+  const sentences = m.kind === 'resonance' || m.kind === 'sealed' || m.kind === 'hungry' || m.kind === 'wither' || m.kind === 'rescued' || m.kind === 'cutOff' || m.kind === 'stalemate'
   return t(upkeep ? 'console.upkeepLine' : sentences ? 'console.sentences' : 'console.line', { title, text })
 }
 

@@ -26,7 +26,8 @@ export type Message =
   | { kind: 'chip'; chip: ChipKind }
   | { kind: 'tech'; tech: TechKind }
   | { kind: 'slot'; type: BuildingType }
-  | { kind: 'resonance'; level: number }
+  /** laser: the laser's upgrades then, which make its shots take more energy (older saves: none). */
+  | { kind: 'resonance'; level: number; laser?: number }
   | { kind: 'sealed' | 'wither' | 'hungry' }
   | { kind: 'rescued'; type: BuildingType; count: number }
   /** Buildings with no route to the Command Center any more (type: the first of them). seconds: of reserve power. */
@@ -68,7 +69,7 @@ export function messageOf(w: World, n: Notice | UpdateMessage): Message {
     case 'chip': return { kind: 'chip', chip: n.chip };
     case 'tech': return { kind: 'tech', tech: n.tech };
     case 'slot': return { kind: 'slot', type: n.type };
-    case 'resonance': return { kind: 'resonance', level: n.level };
+    case 'resonance': return { kind: 'resonance', level: n.level, laser: w.orbiter.levels.laser };
     case 'rescued': return { kind: 'rescued', type: n.type, count: n.count };
     case 'cutOff': return { kind: 'cutOff', type: n.type, count: n.count, seconds: n.seconds };
     case 'stalemate': return { kind: 'stalemate', step: n.step, share: Math.round(n.share * 100) / 100 };
@@ -109,7 +110,7 @@ function isMessage(what: unknown): what is Message {
     case 'chip': return CHIP_KINDS.includes(m.chip as ChipKind);
     case 'tech': return TECH_KINDS.includes(m.tech as TechKind);
     case 'slot': return building();
-    case 'resonance': return isNumber(m.level) && !!CONFIG.resonance.levels[m.level];
+    case 'resonance': return isNumber(m.level) && !!CONFIG.resonance.levels[m.level] && (m.laser === undefined || isNumber(m.laser));
     case 'rescued': return building() && isNumber(m.count);
     case 'cutOff': return building() && isNumber(m.count) && isNumber(m.seconds);
     case 'stalemate': return isNumber(m.step) && isNumber(m.share);

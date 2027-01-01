@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Clearer notices:** a new Resonance level now shows the energy a shot took before and takes now, and says so when shots learn to burn a second sector. The stalemate notice says that our shots at the slime are what use the energy, not the slime.
+
 ## v505 (2027-01-01)
 
 - **One laser line in Telemetry:** Laser and Targeting are now a single line of six upgrades, 375 Telemetry in all. Each one improves reach (5 to 9 sectors), speed (a shot every 15 to 7 seconds) or both, and the last one still seals slime vents.

@@ -80,8 +80,8 @@ function smallRipples(ripples: Sprite, size: number): HTMLCanvasElement {
   return c;
 }
 
-/** The ripples of block (bx, by) at this step (null: no open water in it). */
-function rippleBlock(bx: number, by: number, step: number, looks: number, scale: number, open: Uint8Array): HTMLCanvasElement | null {
+/** The ripples of block (bx, by) at this step (null: none there: no open water, or it's all frozen). `ice`: where there's ice now, which lies still. */
+function rippleBlock(bx: number, by: number, step: number, looks: number, scale: number, open: Uint8Array, ice: Uint8Array): HTMLCanvasElement | null {
   const key = by * MAP_W + bx;
   let block = blocks.get(key);
   if (block === null) return null;
@@ -91,11 +91,14 @@ function rippleBlock(bx: number, by: number, step: number, looks: number, scale:
   }
   const px = CONFIG.map.tileSize * scale;
   const size = small!.height;
+  let water = false;
   for (let j = 0; j < BLOCK; j++)
     for (let i = 0; i < BLOCK; i++) {
       const tx = bx * BLOCK + i;
       const ty = by * BLOCK + j;
       if (ty >= MAP_H || !open[ty * MAP_W + tx]) continue;
+      water = true;
+      if (ice[ty * MAP_W + tx]) continue;
       if (!block) {
         const ctx = document.createElement('canvas').getContext('2d')!;
         ctx.canvas.width = ctx.canvas.height = Math.ceil(BLOCK * px) + 1;
@@ -106,8 +109,10 @@ function rippleBlock(bx: number, by: number, step: number, looks: number, scale:
       }
       block.ctx.drawImage(small!, rippleAt(tileHash(tx, ty), looks, step) * size, 0, size, size, Math.round(i * px), Math.round(j * px), size, size);
     }
-  if (!block) {
-    blocks.set(key, null);
+  // (Frozen over since it was painted: let go of. No open water at all: never looked at again.)
+  if (!block || block.step !== step) {
+    if (water) blocks.delete(key);
+    else blocks.set(key, null);
     return null;
   }
   block.used = frame;
@@ -150,14 +155,14 @@ export function drawWater(r: PixelRenderer, assets: Assets, w: World, copies: nu
     if (keep)
       for (let by = Math.floor(y0 / BLOCK); by <= Math.floor(y1 / BLOCK); by++)
         for (let bx = Math.floor(x0 / BLOCK); bx <= Math.floor(x1 / BLOCK); bx++) {
-          const picture = rippleBlock(bx, by, step, looks, scale, open);
+          const picture = rippleBlock(bx, by, step, looks, scale, open, w.ice);
           if (!picture) continue;
           drew = true;
           r.drawKept(picture, bx * BLOCK * ts + off, by * BLOCK * ts);
         }
     for (let ty = y0; ty <= y1; ty++)
       for (let tx = x0; tx <= x1; tx++) {
-        if (!open[ty * MAP_W + tx]) continue;
+        if (!open[ty * MAP_W + tx] || w.ice[ty * MAP_W + tx]) continue;
         const sunny = Math.abs(deltaX(noon, tx)) < cfg.sparkleTiles;
         if (keep && !sunny) continue;
         const h = tileHash(tx, ty);

@@ -827,10 +827,23 @@
     "typedTokens": 2564
   },
   "2027-01-01": {
-    "commits": 7,
-    "added": 161,
-    "removed": 79,
+    "commits": 23,
+    "added": 1955,
+    "removed": 543,
     "versions": [
+      {
+        "name": "v505",
+        "date": "2027-01-01",
+        "titles": [
+          "One laser line in Telemetry",
+          "Lasers use far less energy when upgraded",
+          "Drones' shots no longer get dearer",
+          "Nothing you spent is lost",
+          "Clearer laser upgrades",
+          "Telemetry rewards restoring, not waiting",
+          "See what earned it"
+        ]
+      },
       {
         "name": "v500",
         "date": "2027-01-01",
@@ -839,13 +852,13 @@
         ]
       }
     ],
-    "changes": 1,
-    "messages": 8,
-    "words": 517,
-    "letters": 3057,
-    "claudeTokens": 91281,
-    "activeMinutes": 45,
-    "lines": 39136,
-    "typedTokens": 764
+    "changes": 8,
+    "messages": 32,
+    "words": 1903,
+    "letters": 10902,
+    "claudeTokens": 371601,
+    "activeMinutes": 186,
+    "lines": 40466,
+    "typedTokens": 2726
   }
 }

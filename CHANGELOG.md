@@ -3,6 +3,10 @@
 Newest first. The version number (v17, ...) is the build number shown in the game.
 Each published build's notes are posted as a GitHub release and announced on Discord.
 
+## Unreleased
+
+- **A new tip** in the Command Center's window: why building prices rise, and that they come back down when a building is destroyed.
+
 ## v491 (2026-12-31)
 
 - **The Hydro Electrolyzer is now the Bioremediator:** bacteria digest what they can, and supercritical water burns away the rest. It now runs on energy and biomass (30 and 8 at tier 1) instead of energy and metal (20 and 8), so keep some Bioreactors growing.

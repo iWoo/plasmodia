@@ -18,6 +18,7 @@ const TIPS: (() => React.ReactNode)[] = [
   () => t('tip.climate'),
   () => t('tip.slot', { needed: price(CONFIG.chipSlots.resourcesFor2nd), tier: CONFIG.chipSlots.tierFor3rd }),
   () => t('tip.slime'),
+  () => t('tip.price'),
   () => rich('tip.storage', { sign: <span className="over-cap">{t('alert.storage.title')}</span> }),
 ]
 /** The tip to show the next time. */

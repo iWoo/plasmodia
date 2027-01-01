@@ -2239,6 +2239,10 @@
     "defaultMessage": "Daylight stops the slime from spreading.",
     "description": "A tip for the player."
   },
+  "tip.price": {
+    "defaultMessage": "Each building of a type makes the next one cost more. If one is destroyed, the price comes back down.",
+    "description": "A tip for the player. What building another one of the same type costs."
+  },
   "tip.storage": {
     "defaultMessage": "A dashed line means {sign}: an amount marked this way is more than your station can hold. Build storage to raise the limit.",
     "description": "A tip for the player. sign: alert.storage.title, in red with a dashed line under it."

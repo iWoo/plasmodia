@@ -559,6 +559,7 @@
   "tip.climate": "Seul un Régulateur climatique protège les bâtiments des canicules et des vagues de froid.",
   "tip.slot": "Quand les bâtiments d'un type ont produit {needed} ressources en tout, un deuxième emplacement de puce s'ouvre pour eux. Un troisième s'ouvre la première fois que l'un d'eux atteint le niveau {tier}.",
   "tip.slime": "La lumière du jour empêche le blob de s'étendre.",
+  "tip.price": "Chaque bâtiment d'un type rend le suivant plus cher. Si l'un d'eux est détruit, le prix redescend.",
   "tip.storage": "Une ligne pointillée signale ceci : {sign}. La station ne peut pas contenir autant de cette ressource. Construire du stockage pour relever la limite.",
   "tip.wither": "Le blob vit par son réseau : coupé de toute source, il dépérit.",
   "foe.slime": "le blob",

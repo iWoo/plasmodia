@@ -9,7 +9,7 @@
 // `seed` makes each planet's cold different.
 
 import { CONFIG } from './config';
-import { GLOBE_H, MAP_W } from './grid';
+import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS } from './grid';
 
 /** How cold a spot is. All 0 to 1 except toPole. */
 export interface Cold {
@@ -94,4 +94,24 @@ function hash01(x: number, y: number) {
 export function smooth(a: number, b: number, v: number) {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * How cold each spot of the globe looks, worked out once for a planet (it doesn't depend on the map). Slow, so it's
+ * made in the background when there's time (jobs.ts): frost (pales the ground, growing toward the poles) and the ice caps at the very top and bottom. Three numbers
+ * per spot, 0 to 1 (the middle one, slime tendrils, is 0 where the map is: its slime is real).
+ */
+export function coldLayer(seed: number): Float32Array {
+  const cold = new Float32Array(MAP_W * GLOBE_H * 3);
+  for (let row = 0; row < GLOBE_H; row++) {
+    const onMap = row >= POLE_ROWS && row < POLE_ROWS + MAP_H;
+    for (let col = 0; col < MAP_W; col++) {
+      if (toPoleAt(col, row, seed) < -0.15) continue;
+      const c = coldAt(col, row, seed);
+      const i = (row * MAP_W + col) * 3;
+      cold[i] = c.frost;
+      cold[i + 1] = onMap ? 0 : c.slime;
+    }
+  }
+  return cold;
 }

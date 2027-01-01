@@ -61,7 +61,7 @@ import { isWater, type PlanetTerrain } from './terrain';
 import { waterLookChanged } from './terrainRender';
 import { sunlightSignature } from './buildingLight';
 import { prepareSky, remakeNebula } from './sky';
-import { globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
+import { getGlobeReady, globeFramePos, globeGeometry, globeSignature, globeTileAt, setGlobeLighter, setGlobeSize, latitudeAt, revealPlaying, shipPoint, yAtLatitude, type MorphView, type SkyAngles } from './globeRender';
 import { nightSignature } from './nightRender';
 import { freeIdle } from '../engine/idle';
 import { averageTemperature, temperatureAround, temperatureWith } from './ice';
@@ -2792,7 +2792,10 @@ export class Game {
   // ---------- Drawing and the on-screen text ----------
 
   private render(frameDt: number) {
-    if (this.welcome) return this.updateHud(null);
+    if (this.welcome) {
+      getGlobeReady(this.assets, this.world, CONFIG.globe.readyMs);
+      return this.updateHud(null);
+    }
     if (this.held) return this.renderHeld(this.held);
     this.drawFrame(frameDt);
   }

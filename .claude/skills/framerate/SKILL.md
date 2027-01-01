@@ -30,6 +30,8 @@ say why in a sentence or two, in plain words.
    node .claude/skills/framerate/measure.mjs pictures <folder>/before [save.json]
    ```
 
+   For a freeze while the game opens: `measure.mjs opening <folder>` (the longest frames, and what ran in each).
+
    `layers` gives the milliseconds a frame for each layer, how many pictures it draws, and `spare`: pictures painted and then drawn in
    the same frame (very slow on phones, even when they look cheap here). Narrow it with `--zooms=` and `--times=`.
 5. **Plan, then change one thing at a time.** Same look unless the user agrees to another one.

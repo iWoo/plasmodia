@@ -18,8 +18,8 @@ const smooth = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 
-/** Soft noise, 0 to 1, that joins up left to right. cells: how many patches across. */
-function noise(cells: number, seed: number): Float32Array {
+/** Soft noise, 0 to 1, that joins up left to right, made in four steps. cells: how many patches across. */
+function* noise(cells: number, seed: number): Generator<void, Float32Array> {
   const out = new Float32Array(W * H);
   let state = seed;
   const next = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -43,11 +43,20 @@ function noise(cells: number, seed: number): Float32Array {
       }
     }
     all += size;
+    yield;
   }
   for (let i = 0; i < out.length; i++) out[i] /= all;
   return out;
 }
 let layers: { wide: Float32Array; fine: Float32Array } | null = null;
+const makeLayers = (function* () {
+  layers = { wide: yield* noise(6, 71), fine: yield* noise(13, 72) };
+})();
+/** Makes the noise, until it's done or this time has come (performance.now). */
+function readyLayers(until = Infinity): NonNullable<typeof layers> | null {
+  while (!layers && performance.now() < until) makeLayers.next();
+  return layers;
+}
 
 /** Whether there's any haze to draw. */
 export const hazy = (w: World) => w.pollution.air > 0 && (CONFIG.haze.thick > 0 || CONFIG.haze.tint > 0);
@@ -65,8 +74,7 @@ let planet: { key: string; thick: Float32Array } | null = null;
 function thickness(w: World): Float32Array {
   const key = `${hazeSignature(w)}|${CONFIG.haze.patchy}`;
   if (planet?.key === key) return planet.thick;
-  layers ??= { wide: noise(6, 71), fine: noise(13, 72) };
-  const { wide, fine } = layers;
+  const { wide, fine } = readyLayers()!;
   const { patchy } = CONFIG.haze;
   const thick = planet?.thick ?? new Float32Array(W * H);
   const clean = 1 - w.pollution.air;
@@ -174,17 +182,19 @@ let table: { size: number; tilt: number; at: Int32Array; u: Float32Array; row: I
 const used = freeWhenIdle(() => {
   ball.width = ball.height = 0;
   ballKey = '';
-  table = null;
+  table = making = null;
 });
 
-function makeTable(size: number, tilt: number) {
+/** The table on its way, and how many of its rows are done. */
+let making: { size: number; tilt: number; rows: number; at: number[]; u: number[]; row: number[]; edge: number[]; cosLat: number[] } | null = null;
+/** Makes the table, until it's done or this time has come (performance.now): then the rest comes next time. */
+function makeTable(size: number, tilt: number, until = Infinity) {
   const outer = 1 + CONFIG.haze.reach;
-  const at: number[] = [];
-  const u: number[] = [];
-  const row: number[] = [];
-  const edge: number[] = [];
-  const cosLat: number[] = [];
-  for (let py = 0; py < size; py++)
+  if (making?.size !== size || making.tilt !== tilt) making = { size, tilt, rows: 0, at: [], u: [], row: [], edge: [], cosLat: [] };
+  const { at, u, row, edge, cosLat } = making;
+  for (; making.rows < size; making.rows++) {
+    if (performance.now() >= until) return;
+    const py = making.rows;
     for (let px = 0; px < size; px++) {
       const x = ((px + 0.5) / size) * 2 - 1;
       const y = 1 - ((py + 0.5) / size) * 2;
@@ -202,21 +212,29 @@ function makeTable(size: number, tilt: number) {
       const past = Math.sqrt(d2) * outer;
       edge.push(past > 1 ? 0.75 * (1 - (past - 1) / (outer - 1)) : 0.55 + 0.45 * (1 - Math.sqrt(1 - past * past)));
     }
+  }
   table = { size, tilt, at: Int32Array.from(at), u: Float32Array.from(u), row: Int32Array.from(row), edge: Float32Array.from(edge), cosLat: Float32Array.from(cosLat) };
+  making = null;
 }
 
 /**
  * The haze round the globe. g: where the globe is in the frame; full: its radius at its usual size, while it's changing
- * size (it's stretched meanwhile). view: the map column facing you. alpha: how solid all of it is.
+ * size (it's stretched meanwhile). view: the map column facing you. alpha: how solid all of it is (at 0 it only gets ready, a little each frame).
  */
 export function drawHaze(ctx: CanvasRenderingContext2D, w: World, g: { cx: number; cy: number; r: number }, full: number, view: number, tilt: number, frameScale: number, alpha: number) {
-  if (!hazy(w) || alpha <= 0) return;
+  if (!hazy(w)) return;
   used();
   const cfg = CONFIG.haze;
   const outer = 1 + cfg.reach;
   const step = Math.max(1, cfg.pixel / frameScale);
   const size = Math.max(16, Math.min(480, Math.round((full * outer * 2) / step)));
-  if (table?.size !== size || table.tilt !== tilt) makeTable(size, tilt);
+  const fits = table?.size === size && table.tilt === tilt;
+  if (alpha <= 0) {
+    const until = performance.now() + CONFIG.globe.readyMs;
+    if (readyLayers(until) && !fits) makeTable(size, tilt, until);
+    return;
+  }
+  if (!fits) makeTable(size, tilt);
   // (In quarter tiles, like the globe under it.)
   const turned = Math.round(view * 4) / 4;
   const noon = Math.round(noonX(w.dayPhase) * 4) / 4;

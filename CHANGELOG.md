@@ -8,6 +8,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Stay connected:** every building now needs a route back to the Command Center, from building to building. Any route will do, so losing one in the middle changes nothing if there's another way round. Cut off, a building stops and slowly decays, its wires turn red, and you can't build from it until it's reconnected. Outposts that are already on their own will switch off.
 - **Reserve power:** a new second step of Standby, in Telemetry (12). Cut-off buildings keep running for 30 seconds: time to close the gap. If you already had both steps, it's yours for free.
 - **A new tip** in the Command Center's window: why building prices rise, and that they come back down when a building is destroyed.
+- **Smoother welcome:** the game gets the planet ready while the welcome screen is up, so its name no longer freezes on its way to the globe view.
 
 ## v491 (2026-12-31)
 

@@ -560,6 +560,8 @@ export const CONFIG = {
        */
       drop: { moveSeconds: 2.5, fallSeconds: 1.8, flashSeconds: 0.6, holdSeconds: 0.8, colors: ['#fff2c0', '#ffb040', '#d85a28'] },
     },
+    /** What the planet's first frame needs is made beforehand, on the welcome screen and while it paints in: for this many milliseconds a frame. */
+    readyMs: 4,
     /**
      * The reveal when the game loads at the globe zoom (it hides the detailed picture loading):
      * a black globe for blackSeconds; chunky stand-in pixels (size: how many round the planet)

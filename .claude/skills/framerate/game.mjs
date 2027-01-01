@@ -7,6 +7,8 @@
 //   freeze(t)         stops every clock, for still pictures
 //   still(t, zoom, time) draws that view once, and gives it back as a PNG data URL
 //   saveText(t)       (optional) a save of the test game as text, if its map is a new one each time
+//   opening(prepare)  (optional) opens a new game like a player does; prepare(page) is called before it loads. Sets
+//                       globalThis.__from (performance.now) in the page when the part to measure begins
 //   close()           closes the test browser
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -45,6 +47,34 @@ export async function open(save, timed) {
   return t;
 }
 
+
+/** A new game from the welcome screen: measured from when its rings join (then the name flies and the planet appears). */
+export async function opening(prepare) {
+  const launch = chromium.launch.bind(chromium);
+  chromium.launch = async (o) => {
+    const browser = await launch(o);
+    const newContext = browser.newContext.bind(browser);
+    browser.newContext = async (size) => {
+      const context = await newContext(size);
+      await context.addInitScript(() => {
+        const look = () => {
+          if (document.querySelector('.welcome.connected')) globalThis.__from = performance.now();
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      const newPage = context.newPage.bind(context);
+      context.newPage = async () => {
+        const page = await newPage();
+        await prepare(page);
+        return page;
+      };
+      return context;
+    };
+    return browser;
+  };
+  return openGame({ screen: 'phone', deploy: false });
+}
 
 /** Turns the planet to this time of day at the station, and looks at the station. */
 const look = (t, time) =>

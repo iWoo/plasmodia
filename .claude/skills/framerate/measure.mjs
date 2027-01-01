@@ -14,6 +14,7 @@ const zooms = option('zooms', VIEWS.zooms).split(',');
 const times = option('times', VIEWS.times).split(',');
 /** Where a run's numbers are kept in its folder, for compare. */
 const NUMBERS = 'layers.json';
+const OPENING = 'opening.json';
 
 async function layers(folder, save) {
   const t = await open(save, true);
@@ -73,6 +74,70 @@ async function layers(folder, save) {
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, NUMBERS), JSON.stringify(views, null, 1));
   await close();
+}
+
+/** The game's first seconds: its longest frames (freezes), and what ran in each. The processor is slowed down (--slow=4), like a phone's. */
+async function opening(folder) {
+  const SECONDS = 9;
+  let cdp;
+  const t = await game.opening(async (page) => {
+    await page.addInitScript(() => {
+      const frames = (globalThis.__times = []);
+      const next = (at) => {
+        frames.push(at);
+        requestAnimationFrame(next);
+      };
+      requestAnimationFrame(next);
+    });
+    cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: +option('slow', '4') });
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 400 });
+    await cdp.send('Profiler.start');
+  });
+  await t.page.waitForFunction((ms) => performance.now() > globalThis.__from + ms, SECONDS * 1000);
+  // (Something to recognise in the profile, to put its clock and the page's together.)
+  const mark = await t.page.evaluate(() => {
+    function __mark() {
+      const from = performance.now();
+      while (performance.now() - from < 20);
+      return from;
+    }
+    return __mark();
+  });
+  const { profile } = await cdp.send('Profiler.stop');
+  const { from, times } = await t.page.evaluate(() => ({ from: globalThis.__from, times: globalThis.__times }));
+  const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
+  const parent = new Map(profile.nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.id])));
+  const chain = (id) => {
+    const names = [];
+    for (let n = id; n && names.length < 3; n = parent.get(n)) if (nodes.get(n).callFrame.functionName) names.push(nodes.get(n).callFrame.functionName);
+    return names.join(' < ');
+  };
+  let clock = profile.startTime;
+  const samples = profile.samples.map((id, i) => ({ at: (clock += profile.timeDeltas[i]) / 1000, ms: profile.timeDeltas[i] / 1000, what: chain(id) }));
+  const shift = mark - samples.find((s) => s.what.startsWith('__mark')).at;
+  const frames = [];
+  for (let i = 1; i < times.length; i++) if (times[i] > from && times[i - 1] < from + SECONDS * 1000) frames.push({ at: (times[i - 1] - from) / 1000, ms: times[i] - times[i - 1] });
+  for (const f of [...frames].sort((a, b) => b.ms - a.ms).slice(0, 5).sort((a, b) => a.at - b.at)) {
+    console.log(`\n${f.at.toFixed(2)} s: a frame of ${Math.round(f.ms)} ms`);
+    const sums = new Map();
+    const start = from + f.at * 1000;
+    for (const s of samples) if (s.at + shift >= start && s.at + shift < start + f.ms) sums.set(s.what, (sums.get(s.what) ?? 0) + s.ms);
+    for (const [name, ms] of [...sums].sort((a, b) => b[1] - a[1]).slice(0, 5)) console.log(`  ${ms.toFixed(0).padStart(5)} ms  ${name}`);
+  }
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, OPENING), JSON.stringify(frames));
+  await close();
+}
+
+function compareOpening(before, after) {
+  const [a, b] = [before, after].map((f) => JSON.parse(fs.readFileSync(path.join(f, OPENING), 'utf8')));
+  console.log('| Opening | Before | After | Change |\n|---|---|---|---|');
+  const row = (name, of, unit, wobble) => console.log(`| ${name} | ${Math.round(of(a))} | ${Math.round(of(b))}${unit} | ${change(of(a), of(b), wobble)} |`);
+  row('longest frame', (l) => Math.max(...l.map((f) => f.ms)), ' ms', 20);
+  row('frames over 200 ms', (l) => l.filter((f) => f.ms > 200).length, '', 1);
+  row('frames in the first 2 seconds', (l) => l.filter((f) => f.at < 2).length, '', 3);
 }
 
 /** One save for before and after: without it, two runs may not have the same map. */
@@ -156,12 +221,14 @@ async function compare(before, after) {
   const has = (name) => [before, after].every((f) => fs.existsSync(path.join(f, name)));
   const names = fs.readdirSync(before).filter((f) => f.endsWith('.png') && has(f));
   if (has(NUMBERS)) compareNumbers(before, after);
+  if (has(OPENING)) compareOpening(before, after);
   if (names.length) await comparePictures(before, after, names);
-  if (!has(NUMBERS) && !names.length) console.log('Nothing to compare: neither numbers nor pictures are in both folders.');
+  if (!has(NUMBERS) && !has(OPENING) && !names.length) console.log('Nothing to compare: neither numbers nor pictures are in both folders.');
 }
 
 if (what === 'save' && rest[0]) await makeSave(rest[0]);
 else if (what === 'layers' && rest[0]) await layers(rest[0], rest[1]);
+else if (what === 'opening' && rest[0]) await opening(rest[0]);
 else if (what === 'pictures' && rest[0]) await pictures(rest[0], rest[1]);
 else if (what === 'compare' && rest[1]) await compare(rest[0], rest[1]);
-else console.log('Use: save <file> | layers <folder> [save] | pictures <folder> [save] | compare <before> <after>   (--zooms=8px,16px --times=noon,night)');
+else console.log('Use: save <file> | layers <folder> [save] | pictures <folder> [save] | opening <folder> | compare <before> <after>   (--zooms=8px,16px --times=noon,night)');

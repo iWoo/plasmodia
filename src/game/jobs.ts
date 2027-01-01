@@ -6,6 +6,7 @@
 // How workers are run (or done without, if the browser can't start one): engine/jobs.ts.
 
 import { JobLane } from '../engine/jobs';
+import { coldLayer } from './cold';
 import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
 import { makeNebula, paintNebulaView, type NebulaLookCache, type NebulaShape, type NebulaView } from './nebula';
@@ -14,6 +15,7 @@ import { artSizes, planetPicture, type Pixels, type TerrainArt } from './terrain
 
 export type Job =
   | { kind: 'terrain' }
+  | { kind: 'cold'; seed: number }
   | { kind: 'planet'; art: TerrainArt; terrain: Uint8Array; poles: Uint8Array; height: Uint8Array; coldSeed: number }
   | { kind: 'flowField'; cost: Uint8Array; targets: number[] }
   | { kind: 'nebula'; shape: NebulaShape }
@@ -22,6 +24,7 @@ export type Job =
 
 export type JobResult =
   | { kind: 'terrain'; terrain: PlanetTerrain }
+  | { kind: 'cold'; cold: Float32Array }
   | { kind: 'planet'; px: Pixels }
   | { kind: 'flowField'; dist: Float32Array }
   | { kind: 'nebula'; fields: Uint8Array }
@@ -34,6 +37,7 @@ let nebulaFieldsHere: Uint8Array | null = null;
 
 function runHere(job: Job): JobResult {
   if (job.kind === 'terrain') return { kind: 'terrain', terrain: makeTerrain() };
+  if (job.kind === 'cold') return { kind: 'cold', cold: coldLayer(job.seed) };
   if (job.kind === 'planet') return { kind: 'planet', px: planetPicture(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed) };
   if (job.kind === 'nebula') return { kind: 'nebula', fields: makeNebula(job.shape) };
   if (job.kind === 'nebulaPaint') return { kind: 'nebulaPaint', px: paintNebulaView(job.view, job.fields ?? nebulaFieldsHere!, lookHere) };
@@ -51,6 +55,12 @@ let nebulaVersionSent = -1;
 export async function newTerrain(): Promise<PlanetTerrain> {
   const r = await main.run({ kind: 'terrain' });
   return (r as Extract<JobResult, { kind: 'terrain' }>).terrain;
+}
+
+/** How cold each spot of the globe looks (see coldLayer). */
+export async function coldJob(seed: number): Promise<Float32Array> {
+  const r = await main.run({ kind: 'cold', seed });
+  return (r as Extract<JobResult, { kind: 'cold' }>).cold;
 }
 
 /**

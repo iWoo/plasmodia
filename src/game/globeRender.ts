@@ -27,7 +27,8 @@ import type { PixelRenderer } from '../engine/renderer';
 import { drawGlitch } from '../engine/glitch';
 import { CONFIG } from './config';
 import { GLOBE_H, MAP_H, MAP_W, POLE_ROWS, wrapX } from './grid';
-import { coldAt, toPoleAt } from './cold';
+import { coldLayer } from './cold';
+import { coldJob } from './jobs';
 import { LEVEL, TERRAIN, isWater, planetRows } from './terrain';
 import { lightFromHeight, noonX } from './sun';
 import { planetPixels } from './terrainRender';
@@ -573,7 +574,7 @@ function revealNow(w: World, view: number): Reveal | null {
   if (!revealDecided) {
     revealDecided = true;
     // Right after loading, or the detailed picture isn't ready yet.
-    if (!ready || firstFrame < 0 || now - firstFrame < 1500) reveal = { start: now, readyAt: null, ...standIn(w, view) };
+    if (!ready || firstFrame < 0 || now - firstFrame < 1500) reveal = { start: now, readyAt: null, ...standIn(w, view, early?.sums ?? null) };
   }
   if (!reveal) return null;
   if (ready && reveal.readyAt === null) reveal.readyAt = now;
@@ -610,28 +611,27 @@ function revealColour(rv: Reveal, row: number, col: number, full: number): numbe
   return (255 << 24) | (blue << 16) | (green << 8) | red;
 }
 
-/**
- * The stand-in picture, made at once from what the map already knows: each tile's height
- * (in the same colours as the terrain: CONFIG.terrain.colors), snow, the slime, and the cold
- * toward the poles, averaged into chunky pixels (CONFIG.globe.reveal.size across).
- */
-function standIn(w: World, view: number) {
-  const cfg = CONFIG.terrain;
+/** The stand-in picture's colours, added up: for each of its pixels, the sum of the spots in it, and how many. */
+type Sums = ReturnType<typeof newSums>;
+function newSums() {
   const sw = Math.max(8, Math.min(TW, Math.round(CONFIG.globe.reveal.size)));
   const sh = Math.max(4, Math.round((sw * TH) / TW));
   const colS = new Int32Array(TW);
   for (let c = 0; c < TW; c++) colS[c] = Math.floor((c * sw) / TW);
   const rowS = new Int32Array(TH);
   for (let r = 0; r < TH; r++) rowS[r] = Math.floor((r * sh) / TH) * sw;
+  return { sw, sh, colS, rowS, sum: new Float32Array(sw * sh * 3), count: new Float32Array(sw * sh) };
+}
+
+/** Adds some of the planet's rows to it. */
+function sumRows({ colS, rowS, sum, count }: Sums, w: World, cold: Float32Array, from: number, to: number) {
+  const cfg = CONFIG.terrain;
   const kinds = planetRows(w.terrain, w.poles);
   const master = { water: rgbOf(cfg.colors.water), land: rgbOf(cfg.colors.land), mountain: rgbOf(cfg.colors.mountain), snow: rgbOf(cfg.colors.snow) };
-  const cold = tex?.cold ?? coldLayer(w.coldSeed);
   const slimed = slimeStain();
   const wet = wetLook(w);
   const waters = wet.tints.map((tint) => tint(...master.water));
-  const sum = new Float32Array(sw * sh * 3);
-  const count = new Float32Array(sw * sh);
-  for (let row = 0; row < TH; row++)
+  for (let row = from; row < to; row++)
     for (let col = 0; col < TW; col++) {
       const i = row * TW + col;
       const e = w.planetHeight[i];
@@ -662,6 +662,17 @@ function standIn(w: World, view: number) {
       sum[s * 3 + 2] += b;
       count[s]++;
     }
+}
+
+/**
+ * The stand-in picture, made from what the map already knows (beforehand, if there was time: getGlobeReady): each tile's height
+ * (in the same colours as the terrain: CONFIG.terrain.colors), snow, the slime, and the cold
+ * toward the poles, averaged into chunky pixels (CONFIG.globe.reveal.size across).
+ */
+function standIn(w: World, view: number, ready: Sums | null) {
+  const made = ready ?? newSums();
+  if (!ready) sumRows(made, w, tex?.cold ?? coldLayer(w.coldSeed), 0, TH);
+  const { sw, sh, colS, rowS, sum, count } = made;
   const proxy = new Uint32Array(sw * sh);
   // The order: the equator's row first, then the rows above and below it together, out to
   // the poles. Each row goes round from the far side's middle (opposite the view).
@@ -686,6 +697,71 @@ function standIn(w: World, view: number) {
   return { sw, sh, proxy, order, rowDone, colS, rowS };
 }
 
+// ---------- Getting ready beforehand ----------
+
+/** What the globe needs, on its way: made in pieces while the welcome screen is up, so the planet's first frame has little left to do. */
+let early: {
+  w: World;
+  /** In the background (null: not here yet). */
+  cold: Float32Array | null;
+  /** The stand-in picture's colours (null: not ready yet). */
+  sums: Sums | null;
+  /** Each step makes another piece. 'wait': there's nothing to do until something comes from the background. */
+  steps: Generator<'wait' | undefined, void>;
+  done: boolean;
+} | null = null;
+
+/** Makes more of what the globe needs for this world, for about `ms` milliseconds. Call every frame while the globe isn't shown yet. */
+export function getGlobeReady(assets: Assets, w: World, ms: number) {
+  if (early?.w !== w) {
+    const e: NonNullable<typeof early> = { w, cold: null, sums: null, steps: makeEarly(assets, w), done: false };
+    early = e;
+    void coldJob(w.coldSeed).then((cold) => (e.cold ??= cold));
+  }
+  moreEarly(ms);
+  // (So it counts as being shown already, and isn't all made again at once: updateTexture.)
+  askedAt = performance.now();
+}
+
+function moreEarly(ms: number) {
+  const until = performance.now() + ms;
+  while (early && !early.done) {
+    const { done, value } = early.steps.next();
+    if (done) early.done = true;
+    if (value === 'wait' || performance.now() >= until) return;
+  }
+}
+
+function* makeEarly(assets: Assets, w: World): Generator<'wait' | undefined, void> {
+  const PIECE = 10;
+  // (Asks the background for it.)
+  planetPixels(assets, w);
+  let cold = early!.cold;
+  for (; !cold; cold = early!.cold) yield 'wait';
+  const sums = newSums();
+  for (let row = 0; row < TH; row += PIECE) {
+    sumRows(sums, w, cold, row, Math.min(TH, row + PIECE));
+    yield;
+  }
+  early!.sums = sums;
+  const t = new Uint32Array(TW * TH);
+  const mine: Surface = { data: t, cold, seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0, thermal: 0, storms: '' };
+  tex = mine;
+  let planet = planetPixels(assets, w);
+  for (; !planet; planet = planetPixels(assets, w)) yield 'wait';
+  // (What changes from here on, while it's being made, shows in the picture after.)
+  const now = { version: w.version, slime: w.slime, thermal: thermalStamp(), storms: stormKey(w) };
+  const clouds = cloudLayer(w);
+  poleRows(planet, mine);
+  yield;
+  for (let row = 0; row < MAP_H; row += PIECE) {
+    mapRows(w, planet, t, clouds, row, Math.min(MAP_H, row + PIECE));
+    yield;
+  }
+  Object.assign(mine, now, { terrain: w.terrain, stamp: 1 });
+  startedAt = performance.now();
+}
+
 // ---------- The planet's surface picture ----------
 
 /**
@@ -694,6 +770,15 @@ function standIn(w: World, view: number) {
  * once when what's there would be wrong: another planet, Thermal View switched, or the globe just opened.
  */
 function updateTexture(assets: Assets, w: World) {
+  if (early && (early.w !== w || (revealDecided && !reveal))) early = null;
+  if (early && !early.done) {
+    // (The stand-in is needed now. The rest goes on a little each frame: it covers the planet until that's ready.)
+    early.cold ??= coldLayer(w.coldSeed);
+    while (!early.sums) moreEarly(0);
+    moreEarly(CONFIG.globe.readyMs);
+    askedAt = performance.now();
+    if (!early.done) return;
+  }
   if (!tex || tex.seed !== w.coldSeed) tex = { data: new Uint32Array(TW * TH), cold: coldLayer(w.coldSeed), seed: w.coldSeed, version: -1, terrain: null, slime: null, stamp: 0, thermal: 0, storms: '' };
   const planet = planetPixels(assets, w);
   const thermal = thermalStamp();
@@ -736,18 +821,18 @@ function updateTexture(assets: Assets, w: World) {
   }
   const t = tex.data;
   // A new planet surface: the polar rows (they never change after this).
-  if (planet && tex.terrain !== w.terrain) {
-    for (let row = 0; row < TH; row++) {
-      if (row >= BAND_TOP && row < BAND_TOP + MAP_H) continue;
-      for (let col = 0; col < TW; col++) {
-        const i = row * TW + col;
-        t[i] = cooled(planet.data, i, tex.cold, i);
-      }
-    }
-  }
+  if (planet && tex.terrain !== w.terrain) poleRows(planet, tex);
   tex.terrain = planet ? w.terrain : null;
   tex.stamp++;
   mapRows(w, planet, t, clouds, 0, MAP_H);
+}
+
+/** The polar rows in the globe's picture. */
+function poleRows(planet: NonNullable<ReturnType<typeof planetPixels>>, { data, cold }: Surface) {
+  for (let row = 0; row < TH; row++) {
+    if (row >= BAND_TOP && row < BAND_TOP + MAP_H) continue;
+    for (let i = row * TW; i < (row + 1) * TW; i++) data[i] = cooled(planet.data, i, cold, i);
+  }
 }
 
 /** Some of the map's rows in the globe's picture: its surface, with the water, ice, slime, clouds and Thermal View as they are now. */
@@ -789,26 +874,6 @@ function mapRows(w: World, planet: ReturnType<typeof planetPixels>, t: Uint32Arr
       }
       t[ti] = (255 << 24) | (b << 16) | (g << 8) | r;
     }
-}
-
-/**
- * How cold each spot looks, worked out once (it doesn't depend on the map): frost (pales the
- * ground, growing toward the poles) and the ice caps at the very top and bottom. Three numbers
- * per spot, 0 to 1 (the middle one, slime tendrils, is 0 where the map is: its slime is real).
- */
-function coldLayer(seed: number): Float32Array {
-  const cold = new Float32Array(TW * TH * 3);
-  for (let row = 0; row < TH; row++) {
-    const onMap = row >= BAND_TOP && row < BAND_TOP + MAP_H;
-    for (let col = 0; col < TW; col++) {
-      if (toPoleAt(col, row, seed) < -0.15) continue;
-      const c = coldAt(col, row, seed);
-      const i = (row * TW + col) * 3;
-      cold[i] = c.frost;
-      cold[i + 1] = onMap ? 0 : c.slime;
-    }
-  }
-  return cold;
 }
 
 /** One polar spot: the planet's own surface there, frosted, with slime tendrils and ice on top. */

@@ -3,6 +3,7 @@
 // Only rules and pixel maths here: a worker can't draw on the page.
 
 import { answerJobs } from '../engine/jobs';
+import { coldLayer } from './cold';
 import { CONFIG } from './config';
 import { computeFlowField } from './flowfield';
 import { makeNebula, paintNebulaView, type NebulaLookCache } from './nebula';
@@ -25,6 +26,10 @@ function run(job: Job): [JobResult, Transferable[]] {
   if (job.kind === 'terrain') {
     const terrain = makeTerrain();
     return [{ kind: 'terrain', terrain }, [terrain.map.buffer, terrain.poles.buffer, terrain.height.buffer]];
+  }
+  if (job.kind === 'cold') {
+    const cold = coldLayer(job.seed);
+    return [{ kind: 'cold', cold }, [cold.buffer]];
   }
   if (job.kind === 'planet') {
     const px = planetPicture(artSizes(job.art, CONFIG.map.tileSize), job.terrain, job.poles, job.height, job.coldSeed);

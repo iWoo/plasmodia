@@ -95,12 +95,20 @@ export interface ChipView {
   charge: number | null;
 }
 
+/** Why none of the labs works. */
+function whyLabsStopped(w: World): LabHud['stopped'] {
+  const reasons = new Set(w.buildings.filter((b) => b.type === 'lab').map((b) => (b.status !== 'ok' ? 'overgrown' : b.buildLeft > 0 ? 'building' : 'unpaid')));
+  return reasons.size > 1 ? 'mixed' : ([...reasons][0] ?? null);
+}
+
 /** What the lab window shows. */
 export interface LabHud {
   open: boolean;
   /** How many labs there are, and how many of them work (not overgrown by slime). Each runs one project. */
   labs: number;
   works: number;
+  /** Why no lab works (null: one does). mixed: each for a reason of its own. */
+  stopped: 'unpaid' | 'overgrown' | 'building' | 'mixed' | null;
   /** Another project can start. */
   free: boolean;
   /** The chips and technologies being made, oldest first. waits: for a lab to work again. */
@@ -3143,6 +3151,7 @@ export class Game {
       open: this.labOpen,
       labs: w.buildings.filter((b) => b.type === 'lab').length,
       works: working,
+      stopped: working ? null : whyLabsStopped(w),
       free: labFree(w),
       research: w.research.map((p, i) => ({
         kind: p.kind,

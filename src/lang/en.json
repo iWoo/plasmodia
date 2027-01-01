@@ -939,6 +939,18 @@
     "defaultMessage": "{labs, plural, one {The lab is overgrown by slime} other {The labs are overgrown by slime}}: research has stopped.",
     "description": "Lab window. A warning."
   },
+  "lab.unpaid": {
+    "defaultMessage": "{labs, plural, one {The lab is switched off} other {The labs are switched off}}: the field station can't pay the upkeep. Research has stopped.",
+    "description": "Lab window. A warning, when no lab works for want of upkeep."
+  },
+  "lab.building": {
+    "defaultMessage": "{labs, plural, one {The lab is} other {The labs are}} still being built: research hasn't started.",
+    "description": "Lab window. When no lab is finished yet."
+  },
+  "lab.stopped": {
+    "defaultMessage": "None of the labs is working: research has stopped. Each lab's card says why.",
+    "description": "Lab window. A warning, when several labs have stopped for different reasons."
+  },
   "lab.tab.chips": {
     "defaultMessage": "Chips",
     "description": "Lab window: a tab. Keep it short."

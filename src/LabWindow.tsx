@@ -10,6 +10,8 @@ import { chipEffect, chipName, techEffect, techName } from './names'
 import { Price } from './Price'
 
 const TABS = ['chips', 'techs', 'learned'] as const
+/** What it says when no lab works, by the reason. */
+const STOPPED = { unpaid: 'lab.unpaid', overgrown: 'lab.overgrown', building: 'lab.building', mixed: 'lab.stopped' } as const
 /** The tab it opens at: the last one looked at. */
 let lastTab: (typeof TABS)[number] = 'chips'
 
@@ -27,7 +29,7 @@ export function LabWindow({ lab, game }: { lab: LabHud; game: Game | null }) {
           {t('common.close')}<span className="key"> (L)</span>
         </button>
       </div>
-      {!lab.works && <div className="problem">{t('lab.overgrown', { labs: lab.labs })}</div>}
+      {lab.stopped && <div className="problem">{t(STOPPED[lab.stopped], { labs: lab.labs })}</div>}
 
       {lab.research.map((p) => (
         <div className="researching" key={p.line}>

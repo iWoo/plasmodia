@@ -1136,6 +1136,13 @@ export const CONFIG = {
       rim: 0.18,
       roughness: 0.6,
       tones: 0.05,
+      /**
+       * On lakes it's clear, with snow blown onto it from the snowy land it's frozen to (lakeIce.ts; chosen in previews/frozen-lakes/).
+       * colour: the ice's own; seen: how much of the water's colour shows through (0 to 1); cracks: how strong the pale cracks are, size:
+       * how far apart (1 = about 5 sectors); wind: how much its direction turns from place to place (0 = the same everywhere); reach: how
+       * far the snow goes (sectors: more where the wind blows off the land), snow: how white it is there (0 = none).
+       */
+      lake: { colour: '#6e9ab4', seen: 0.7, cracks: 0.3, size: 0.8, wind: 0.7, reach: 2, snow: 1 },
     },
   },
 

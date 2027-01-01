@@ -159,6 +159,13 @@ const DESCRIPTIONS: Record<string, string> = {
   'ice.look.mottle': "How uneven the ice's colour is (0 = even).",
   'ice.look.rim': 'How much darker the very edge of the ice is (seen close up).',
   'ice.look.roughness': "How ragged the ice's edges are (0 = smooth).",
+  'ice.look.lake.colour': "The lake ice's own colour, before the water under it shows through.",
+  'ice.look.lake.seen': "How much of the water's colour shows through the ice on a lake (0 = none).",
+  'ice.look.lake.cracks': 'How strong the pale cracks in it are (0 = none).',
+  'ice.look.lake.size': 'How far apart the cracks are (1 = about 5 sectors).',
+  'ice.look.lake.wind': 'How much the wind, which the snow drifts follow, turns from place to place (0 = the same everywhere).',
+  'ice.look.lake.reach': 'How far the snow is blown out from snowy land, in sectors. Further where the wind blows off the land.',
+  'ice.look.lake.snow': 'How white that snow is (0 = none).',
   'ice.look.tones': 'How big the steps between light and shade are, for flat tones like pixel art (0 = smooth).',
 
   // ---- Thermal ----
@@ -319,6 +326,7 @@ export const SECTIONS: Record<string, string> = {
   ice: 'Where ice and snow form, and how they grow and melt.',
   'ice.glacier': 'Ice flowing downhill from the snow into the valleys.',
   'ice.pools': 'Pools of meltwater left behind as ice melts.',
+  'ice.look.lake': 'The ice on lakes: clear, with snow blown onto it from snowy land.',
   'ice.look': 'The colours and shading of ice, snow and pools.',
   thermal: 'The colours of Thermal View.',
   'ui.temperature': "The planet's average temperature, and the one beside the cursor in Thermal View.",

@@ -81,12 +81,10 @@ function colour(f: FarLand, w: World, layers: Pixels[], x0: number, y0: number, 
       const tx = x0 + x;
       const i = (y0 + y) * MAP_W + tx;
       const e = height[i];
-      const ice = iceColour(w, i);
       const layer = special.get(w.terrain[i]);
       let c: Colour;
       let light = 1;
-      if (ice) c = ice;
-      else if (rivers && layer === river) c = rivers[dirt(i)];
+      if (rivers && layer === river) c = rivers[dirt(i)];
       else if (layer) c = layer;
       else if (e < LEVEL.land) {
         c = waters[dirt(i)];
@@ -98,6 +96,14 @@ function colour(f: FarLand, w: World, layers: Pixels[], x0: number, y0: number, 
         c = w.terrain[i] === TERRAIN.snow ? snow : mountain;
         light += (e - LEVEL.mountain - 2) * cfg.stepShift.mountain;
       }
+      // (The frost is in the ground under the ice too.)
+      const pale = f.frost[i] / 255;
+      const under = (k: number) => c[k] * light + (FROST[k] - c[k] * light) * pale;
+      const ice = iceColour(w, i, under(0), under(1), under(2));
+      if (ice) {
+        c = ice;
+        light = 1;
+      }
       // The light comes from the top left: higher than the ground that way is lit, lower is in shadow.
       let shade = 1;
       if (e >= LEVEL.land) {
@@ -107,7 +113,7 @@ function colour(f: FarLand, w: World, layers: Pixels[], x0: number, y0: number, 
         const { shadow, light: rim } = ice ? ICE_SHADE : { shadow: cfg.edgeShadow, light: cfg.edgeLight };
         shade += slope * (slope < 0 ? shadow : rim) * cfg.far.ridges;
       }
-      const frost = ice ? 0 : f.frost[i] / 255;
+      const frost = ice ? 0 : pale;
       const o = (y * tw + x) * 4;
       for (let k = 0; k < 3; k++) img.data[o + k] = (c[k] * light + (FROST[k] - c[k] * light) * frost) * shade;
       img.data[o + 3] = 255;
@@ -118,8 +124,8 @@ function colour(f: FarLand, w: World, layers: Pixels[], x0: number, y0: number, 
 /** The picture, up to date with the world (and the cells it's in told what changed: farCells.ts). */
 export function updateFarLand(w: World, layers: Pixels[]): FarLand {
   const { colors, stepShift, edgeShadow, edgeLight, far: cfg } = CONFIG.terrain;
-  const { snow, glacier, pool } = CONFIG.ice.look;
-  const look = JSON.stringify([colors, stepShift, edgeShadow, edgeLight, cfg.ridges, snow, glacier, pool, wetLook(w).key]);
+  const { snow, glacier, pool, lake } = CONFIG.ice.look;
+  const look = JSON.stringify([colors, stepShift, edgeShadow, edgeLight, cfg.ridges, snow, glacier, pool, lake, wetLook(w).key]);
   const { blocks, settled } = takeIceChanges();
   if (!far || far.terrain !== w.terrain) {
     const canvas = far?.canvas ?? document.createElement('canvas');

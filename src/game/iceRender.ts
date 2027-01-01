@@ -1,5 +1,5 @@
 // How the ice and snow look (the rules are in ice.ts). Kept simple: from high above, ice has
-// little detail. Snow where it forms (on the peaks and toward the poles), bluer-grey glacier
+// little detail. (On lakes it has a look of its own: lakeIce.ts.) Snow where it forms (on the peaks and toward the poles), bluer-grey glacier
 // ice where it has flowed down into the valleys, and meltwater pools where it melted, in pale
 // then deep blue. Edges are soft and a little ragged (like the slime's), slopes facing away
 // from the light are shaded, in a few flat tones like pixel art.
@@ -11,6 +11,8 @@
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, wrapX } from './grid';
 import { ICE_BLOCK, ICE_WANT, iceMargin, iceWant } from './ice';
+import { lakeDiffers, lakeGrid, lakeIceColour, lakePainter, type LakeGrid } from './lakeIce';
+import type { Pixels } from './terrainPixels';
 import type { World } from './world';
 
 function rgbOf(hex: string): [number, number, number] {
@@ -41,10 +43,10 @@ function noise(x: number, y: number, cell: number, seed: number) {
   return a + (b - a) * sy;
 }
 
-/** The colour of the ice on one tile, zoomed out and on the globe (snow, glacier or a pool), or null. */
-export function iceColour(w: World, i: number): [number, number, number] | null {
+/** The colour of the ice on one tile, zoomed out and on the globe (snow, glacier, a lake's or a pool), or null. r, g, b: what's under it. */
+export function iceColour(w: World, i: number, r: number, g: number, b: number): [number, number, number] | null {
   const look = CONFIG.ice.look;
-  if (w.ice[i]) return rgbOf(iceWant(i) === ICE_WANT.snow || iceMargin(i) > 0 ? look.snow : look.glacier);
+  if (w.ice[i]) return lakeIceColour(w, i, r, g, b) ?? rgbOf(iceWant(i) === ICE_WANT.snow || iceMargin(i) > 0 ? look.snow : look.glacier);
   if (w.pools[i]) return rgbOf(look.pool);
   return null;
 }
@@ -58,6 +60,8 @@ export interface IceGrid {
   pool: Float32Array;
   snowy: Float32Array;
   high: Float32Array;
+  /** The ice on lakes (null: none). */
+  lake: LakeGrid | null;
   /** There's some ice or a pool on the block. */
   any: boolean;
   /** Which look settings it's for (changes when they do). */
@@ -85,7 +89,7 @@ export function iceGrid(w: World, tx0: number, ty0: number): IceGrid {
       if (i > 0 && j > 0 && i <= B && j <= B && (w.ice[t] || w.pools[t])) any = true;
     }
   }
-  return { ice, pool, snowy, high, any, look: lookNo };
+  return { ice, pool, snowy, high, lake: lakeGrid(w, tx0 - 1, ty0 - 1, G), any, look: lookNo };
 }
 
 /** Which of a block's tiles (ICE_BLOCK x ICE_BLOCK) look different from one grid to another: ones that changed, and their neighbours (edges blend). */
@@ -100,7 +104,7 @@ export function iceDifference(from: IceGrid, to: IceGrid): Uint8Array {
       for (let dj = -1; dj <= 1; dj++)
         for (let di = -1; di <= 1; di++) {
           const k = (j + dj) * G + i + di;
-          changed ||= from.ice[k] !== to.ice[k] || from.pool[k] !== to.pool[k];
+          changed ||= from.ice[k] !== to.ice[k] || from.pool[k] !== to.pool[k] || lakeDiffers(from.lake, to.lake, k);
           icy ||= to.ice[k] > 0;
           snow ||= from.snowy[k] !== to.snowy[k];
         }
@@ -111,14 +115,14 @@ export function iceDifference(from: IceGrid, to: IceGrid): Uint8Array {
 
 /**
  * Paints the ice on a block of tiles (tx0, ty0, ICE_BLOCK square) at p pixels per tile into
- * ctx, with its top-left corner at (ox, oy). Nothing is painted where there's no ice.
+ * ctx, with its top-left corner at (ox, oy). Nothing is painted where there's no ice. ground: the block's ground, without it.
  */
-export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ox = 0, oy = 0) {
-  paintIceArea(ctx, iceGrid(w, tx0, ty0), tx0, ty0, p, ox, oy, 0, 0, B, B);
+export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ground: Pixels, ox = 0, oy = 0) {
+  paintIceArea(ctx, iceGrid(w, tx0, ty0), tx0, ty0, p, ox, oy, 0, 0, B, B, ground);
 }
 
-/** The same, for only some of the block's tiles: tw x th of them from (ax, ay) in it. */
-export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: number, ty0: number, p: number, ox: number, oy: number, ax: number, ay: number, tw: number, th: number) {
+/** The same, for only some of the block's tiles: tw x th of them from (ax, ay) in it (ground: only theirs too). */
+export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: number, ty0: number, p: number, ox: number, oy: number, ax: number, ay: number, tw: number, th: number, ground: Pixels) {
   if (!grid.any) return;
   const look = CONFIG.ice.look;
   const { ice, pool, snowy, high } = grid;
@@ -142,6 +146,8 @@ export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: 
       const k = j * G + i;
       slope[k] = (high[k - 1] - high[k + 1] + high[k - G] - high[k + G]) / 4;
     }
+  const lake = grid.lake && lakePainter(grid.lake, G, tx0, ty0, p, ax, ay, tw, th);
+  const under = ground.data;
   const pack = (r: number, g: number, b: number) => ((255 << 24) | (Math.max(0, Math.min(255, Math.round(b))) << 16) | (Math.max(0, Math.min(255, Math.round(g))) << 8) | Math.max(0, Math.min(255, Math.round(r)))) >>> 0;
   for (let y = 0; y < H; y++) {
     const v = ay + (y + 0.5) / p;
@@ -165,6 +171,11 @@ export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: 
       if (c > 0 && c < 1) c += (noise(gx, gy, 0.6, 5) - 0.5) * look.roughness + (noise(gx, gy, 0.2, 9) - 0.5) * look.roughness * 0.4;
       const k = y * W + x;
       if (c >= 0.5) {
+        if (lake && lake.at(u, v, a, wx, wy, under[k * 4], under[k * 4 + 1], under[k * 4 + 2])) {
+          const [r, g, b] = lake.colour;
+          out[k] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+          continue;
+        }
         // (In flat tones: snow, glacier, and one between.)
         const s = Math.round(mix(snowy) * 2) / 2;
         let r = glacier[0] + (snow[0] - glacier[0]) * s;

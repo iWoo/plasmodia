@@ -49,6 +49,7 @@ Change: for frames a second, more is better; for everything else, less is.
 | Dec 31 | The same moment: the planet's first frame still worked out its disc, haze noise, lens frost tile, sun glow, stand-in order and the map's first changes | Those made beforehand in pieces too (`getGlobeReady`); two runs after | 250-333 ms longest frame | 150-183 ms, like the ordinary frames there | about −40% |
 | Jan 1 | Water at Region (16px), a phone screen full of it: every sector's ripples shrunk and drawn one by one, 2,700 drawings a frame | Kept pictures of 8x8 sectors (`waterRender.ts`), painted again only when the ripples move (2.5 times a second) | 30.7 ms | 6.0 ms | −80% |
 | Jan 1 | The same at Station (32px) | The same | 4.9 ms | 2.3 ms | −53% |
+| Jan 1 | Lake ice has a look of its own (cracks, snow drifts), which is more work for each pixel | Painted into the kept ground only; slow changes worked out 4 times a sector, drifts 8 times, and blended; the points round a crack kept from one pixel to the next | 16 x 16 sectors of ice, old look: 2 / 5 / 11-19 ms (8 / 16 / 32 px) | 4 / 10-12 / 28 ms, once when a piece of ground is made (later changes in small pieces) | 0 each frame; about twice as long to make |
 
 "Lighter" sharpness also saves 10-12 MB close up and 34 MB on the globe.
 

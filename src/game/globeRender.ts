@@ -696,7 +696,7 @@ function sumRows({ colS, rowS, sum, count }: Sums, w: World, cold: Float32Array,
       let b = c[2] * (1 + shift);
       const mapRow = row - BAND_TOP;
       [r, g, b] = coolColour(r, g, b, cold[i * 3], cold[i * 3 + 1]);
-      const ice = mapRow >= 0 && mapRow < MAP_H ? iceColour(w, mapRow * MAP_W + col) : null;
+      const ice = mapRow >= 0 && mapRow < MAP_H ? iceColour(w, mapRow * MAP_W + col, r, g, b) : null;
       if (ice) [r, g, b] = ice;
       if (mapRow >= 0 && mapRow < MAP_H && w.slime[mapRow * MAP_W + col]) [r, g, b] = slimed(r, g, b);
       const s = rowS[row] + colS[col];
@@ -926,7 +926,7 @@ function mapRows(w: World, planet: ReturnType<typeof planetPixels>, t: Uint32Arr
         b = planet.data[o + 2];
         if (isWater(w.terrain[i])) [r, g, b] = wet.tints[wet.shade(i)](r, g, b);
       }
-      const ice = iceColour(w, i);
+      const ice = iceColour(w, i, r, g, b);
       if (ice) [r, g, b] = ice;
       if (w.slime[i]) [r, g, b] = slimed(r, g, b);
       if (clouds && clouds[i]) {

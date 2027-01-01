@@ -20,6 +20,8 @@ import type { Assets, Frame, Sprite } from '../engine/assets';
 import type { PixelRenderer } from '../engine/renderer';
 import { CONFIG } from './config';
 import { MAP_H, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
+import { takeIceTiles } from './ice';
+import { LAKE_REACH } from './lakeIce';
 import { iceDifference, iceGrid, paintIce, paintIceArea, type IceGrid } from './iceRender';
 import { drawCells, type GroundView } from './farCells';
 import { planetJob } from './jobs';
@@ -197,6 +199,16 @@ export function markChanged(w: World) {
   }
   w.changed.length = 0;
   slimeBlocksChanged(marked);
+  // (Snow reaches further than that over the ice of a lake.)
+  for (const i of takeIceTiles()) {
+    const tx = i % MAP_W;
+    const ty = Math.floor(i / MAP_W);
+    for (const dy of [-LAKE_REACH, 0, LAKE_REACH])
+      for (const dx of [-LAKE_REACH, 0, LAKE_REACH]) {
+        const y = ty + dy;
+        if (y >= 0 && y < MAP_H) marked.add(Math.floor(y / CHUNK) * across + Math.floor(wrapX(tx + dx) / CHUNK));
+      }
+  }
   for (const c of marked)
     for (const p of [8, 16, 32]) {
       const chunk = chunks.get(`${c % across},${Math.floor(c / across)},${p}`);
@@ -340,7 +352,7 @@ function makeChunk(w: World, cx: number, cy: number, p: number, paint: PaintObje
   const px = ground(w, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
   const chunk: Chunk = { ...toCanvasSprite(px), pixels: px.w * px.h, usedFrame: frameNo, dirty: false };
   pixelsKept += chunk.pixels;
-  paintIce(chunk.ctx, w, cx * CHUNK, cy * CHUNK, p);
+  paintIce(chunk.ctx, w, cx * CHUNK, cy * CHUNK, p, px);
   paint(chunk.ctx, cx * CHUNK, cy * CHUNK, p);
   return chunk;
 }
@@ -370,9 +382,10 @@ function remakePiece(chunk: Chunk, w: World, cx: number, cy: number, p: number, 
   const area = chunk.todo.pop();
   if (area) {
     const [x, y, tw, th] = area;
-    putPixels(base.ctx, ground(w, p, tx0 + x, ty0 + y, tw, th), x * p, y * p);
+    const px = ground(w, p, tx0 + x, ty0 + y, tw, th);
+    putPixels(base.ctx, px, x * p, y * p);
     // (All from the ice as it was at the start, so the pieces fit together.)
-    paintIceArea(base.ctx, base.ice, tx0, ty0, p, 0, 0, x, y, tw, th);
+    paintIceArea(base.ctx, base.ice, tx0, ty0, p, 0, 0, x, y, tw, th, px);
     return false;
   }
   chunk.ctx.drawImage(base.ctx.canvas, 0, 0);

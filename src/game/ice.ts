@@ -81,9 +81,24 @@ export function takeIceChanges(): { blocks: number[]; settled: number } {
   changedBlocks.clear();
   return { blocks, settled };
 }
-function noteChanged(i: number) {
-  const tx = i % MAP_W;
-  changedBlocks.add(Math.floor((i - tx) / MAP_W / ICE_BLOCK) * (MAP_W / ICE_BLOCK) + Math.floor(tx / ICE_BLOCK));
+/** For the land close up (terrainRender.ts): tiles on or beside a lake where ice changed since it last asked. */
+let changedShores: number[] = [];
+export function takeIceTiles(): number[] {
+  const tiles = changedShores;
+  changedShores = [];
+  return tiles;
+}
+function noteChanged(w: World, i: number) {
+  const blockOf = (j: number) => {
+    const tx = j % MAP_W;
+    return Math.floor((j - tx) / MAP_W / ICE_BLOCK) * (MAP_W / ICE_BLOCK) + Math.floor(tx / ICE_BLOCK);
+  };
+  changedBlocks.add(blockOf(i));
+  const beside = around(i, []);
+  if (![i, ...beside].some((j) => w.height[j] < LEVEL.land)) return;
+  // (A lake's ice is paler beside snowy land: the tiles next to it change too.)
+  changedShores.push(i);
+  for (const j of beside) changedBlocks.add(blockOf(j));
 }
 
 /** How much colder than freezing a tile is (degrees; below 0: warmer), as last worked out. */
@@ -412,7 +427,7 @@ export function stepIce(w: World, sources: ClimateSource[], part = 0, parts = 1)
     w.pools[i] = 0;
     changed.push(i);
   }
-  for (const i of changed) noteChanged(i);
+  for (const i of changed) noteChanged(w, i);
   return changed;
 }
 

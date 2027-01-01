@@ -71,7 +71,7 @@ function drifts(u, v, size, turns) {
  * sectors (from: which way that is, in radians); open: how far open water is; reach, thick: the snow beside land }
  */
 export const ICE = {
-  today: { name: 'As it is now', about: 'The same as ice on land.', at: null },
+  today: { name: 'As it was', about: 'The same as ice on land.', at: null },
   clear: {
     name: 'Clear ice',
     about: 'Dark and see-through, with a few long white cracks. Real lakes freeze like this in calm cold: "black ice".',

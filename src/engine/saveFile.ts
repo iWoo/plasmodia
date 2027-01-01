@@ -43,8 +43,8 @@ export function fileName(game: string, at = new Date()): string {
  * Hands the player a file: on phones, the share sheet (AirDrop, Files, messages ...) where the browser has
  * it for files; otherwise a download. Call it straight from a click. Returns how it went.
  */
-export async function giveFile(text: string, name: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const file = new File([text], name, { type: 'application/json' });
+export async function giveFile(content: BlobPart, name: string, type = 'application/json'): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const file = new File([content], name, { type });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

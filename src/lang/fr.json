@@ -876,5 +876,21 @@
   "time.long": "{days}j {hours}h {minutes}m",
   "time.every": "/{seconds} s",
   "time.date": "{day}/{month}/{year} {time}",
-  "time.clock": "{hours}h{minutes}"
+  "time.clock": "{hours}h{minutes}",
+  "status.title": "Carte d'état",
+  "options.statusCardTip": "Une image de votre station et de la planète, à enregistrer ou à partager",
+  "status.design.both": "Station et planète",
+  "status.design.station": "Station",
+  "status.design.planet": "Planète",
+  "status.name": "Nom (facultatif)",
+  "status.who": "Écologue {name}",
+  "status.drawing": "Dessin de la carte…",
+  "status.failed": "La carte n'a pas pu être dessinée.",
+  "status.save": "Enregistrer ou partager",
+  "status.saved": "Enregistrée sous {file}",
+  "status.expeditions": "Expéditions",
+  "status.time": "Temps",
+  "status.spins": "Rotations",
+  "status.gathered": "Récolté, toutes expéditions",
+  "status.gatheredPart": "Récolté, toutes expéditions (les plus anciennes n'étaient pas comptées)"
 }

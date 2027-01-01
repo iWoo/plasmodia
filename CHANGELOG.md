@@ -9,6 +9,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Thermal Siphon beams in true perspective:** at every zoom they now fan out from the middle of the view and widen toward you, and they stay visible while the map curls up into the globe.
 - **Telemetry for huge totals pays less:** 122 million resources gathered now pay about 340 instead of 630. Small expeditions pay about the same as before.
 - **Smoother water:** lakes that fill the screen take much less work to draw, above all on phones. Ripples also no longer stop at the line where the map wraps around.
+- **Status card:** Options → Status card makes a picture of your field station, your planet or both, with your numbers below and your name if you like, to save or share.
 - **Frozen lakes lie still:** no more ripples or sparkles on the ice.
 
 ## v505 (2027-01-01)

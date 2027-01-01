@@ -1962,6 +1962,30 @@ export const CONFIG = {
      */
     temperature: { seconds: 1, around: 1 },
     /**
+     * The status card: a picture to save or share (Options; statusCard.ts). Sizes in its own pixels.
+     * - edge: free space beside the words; head: height of the names' place at the top.
+     * - margin: free sectors round the field station; mostPx: a sector is never larger than this.
+     * - corner: the planet in the corner, in % of the card's width; gap: its distance from the edges.
+     * - stationSun, planetSun: where the sun is, in degrees east of what's in the middle (below 0: west, so the light comes from the left).
+     * - patience: seconds it may take to draw before it's used as it is; typingSeconds: how long after typing it's drawn again.
+     */
+    statusCard: {
+      width: 1080,
+      height: 1350,
+      edge: 56,
+      head: 150,
+      margin: 2,
+      mostPx: 112,
+      corner: 24,
+      gap: 28,
+      stationSun: -25,
+      planetSun: -51,
+      patience: 6,
+      typingSeconds: 0.3,
+      longestName: 24,
+      colours: { text: '#e8eef5', dim: '#8a96a2', accent: '#4ad0e0', back: '#0b0f16', line: '#2c3a4c' },
+    },
+    /**
      * The clock at the top right: the sky over the Command Center (DayClock.tsx). Sizes are its own
      * pixels (it's 40 across), at 100% interface size.
      * - fromTilePx: shown from this zoom in (pixels per tile); further out, day and night can be seen on the planet itself.

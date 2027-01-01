@@ -3510,5 +3510,69 @@
   "time.clock": {
     "defaultMessage": "{hours}:{minutes}",
     "description": "The time of day on the player's device, on a 24-hour clock, everywhere in the game. Both have two digits: 09:05."
+  },
+  "status.title": {
+    "defaultMessage": "Status card",
+    "description": "Options button, and the title of the window it opens: a picture of the player's field station and planet with their numbers, to save or share."
+  },
+  "options.statusCardTip": {
+    "defaultMessage": "A picture of your field station and planet, to save or share",
+    "description": "Tooltip on the Status card button."
+  },
+  "status.design.both": {
+    "defaultMessage": "Station and planet",
+    "description": "Status card. A choice: the field station, with the planet in the corner. Short."
+  },
+  "status.design.station": {
+    "defaultMessage": "Station",
+    "description": "Status card. A choice: only the field station. Short."
+  },
+  "status.design.planet": {
+    "defaultMessage": "Planet",
+    "description": "Status card. A choice: only the planet. Short."
+  },
+  "status.name": {
+    "defaultMessage": "Name (optional)",
+    "description": "Status card. Beside the box where players can type their name."
+  },
+  "status.who": {
+    "defaultMessage": "Ecologue {name}",
+    "description": "On the status card: the player's title and the name they typed."
+  },
+  "status.drawing": {
+    "defaultMessage": "Drawing the card…",
+    "description": "Status card. In the picture's place while it's being made."
+  },
+  "status.failed": {
+    "defaultMessage": "The card couldn't be drawn.",
+    "description": "Status card. In the picture's place if it went wrong."
+  },
+  "status.save": {
+    "defaultMessage": "Save or share",
+    "description": "Status card. Button: downloads the picture on computers, opens the share menu on phones."
+  },
+  "status.saved": {
+    "defaultMessage": "Saved as {file}",
+    "description": "Status card. After saving. file: the file's name."
+  },
+  "status.expeditions": {
+    "defaultMessage": "Expeditions",
+    "description": "On the status card: how many expeditions."
+  },
+  "status.time": {
+    "defaultMessage": "Time",
+    "description": "On the status card: how long the player has played, in hours and minutes."
+  },
+  "status.spins": {
+    "defaultMessage": "Spins",
+    "description": "On the status card: how many spins (days on the planet) all expeditions lasted."
+  },
+  "status.gathered": {
+    "defaultMessage": "Gathered, all expeditions",
+    "description": "On the status card: over the amounts of energy, metal, water and biomass."
+  },
+  "status.gatheredPart": {
+    "defaultMessage": "Gathered, all expeditions (older ones weren't counted)",
+    "description": "The same, when some expeditions were played before the game counted each resource."
   }
 }

@@ -876,5 +876,21 @@
   "time.long": "{days}d {hours}h {minutes}m",
   "time.every": "/{seconds}s",
   "time.date": "{year}/{month}/{day} {time}",
-  "time.clock": "{hours}:{minutes}"
+  "time.clock": "{hours}:{minutes}",
+  "status.title": "Status card",
+  "options.statusCardTip": "A picture of your field station and planet, to save or share",
+  "status.design.both": "Station and planet",
+  "status.design.station": "Station",
+  "status.design.planet": "Planet",
+  "status.name": "Name (optional)",
+  "status.who": "Ecologue {name}",
+  "status.drawing": "Drawing the card…",
+  "status.failed": "The card couldn't be drawn.",
+  "status.save": "Save or share",
+  "status.saved": "Saved as {file}",
+  "status.expeditions": "Expeditions",
+  "status.time": "Time",
+  "status.spins": "Spins",
+  "status.gathered": "Gathered, all expeditions",
+  "status.gatheredPart": "Gathered, all expeditions (older ones weren't counted)"
 }

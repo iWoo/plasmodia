@@ -416,6 +416,13 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .cell.best .cell-text { color: #ffe680; font-weight: bold; }
 .cell-text { position: relative; }
 
+/* ---------- Status card ---------- */
+.status-card { width: min(32rem, calc(100vw - 1rem)); }
+.status-card .expedition-log-scroll { display: flex; flex-direction: column; gap: 0.5rem; }
+.status-card-name input { width: 14rem; max-width: 100%; }
+.status-card-picture { aspect-ratio: 4 / 5; display: grid; place-items: center; background: #0b0f16; }
+.status-card-picture img { display: block; width: 100%; }
+
 /* ---------- Small screens (phones) ---------- */
 /* Windows start under the line along the top, and leave the build bar in view. */
 .lab, .command-window, .expedition-log, .look { top: calc(var(--top-bar) + 0.375rem); max-height: calc(100dvh - var(--top-bar) - 6.5rem - env(safe-area-inset-bottom)); }

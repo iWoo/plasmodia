@@ -28,7 +28,7 @@ import { join, resolve } from 'node:path';
 import { finish, openGame } from '../../../tools/game-test.mjs';
 
 /** Over any of these, the user is asked first. */
-const LIMITS = { seconds: 15, width: 800, megabytes: 8 };
+const LIMITS = { seconds: 45, width: 800, megabytes: 9 };
 const ROOT = resolve(import.meta.dirname, '../../..');
 const [file, ...flags] = process.argv.slice(2);
 if (!file) throw new Error('node .claude/skills/gif/film.mjs <scene.mjs> [--try] [--replace]');
@@ -46,7 +46,7 @@ const count = Math.round(scene.seconds / perPicture);
 const length = count / fps;
 const over = [];
 console.log(`PLAN: ${length.toFixed(1)} s long, ${scene.seconds.toFixed(1)} s of game time at ${speed}x speed, ${count} pictures; filming takes about ${Math.ceil(15 + count * 0.15)} s`);
-if (length > LIMITS.seconds) over.push(`it's ${length.toFixed(0)} s long (limit ${LIMITS.seconds}): speed ${Math.ceil((speed * length) / 10)} would make it about 10 s`);
+if (length > LIMITS.seconds) over.push(`it's ${length.toFixed(0)} s long (limit ${LIMITS.seconds}): probably too slow to be interesting; speed ${Math.ceil((speed * length) / 15)} would make it about 15 s`);
 /** Warns, and stops before filming something large that the user hasn't agreed to. */
 function check() {
   for (const o of over) console.log('WARNING:', o);
@@ -165,7 +165,7 @@ if (trying) {
   makeGif(pictures + '-burst', whole);
   const megabytes = (one + ((statSync(whole).size - one) / Math.max(1, burst - 1)) * (count - 1)) / 1e6;
   console.log(`GUESS: ${width} pixels wide, about ${megabytes.toFixed(1)} MB (from a second in the middle; very different moments can make it wrong)`);
-  if (megabytes > LIMITS.megabytes) over.push(`the file would be about ${megabytes.toFixed(0)} MB (limit ${LIMITS.megabytes}; Discord takes 10 without Nitro)`);
+  if (megabytes > LIMITS.megabytes) over.push(`the file would be about ${megabytes.toFixed(0)} MB (limit ${LIMITS.megabytes}; Discord takes 10 without Nitro): fewer sectors, a lower fps, a smaller width or more speed`);
   check();
 } else {
   mkdirSync(folder, { recursive: true });

@@ -17,8 +17,11 @@ and nobody's save is touched. The dev server must be running (`npm run dev`; don
    Show the game as it is. If anything was changed for the film (speed, brightness, a rule), say so to the user.
 3. **Try it first:** `node .claude/skills/gif/film.mjs <scene.mjs> --try` films six moments only, into one picture, `sheet.png`. Look at it:
    is the right thing in the middle, in the light, not covered, and **plain to see**?
-   It also prints the GIF's length and a guess of its file size. **A `WARNING`** (over 15 s, 800 pixels wide or 8 MB) means: tell the
-   user the numbers and a smaller alternative, and wait for a yes. Only then film with `--large`.
+   It also prints the GIF's length and a guess of its file size. **A `WARNING`** (over 45 s, 800 pixels wide or 9 MB) means: don't film
+   it like that. Change the settings (speed, sectors, pictures a second, width) until it fits, and say what you changed. If that would lose
+   what the user asked for, ask; `--large` films it anyway, only after a yes.
+   Length by itself is fine when the file is small (the user, 2027-01-01). What to avoid is a file too big for Discord, or a GIF so slow
+   that it's dull: if the six moments look nearly the same, speed it up or start later, and try again.
 4. **Film it:** the same without `--try`. Over about a minute of filming, run it in the background.
 5. **Look at the new `sheet.png`,** and at single pictures where something small matters. Make sure that what the user asked for can be seen.
 6. **Where it goes:** `screenshots/gifs/<name>.gif` (on this computer only, not in git). One made for a preview page goes in that page's

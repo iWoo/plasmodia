@@ -736,10 +736,20 @@
     "typedTokens": 5641
   },
   "2026-12-31": {
-    "commits": 23,
-    "added": 3236,
-    "removed": 448,
+    "commits": 30,
+    "added": 3340,
+    "removed": 487,
     "versions": [
+      {
+        "name": "v491",
+        "date": "2026-12-31",
+        "titles": [
+          "The Hydro Electrolyzer is now the Bioremediator",
+          "The Research Lab's window",
+          "Water Treatment",
+          "The Archive"
+        ]
+      },
       {
         "name": "v484",
         "date": "2026-12-31",
@@ -797,13 +807,13 @@
         ]
       }
     ],
-    "changes": 23,
-    "messages": 25,
-    "words": 889,
-    "letters": 5313,
-    "claudeTokens": 336182,
-    "activeMinutes": 152,
-    "lines": 38689,
-    "typedTokens": 1328
+    "changes": 27,
+    "messages": 33,
+    "words": 1254,
+    "letters": 7394,
+    "claudeTokens": 370668,
+    "activeMinutes": 194,
+    "lines": 38754,
+    "typedTokens": 1849
   }
 }

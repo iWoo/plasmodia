@@ -1,0 +1,30 @@
+:root { --back: #0b0f16; --panel: #131a24; --line: #2c3a4c; --text: #c0cad6; --accent: #4ad0e0; --picked: #ffb050; }
+* { box-sizing: border-box; }
+html { background: var(--back); color-scheme: dark; }
+body { max-width: 80rem; margin: 0 auto; padding: 1rem 1rem calc(3rem + env(safe-area-inset-bottom)); color: var(--text); font: 0.875rem/1.5 ui-monospace, Consolas, monospace; }
+a { color: var(--accent); }
+h1 { margin: 0; font-size: 1.25rem; line-height: 1.3; font-weight: normal; color: #fff; }
+h2 { margin: 1.5rem 0 0.5rem; font-size: 1rem; font-weight: normal; color: var(--accent); }
+.home { margin: 0 0 0.75rem; }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 0.25rem; padding: 0.5rem 0.75rem; cursor: pointer; }
+button:hover { border-color: #fff; }
+button.picked { border-color: var(--picked); color: var(--picked); }
+[hidden] { display: none !important; }
+
+#views { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+#views > div { display: flex; flex-direction: column; }
+#views canvas { display: block; width: 100%; aspect-ratio: 30 / 19; image-rendering: pixelated; background: #020409; border: 1px solid var(--line); border-radius: 0.25rem 0.25rem 0 0; }
+#views button { flex: 1; text-align: left; border-top: 0; border-radius: 0 0 0.25rem 0.25rem; }
+#views small { display: block; font-size: 0.75rem; color: #8a96a2; }
+
+.choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.625rem; }
+.choice > span:first-child { flex: 0 0 15rem; }
+.choice input { flex: 1 1 10rem; max-width: 20rem; height: 2rem; accent-color: var(--accent); }
+.done { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+#copy { color: var(--accent); border-color: var(--accent); }
+pre { padding: 0.75rem; white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 0.25rem; }
+@media (max-width: 48rem) {
+  #views { grid-template-columns: 1fr; }
+  #views button { padding: 0.25rem 0.5rem; }
+  .choice > span:first-child { flex-basis: 100%; }
+}

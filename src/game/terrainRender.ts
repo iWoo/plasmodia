@@ -22,7 +22,7 @@ import { CONFIG } from './config';
 import { MAP_H, MAP_W, POLE_ROWS, copiesInView, wrapX } from './grid';
 import { takeIceTiles } from './ice';
 import { LAKE_REACH } from './lakeIce';
-import { iceDifference, iceGrid, paintIce, paintIceArea, type IceGrid } from './iceRender';
+import { iceDifference, iceGrid, paintIce, paintIceArea, type IceEdges, type IceGrid } from './iceRender';
 import { drawCells, type GroundView } from './farCells';
 import { planetJob } from './jobs';
 import { drawFarLand, farLandShown, updateFarLand } from './landFar';
@@ -62,6 +62,8 @@ interface Chunk {
   base?: { ctx: CanvasRenderingContext2D; ice: IceGrid; used: number };
   /** Its base is out of date all over (the water's colour changed): paint all of it when it's next made again. */
   repaint?: boolean;
+  /** Where its lake ice has a lit edge (only the most detailed chunks: iceGlitter.ts). */
+  edges?: IceEdges;
   /** Being made again: the areas of its base still to paint (tiles in the chunk: x, y, width, height). */
   todo?: Area[];
 }
@@ -80,6 +82,9 @@ const chunks = new Map<string, Chunk>();
 let pixelsKept = 0;
 let basePixels = 0;
 let frameNo = 0;
+
+/** The lit ice edges in the last picture, and where each chunk is (in chunks, past the map's edge on its copies). */
+export const edgesShown: { edges: IceEdges; cx: number; cy: number }[] = [];
 
 /** What drawTerrain did. */
 export interface TerrainDrawn {
@@ -102,6 +107,7 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
   const v = r.view;
   const copies = copiesInView(v.x, v.w, ts * 2);
   const far = farLandShown(r);
+  edgesShown.length = 0;
   if (far === 1) {
     const { layers } = art!.full;
     updateFarLand(w, layers);
@@ -144,6 +150,7 @@ export function drawTerrain(r: PixelRenderer, assets: Assets, w: World, paint: P
         if (remakePiece(chunk, w, real, cy, p, paint)) break;
       }
       if (chunk) ready.push([chunk, cx, cy]);
+      if (chunk?.edges?.size) edgesShown.push({ edges: chunk.edges, cx, cy });
       if (!chunk || chunk.dirty || chunk.todo) unfinished = true;
     }
   // Chunks not made yet: the zoomed-out land shows through until they are.
@@ -352,7 +359,8 @@ function makeChunk(w: World, cx: number, cy: number, p: number, paint: PaintObje
   const px = ground(w, p, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
   const chunk: Chunk = { ...toCanvasSprite(px), pixels: px.w * px.h, usedFrame: frameNo, dirty: false };
   pixelsKept += chunk.pixels;
-  paintIce(chunk.ctx, w, cx * CHUNK, cy * CHUNK, p, px);
+  if (p === CONFIG.map.tileSize) chunk.edges = new Map();
+  paintIce(chunk.ctx, w, cx * CHUNK, cy * CHUNK, p, px, 0, 0, chunk.edges);
   paint(chunk.ctx, cx * CHUNK, cy * CHUNK, p);
   return chunk;
 }
@@ -385,7 +393,7 @@ function remakePiece(chunk: Chunk, w: World, cx: number, cy: number, p: number, 
     const px = ground(w, p, tx0 + x, ty0 + y, tw, th);
     putPixels(base.ctx, px, x * p, y * p);
     // (All from the ice as it was at the start, so the pieces fit together.)
-    paintIceArea(base.ctx, base.ice, tx0, ty0, p, 0, 0, x, y, tw, th, px);
+    paintIceArea(base.ctx, base.ice, tx0, ty0, p, 0, 0, x, y, tw, th, px, chunk.edges);
     return false;
   }
   chunk.ctx.drawImage(base.ctx.canvas, 0, 0);

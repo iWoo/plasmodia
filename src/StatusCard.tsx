@@ -1,95 +1,122 @@
-// The status card's window (Options → Status card): which picture, an optional name, and saving or sharing it. The picture itself: game/statusCard.ts.
+// The Archive's first tab: the status card. Which picture, an optional name, and Generate; then the card appears, its bars filling and
+// its numbers coming clear, to save or share. The card itself: game/statusCard.ts.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { giveFile } from './engine/saveFile'
 import { loadSetting, saveSetting } from './engine/settings'
 import type { Game } from './game/Game'
 import { CONFIG } from './game/config'
-import { DESIGNS, cardFileName, type CardDesign } from './game/statusCard'
+import { DESIGNS, cardFileName, cardSeconds, type CardDesign } from './game/statusCard'
 import { Choices } from './kit/options'
 import { t } from './lang/text'
 
-export function StatusCard({ game, station }: { game: Game; station: boolean }) {
+type Made = NonNullable<Awaited<ReturnType<Game['statusCard']>>>
+
+/** `station`: there's a field station now (not between expeditions). `open`: enough expeditions are finished. */
+export function StatusCard({ game, station, open }: { game: Game; station: boolean; open: boolean }) {
   const [design, setDesign] = useState<CardDesign>(() => DESIGNS.find((d) => d === loadSetting('statusCard.design')) ?? 'both')
   const [name, setName] = useState(() => loadSetting('statusCard.name') ?? '')
-  /** The latest finished card, and what it's of (made ahead of the click: phones only share straight from one). */
-  const [card, setCard] = useState<{ file: Blob; url: string; design: CardDesign; name: string } | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [card, setCard] = useState<'none' | 'drawing' | 'failed' | { made: Made; name: string }>('none')
+  /** The finished picture (made before the click: phones only share straight from one). */
+  const [file, setFile] = useState<Blob | null>(null)
   const [saved, setSaved] = useState('')
-  // (Between expeditions there's no field station to draw.)
-  const shown = station ? design : 'planet'
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const place = useRef<HTMLDivElement>(null)
+  const shown = typeof card === 'object' ? card : null
+
+  /** Counts up whenever a choice changes: a picture asked for before that isn't wanted any more. */
+  const asked = useRef(0)
+  const reset = () => {
+    asked.current++
+    setCard('none')
+    setFile(null)
+    setSaved('')
+  }
+  const generate = async () => {
+    reset()
+    setCard('drawing')
+    const mine = asked.current
+    try {
+      const made = await game.statusCard(design)
+      if (mine === asked.current) setCard(made ? { made, name } : 'none')
+    } catch (e) {
+      console.error(e)
+      if (mine === asked.current) setCard('failed')
+    }
+  }
 
   useEffect(() => {
+    if (!shown || !canvas.current) return
     let over = false
-    // (A moment after the last letter typed.)
-    const wait = setTimeout(async () => {
-      try {
-        const canvas = await game.statusPicture(shown, name)
-        const file = canvas && (await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png')))
-        if (over) return
-        if (!file) return setFailed(true)
-        setCard({ file, url: URL.createObjectURL(file), design: shown, name })
-      } catch (e) {
-        console.error(e)
-        if (!over) setFailed(true)
-      }
-    }, CONFIG.ui.statusCard.typingSeconds * 1000)
+    const { made, name } = shown
+    game.drawStatusCard(made, name).toBlob((b) => !over && (b ? setFile(b) : setCard('failed')), 'image/png')
+    const seconds = cardSeconds(made.data)
+    let start: number | null = null
+    const step = (time: number) => {
+      start ??= time
+      const now = (time - start) / 1000
+      game.drawStatusCard(made, name, now < seconds ? now : undefined, canvas.current!)
+      if (now < seconds) id = requestAnimationFrame(step)
+    }
+    let id = requestAnimationFrame(step)
+    place.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     return () => {
       over = true
-      clearTimeout(wait)
-      setFailed(false)
-      setSaved('')
+      cancelAnimationFrame(id)
     }
-  }, [game, shown, name])
-
-  // (Let go of once another has taken its place.)
-  useEffect(() => () => void (card && URL.revokeObjectURL(card.url)), [card])
-  const ready = card?.design === shown && card.name === name
+  }, [game, shown])
 
   const give = async () => {
-    if (!card || !ready) return
-    const file = cardFileName()
-    if ((await giveFile(card.file, file, 'image/png')) === 'downloaded') setSaved(file)
+    if (!file) return
+    const called = cardFileName()
+    if ((await giveFile(file, called, 'image/png')) === 'downloaded') setSaved(called)
   }
 
   return (
-    <div className="panel expedition-log status-card">
-      <div className="lab-head">
-        <span className="title">{t('status.title')}</span>
-        <button onClick={() => game.closeStatusCard()}>{`${t('common.close')} (Esc)`}</button>
+    <div className="status-card">
+      <div className="status-card-about">
+        <h2>{t('status.title')}</h2>
+        <p>{t('status.about')}</p>
+        {!open ? <p className="dim">{t('status.locked', { count: CONFIG.history.cardAfter })}</p> : (
+          <>
+            <div className="status-card-pictures"><Choices
+              choices={(station ? DESIGNS : (['planet'] as const)).map((value) => ({ value, label: t(`status.design.${value}`) }))}
+              chosen={station ? design : 'planet'}
+              choose={(d) => {
+                setDesign(d)
+                saveSetting('statusCard.design', d)
+                reset()
+              }}
+            /></div>
+            <label className="status-card-name">
+              {t('status.name')}{' '}
+              <input
+                type="text"
+                value={name}
+                maxLength={CONFIG.ui.statusCard.longestName}
+                autoComplete="off"
+                onChange={(e) => {
+                  setName(e.target.value)
+                  saveSetting('statusCard.name', e.target.value)
+                  reset()
+                }}
+              />
+            </label>
+            <div><button className="status-card-make" disabled={card === 'drawing'} onClick={() => void generate()}>{t('status.generate')}</button></div>
+            {card === 'drawing' && <p className="dim">{t('status.drawing')}</p>}
+            {card === 'failed' && <p className="dim">{t('status.failed')}</p>}
+          </>
+        )}
       </div>
-      <div className="expedition-log-scroll">
-        <div className="save-line">
-          <Choices
-            choices={(station ? DESIGNS : (['planet'] as const)).map((value) => ({ value, label: t(`status.design.${value}`) }))}
-            chosen={shown}
-            choose={(d) => {
-              setDesign(d)
-              saveSetting('statusCard.design', d)
-            }}
-          />
+      {shown && (
+        <div className="status-card-picture" ref={place}>
+          <canvas ref={canvas} role="img" aria-label={t('status.title')} />
+          <div className="save-line">
+            <button disabled={!file} onClick={() => void give()}>{t('status.save')}</button>
+            {saved && <span className="dim">{t('status.saved', { file: saved })}</span>}
+          </div>
         </div>
-        <label className="status-card-name">
-          {t('status.name')}{' '}
-          <input
-            type="text"
-            value={name}
-            maxLength={CONFIG.ui.statusCard.longestName}
-            autoComplete="off"
-            onChange={(e) => {
-              setName(e.target.value)
-              saveSetting('statusCard.name', e.target.value)
-            }}
-          />
-        </label>
-        <div className="status-card-picture">{card?.design === shown && !failed ? <img src={card.url} alt={t('status.title')} /> : <span className="dim">{t(failed ? 'status.failed' : 'status.drawing')}</span>}</div>
-      </div>
-      <div className="save-line">
-        <button disabled={!ready} onClick={() => void give()}>
-          {t('status.save')}
-        </button>
-        {saved && <span className="dim">{t('status.saved', { file: saved })}</span>}
-      </div>
+      )}
     </div>
   )
 }

@@ -1146,6 +1146,12 @@ export const CONFIG = {
        */
       lake: { colour: '#6e9ab4', seen: 0.7, cracks: 0.3, size: 0.8, wind: 0.7, reach: 2, snow: 1, edgeLight: 0.1, edgeShade: 0.14 },
     },
+    /**
+     * Glitter: single pixels flashing on the lit edge of lake ice as noon passes over (iceGlitter.ts; at the same zooms as the water's
+     * sparkles). tiles: how far either side of noon; perTile: how many glints each sector of the edge has; share: how many of them
+     * flash at each turn, right at noon (0 to 1); every: seconds between a glint's turns; fade: seconds a flash lasts, in `steps` steps; strength: how bright it starts (0 to 1).
+     */
+    glitter: { tiles: 30, perTile: 3, share: 0.6, every: 0.8, fade: 0.5, steps: 4, strength: 1, colour: '#ffffff' },
   },
 
   /**
@@ -1601,8 +1607,8 @@ export const CONFIG = {
     backupsKept: 3,
   },
 
-  /** The planet's history for graphs (history.ts): a row each spin. most: rows kept; past that, every other older one is left out (600 rows take about 60 KB in each save). opensAfter: expeditions to finish before the Archive shows it (until then: how many so far). */
-  history: { most: 600, opensAfter: 6 },
+  /** The planet's history for graphs (history.ts): a row each spin. most: rows kept; past that, every other older one is left out (600 rows take about 60 KB in each save). opensAfter: expeditions to finish before the Archive shows it (until then: how many so far); cardAfter: the same for its status card. */
+  history: { most: 600, opensAfter: 6, cardAfter: 1 },
 
   newBuild: {
     /** Minutes between looks for a newer published build (it also looks when the player comes back to the page). */
@@ -1971,12 +1977,14 @@ export const CONFIG = {
      */
     temperature: { seconds: 1, around: 1 },
     /**
-     * The status card: a picture to save or share (Options; statusCard.ts). Sizes in its own pixels.
+     * The status card: a picture to save or share (the Archive's first tab; statusCard.ts). Sizes in its own pixels.
      * - edge: free space beside the words; head: height of the names' place at the top.
      * - margin: free sectors round the field station; mostPx: a sector is never larger than this.
      * - corner: the planet in the corner, in % of the card's width; gap: its distance from the edges.
      * - stationSun, planetSun: where the sun is, in degrees east of what's in the middle (below 0: west, so the light comes from the left).
-     * - patience: seconds it may take to draw before it's used as it is; typingSeconds: how long after typing it's drawn again.
+     * - patience: seconds it may take to draw before it's used as it is.
+     * - appear: in seconds. The Recovery Index's bars fill one after another (stagger), each in `bar`; then the numbers come clear out of
+     *   noise, starting at `numbers`, each `each` after the one before (at bootConsole.decode's pace).
      */
     statusCard: {
       width: 1080,
@@ -1990,7 +1998,7 @@ export const CONFIG = {
       stationSun: -25,
       planetSun: -51,
       patience: 6,
-      typingSeconds: 0.3,
+      appear: { bar: 1.6, stagger: 0.15, numbers: 1, each: 0.16 },
       longestName: 24,
       colours: { text: '#e8eef5', dim: '#8a96a2', accent: '#4ad0e0', back: '#0b0f16', line: '#2c3a4c' },
     },

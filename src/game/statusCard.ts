@@ -1,4 +1,4 @@
-// The status card: a picture of the field station, the planet or both, with the numbers below it, to save or share. Its pictures are
+// The status card: a picture of the field station, the planet or both, with the numbers below it, to save or share (the Archive's first tab). Its pictures are
 // drawn by the game's own drawing (render.ts) onto canvases of its own. CONFIG.ui.statusCard; chosen in previews/status-card/.
 //
 // That drawing keeps its finished pieces for the next frame, so the game doesn't draw while this does (Game.ts, statusPicture). What it
@@ -8,6 +8,7 @@ import type { Assets } from '../engine/assets';
 import { PixelRenderer } from '../engine/renderer';
 import { dateOnly, fmt, percent, plain, roughTime } from '../format';
 import { t } from '../lang/text';
+import { noiseAt } from '../tally';
 import { CONFIG, RESOURCES, RESOURCE_ICONS, type Resource } from './config';
 import { VERSION, expeditionStats, loadExpeditions } from './expeditionLog';
 import { latitudeAt, revealPlaying, setGlobeSize, type SkyAngles } from './globeRender';
@@ -25,7 +26,7 @@ const cfg = CONFIG.ui.statusCard;
 const W = cfg.width;
 const H = cfg.height;
 /** How high the picture is: the numbers' rows take the rest. */
-const ROWS = { index: 98, parts: 98, numbers: 112, gathered: 112, foot: 74 };
+const ROWS = { index: 98, parts: 98, numbers: 138, gathered: 112, foot: 74 };
 const HIGH = H - ROWS.index - ROWS.parts - ROWS.numbers - ROWS.gathered - ROWS.foot;
 /** The middle of the picture, below the names. */
 const MIDDLE = { x: W / 2, y: (cfg.head + HIGH) / 2 };
@@ -172,8 +173,15 @@ export async function cardPictures(assets: Assets, w: World, design: CardDesign)
   }
 }
 
-/** What the numbers say: all expeditions together, this one too. */
-function totals(w: World) {
+/** What the numbers say, as they were when the card was made: all expeditions together, this one too. */
+export interface CardData {
+  /** The Recovery Index and its parts, 0 to 1 (null: nothing has recovered yet, so it isn't shown). */
+  recovery: { index: number; parts: [name: string, share: number][] } | null;
+  numbers: [name: string, value: string][];
+  gathered: { title: string; amounts: [resource: Resource, amount: string][] };
+}
+
+export function cardData(w: World): CardData {
   const finished = loadExpeditions();
   const now = w.landing ? null : expeditionStats(w);
   const gathered = Object.fromEntries(RESOURCES.map((r) => [r, now ? w.stats.counts.made[r] : 0])) as Record<Resource, number>;
@@ -184,18 +192,58 @@ function totals(w: World) {
     if (e.counts) for (const r of RESOURCES) gathered[r] += e.counts.made[r];
   }
   const seconds = finished.reduce((sum, e) => sum + e.time, now?.time ?? 0);
-  return { expeditions: finished.length + (now ? 1 : 0), seconds, spins: Math.floor(seconds / CONFIG.day.length), gathered, partial };
+  // (Nor these two: a "+" says there was more.)
+  const all = (what: 'burned' | 'telemetry', sofar: number) =>
+    fmt(finished.reduce((sum, e) => sum + (e[what] ?? 0), sofar)) + (finished.some((e) => e[what] === undefined) ? '+' : '');
+  const index = recoveryIndex(w);
+  return {
+    recovery: index * 100 < 0.05 ? null : { index, parts: RECOVERY_PARTS.map((p) => [t(`recovery.${p}`), recoveryOf(w, p)]) },
+    numbers: [
+      [t('status.expeditions'), String(finished.length + (now ? 1 : 0))],
+      [t('status.time'), roughTime(seconds)],
+      [t('status.spins'), String(Math.floor(seconds / CONFIG.day.length))],
+      [t('status.burned'), all('burned', now ? w.stats.cleared : 0)],
+      [t('status.telemetry'), all('telemetry', 0)],
+    ],
+    gathered: { title: t(partial ? 'status.gatheredPart' : 'status.gathered'), amounts: RESOURCES.map((r) => [r, fmt(gathered[r])]) },
+  };
 }
 
-/** The whole card: the pictures, the names and the numbers. */
-export function drawCard(assets: Assets, w: World, pictures: CardPictures, name: string): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+// ---------- How it appears ----------
+
+const show = cfg.appear;
+const clamp = (x: number) => Math.min(1, Math.max(0, x));
+/** How far along something is that starts at `from` and takes `seconds`: quick at first, then settling. */
+const along = (now: number, from: number, seconds: number) => 1 - (1 - clamp((now - from) / seconds)) ** 3;
+
+/** When each number starts to come clear: the row of numbers, then what was gathered, from left to right. */
+const numberAt = (data: CardData, n: number) => (data.recovery ? show.numbers : 0) + n * show.each;
+/** Seconds until everything stands still. */
+export function cardSeconds(data: CardData): number {
+  const { wait, digit } = CONFIG.bootConsole.decode;
+  const values = [...data.numbers, ...data.gathered.amounts].map(([, value], n) => numberAt(data, n) + wait + value.length * digit);
+  return Math.max(data.recovery ? show.bar + show.stagger * (RECOVERY_PARTS.length - 1) : 0, ...values);
+}
+
+/** A number coming clear out of noise, a digit at a time, like the startup log's. */
+function decoding(value: string, now: number, row: number): string {
+  const { wait, digit } = CONFIG.bootConsole.decode;
+  return [...value].map((letter, i) => (!/\d/.test(letter) || now >= wait + i * digit ? letter : noiseAt(now, row, i))).join('');
+}
+
+/** The finished card, or how it looks `now` seconds after it began to appear. `onto`: a canvas to draw it on (again). */
+export function drawCard(assets: Assets, data: CardData, pictures: CardPictures, name: string, now = Infinity, onto?: HTMLCanvasElement): HTMLCanvasElement {
+  const canvas = onto ?? document.createElement('canvas');
+  // (Nothing recovered yet: those rows are left out, and the card is shorter.)
+  const high = H - (data.recovery ? 0 : ROWS.index + ROWS.parts);
+  if (canvas.width !== W || canvas.height !== high) {
+    canvas.width = W;
+    canvas.height = high;
+  }
   const ctx = canvas.getContext('2d')!;
   const { colours, edge } = cfg;
   const wide = W - edge * 2;
-  const text = (words: string, x: number, y: number, size: number, colour: string, { align = 'left', bold = false, most = W }: { align?: CanvasTextAlign; bold?: boolean; most?: number } = {}) => {
+  const write = (words: string, x: number, y: number, size: number, colour: string, { align = 'left', bold = false, most = W }: { align?: CanvasTextAlign; bold?: boolean; most?: number } = {}) => {
     const font = (px: number) => `${bold ? 'bold ' : ''}${px}px ${FONT}`;
     ctx.font = font(size);
     // (Too long for its place: smaller letters.)
@@ -205,8 +253,28 @@ export function drawCard(assets: Assets, w: World, pictures: CardPictures, name:
     ctx.fillStyle = colour;
     ctx.fillText(words, x, y);
   };
+  /** A number whose digits roll up from 0 like an odometer's wheels, each once round and on to its own. p: how far along, 0 to 1. */
+  const roll = (words: string, x: number, y: number, size: number, colour: string, p: number, { align = 'left', bold = false }: { align?: 'left' | 'right'; bold?: boolean } = {}) => {
+    if (p >= 1) return write(words, x, y, size, colour, { align, bold });
+    ctx.font = `${bold ? 'bold ' : ''}${size}px ${FONT}`;
+    const step = ctx.measureText('0').width;
+    const left = align === 'right' ? x - ctx.measureText(words).width : x;
+    const line = size * 1.25;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left - 2, y - size * 0.85, step * words.length + 4, size * 1.1);
+    ctx.clip();
+    [...words].forEach((letter, i) => {
+      const at = left + i * step;
+      if (!/\d/.test(letter)) return write(letter, at, y, size, colour, { bold });
+      const turned = p * (Number(letter) + 10);
+      const whole = Math.floor(turned);
+      for (const k of [whole, whole + 1]) write(String(k % 10), at, y + (k - turned) * line, size, colour, { bold });
+    });
+    ctx.restore();
+  };
   ctx.fillStyle = colours.back;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, W, high);
 
   const { station, planet } = pictures;
   if (station) ctx.drawImage(station, 0, 0);
@@ -224,60 +292,72 @@ export function drawCard(assets: Assets, w: World, pictures: CardPictures, name:
     ctx.lineWidth = 3;
     ctx.strokeRect(box.x, box.y, box.size, box.size);
   }
-  const who = name.trim();
-  text('Plasmodia', edge, 88, 60, colours.text, { bold: true, most: wide });
-  if (who) text(t('status.who', { name: who }), edge, 134, 32, colours.accent, { most: wide });
+  write('Plasmodia', edge, 88, 60, colours.text, { bold: true, most: wide });
+  const who = name.trim() && t('status.who', { name: name.trim() });
+  if (who) {
+    // (On a see-through black block, like the startup log's lines.)
+    ctx.font = `32px ${FONT}`;
+    ctx.fillStyle = 'rgb(0 0 0 / 0.5)';
+    ctx.fillRect(edge - 12, 108, Math.min(wide, ctx.measureText(who).width) + 24, 42);
+    write(who, edge, 139, 32, colours.accent, { most: wide });
+  }
 
   let y = HIGH;
   ctx.fillStyle = colours.line;
   ctx.fillRect(0, y, W, 2);
-  text(t('recovery.title'), edge, y + 66, 34, colours.text, { most: 700 });
-  // (Rounded down: 100% is only ever the whole of it.)
-  text(percent(plain((recoveryIndex(w) * 100).toFixed(1))), W - edge, y + 72, 56, colours.accent, { align: 'right', bold: true });
-  y += ROWS.index;
+  if (data.recovery) {
+    const { index, parts } = data.recovery;
+    write(t('recovery.title'), edge, y + 66, 34, colours.text, { most: 700 });
+    const last = show.bar + show.stagger * (parts.length - 1);
+    roll(percent(plain((index * 100).toFixed(1))), W - edge, y + 72, 56, colours.accent, along(now, 0, last), { align: 'right', bold: true });
+    y += ROWS.index;
+    const part = (wide - (parts.length - 1) * 20) / parts.length;
+    parts.forEach(([label, share], n) => {
+      const x = edge + n * (part + 20);
+      const p = along(now, n * show.stagger, show.bar);
+      ctx.fillStyle = colours.line;
+      ctx.fillRect(x, y, part, 10);
+      ctx.fillStyle = colours.accent;
+      ctx.fillRect(x, y, part * share * p, 10);
+      write(label, x, y + 44, 24, colours.dim, { most: part });
+      roll(percent(Math.floor(share * 100 + 1e-6)), x, y + 74, 24, colours.text, p);
+    });
+    y += ROWS.parts;
+  }
 
-  const part = (wide - (RECOVERY_PARTS.length - 1) * 20) / RECOVERY_PARTS.length;
-  RECOVERY_PARTS.forEach((p, n) => {
-    const x = edge + n * (part + 20);
-    const share = recoveryOf(w, p);
-    ctx.fillStyle = colours.line;
-    ctx.fillRect(x, y, part, 10);
-    ctx.fillStyle = colours.accent;
-    ctx.fillRect(x, y, part * share, 10);
-    text(t(`recovery.${p}`), x, y + 44, 24, colours.dim, { most: part });
-    text(percent(Math.floor(share * 100 + 1e-6)), x, y + 74, 24, colours.text);
-  });
-  y += ROWS.parts;
-
-  const sum = totals(w);
-  const numbers: [string, string][] = [
-    [t('status.expeditions'), String(sum.expeditions)],
-    [t('status.time'), roughTime(sum.seconds)],
-    [t('status.spins'), String(sum.spins)],
-  ];
-  numbers.forEach(([label, value], n) => {
-    const each = wide / numbers.length;
-    text(label, edge + n * each, y + 34, 24, colours.dim, { most: each - 16 });
-    text(value, edge + n * each, y + 76, 36, colours.text, { most: each - 16 });
+  // (A name too long for its column goes onto two lines, upward, so the numbers below stay in line.)
+  const each = wide / data.numbers.length;
+  const number = (value: string, n: number, x: number, at: number, most: number) => {
+    const since = now - numberAt(data, n);
+    if (since >= 0) write(decoding(value, since, n), x, at, 36, colours.text, { most });
+  };
+  data.numbers.forEach(([label, value], n) => {
+    const x = edge + n * each;
+    ctx.font = `24px ${FONT}`;
+    const fits = ctx.measureText(label).width <= each - 16;
+    const cut = fits ? -1 : label.lastIndexOf(' ');
+    const lines = cut < 0 ? [label] : [label.slice(0, cut), label.slice(cut + 1)];
+    lines.forEach((words, i) => write(words, x, y + 60 - (lines.length - 1 - i) * 28, 24, colours.dim, { most: each - 16 }));
+    number(value, n, x, y + 102, each - 16);
   });
   y += ROWS.numbers;
 
-  text(t(sum.partial ? 'status.gatheredPart' : 'status.gathered'), edge, y + 34, 24, colours.dim, { most: wide });
-  RESOURCES.forEach((r, n) => {
-    const each = wide / RESOURCES.length;
-    const x = edge + n * each;
+  write(data.gathered.title, edge, y + 34, 24, colours.dim, { most: wide });
+  data.gathered.amounts.forEach(([r, amount], n) => {
+    const room = wide / RESOURCES.length;
+    const x = edge + n * room;
     const icon = assets.get(RESOURCE_ICONS[r]).frames[0];
     ctx.imageSmoothingEnabled = false;
     if (icon) ctx.drawImage(icon.image, icon.sx, icon.sy, icon.w, icon.h, x, y + 46, 32, 32);
-    text(fmt(sum.gathered[r]), x + 42, y + 76, 36, colours.text, { most: each - 58 });
+    number(amount, data.numbers.length + n, x + 42, y + 76, room - 58);
   });
   y += ROWS.gathered;
 
   ctx.fillStyle = colours.line;
   ctx.fillRect(edge, y, wide, 2);
-  text(`PlasmOS ${VERSION}`, edge, y + 44, 24, colours.dim);
-  text(dateOnly(new Date()), W / 2, y + 44, 24, colours.dim, { align: 'center' });
-  text('iwoo.github.io/plasmodia', W - edge, y + 44, 24, colours.dim, { align: 'right' });
+  write(`PlasmOS ${VERSION}`, edge, y + 44, 24, colours.dim);
+  write(dateOnly(new Date()), W / 2, y + 44, 24, colours.dim, { align: 'center' });
+  write('iwoo.github.io/plasmodia', W - edge, y + 44, 24, colours.dim, { align: 'right' });
   return canvas;
 }
 

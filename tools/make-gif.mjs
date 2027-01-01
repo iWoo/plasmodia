@@ -1,7 +1,9 @@
 // Makes an animated GIF from a folder of pictures (PNG, in name order), for sharing on Discord and social media.
-//   node tools/make-gif.mjs <folder> <out.gif> [--width 640] [--ms 80] [--last 1000] [--back] [--steady 6]
+//   node tools/make-gif.mjs <folder> <out.gif> [--width 640] [--ms 80] [--last 1000] [--back] [--steady 6] [--sharp]
 // --ms: how long each picture shows (GIFs count in steps of 10). --last: how long the last one does.
 // --back: plays forwards, then backwards. --steady: colour changes this small (0 to 255) are left out, for a smaller file.
+// --sharp: for making small pictures bigger, by a whole number: the pixels stay square.
+// (To film the game: the /gif skill, .claude/skills/gif/.)
 // A captions.json in the folder (a list of texts, one a picture) is written in the bottom left corner.
 // Discord takes files up to 10 MB from people without Nitro: it says how big the result is.
 
@@ -27,7 +29,7 @@ let height = 0;
 const frames = [];
 for (const [i, file] of files.entries()) {
   const got = await page.evaluate(
-    async ([data, width, caption]) => {
+    async ([data, width, caption, sharp]) => {
       const image = new Image();
       image.src = `data:image/png;base64,${data}`;
       await image.decode();
@@ -35,6 +37,7 @@ for (const [i, file] of files.entries()) {
       c.width = width;
       c.height = Math.round((image.height * width) / image.width);
       const g = c.getContext('2d', { alpha: false, willReadFrequently: true });
+      g.imageSmoothingEnabled = !sharp;
       g.imageSmoothingQuality = 'high';
       g.drawImage(image, 0, 0, c.width, c.height);
       if (caption) {
@@ -50,7 +53,7 @@ for (const [i, file] of files.entries()) {
       for (let k = 0; k < d.length; k += 32768) text += String.fromCharCode(...d.subarray(k, k + 32768));
       return { height: c.height, data: btoa(text) };
     },
-    [readFileSync(join(folder, file)).toString('base64'), WIDTH, captions[i] ?? ''],
+    [readFileSync(join(folder, file)).toString('base64'), WIDTH, captions[i] ?? '', rest.includes('--sharp')],
   );
   height = got.height;
   frames.push(Buffer.from(got.data, 'base64'));

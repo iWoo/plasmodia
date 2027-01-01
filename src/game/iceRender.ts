@@ -121,12 +121,16 @@ export function iceDifference(from: IceGrid, to: IceGrid): Uint8Array {
  * Paints the ice on a block of tiles (tx0, ty0, ICE_BLOCK square) at p pixels per tile into
  * ctx, with its top-left corner at (ox, oy). Nothing is painted where there's no ice. ground: the block's ground, without it.
  */
-export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ground: Pixels, ox = 0, oy = 0) {
-  paintIceArea(ctx, iceGrid(w, tx0, ty0), tx0, ty0, p, ox, oy, 0, 0, B, B, ground);
+export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, ty0: number, p: number, ground: Pixels, ox = 0, oy = 0, edges?: IceEdges) {
+  paintIceArea(ctx, iceGrid(w, tx0, ty0), tx0, ty0, p, ox, oy, 0, 0, B, B, ground, edges);
 }
 
-/** The same, for only some of the block's tiles: tw x th of them from (ax, ay) in it (ground: only theirs too). */
-export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: number, ty0: number, p: number, ox: number, oy: number, ax: number, ay: number, tw: number, th: number, ground: Pixels) {
+/** The pixels on the lit edge of a block's lake ice (iceGlitter.ts), for each of its tiles that has any: across + down * the block's width in pixels. */
+export type IceEdges = Map<number, number[]>;
+
+/** The same, for only some of the block's tiles: tw x th of them from (ax, ay) in it (ground: only theirs too). edges: brought up to date for them. */
+export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: number, ty0: number, p: number, ox: number, oy: number, ax: number, ay: number, tw: number, th: number, ground: Pixels, edges?: IceEdges) {
+  if (edges) for (let y = ay; y < ay + th; y++) for (let x = ax; x < ax + tw; x++) edges.delete(y * B + x);
   if (!grid.any) return;
   const look = CONFIG.ice.look;
   const { ice, pool, snowy, slope } = grid;
@@ -192,6 +196,13 @@ export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: 
         if (lake && lake.at(u, v, a, wx, wy, under[k * 4], under[k * 4 + 1], under[k * 4 + 2], facing(e))) {
           const [r, g, b] = lake.colour;
           out[k] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+          if (edges && lake.edge.lit) {
+            const tile = Math.floor(v) * B + Math.floor(u);
+            const at = (ay * p + y) * B * p + ax * p + x;
+            const here = edges.get(tile);
+            if (here) here.push(at);
+            else edges.set(tile, [at]);
+          }
           continue;
         }
         // (In flat tones: snow, glacier, and one between.)

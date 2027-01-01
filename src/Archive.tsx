@@ -1,5 +1,5 @@
-// The Archive, a room of the orbiter (ShipRooms.tsx): how the planet has recovered, what the station made and used, and
-// every expedition. What it shows: game/archive.ts. Its graphs: archiveGraph.ts. Picked on previews/archive/.
+// The Archive, a room of the orbiter (ShipRooms.tsx): the status card (StatusCard.tsx), what the station made and used, every
+// expedition, and how the planet has recovered. What it shows: game/archive.ts. Its graphs: archiveGraph.ts. Picked on previews/archive/.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { drawBars, drawRing, drawStripes, sheet, type Sheet, type XOf } from './archiveGraph'
@@ -13,8 +13,9 @@ import { RECOVERY_PARTS } from './game/recovery'
 import { rich } from './lang/rich'
 import { t } from './lang/text'
 import { resourceName } from './names'
+import { StatusCard } from './StatusCard'
 
-const TABS = ['resources', 'expeditions', 'recovery'] as const
+const TABS = ['status', 'resources', 'expeditions', 'recovery'] as const
 /** (Biomass has nothing to show until life can return.) */
 const PARTS = RECOVERY_PARTS.filter((p) => p !== 'life')
 const share = (v: number) => percent(plain((v * 100).toFixed(1)))
@@ -30,8 +31,8 @@ export function Archive({ game }: { game: Game | null }) {
     const id = setInterval(() => setData((old) => (game && old?.stamp !== game.archiveStamp() ? game.archive() : old)), 1000)
     return () => clearInterval(id)
   }, [game])
-  if (!data) return null
-  if (data.finished < CONFIG.history.opensAfter) return <Gathering finished={data.finished} />
+  if (!data || !game) return null
+  const gathering = tab !== 'status' && data.finished < CONFIG.history.opensAfter
 
   // (Resources count whole spins: the one under way would look like a poor one.)
   const all = tab === 'recovery' && data.now ? [...data.rows, data.now] : data.rows
@@ -44,7 +45,7 @@ export function Archive({ game }: { game: Game | null }) {
         <div className="ship-tabs archive-tabs">
           {TABS.map((id) => <button key={id} aria-pressed={id === tab} onClick={() => setTab(id)}>{t(`archive.tab.${id}`)}</button>)}
           <span className="archive-gap" />
-          {tab !== 'expeditions' && (
+          {tab !== 'status' && tab !== 'expeditions' && !gathering && (
             <>
               <button aria-pressed={!lately} onClick={() => setLately(false)}>{t('archive.all')}</button>
               <button aria-pressed={lately} onClick={() => setLately(true)}>{t('archive.lately', { count: CONFIG.ui.archive.lately })}</button>
@@ -53,9 +54,11 @@ export function Archive({ game }: { game: Game | null }) {
           )}
         </div>
         <div className="archive-body">
-          {tab === 'expeditions' ? <Expeditions list={data.expeditions} />
+          {tab === 'status' ? <StatusCard game={game} station={!!data.now} open={data.finished >= CONFIG.history.cardAfter} />
+            : gathering ? <Gathering finished={data.finished} />
+            : tab === 'expeditions' ? <Expeditions list={data.expeditions} />
             : tab === 'recovery' ? <Recovered {...props} />
-              : <Resources {...props} data={data} resource={resource} choose={setResource} icons={game?.resourceIcons()} />}
+              : <Resources {...props} data={data} resource={resource} choose={setResource} icons={game.resourceIcons()} />}
         </div>
       </div>
     </div>
@@ -68,15 +71,13 @@ function Gathering({ finished }: { finished: number }) {
   const draw = useCallback((canvas: HTMLCanvasElement) => drawRing(canvas, finished, of), [finished, of])
   const { size } = CONFIG.ui.archive.ring
   return (
-    <div className="archive">
-      <div className="archive-screen archive-gathering">
+    <div className="archive-gathering">
         <b>{t('archive.gathering')}</b>
         <div className="archive-ring" style={{ width: size * 2, height: size * 2 }}>
           <Drawing draw={draw} />
           <span>{t('archive.gathering.count', { finished, of })}</span>
         </div>
         <p className="dim">{t('archive.gathering.about', { of })}</p>
-      </div>
     </div>
   )
 }

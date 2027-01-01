@@ -83,15 +83,6 @@ export function OptionsPanel({
             >
               {t('log.title')}
             </button>
-            <button
-              title={t('options.statusCardTip')}
-              onClick={() => {
-                game?.openStatusCard()
-                leave()
-              }}
-            >
-              {t('status.title')}
-            </button>
             <CopyHistory text={() => game?.historyText() ?? ''} />
             <DangerButton
               disabled={!canEnd}

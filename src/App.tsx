@@ -18,7 +18,6 @@ import { FpsMeter } from './devtools/FpsMeter'
 import { loadSetting } from './engine/settings'
 import { useFrameCap, useSavedSwitch, useUiScale } from './kit/useSaved'
 import { ExpeditionLog } from './ExpeditionLog'
-import { StatusCard } from './StatusCard'
 import { BootConsole } from './BootConsole'
 import { TestBadge } from './StageJump'
 import { WelcomeScreen } from './WelcomeScreen'
@@ -610,9 +609,8 @@ export default function App() {
       </div>
 
       {hud?.expeditionLog.open && <ExpeditionLog log={hud.expeditionLog} game={game.current} />}
-      {hud?.statusCard.open && game.current && <StatusCard game={game.current} station={hud.statusCard.station} />}
 
-      {sel?.isCommand && !hud?.lab.open && !hud?.expeditionLog.open && !hud?.statusCard.open && (
+      {sel?.isCommand && !hud?.lab.open && !hud?.expeditionLog.open && (
         <CommandWindow
           game={game.current}
           sel={sel}

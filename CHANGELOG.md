@@ -9,8 +9,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 - **Thermal Siphon beams in true perspective:** at every zoom they now fan out from the middle of the view and widen toward you, and they stay visible while the map curls up into the globe.
 - **Telemetry for huge totals pays less:** 122 million resources gathered now pay about 340 instead of 630. Small expeditions pay about the same as before.
 - **Smoother water:** lakes that fill the screen take much less work to draw, above all on phones. Ripples also no longer stop at the line where the map wraps around.
-- **Status card:** Options → Status card makes a picture of your field station, your planet or both, with your numbers below and your name if you like, to save or share.
-- **Frozen lakes look frozen:** clear ice with faint cracks, tinted by the water under it, and drifts of snow blown out from snowy shores. Its edge beside open water catches a little light. Ripples and sparkles stop on the ice.
+- **Status Report:** the first tab of the orbiter's Archive, once your first expedition is finished. Generate a picture of your field station, your planet or both, with your name if you like and the numbers of your whole Restoration Program, then save or share it. The Archive's graphs still open after six expeditions.
+- **Frozen lakes look frozen:** clear ice with faint cracks, tinted by the water under it, and drifts of snow blown out from snowy shores. Its edge beside open water catches a little light, and glitters as noon passes over. Ripples and sparkles stop on the ice.
 - **Snow without lines:** faint straight lines across snowy land, where the ground is drawn in blocks, are gone.
 
 ## v505 (2027-01-01)

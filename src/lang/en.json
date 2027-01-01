@@ -2044,8 +2044,12 @@
     "description": "The Archive, a room of the orbiter, before it opens. Inside a circle that fills up: expeditions finished, out of how many it takes."
   },
   "archive.gathering.about": {
-    "defaultMessage": "The Archive opens once {of} expeditions are finished, when there's enough to compare.",
+    "defaultMessage": "The graphs open once {of} expeditions are finished, when there's enough to compare.",
     "description": "The Archive, a room of the orbiter, before it opens. of: a number, 6."
+  },
+  "archive.tab.status": {
+    "defaultMessage": "Status",
+    "description": "The Archive, a room of the orbiter. Its first tab: the status report. Short."
   },
   "archive.tab.recovery": {
     "defaultMessage": "Recovery",
@@ -3512,12 +3516,20 @@
     "description": "The time of day on the player's device, on a 24-hour clock, everywhere in the game. Both have two digits: 09:05."
   },
   "status.title": {
-    "defaultMessage": "Status card",
-    "description": "Options button, and the title of the window it opens: a picture of the player's field station and planet with their numbers, to save or share."
+    "defaultMessage": "Status Report",
+    "description": "The Archive's first tab, above its text: a picture of the player's field station and planet with their numbers, to save or share."
   },
-  "options.statusCardTip": {
-    "defaultMessage": "A picture of your field station and planet, to save or share",
-    "description": "Tooltip on the Status card button."
+  "status.about": {
+    "defaultMessage": "A record of your Restoration Program so far: the planet, your field station, and everything gathered across all expeditions. Generate it, then save or share it.",
+    "description": "Status report. Below its title: what it is."
+  },
+  "status.locked": {
+    "defaultMessage": "{count, plural, one {Available once your first expedition is finished.} other {Available once # expeditions are finished.}}",
+    "description": "Status report. Instead of its button, before enough expeditions are finished."
+  },
+  "status.generate": {
+    "defaultMessage": "Generate",
+    "description": "Status report. Button: makes the picture and shows it."
   },
   "status.design.both": {
     "defaultMessage": "Station and planet",
@@ -3566,6 +3578,14 @@
   "status.spins": {
     "defaultMessage": "Spins",
     "description": "On the status card: how many spins (days on the planet) all expeditions lasted."
+  },
+  "status.burned": {
+    "defaultMessage": "Slime burned",
+    "description": "On the status card: how many sectors of slime the lasers and drones burned. Short; may take two lines."
+  },
+  "status.telemetry": {
+    "defaultMessage": "Telemetry earned",
+    "description": "On the status card: how much Telemetry all finished expeditions brought. Short; may take two lines."
   },
   "status.gathered": {
     "defaultMessage": "Gathered, all expeditions",

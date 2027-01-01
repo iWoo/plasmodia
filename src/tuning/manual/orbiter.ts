@@ -115,7 +115,7 @@ export const ORBITER: ManualTab = {
     {
       id: 'history',
       title: 'Recovery history',
-      text: [`Once a spin, the game notes how far each part has recovered, and what the station made and used. It keeps up to ${n(CONFIG.history.most)} rows and thins out the oldest. The Archive, a room of the orbiter, shows it as graphs. It opens once ${n(CONFIG.history.opensAfter)} expeditions are finished. Options → Expeditions copies it as text.`],
+      text: [`Once a spin, the game notes how far each part has recovered, and what the station made and used. It keeps up to ${n(CONFIG.history.most)} rows and thins out the oldest. The Archive, a room of the orbiter, shows it as graphs, once ${n(CONFIG.history.opensAfter)} expeditions are finished. Its first tab, the Status Report, makes a picture to save or share, from expedition ${n(CONFIG.history.cardAfter + 1)} on. Options → Expeditions copies it as text.`],
       settings: ['history'],
     },
   ],

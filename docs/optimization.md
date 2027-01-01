@@ -51,6 +51,7 @@ Change: for frames a second, more is better; for everything else, less is.
 | Jan 1 | The same at Station (32px) | The same | 4.9 ms | 2.3 ms | −53% |
 | Jan 1 | Lake ice has a look of its own (cracks, snow drifts), which is more work for each pixel | Painted into the kept ground only; slow changes worked out 4 times a sector, drifts 8 times, and blended; the points round a crack kept from one pixel to the next | 16 x 16 sectors of ice, old look: 2 / 5 / 11-19 ms (8 / 16 / 32 px) | 4 / 10-12 / 28 ms, once when a piece of ground is made (later changes in small pieces) | 0 each frame; about twice as long to make |
 | Jan 1 | Lake ice: a slightly lit and shaded edge beside open water | The light stays where it is, so it's painted in with the ice. Following the sun would paint the ice again about every 1.2 seconds | 5.2 / 19.6 / 59.4 ms for 16 x 16 sectors (8 / 16 / 32 px; a slower moment than above) | 5.8 / 20.1 / 62.4 ms | +3 to 12%, once; 0 each frame |
+| Jan 1 | Ice glitter (added): white pixels flashing on the edges of lake ice near noon | Which pixels are on the edge is kept while the ice is painted, so nothing is searched for; whole blocks far from the noon line are skipped | - | 0.07 ms a frame at noon on a phone-size screen, 0 away from noon | - |
 
 "Lighter" sharpness also saves 10-12 MB close up and 34 MB on the globe.
 

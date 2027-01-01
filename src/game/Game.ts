@@ -24,6 +24,7 @@ import { DISCOVERIES, GOAL_STAGES, discovered, goalDone, goalStage, lowestPart, 
 import { PROTOCOL_STEPS, SCANS, scanShare, stepCount, type Goal, type ProtocolStep, type Scan } from './protocol';
 import { START_PHASE, noonX, timeAt } from './sun';
 import { drawWorld, isAnimated, type Pointer, buildingsOnScreen } from './render';
+import { glitterSignature } from './iceGlitter';
 import { waterSignature } from './waterRender';
 import { forgetCells } from './farCells';
 import { iceLookChanged } from './iceRender';
@@ -49,7 +50,7 @@ import {
 } from './world';
 import { historyText } from './history';
 import { archiveOf, archiveStamp } from './archive';
-import { cardPictures, drawCard, hasStation, type CardDesign, type CardPictures } from './statusCard';
+import { cardData, cardPictures, drawCard, hasStation, type CardData, type CardDesign, type CardPictures } from './statusCard';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
 import { makeSaveFile, saveFileName, type ImportedGame } from './saveFile';
@@ -399,7 +400,6 @@ export interface Hud {
     backups: { n: number; savedAt: number; about?: unknown }[];
   };
   /** The status card's window; station: there's a field station to draw. */
-  statusCard: { open: boolean; station: boolean };
   expeditionLog: {
     open: boolean;
     /** Only filled while open, newest first. */
@@ -512,8 +512,6 @@ export class Game {
   /** The expedition log window. The field station waits (no time passes) while it's open. */
   private expeditionLogOpen = false;
   private expeditions: ExpeditionRecord[] = [];
-  /** The status card's window (statusCard.ts): the field station waits too. */
-  private statusCardOpen = false;
   private justEnded: ExpeditionRecord | null = null;
 
   private placing: BuildingType | null = null;
@@ -1251,13 +1249,12 @@ export class Game {
     if (i.wasPressed('KeyM')) this.sounds.toggle();
     if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
     if (i.wasPressed('Escape')) {
-      if (this.statusCardOpen) this.closeStatusCard();
-      else if (this.expeditionLogOpen) this.closeExpeditionLog();
+      if (this.expeditionLogOpen) this.closeExpeditionLog();
       else this.leaveShip();
     }
     if (i.wasPressed('KeyC')) this.toggleCortex();
     i.clearPresses();
-    const passed = this.expeditionLogOpen || this.statusCardOpen ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1);
+    const passed = this.expeditionLogOpen || this.posing ? 0 : dt * (this.fastForward ? CONFIG.devFastForward : 1);
     if (this.stage !== 'signal') turnWhileWaiting(this.world, passed);
     if (this.stage === 'waiting' || this.stage === 'dropping') printRack(this.world, passed);
     this.saveIn -= dt;
@@ -1387,50 +1384,33 @@ export class Game {
     return { x: Math.round(at.x), y: Math.round(at.y), w: art.w * scale, h: art.h * scale };
   }
 
-  openStatusCard() {
-    // (Not while an expedition is ending or landing: the planet is about to change.)
-    if (this.welcome || (this.stage && this.stage !== 'waiting')) return;
-    this.hudAt = 0;
-    this.closeExpeditionLog();
-    this.statusCardOpen = true;
-  }
-
-  closeStatusCard() {
-    this.hudAt = 0;
-    this.statusCardOpen = false;
-    this.cardShots = {};
-  }
-
-  /** The status card's pictures, kept while its window is open (only the words change with the name). */
-  private cardShots: Partial<Record<CardDesign, CardPictures>> = {};
-  /** They're being drawn: the game itself waits, as they share what the drawing keeps. */
+  /** A status card's picture is being drawn: the game itself waits, as they share what the drawing keeps. */
   private posing: Promise<unknown> | null = null;
 
-  /** The status card, drawn now. null: its window has been closed meanwhile. */
-  async statusPicture(design: CardDesign, name: string): Promise<HTMLCanvasElement | null> {
+  /** The pictures and numbers for a status card, as things are now. null: the player has left the Archive meanwhile. */
+  async statusCard(design: CardDesign): Promise<{ data: CardData; pictures: CardPictures } | null> {
     while (this.posing) await this.posing;
-    if (!this.statusCardOpen) return null;
     const w = this.world;
-    let shots = this.cardShots[design];
-    if (!shots) {
-      const making = cardPictures(this.assets, w, design);
-      // (Waited for by others too: a failure is only told to whoever asked.)
-      this.posing = making.catch(() => null);
-      try {
-        shots = await making;
-      } finally {
-        this.posing = null;
-        this.redraw.ask();
-      }
-      if (!this.statusCardOpen || w !== this.world) return null;
-      this.cardShots[design] = shots;
+    const gone = () => this.room !== 'archive' || w !== this.world;
+    if (gone()) return null;
+    const data = cardData(w);
+    const making = cardPictures(this.assets, w, hasStation(w) ? design : 'planet');
+    // (Waited for by others too: a failure is only told to whoever asked.)
+    this.posing = making.catch(() => null);
+    try {
+      const pictures = await making;
+      return gone() ? null : { data, pictures };
+    } finally {
+      this.posing = null;
+      this.redraw.ask();
     }
-    return drawCard(this.assets, w, shots, name);
   }
+
+  /** Draws a status card: finished, or `now` seconds after it began to appear. */
+  drawStatusCard = (made: { data: CardData; pictures: CardPictures }, name: string, now?: number, onto?: HTMLCanvasElement) => drawCard(this.assets, made.data, made.pictures, name, now, onto);
 
   openExpeditionLog() {
     this.hudAt = 0;
-    this.statusCardOpen = false;
     this.expeditions = loadExpeditions();
     this.expeditionLogOpen = true;
   }
@@ -1541,8 +1521,7 @@ export class Game {
     if (i.wasPressed('KeyL')) this.toggleLab();
     if (i.wasPressed('KeyC')) this.toggleCortex();
     if (i.wasPressed('Escape')) {
-      if (this.statusCardOpen) this.closeStatusCard();
-      else if (this.expeditionLogOpen) this.closeExpeditionLog();
+      if (this.expeditionLogOpen) this.closeExpeditionLog();
       else if (this.labOpen) this.labOpen = false;
       else if (this.room) this.leaveShip();
       else if (this.placing) this.placing = null;
@@ -1575,9 +1554,9 @@ export class Game {
     if (this.saveIn <= 0) this.save();
 
     // While developing, F switches fast-forward on and off (to test slow things like slime).
-    // No time passes while the expedition log or the status card is open.
+    // No time passes while the expedition log is open, or a status card is being drawn.
     if (i.wasPressed('KeyF')) this.fastForward = !this.fastForward;
-    const steps = this.expeditionLogOpen || this.statusCardOpen ? 0 : this.fastForward ? CONFIG.devFastForward : 1;
+    const steps = this.expeditionLogOpen || this.posing ? 0 : this.fastForward ? CONFIG.devFastForward : 1;
     for (let n = 0; n < steps; n++) updateWorld(this.world, dt);
     // The Command Center is lost: a new one on the same planet (see newExpedition in world.ts).
     if (!this.world.buildings.some((b) => b.type === CONFIG.startBuilding)) this.loseCommand();
@@ -2944,6 +2923,7 @@ export class Game {
       nightSignature(r, w),
       sunlightSignature(r, w, buildingsOnScreen(r, w), this.assets),
       waterSignature(w),
+      glitterSignature(w),
       // (Close up only.)
       farSlimeShown(r) > 0 ? '' : `${slimeSpillSignature(w)},${slimeSurgeSignature(CONFIG.map.tileSize * r.worldScale)}`,
       steamSignature(w),
@@ -2966,7 +2946,7 @@ export class Game {
   private updateHud(hover: { tx: number; ty: number } | null) {
     const w = this.world;
     const now = performance.now();
-    const state = [this.camX, this.camY, this.zoomIndex, this.fly ? this.flyZoom : 0, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.room, this.expeditionLogOpen, this.statusCardOpen, w.version, hover?.tx, hover?.ty].join('|');
+    const state = [this.camX, this.camY, this.zoomIndex, this.fly ? this.flyZoom : 0, this.far, this.animating, this.stage, this.landed, this.placing, this.shownTab(), this.selected && w.buildings.indexOf(this.selected), this.selectedSalvage && w.salvage.indexOf(this.selectedSalvage), this.labOpen, this.room, this.expeditionLogOpen, w.version, hover?.tx, hover?.ty].join('|');
     if (now - this.hudAt < 100 && state === this.hudState) return;
     this.hudAt = now;
     this.hudState = state;
@@ -3121,7 +3101,6 @@ export class Game {
         notice: this.saveNotice,
         backups: this.backups,
       },
-      statusCard: { open: this.statusCardOpen, station: hasStation(w) },
       expeditionLog: { open: this.expeditionLogOpen, expeditions: this.expeditionLogOpen ? this.expeditions : [], justEnded: this.justEnded },
       sound: { effects: { ...this.sounds.levels.effects }, music: { ...this.sounds.levels.music } },
       fastForward: this.fastForward,

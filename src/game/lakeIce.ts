@@ -214,7 +214,7 @@ function clearIce(r: number, g: number, b: number, own: Colour, seen: number): C
 const Slow = { mainX: 0, mainY: 1, fineX: 2, fineY: 3, tone: 4, some: 5, windX: 6, windY: 7 } as const;
 const SLOW = 8;
 
-/** Paints the lake ice of an area of a block: call `at` for each of its pixels, row by row. It gives the colour there, in `colour`. */
+/** Paints the lake ice of an area of a block: call `at` for each of its pixels, row by row. It gives the colour there, in `colour`, and whether it's on the lit edge beside open water, in `edge`. */
 export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: number, p: number, ax: number, ay: number, tw: number, th: number) {
   const cfg = CONFIG.ice.look.lake;
   const own = rgbOf(cfg.colour);
@@ -267,6 +267,7 @@ export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: numb
   };
 
   const colour: Colour = [0, 0, 0];
+  const edge = { lit: false };
   const s = new Float64Array(SLOW);
   /**
    * The pixel at (u, v), in tiles from the block's corner. a, wx, wy: the tile of the grid up and left of it, and how far it is from there
@@ -324,6 +325,7 @@ export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: numb
 
     // (Only beside open water, not where it meets bare land.)
     const lit = facing && blend(grid.open) > 0.2 ? facing : 0;
+    edge.lit = lit > 0;
     const f = lit > 0 ? 1 + cfg.edgeLight : lit < 0 ? 1 - cfg.edgeShade : 1;
     const grey = (r + g + b) / 3;
     for (let n = 0; n < 3; n++) {
@@ -333,7 +335,7 @@ export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: numb
     }
     return true;
   };
-  return { at, colour };
+  return { at, colour, edge };
 }
 
 /** The colour of a whole tile of it, zoomed out and on the globe. r, g, b: the water's. null: no lake there. */

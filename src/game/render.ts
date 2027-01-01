@@ -16,6 +16,7 @@ import { drawPaintedLights, modeLights } from './lightRender';
 import { canPlace, climateNow, climateRadius, climateWorks, commandOf, defOf, buildRadius, droneRange, maxHp, projectProgress, salvageInRange, salvageSize, tilesApart, working, type Building, type Salvage, type World } from './world';
 import { drawSlimeFar, drawSlimeGlow, farSlimeShown, prepareSlimeFar, drawSlimeSpills, drawSlimeSurges, paintSlime, slimeFront } from './slimeRender';
 import { overgrowthSprite } from './overgrowth';
+import { drawGlitter } from './iceGlitter';
 import { drawWater } from './waterRender';
 import { drawSteam, type SteamSource } from './steamRender';
 import { drawRain } from './rainRender';
@@ -248,6 +249,8 @@ export function drawWorld(r: PixelRenderer, assets: Assets, w: World, p: Pointer
 
   // The haze of polluted air (not over Thermal View, which has to be read).
   if (!thermalPicture()) drawFlatHaze(r, w, copies);
+  // Glitter on the edges of lake ice. (Over the haze: under it, single pixels can't be seen.)
+  drawGlitter(r, w);
 
   // Night on the dark side, with the field station's lights (too small to see when zoomed far out).
   drawNight(r, w, !small);

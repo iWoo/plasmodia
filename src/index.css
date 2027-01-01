@@ -417,11 +417,6 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 .cell-text { position: relative; }
 
 /* ---------- Status card ---------- */
-.status-card { width: min(32rem, calc(100vw - 1rem)); }
-.status-card .expedition-log-scroll { display: flex; flex-direction: column; gap: 0.5rem; }
-.status-card-name input { width: 14rem; max-width: 100%; box-sizing: border-box; padding: 0.3em 0.5em; border: 1px solid #3a4658; border-radius: 4px; background: #1c2430; color: #e8eef8; font: inherit; }
-.status-card-picture { aspect-ratio: 4 / 5; display: grid; place-items: center; background: #0b0f16; }
-.status-card-picture img { display: block; width: 100%; }
 
 /* ---------- Small screens (phones) ---------- */
 /* Windows start under the line along the top, and leave the build bar in view. */
@@ -715,10 +710,20 @@ body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem)
 .archive p { margin: 0; font-size: 0.75rem; }
 .archive b { font-weight: normal; color: #fff; }
 /* Before it opens: a circle that fills with each expedition. */
-.archive-gathering { align-items: center; justify-content: center; gap: 1rem; text-align: center; }
+.archive-gathering { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; text-align: center; }
 .archive-ring { position: relative; flex: none; }
 .archive-ring canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 .archive-ring span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
+/* The status card: its words and choices, and beside them (or below, where it's narrow) the card. */
+.status-card { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 1.5rem; padding: 0.25rem; }
+.status-card-about { flex: 1 1 17rem; max-width: 32rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.625rem; }
+.status-card h2 { margin: 0; font-size: 1.125rem; font-weight: normal; color: #4ad0e0; }
+.archive .status-card p { font-size: 0.8125rem; line-height: 1.5; }
+.status-card-name input { width: 14rem; max-width: 100%; box-sizing: border-box; padding: 0.3em 0.5em; border: 1px solid #3a4658; border-radius: 4px; background: #1c2430; color: #e8eef8; font: inherit; }
+.status-card-pictures { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.status-card-make { color: #4ad0e0; border-color: #4ad0e0; }
+.status-card-picture { flex: 1 1 19rem; max-width: 32rem; }
+.status-card-picture canvas { display: block; width: 100%; border: 1px solid #3a4656; box-sizing: border-box; }
 /* What the graph says at the spin pointed at. */
 .archive-reading { display: flex; flex-wrap: wrap; gap: 0.125rem 1rem; font-size: 0.8125rem; color: #8a96a2; }
 .archive-reading > span { white-space: nowrap; }

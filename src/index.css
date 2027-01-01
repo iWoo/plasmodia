@@ -419,7 +419,7 @@ body:has(.look-drawer.open) .announcements { right: calc(min(26rem, 100vw - 4rem
 /* ---------- Status card ---------- */
 .status-card { width: min(32rem, calc(100vw - 1rem)); }
 .status-card .expedition-log-scroll { display: flex; flex-direction: column; gap: 0.5rem; }
-.status-card-name input { width: 14rem; max-width: 100%; }
+.status-card-name input { width: 14rem; max-width: 100%; box-sizing: border-box; padding: 0.3em 0.5em; border: 1px solid #3a4658; border-radius: 4px; background: #1c2430; color: #e8eef8; font: inherit; }
 .status-card-picture { aspect-ratio: 4 / 5; display: grid; place-items: center; background: #0b0f16; }
 .status-card-picture img { display: block; width: 100%; }
 

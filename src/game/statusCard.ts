@@ -40,8 +40,8 @@ const box = (() => {
 const NO_POINTER: Pointer = { hover: null, placing: null, placeOk: false, selected: null, selectedSalvage: null };
 const breathe = () => new Promise((done) => setTimeout(done));
 
-/** Whether there's a field station to draw (between expeditions there's only the planet). */
-export const hasStation = (w: World) => !!commandOf(w);
+/** Whether there's a field station to draw (between expeditions there's only the planet: the next Command Center is in the list already, but still in orbit). */
+export const hasStation = (w: World) => !w.landing && !!commandOf(w);
 
 /** Where the station's Command Center is, in tiles: its middle. (Between expeditions: where the last one was, or the next one lands.) */
 function centreOf(w: World) {
@@ -233,7 +233,7 @@ export function drawCard(assets: Assets, w: World, pictures: CardPictures, name:
   ctx.fillRect(0, y, W, 2);
   text(t('recovery.title'), edge, y + 66, 34, colours.text, { most: 700 });
   // (Rounded down: 100% is only ever the whole of it.)
-  text(percent(plain(Math.floor(recoveryIndex(w) * 1000 + 1e-6) / 10)), W - edge, y + 72, 56, colours.accent, { align: 'right', bold: true });
+  text(percent(plain((recoveryIndex(w) * 100).toFixed(1))), W - edge, y + 72, 56, colours.accent, { align: 'right', bold: true });
   y += ROWS.index;
 
   const part = (wide - (RECOVERY_PARTS.length - 1) * 20) / RECOVERY_PARTS.length;

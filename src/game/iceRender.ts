@@ -28,7 +28,9 @@ function hash(x: number, y: number, seed: number) {
 
 /** Smooth random values, 0 to 1, `cell` tiles across (the map wraps every MAP_W tiles). */
 function noise(x: number, y: number, cell: number, seed: number) {
-  const u = x / cell;
+  // (A whole number of cells round the planet, so there's no line where the map wraps.)
+  const period = Math.round(MAP_W / cell);
+  const u = (x * period) / MAP_W;
   const v = y / cell;
   const x0 = Math.floor(u);
   const y0 = Math.floor(v);
@@ -36,7 +38,6 @@ function noise(x: number, y: number, cell: number, seed: number) {
   const fy = v - y0;
   const sx = fx * fx * (3 - 2 * fx);
   const sy = fy * fy * (3 - 2 * fy);
-  const period = Math.round(MAP_W / cell);
   const h = (ix: number, iy: number) => hash(((ix % period) + period) % period, iy, seed);
   const a = h(x0, y0) + (h(x0 + 1, y0) - h(x0, y0)) * sx;
   const b = h(x0, y0 + 1) + (h(x0 + 1, y0 + 1) - h(x0, y0 + 1)) * sx;
@@ -54,12 +55,12 @@ export function iceColour(w: World, i: number, r: number, g: number, b: number):
 const scratch = document.createElement('canvas');
 const scratchCtx = scratch.getContext('2d')!;
 
-/** The ice on a block of tiles and one tile more each side, as it was when this was made: ice, pools, how snowy (1) or glacier (0), height. */
+/** The ice on a block of tiles and one tile more each side, as it was when this was made: ice, pools, how snowy (1) or glacier (0), and its slope toward the light (height steps). */
 export interface IceGrid {
   ice: Float32Array;
   pool: Float32Array;
   snowy: Float32Array;
-  high: Float32Array;
+  slope: Float32Array;
   /** The ice on lakes (null: none). */
   lake: LakeGrid | null;
   /** There's some ice or a pool on the block. */
@@ -75,7 +76,7 @@ export function iceGrid(w: World, tx0: number, ty0: number): IceGrid {
   const ice = new Float32Array(G * G);
   const pool = new Float32Array(G * G);
   const snowy = new Float32Array(G * G);
-  const high = new Float32Array(G * G);
+  const slope = new Float32Array(G * G);
   let any = false;
   for (let j = 0; j < G; j++) {
     const ty = Math.min(MAP_H - 1, Math.max(0, ty0 + j - 1));
@@ -85,11 +86,14 @@ export function iceGrid(w: World, tx0: number, ty0: number): IceGrid {
       ice[k] = w.ice[t];
       pool[k] = w.pools[t];
       snowy[k] = iceWant(t) === ICE_WANT.snow || iceMargin(t) > 0 ? 1 : 0;
-      high[k] = w.height[t];
+      // The light comes from the top left. (Worked out here, from the map: the tiles round the block need theirs too, or its edges show.)
+      const row = ty * MAP_W;
+      const x = tx0 + i - 1;
+      slope[k] = (w.height[row + wrapX(x - 1)] - w.height[row + wrapX(x + 1)] + w.height[Math.max(0, ty - 1) * MAP_W + wrapX(x)] - w.height[Math.min(MAP_H - 1, ty + 1) * MAP_W + wrapX(x)]) / 4;
       if (i > 0 && j > 0 && i <= B && j <= B && (w.ice[t] || w.pools[t])) any = true;
     }
   }
-  return { ice, pool, snowy, high, lake: lakeGrid(w, tx0 - 1, ty0 - 1, G), any, look: lookNo };
+  return { ice, pool, snowy, slope, lake: lakeGrid(w, tx0 - 1, ty0 - 1, G), any, look: lookNo };
 }
 
 /** Which of a block's tiles (ICE_BLOCK x ICE_BLOCK) look different from one grid to another: ones that changed, and their neighbours (edges blend). */
@@ -125,7 +129,7 @@ export function paintIce(ctx: CanvasRenderingContext2D, w: World, tx0: number, t
 export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: number, ty0: number, p: number, ox: number, oy: number, ax: number, ay: number, tw: number, th: number, ground: Pixels) {
   if (!grid.any) return;
   const look = CONFIG.ice.look;
-  const { ice, pool, snowy, high } = grid;
+  const { ice, pool, snowy, slope } = grid;
   const W = tw * p;
   const H = th * p;
   if (scratch.width < W || scratch.height < H) {
@@ -139,13 +143,6 @@ export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: 
   const poolEdge = rgbOf(look.poolEdge);
   const poolDeep = rgbOf(look.pool);
   const rimBand = Math.min(0.3, 1.2 / p);
-  // The light comes from the top left: each tile's slope that way (height steps), for shading.
-  const slope = new Float32Array(G * G);
-  for (let j = 1; j < G - 1; j++)
-    for (let i = 1; i < G - 1; i++) {
-      const k = j * G + i;
-      slope[k] = (high[k - 1] - high[k + 1] + high[k - G] - high[k + G]) / 4;
-    }
   const lake = grid.lake && lakePainter(grid.lake, G, tx0, ty0, p, ax, ay, tw, th);
   const under = ground.data;
   const pack = (r: number, g: number, b: number) => ((255 << 24) | (Math.max(0, Math.min(255, Math.round(b))) << 16) | (Math.max(0, Math.min(255, Math.round(g))) << 8) | Math.max(0, Math.min(255, Math.round(r)))) >>> 0;

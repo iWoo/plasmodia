@@ -166,6 +166,8 @@ const DESCRIPTIONS: Record<string, string> = {
   'ice.look.lake.wind': 'How much the wind, which the snow drifts follow, turns from place to place (0 = the same everywhere).',
   'ice.look.lake.reach': 'How far the snow is blown out from snowy land, in sectors. Further where the wind blows off the land.',
   'ice.look.lake.snow': 'How white that snow is (0 = none).',
+  'ice.look.lake.edgeLight': 'How much brighter the edge of the ice is at the top left, where it meets open water (0 = none).',
+  'ice.look.lake.edgeShade': 'How much darker the edge of the ice is at the bottom right, where it meets open water (0 = none).',
   'ice.look.tones': 'How big the steps between light and shade are, for flat tones like pixel art (0 = smooth).',
 
   // ---- Thermal ----

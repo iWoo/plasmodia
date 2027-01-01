@@ -146,6 +146,27 @@ export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: 
   const lake = grid.lake && lakePainter(grid.lake, G, tx0, ty0, p, ax, ay, tw, th);
   const under = ground.data;
   const pack = (r: number, g: number, b: number) => ((255 << 24) | (Math.max(0, Math.min(255, Math.round(b))) << 16) | (Math.max(0, Math.min(255, Math.round(g))) << 8) | Math.max(0, Math.min(255, Math.round(r)))) >>> 0;
+  // How much ice there is (0.5 and up: it's ice), for each pixel and one more each side, so a lake's edge knows what's beside it.
+  const E = W + 2;
+  const amount = new Float32Array(E * (H + 2));
+  for (let y = -1; y <= H; y++) {
+    const v = ay + (y + 0.5) / p;
+    const j0 = Math.floor(v - 0.5);
+    const wy = v - 0.5 - j0;
+    for (let x = -1; x <= W; x++) {
+      const u = ax + (x + 0.5) / p;
+      const i0 = Math.floor(u - 0.5);
+      const wx = u - 0.5 - i0;
+      const a = (j0 + 1) * G + i0 + 1;
+      const top = ice[a] + (ice[a + 1] - ice[a]) * wx;
+      const bot = ice[a + G] + (ice[a + G + 1] - ice[a + G]) * wx;
+      let c = top + (bot - top) * wy;
+      if (c > 0 && c < 1) c += (noise(tx0 + u, ty0 + v, 0.6, 5) - 0.5) * look.roughness + (noise(tx0 + u, ty0 + v, 0.2, 9) - 0.5) * look.roughness * 0.4;
+      amount[(y + 1) * E + x + 1] = c;
+    }
+  }
+  /** Which way a pixel of ice has none beside it: 1 toward the light (up, left), -1 away from it, 0 neither (or both). */
+  const facing = (e: number) => Math.sign(+(amount[e - E] < 0.5) + +(amount[e - 1] < 0.5) - +(amount[e + E] < 0.5) - +(amount[e + 1] < 0.5));
   for (let y = 0; y < H; y++) {
     const v = ay + (y + 0.5) / p;
     const fy = v - 0.5;
@@ -164,11 +185,11 @@ export function paintIceArea(ctx: CanvasRenderingContext2D, grid: IceGrid, tx0: 
       };
       const gx = tx0 + u;
       const gy = ty0 + v;
-      let c = mix(ice);
-      if (c > 0 && c < 1) c += (noise(gx, gy, 0.6, 5) - 0.5) * look.roughness + (noise(gx, gy, 0.2, 9) - 0.5) * look.roughness * 0.4;
+      const e = (y + 1) * E + x + 1;
+      const c = amount[e];
       const k = y * W + x;
       if (c >= 0.5) {
-        if (lake && lake.at(u, v, a, wx, wy, under[k * 4], under[k * 4 + 1], under[k * 4 + 2])) {
+        if (lake && lake.at(u, v, a, wx, wy, under[k * 4], under[k * 4 + 1], under[k * 4 + 2], facing(e))) {
           const [r, g, b] = lake.colour;
           out[k] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
           continue;

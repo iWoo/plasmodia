@@ -1141,8 +1141,10 @@ export const CONFIG = {
        * colour: the ice's own; seen: how much of the water's colour shows through (0 to 1); cracks: how strong the pale cracks are, size:
        * how far apart (1 = about 5 sectors); wind: how much its direction turns from place to place (0 = the same everywhere); reach: how
        * far the snow goes (sectors: more where the wind blows off the land), snow: how white it is there (0 = none).
+       * edgeLight, edgeShade: beside open water its very edge is this much brighter at the top left, and darker at the bottom right (the light
+       * doesn't turn with the sun, like the land's: turning it would mean painting the ice again all day).
        */
-      lake: { colour: '#6e9ab4', seen: 0.7, cracks: 0.3, size: 0.8, wind: 0.7, reach: 2, snow: 1 },
+      lake: { colour: '#6e9ab4', seen: 0.7, cracks: 0.3, size: 0.8, wind: 0.7, reach: 2, snow: 1, edgeLight: 0.1, edgeShade: 0.14 },
     },
   },
 

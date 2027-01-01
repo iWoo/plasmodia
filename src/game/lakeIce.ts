@@ -270,9 +270,9 @@ export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: numb
   const s = new Float64Array(SLOW);
   /**
    * The pixel at (u, v), in tiles from the block's corner. a, wx, wy: the tile of the grid up and left of it, and how far it is from there
-   * to the next (0 to 1). r, g, b: the ground under it. False: it isn't on a lake.
+   * to the next (0 to 1). r, g, b: the ground under it. facing: it's at the ice's edge, toward the light (1) or away from it (-1). False: it isn't on a lake.
    */
-  const at = (u: number, v: number, a: number, wx: number, wy: number, r: number, g: number, b: number): boolean => {
+  const at = (u: number, v: number, a: number, wx: number, wy: number, r: number, g: number, b: number, facing: number): boolean => {
     const blend = (f: Float32Array) => {
       const top = f[a] + (f[a + 1] - f[a]) * wx;
       return top + (f[a + side] + (f[a + side + 1] - f[a + side]) * wx - top) * wy;
@@ -322,11 +322,14 @@ export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: numb
       whiter((Math.round(Math.min(1, Math.max(0, t)) * 4) / 4) * cfg.snow);
     }
 
+    // (Only beside open water, not where it meets bare land.)
+    const lit = facing && blend(grid.open) > 0.2 ? facing : 0;
+    const f = lit > 0 ? 1 + cfg.edgeLight : lit < 0 ? 1 - cfg.edgeShade : 1;
     const grey = (r + g + b) / 3;
     for (let n = 0; n < 3; n++) {
       const under = through(n === 0 ? r : n === 1 ? g : b, grey);
       const c = own[n] + (under - own[n]) * cfg.seen;
-      colour[n] = Math.round(c + (snow[n] - c) * white);
+      colour[n] = Math.min(255, Math.round((c + (snow[n] - c) * white) * f));
     }
     return true;
   };

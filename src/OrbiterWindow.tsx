@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Game, OrbiterHud } from './game/Game'
 import { CONFIG } from './game/config'
 import { BUILD_CLOCK } from './game/render'
-import { SPOKES, levelsOf, type Spoke } from './game/orbiter'
+import { PAID_FOR, SPOKES, levelsOf, type Spoke } from './game/orbiter'
 import { roughTime, fmt, price } from './format'
 import { rich } from './lang/rich'
 import { t } from './lang/text'
@@ -325,7 +325,15 @@ export function OrbiterWindow({ orbiter, game }: { orbiter: OrbiterHud; game: Ga
         ) : (
           <div>
             {t('orbiter.about', { telemetry: t('common.telemetry') })}
-            {orbiter.earning !== null && <div className="dim">{t('orbiter.soFar', { amount: orbiter.earning })}</div>}
+            {orbiter.earning && (
+              <div className="dim">
+                {t('orbiter.soFar', { amount: orbiter.earning.total })}
+                <div className="orbiter-earning">
+                  {PAID_FOR.map((p) => <span key={p}>{t(`award.${p}`, { amount: orbiter.earning!.parts[p] })}</span>)}
+                  {orbiter.earning.firsts.length > 0 && <span>{t('award.firsts', { amount: orbiter.earning.firsts.reduce((n, f) => n + CONFIG.orbiter.firsts[f].pays, 0) })}</span>}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

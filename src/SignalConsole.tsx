@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ConsoleView } from './BootConsole'
 import { CONFIG, PLANET_NAME } from './game/config'
-import type { Award } from './game/orbiter'
+import { PAID_FOR, type Award } from './game/orbiter'
 import { SIGNAL_LINES } from './game/bootText'
 import { t as words } from './lang/text'
 
@@ -23,6 +23,7 @@ export function SignalConsole({ below, how, ready, award, onDone }: { below: num
   const paid = award
     ? [
         award.total > 0 ? words('end.paid', { amount: award.total }) : words('end.paidNone'),
+        ...PAID_FOR.filter((p) => award.parts[p] > 0).map((p) => `  ${words(`award.${p}`, { amount: award.parts[p] })}`),
         ...award.firsts.map((f) => `  ${words('end.paidFirst', { goal: words(`first.${f}.name`), amount: pay.firsts[f].pays })}`),
         ...(award.taught ? [words('end.taught', { amount: award.taught })] : []),
       ]

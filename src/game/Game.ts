@@ -129,7 +129,7 @@ export interface OrbiterHud {
   /** Between expeditions, waiting for the player: upgrades can be bought. */
   canBuy: boolean;
   /** Telemetry this expedition would pay if it ended now (null: none is going on). */
-  earning: number | null;
+  earning: Award | null;
   /** Upgrades bought on each spoke, Telemetry already invested in the next, and the spokes' pictures. */
   levels: Record<Spoke, number>;
   paid: Record<Spoke, number>;
@@ -1352,7 +1352,7 @@ export class Game {
       ship: this.shipButton(),
       telemetry: w.orbiter.telemetry,
       canBuy: this.stage === 'waiting',
-      earning: this.stage || !this.room ? null : awardFor(w).total,
+      earning: this.stage || !this.room ? null : awardFor(w),
       levels: { ...w.orbiter.levels },
       paid: { ...w.orbiter.paid },
       shotEnergy: levelsOf('laser').map((_, i) => shotEnergy(w, i + 1)),

@@ -1745,15 +1745,17 @@ export const CONFIG = {
   orbiter: {
     /**
      * The Telemetry an expedition pays when it ends, added together and rounded down.
-     * - perSpin: for each spin (a day on the planet: day.length) it lasted, the same however long it goes on.
-     * The others are (amount / per) to the power of `power`, so they grow more slowly the more there is:
+     * Each is (amount / per) to the power of `power`. Below a power of 1 they grow more slowly the more there is, so waiting pays little:
+     * - time: spins (days on the planet: day.length) it lasted. 1 spin pays 1.5, 4 pay 3.7, 18 pay 10, 68 pay 23.
      * - gathered: resources gathered. 6,000 (about 5 minutes) pays 1, 100,000 6, 1 million 28.
      * - cleared: slime tiles shot by the laser (enemies from waves are meant to count here too).
+     * - restored: how much of the Recovery Index it added (0.01 = 1%): each 1% pays the same, so a whole planet pays 100.
      */
     award: {
-      perSpin: 1,
+      time: { per: 0.54, power: 0.65 },
       gathered: { per: 6000, power: 0.65 },
       cleared: { per: 25, power: 0.65 },
+      restored: { per: 0.01, power: 1 },
     },
     /** Paid on top, once ever, by the expedition that first does it. */
     firsts: {

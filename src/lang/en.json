@@ -536,7 +536,7 @@
     "description": "Log when an expedition ends, shown in capitals like an old computer console."
   },
   "end.paidFirst": {
-    "defaultMessage": "Including {goal}: +{amount}",
+    "defaultMessage": "{goal}: +{amount}",
     "description": "Log when an expedition ends, shown in capitals like an old computer console. Part of the Telemetry received. goal: something done for the first time, such as \"First chip made\"."
   },
   "end.taught": {
@@ -3010,6 +3010,26 @@
   "orbiter.between": {
     "defaultMessage": "Upgrades are fitted between expeditions.",
     "description": "Orbiter window."
+  },
+  "award.gathered": {
+    "defaultMessage": "Resources: +{amount}",
+    "description": "Part of the Telemetry an expedition earns: for resources gathered. In the orbiter window, and in the log when it ends (in capitals)"
+  },
+  "award.time": {
+    "defaultMessage": "Time: +{amount}",
+    "description": "Part of the Telemetry an expedition earns: for how long the expedition lasted. In the orbiter window, and in the log when it ends (in capitals)"
+  },
+  "award.cleared": {
+    "defaultMessage": "Slime burned: +{amount}",
+    "description": "Part of the Telemetry an expedition earns: for slime burned by lasers. In the orbiter window, and in the log when it ends (in capitals)"
+  },
+  "award.restored": {
+    "defaultMessage": "Planet restored: +{amount}",
+    "description": "Part of the Telemetry an expedition earns: for how much of the planet was restored. In the orbiter window, and in the log when it ends (in capitals)"
+  },
+  "award.firsts": {
+    "defaultMessage": "First times: +{amount}",
+    "description": "Part of the Telemetry an expedition earns: for things done for the first time ever. In the orbiter window."
   },
   "orbiter.about": {
     "defaultMessage": "Upgrades are kept for good, on every planet. Each expedition pays {telemetry} when it ends.",

@@ -6,6 +6,7 @@
 
 import { CONFIG, LIFEFORMS, type Lifeform } from './config';
 import { GOALS, PROTOCOL_STEPS, type Goal, type ProtocolStep } from './protocol';
+import { recoveryIndex } from './recovery';
 import type { World } from './world';
 
 /** The kinds of upgrade: each is a spoke of the wheel, in the order they go round it (clockwise from the top). */
@@ -93,9 +94,15 @@ export const canSeal = (o: Orbiter) => levelsOf('targeting').slice(0, o.levels.t
 /** What's left to pay for a spoke's next upgrade (0: it has them all). */
 export const leftToPay = (o: Orbiter, spoke: Spoke) => Math.max(0, (nextLevel(o, spoke)?.cost ?? 0) - o.paid[spoke]);
 
+/** What Telemetry is paid for, besides the firsts: each has its numbers in CONFIG.orbiter.award. */
+export const PAID_FOR = ['gathered', 'time', 'cleared', 'restored'] as const;
+export type PaidFor = (typeof PAID_FOR)[number];
+
 /** What an expedition's Telemetry is made of. */
 export interface Award {
   total: number;
+  /** How much of it is for what (whole numbers; with the firsts they add up to the total). */
+  parts: Record<PaidFor, number>;
   /** Things done for the first time ever in this expedition. */
   firsts: First[];
   /** What losing the Command Center added to Resonance. */
@@ -107,10 +114,22 @@ export const expeditionSeconds = (w: World) => Math.max(0, w.time - w.stats.star
 
 /** The Telemetry this expedition would pay if it ended now. */
 export function awardFor(w: World): Award {
-  const a = CONFIG.orbiter.award;
-  // (These grow more slowly the more there is: late expeditions pay far more, but not hundreds of times more. Time pays the same for every spin.)
-  const curve = (amount: number, c: { per: number; power: number }) => (Math.max(0, amount) / c.per) ** c.power;
-  const earned = curve(w.stats.gathered, a.gathered) + (expeditionSeconds(w) / CONFIG.day.length) * a.perSpin + curve(w.stats.cleared, a.cleared);
+  const amounts: Record<PaidFor, number> = {
+    gathered: w.stats.gathered,
+    time: expeditionSeconds(w) / CONFIG.day.length,
+    cleared: w.stats.cleared,
+    restored: recoveryIndex(w) - w.stats.recoveredFrom,
+  };
+  // (Most grow more slowly the more there is: late expeditions pay far more, but not hundreds of times more.)
+  const exact = PAID_FOR.map((part) => {
+    const { per, power } = CONFIG.orbiter.award[part];
+    return { part, pays: (Math.max(0, amounts[part]) / per) ** power };
+  });
+  const earned = Math.floor(exact.reduce((n, e) => n + e.pays, 0));
+  // (Each rounded down; what that loses goes to those that lost most, so they add up.)
+  const parts = Object.fromEntries(exact.map((e) => [e.part, Math.floor(e.pays)])) as Record<PaidFor, number>;
+  const left = earned - PAID_FOR.reduce((n, p) => n + parts[p], 0);
+  for (const { part } of exact.sort((a, b) => (b.pays % 1) - (a.pays % 1)).slice(0, left)) parts[part]++;
   const done: Record<First, boolean> = {
     chip: Object.values(w.researched).some((n) => n > 0),
     tech: w.techs.length > 0,
@@ -119,7 +138,7 @@ export function awardFor(w: World): Award {
     hour: expeditionSeconds(w) >= 3600,
   };
   const firsts = FIRSTS.filter((f) => done[f] && !w.orbiter.firsts.includes(f));
-  return { total: Math.floor(earned) + firsts.reduce((n, f) => n + CONFIG.orbiter.firsts[f].pays, 0), firsts, taught: w.stats.taught };
+  return { total: earned + firsts.reduce((n, f) => n + CONFIG.orbiter.firsts[f].pays, 0), parts, firsts, taught: w.stats.taught };
 }
 
 /** The expedition is over: pays its Telemetry. Call once per expedition. */

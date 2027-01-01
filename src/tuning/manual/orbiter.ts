@@ -62,13 +62,14 @@ export const ORBITER: ManualTab = {
         {
           table: [
             ['For', 'Pays'],
-            ['Time', `${n(A.perSpin)} for each spin`],
+            ['Time', `${[1, 4, 12, 50].map((x) => `${pays(x, A.time)} for ${n(x)}`).join(', ')} spins`],
             ['Resources gathered', `${[6000, 100000, 1000000, 10000000].map((x) => `${pays(x, A.gathered)} for ${n(x)}`).join(', ')}`],
             ['Slime sectors burned', `${[25, 100, 500, 2000].map((x) => `${pays(x, A.cleared)} for ${n(x)}`).join(', ')}`],
+            ['Planet restored', `${pays(0.01, A.restored)} for each 1% of the Recovery Index gained`],
             ...FIRSTS.map((f) => [name(`first.${f}`), `${n(O.firsts[f].pays)}, once ever`]),
           ],
         },
-        '**Resources and slime pay less and less** the more there is, so several solid expeditions pay better than one endless one. Time always pays the same.',
+        '**Time, resources and slime pay less and less** the more there is, so several solid expeditions pay better than one endless one, and waiting in a stalemate pays little. Restoring the planet always pays the same.',
       ],
       settings: ['orbiter.award', 'orbiter.firsts'],
     },

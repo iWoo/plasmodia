@@ -5,6 +5,9 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Telemetry rewards restoring, not waiting:** each 1% of the Recovery Index an expedition adds now pays 1. Time pays less and less the longer an expedition lasts, instead of 1 per spin forever. Short expeditions pay about the same as before.
+- **See what earned it:** the orbiter's window and the console at the end of an expedition now show how much Telemetry came from resources, time, slime and restoring.
+
 ## v500 (2027-01-01)
 
 - **Cut-off buildings are easier to spot:** their red wires are brighter and thicker, and each one carries a small red mark with a pulled plug.

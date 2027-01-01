@@ -146,3 +146,25 @@ export function drawBars(s: Sheet, rows: { spin: number; expedition: number }[],
   if (picked !== null) pointer(s, x(rows[picked].spin), area)
   return x
 }
+
+/** A circle in `of` parts, clockwise from the top, the first `full` of them filled. */
+export function drawRing(canvas: HTMLCanvasElement, full: number, of: number) {
+  const look = CONFIG.ui.archive.ring
+  const c = canvas.getContext('2d')!
+  const [w, h] = [canvas.width, canvas.height]
+  const outer = Math.min(w, h) / 2
+  const part = (2 * Math.PI) / of
+  c.clearRect(0, 0, w, h)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [dx, dy] = [x + 0.5 - w / 2, y + 0.5 - h / 2]
+      const r = Math.hypot(dx, dy)
+      if (r > outer || r < outer - look.width) continue
+      const turn = (Math.atan2(dx, -dy) + 2 * Math.PI) % (2 * Math.PI)
+      const into = turn % part
+      if (of > 1 && r * Math.sin(Math.min(into, part - into, Math.PI / 2)) < look.gap / 2) continue
+      c.fillStyle = turn < full * part ? look.full : look.empty
+      c.fillRect(x, y, 1, 1)
+    }
+  }
+}

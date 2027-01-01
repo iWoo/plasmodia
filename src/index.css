@@ -706,6 +706,11 @@ body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem)
 .archive-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.375rem; overflow: auto; overscroll-behavior: contain; }
 .archive p { margin: 0; font-size: 0.75rem; }
 .archive b { font-weight: normal; color: #fff; }
+/* Before it opens: a circle that fills with each expedition. */
+.archive-gathering { align-items: center; justify-content: center; gap: 1rem; text-align: center; }
+.archive-ring { position: relative; flex: none; }
+.archive-ring canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.archive-ring span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
 /* What the graph says at the spin pointed at. */
 .archive-reading { display: flex; flex-wrap: wrap; gap: 0.125rem 1rem; font-size: 0.8125rem; color: #8a96a2; }
 .archive-reading > span { white-space: nowrap; }

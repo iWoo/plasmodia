@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { clock, fmt, plain, price, spinText } from './format'
 import { CONFIG } from './game/config'
-import type { Game, Hud } from './game/Game'
+import { ROOMS, type Game, type Hud } from './game/Game'
 import { groupOf, isWarning, MESSAGE_GROUPS, type LogEntry, type MessageGroup } from './game/messages'
 import { rich } from './lang/rich'
 import { t } from './lang/text'
@@ -28,10 +28,9 @@ let hiddenLast: MessageGroup[] = []
 const NONE: readonly LogEntry[] = []
 
 /** `orbiterIcon`: beside the way to its rooms, the same as on the zoom line. */
-export function CommandWindow({ game, sel, rooms, spin, crt, setCrt, orbiterIcon }: {
+export function CommandWindow({ game, sel, spin, crt, setCrt, orbiterIcon }: {
   game: Game | null
   sel: NonNullable<Hud['selected']>
-  rooms: Hud['rooms']
   spin: Hud['spin']
   crt: boolean
   setCrt: (on: boolean) => void
@@ -123,7 +122,7 @@ export function CommandWindow({ game, sel, rooms, spin, crt, setCrt, orbiterIcon
         )}
         <div className="command-orbiter">
           {orbiterIcon && <img src={orbiterIcon} alt={t('command.aboard')} title={t('command.aboard')} draggable={false} />}
-          {rooms.map((r) => (
+          {ROOMS.map((r) => (
             <button key={r} onClick={() => game?.openShip(r, { direct: true })}>
               {t(`ship.room.${r}`)}{r === 'cortex' && <span className="key"> (C)</span>}
             </button>

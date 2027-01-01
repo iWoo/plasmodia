@@ -2007,6 +2007,18 @@
     "defaultMessage": "Archive",
     "description": "A room of the orbiter, on a button: graphs of past expeditions. Keep it short."
   },
+  "archive.gathering": {
+    "defaultMessage": "Gathering data",
+    "description": "The Archive, a room of the orbiter, before it opens. Its title."
+  },
+  "archive.gathering.count": {
+    "defaultMessage": "{finished} / {of}",
+    "description": "The Archive, a room of the orbiter, before it opens. Inside a circle that fills up: expeditions finished, out of how many it takes."
+  },
+  "archive.gathering.about": {
+    "defaultMessage": "The Archive opens once {of} expeditions are finished, when there's enough to compare.",
+    "description": "The Archive, a room of the orbiter, before it opens. of: a number, 6."
+  },
   "archive.tab.recovery": {
     "defaultMessage": "Recovery",
     "description": "The Archive, a room of the orbiter with graphs of the planet's history. A button: how far the planet has recovered."

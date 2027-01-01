@@ -47,7 +47,7 @@ import {
   type Building, type Chip, type Notice, type Salvage, type Vent, type World, shotEnergy, shotLacks, shotUses, underOrbiter,
 } from './world';
 import { historyText } from './history';
-import { archiveOf, archiveOpen, archiveStamp } from './archive';
+import { archiveOf, archiveStamp } from './archive';
 import { VERSION, loadExpeditions, mergeExpeditions, eraseExpeditions, recordExpedition, type ExpeditionRecord, expeditionStats, type ExpeditionStats } from './expeditionLog';
 import { drawShip, type ShipView } from './shipRender';
 import { makeSaveFile, saveFileName, type ImportedGame } from './saveFile';
@@ -144,7 +144,7 @@ export interface OrbiterHud {
   slots: number[];
 }
 
-/** The orbiter's rooms, from left to right (the Archive opens later: Hud.rooms). */
+/** The orbiter's rooms, from left to right. */
 export const ROOMS = ['telemetry', 'cortex', 'archive'] as const;
 export type Room = (typeof ROOMS)[number];
 
@@ -381,8 +381,6 @@ export interface Hud {
   lab: LabHud;
   /** The room of the orbiter the player is in (null: not aboard). */
   room: Room | null;
-  /** The rooms that are open, in order. */
-  rooms: Room[];
   chips: ChipsHud;
   save: {
     /** Whole seconds since the last save, or null before the first. */
@@ -3051,7 +3049,6 @@ export class Game {
       clock: this.clockReading(),
       lab: this.labHud(price),
       room: this.room,
-      rooms: ROOMS.filter((r) => r !== 'archive' || archiveOpen(w)),
       chips: this.chipsHud(),
       save: {
         savedAgo: this.lastSavedAt === null ? null : Math.max(0, Math.floor((Date.now() - this.lastSavedAt) / 1000)),

@@ -1,10 +1,10 @@
 // What the Archive shows (Archive.tsx, a room of the orbiter): the planet's history (history.ts) and the expedition log
 // (expeditionLog.ts), read into rows. Only looks; changes nothing.
 
-import { CONFIG, RESOURCES, RESTORING, type RecoveryPart } from './config';
+import { CONFIG, RESOURCES, type RecoveryPart } from './config';
 import { expeditionStats, loadExpeditions, type ExpeditionRecord } from './expeditionLog';
 import { COLUMNS, USES, countsForRecord, historyRow, spinsPlayed, type PerResource, type Use } from './history';
-import { RECOVERY_PARTS, recoveryIndex } from './recovery';
+import { RECOVERY_PARTS } from './recovery';
 import type { World } from './world';
 
 /** How things stood at a spin. */
@@ -35,6 +35,8 @@ export interface ArchiveExpedition {
 export interface ArchiveData {
   /** Changes when there's something new to show. */
   stamp: string;
+  /** Expeditions finished so far: it opens at CONFIG.history.opensAfter. */
+  finished: number;
   /** Oldest first, a row a spin (or fewer, on an old planet). */
   rows: ArchiveRow[];
   /** How things stand now, partway through a spin (null: between expeditions). */
@@ -44,9 +46,6 @@ export interface ArchiveData {
   /** What each resource was used for in all recorded expeditions. */
   uses: Record<Use, PerResource>;
 }
-
-/** Whether there's anything to show: from the first finished building that restores the planet on. (What it recovers is never lost, so the room stays.) */
-export const archiveOpen = (w: World) => recoveryIndex(w) > 0 || w.buildings.some((b) => RESTORING.includes(b.type) && b.buildLeft <= 0);
 
 /** Changes once a spin, and when an expedition begins or ends. */
 export const archiveStamp = (w: World) => [w.coldSeed, w.history.expedition, !!w.landing, Math.floor(spinsPlayed(w))].join(' ');
@@ -82,5 +81,7 @@ export function archiveOf(w: World): ArchiveData {
   if (under) expeditions.unshift({ number: w.history.expedition, how: 'now', spins: stats.time / CONFIG.day.length, built: stats.built, lost: stats.lost, burned: w.stats.cleared });
   const counted = [...log.map((r) => r.counts), under ? countsForRecord(w).counts : undefined];
   const uses = Object.fromEntries(USES.map((u) => [u, Object.fromEntries(RESOURCES.map((r) => [r, counted.reduce((sum, c) => sum + (c?.used[u][r] ?? 0), 0)]))])) as Record<Use, PerResource>;
-  return { stamp: archiveStamp(w), rows: kept.map((row, i) => readRow(row, kept[i - 1])), now: under ? readRow(historyRow(w), kept[kept.length - 1]) : null, expeditions, uses };
+  // (Or as many as this planet has counted: the log can be erased.)
+  const finished = Math.max(log.length, newest);
+  return { stamp: archiveStamp(w), finished, rows: kept.map((row, i) => readRow(row, kept[i - 1])), now: under ? readRow(historyRow(w), kept[kept.length - 1]) : null, expeditions, uses };
 }

@@ -1577,8 +1577,8 @@ export const CONFIG = {
     backupsKept: 3,
   },
 
-  /** The planet's history for graphs (history.ts): a row each spin. most: rows kept; past that, every other older one is left out (600 rows take about 60 KB in each save). */
-  history: { most: 600 },
+  /** The planet's history for graphs (history.ts): a row each spin. most: rows kept; past that, every other older one is left out (600 rows take about 60 KB in each save). opensAfter: expeditions to finish before the Archive shows it (until then: how many so far). */
+  history: { most: 600, opensAfter: 6 },
 
   newBuild: {
     /** Minutes between looks for a newer published build (it also looks when the player comes back to the page). */
@@ -2082,6 +2082,8 @@ export const CONFIG = {
       stripes: ['#0e1e2c', '#1c768c', '#aafaff'],
       made: '#199e70', used: '#d95926', mark: '#ffb050', shade: '#0e1b28',
       words: '#8a96a2', names: '#c0cad6', bright: '#ffffff', axis: '#24384a', grid: '#122230',
+      // (The circle while it's still gathering data: across and thickness, in large pixels; and the space between its parts: even numbers, or the edges get ragged.)
+      ring: { size: 64, width: 8, gap: 4, empty: '#3a4656', full: '#4ad0e0' },
     },
     /** Resource amounts roll up to a higher number like an odometer, over this many seconds (going down is instant). */
     odometer: { seconds: 0.6 },

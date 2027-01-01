@@ -1,8 +1,9 @@
 // The Archive, a room of the orbiter (ShipRooms.tsx): how the planet has recovered, what the station made and used, and
 // every expedition. What it shows: game/archive.ts. Its graphs: archiveGraph.ts. Picked on previews/archive/.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { drawBars, drawStripes, sheet, type Sheet, type XOf } from './archiveGraph'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { drawBars, drawRing, drawStripes, sheet, type Sheet, type XOf } from './archiveGraph'
+import { Drawing } from './Drawing'
 import { fmt, percent, plain } from './format'
 import type { ArchiveData, ArchiveExpedition, ArchiveRow } from './game/archive'
 import { CONFIG, RESOURCES, type Resource } from './game/config'
@@ -13,14 +14,14 @@ import { rich } from './lang/rich'
 import { t } from './lang/text'
 import { resourceName } from './names'
 
-const TABS = ['recovery', 'resources', 'expeditions'] as const
+const TABS = ['resources', 'expeditions', 'recovery'] as const
 /** (Biomass has nothing to show until life can return.) */
 const PARTS = RECOVERY_PARTS.filter((p) => p !== 'life')
 const share = (v: number) => percent(plain((v * 100).toFixed(1)))
 
 export function Archive({ game }: { game: Game | null }) {
   const [data, setData] = useState<ArchiveData | null>(() => game?.archive() ?? null)
-  const [tab, setTab] = useState<(typeof TABS)[number]>('recovery')
+  const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0])
   const [resource, setResource] = useState<Resource>('energy')
   const [lately, setLately] = useState(false)
   const [asTable, setAsTable] = useState(false)
@@ -30,6 +31,7 @@ export function Archive({ game }: { game: Game | null }) {
     return () => clearInterval(id)
   }, [game])
   if (!data) return null
+  if (data.finished < CONFIG.history.opensAfter) return <Gathering finished={data.finished} />
 
   // (Resources count whole spins: the one under way would look like a poor one.)
   const all = tab === 'recovery' && data.now ? [...data.rows, data.now] : data.rows
@@ -55,6 +57,25 @@ export function Archive({ game }: { game: Game | null }) {
             : tab === 'recovery' ? <Recovered {...props} />
               : <Resources {...props} data={data} resource={resource} choose={setResource} icons={game?.resourceIcons()} />}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/** Before there's enough to show: a part of the circle for each expedition finished. */
+function Gathering({ finished }: { finished: number }) {
+  const of = CONFIG.history.opensAfter
+  const draw = useCallback((canvas: HTMLCanvasElement) => drawRing(canvas, finished, of), [finished, of])
+  const { size } = CONFIG.ui.archive.ring
+  return (
+    <div className="archive">
+      <div className="archive-screen archive-gathering">
+        <b>{t('archive.gathering')}</b>
+        <div className="archive-ring" style={{ width: size * 2, height: size * 2 }}>
+          <Drawing draw={draw} />
+          <span>{t('archive.gathering.count', { finished, of })}</span>
+        </div>
+        <p className="dim">{t('archive.gathering.about', { of })}</p>
       </div>
     </div>
   )

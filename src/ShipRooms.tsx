@@ -67,7 +67,7 @@ export function ShipRooms({ room, hud, game }: { room: Room; hud: Hud; game: Gam
           <div>
             <b>{t('orbiter.name')}</b>
             <div className="ship-tabs">
-              {hud.rooms.map((r) => (
+              {ROOMS.map((r) => (
                 <button key={r} aria-pressed={r === room} onClick={() => game?.openShip(r)}>{t(`ship.room.${r}`)}</button>
               ))}
             </div>

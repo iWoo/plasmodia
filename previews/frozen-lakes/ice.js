@@ -53,16 +53,22 @@ function through(water) {
 /** What's seen in the cracks: the water itself, darker. */
 const crack = (water, seen) => mix(DEEP, water.map((v) => v * 0.6), seen);
 
-/** Long drifts of snow, all lying one way: 0 (bare) to 1. */
-function drifts(u, v, size) {
-  const along = u * 0.94 + v * 0.34;
-  const across = (v * 0.94 - u * 0.34) * 3.2;
-  return noise(along, across, 3.4 * size, 61) * 0.65 + noise(along, across, 1.3 * size, 62) * 0.35;
+/** Which way the wind blows at a place (radians). It turns from one region to the next, as on a real planet; turns: how much, 0 (the same everywhere) to 1. */
+export const windAt = (u, v, turns) => 0.35 + ((noise(u, v, 38, 91) - 0.5) * 2 + (noise(u, v, 13, 92) - 0.5) * 0.7) * Math.PI * turns;
+
+/** Drifts of snow, long the way the wind blows: 0 (bare) to 1. */
+function drifts(u, v, size, turns) {
+  const wind = windAt(u, v, turns);
+  const [x, y] = [Math.cos(wind) * 0.36 * size, Math.sin(wind) * 0.36 * size];
+  let sum = 0;
+  for (let k = -4; k <= 4; k++) sum += noise(u + x * k, v + y * k, 0.55 * size, 61);
+  return 0.5 + (sum / 9 - 0.5) * 2;
 }
 
 /**
  * c: { u, v, water: the water's own colour there, px: one pixel in sectors, size: times the usual, blue, detail: 0 to 1,
- * seen: how much the water shows through, 0 to 1; shore: how far land is, in sectors; reach, thick: the snow beside land }
+ * seen: how much the water shows through, 0 to 1; turns: see windAt; shore: how far it is over the ice to the land the snow blows from, in
+ * sectors (from: which way that is, in radians); open: how far open water is; reach, thick: the snow beside land }
  */
 export const ICE = {
   today: { name: 'As it is now', about: 'The same as ice on land.', at: null },
@@ -84,12 +90,14 @@ export const ICE = {
   },
   shores: {
     name: 'Clear ice with snowy shores',
-    about: 'The same clear ice, with drifts of snow piled up beside land and thinning out toward the middle.',
+    about: 'The same clear ice, with snow blown onto it from the land it is frozen to: further on the side the wind comes from.',
     at(c) {
       const clear = ICE.clear.at(c);
-      if (c.reach <= 0 || c.shore > c.reach * 1.5) return clear;
-      // (Ragged, along the drifts, so the sectors' squares don't show.)
-      const snow = 1 - c.shore / c.reach + (drifts(c.u, c.v, 0.7) - 0.45) * 1.5;
+      // (The wind carries it out from the land: far where it blows off the land, hardly at all where it blows onto it.)
+      const reach = c.reach * (1 + 0.6 * Math.cos(windAt(c.u, c.v, c.turns) - c.from));
+      if (reach <= 0 || c.shore > reach * 1.5) return clear;
+      // (Ragged, along the drifts. None at the thin edge beside open water.)
+      const snow = (1 - c.shore / reach + (drifts(c.u, c.v, 0.8, c.turns) - 0.45) * 1.1) * Math.min(1, c.open / 0.7);
       return mix(clear, WHITE, steps(snow * 1.4, 4) * c.thick);
     },
   },
@@ -109,9 +117,9 @@ export const ICE = {
   },
   snow: {
     name: 'Wind-blown snow',
-    about: 'Blue ice swept bare in places, with long drifts of snow lying across it, all one way.',
-    at({ u, v, water, size, blue, detail, seen }) {
-      const drift = drifts(u, v, size);
+    about: 'Blue ice swept bare in places, with long drifts of snow lying the way the wind blows there.',
+    at({ u, v, water, size, blue, detail, seen, turns }) {
+      const drift = drifts(u, v, size, turns);
       const bare = mix(mix(GREY, BLUE, blue), through(water), seen * 0.6);
       const t = (drift - 0.5) * (2 + 5 * detail) + 0.5;
       return mix(bare, WHITE, steps(t, 3) * (0.35 + 0.6 * detail));

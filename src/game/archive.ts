@@ -1,10 +1,10 @@
 // What the Archive shows (Archive.tsx, a room of the orbiter): the planet's history (history.ts) and the expedition log
 // (expeditionLog.ts), read into rows. Only looks; changes nothing.
 
-import { CONFIG, RESOURCES, type RecoveryPart } from './config';
+import { CONFIG, RESOURCES, RESTORING, type RecoveryPart } from './config';
 import { expeditionStats, loadExpeditions, type ExpeditionRecord } from './expeditionLog';
 import { COLUMNS, USES, countsForRecord, historyRow, spinsPlayed, type PerResource, type Use } from './history';
-import { RECOVERY_PARTS } from './recovery';
+import { RECOVERY_PARTS, recoveryIndex } from './recovery';
 import type { World } from './world';
 
 /** How things stood at a spin. */
@@ -44,6 +44,9 @@ export interface ArchiveData {
   /** What each resource was used for in all recorded expeditions. */
   uses: Record<Use, PerResource>;
 }
+
+/** Whether there's anything to show: from the first finished building that restores the planet on. (What it recovers is never lost, so the room stays.) */
+export const archiveOpen = (w: World) => recoveryIndex(w) > 0 || w.buildings.some((b) => RESTORING.includes(b.type) && b.buildLeft <= 0);
 
 /** Changes once a spin, and when an expedition begins or ends. */
 export const archiveStamp = (w: World) => [w.coldSeed, w.history.expedition, !!w.landing, Math.floor(spinsPlayed(w))].join(' ');

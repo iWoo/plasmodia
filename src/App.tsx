@@ -609,6 +609,7 @@ export default function App() {
 
       {sel?.isCommand && !hud?.lab.open && !hud?.expeditionLog.open && (
         <CommandWindow
+          rooms={hud?.rooms ?? []}
           game={game.current}
           sel={sel}
           spin={hud?.spin ?? null}

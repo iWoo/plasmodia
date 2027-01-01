@@ -17,6 +17,7 @@ export function messageWords(m: Message): { title: string; text: string } {
       return m.seconds
         ? { title: t(`alert.${m.kind}.coming`, { seconds: m.seconds }), text: t('alert.unprotected', { count: m.count }) }
         : { title: t(`alert.${m.kind}.title`), text: t(`alert.${m.kind}.text`, { count: m.count }) }
+    case 'solar': return { title: t('alert.solar.title'), text: t('alert.solar.text') }
     case 'rain': return { title: t('alert.rain.title'), text: t('alert.rain.text') }
     case 'off':
       return {

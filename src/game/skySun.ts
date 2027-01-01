@@ -44,11 +44,11 @@ let flareDue = 0;
 /** The glow, made once (per setting) in sky pixels: one colour, in bands of strength. */
 let glowPic: { key: string; canvas: HTMLCanvasElement } | null = null;
 
-/** The sun with its glow and flares (drawn after the sky, before the planet, which hides it). `frame`: the sun's art. */
-export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, alpha: number, frame: Frame | null) {
+/** The sun with its glow and flares (drawn after the sky, before the planet, which hides it). `frame`: the sun's art. `activity`: 0 calm ... 1 the height of a burst (CONFIG.aurora.burst). */
+export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, alpha: number, frame: Frame | null, activity = 0) {
   const s = sunInCamera(turn);
   const now = performance.now() / 1000;
-  updateFlares(now);
+  updateFlares(now, activity * CONFIG.aurora.burst.particles);
   if (s.Z <= 0.05) return;
   const P = skyPixel();
   const f = focalLength(fw, fh);
@@ -68,7 +68,16 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = alpha;
   const half = Math.floor(glow.width / 2);
-  ctx.drawImage(glow, (gx - half) * P, (gy - half) * P, glow.width * P, glow.height * P);
+  // (Swelling in a burst, by whole sky pixels, and a little brighter.)
+  const burst = activity * CONFIG.aurora.burst.glow;
+  const more = Math.round(half * 0.35 * burst);
+  const wide = (glow.width + more * 2) * P;
+  ctx.drawImage(glow, (gx - half - more) * P, (gy - half - more) * P, wide, wide);
+  if (burst > 0.02) {
+    ctx.globalAlpha = alpha * Math.min(1, burst * 0.5);
+    ctx.drawImage(glow, (gx - half - more) * P, (gy - half - more) * P, wide, wide);
+  }
+  ctx.globalAlpha = alpha;
   // The disc (its pixels enlarged, `size` sky pixels each), colour-shifted.
   ctx.globalCompositeOperation = 'source-over';
   const radius = (frame ? frame.w / 2 : 8) * size;
@@ -97,22 +106,22 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   ctx.restore();
 }
 
-/** Starts new flares and forgets finished ones (they keep going even while the sun is out of view). */
-function updateFlares(now: number) {
+/** Starts new flares, many more and faster ones in a burst (wild: 0 none), and forgets finished ones (they keep going even while the sun is out of view). */
+function updateFlares(now: number, wild: number) {
   const cfg = CONFIG.sun.flares;
   // (After a long pause, don't start a burst of them at once.)
   const dt = Math.min(0.25, Math.max(0, now - lastFlareTime));
   lastFlareTime = now;
-  flareDue += dt * cfg.perSecond;
+  flareDue += dt * (cfg.perSecond + wild * 90);
   while (flareDue >= 1) {
     flareDue -= 1;
-    if (flares.length >= cfg.most) continue;
+    if (flares.length >= cfg.most + wild * 400) continue;
     const r = Math.random;
     flares.push({
       born: now,
-      life: cfg.life[0] + r() * (cfg.life[1] - cfg.life[0]),
+      life: cfg.life[0] + r() * (cfg.life[1] - cfg.life[0]) + wild,
       angle: r() * Math.PI * 2,
-      speed: cfg.speed[0] + r() * (cfg.speed[1] - cfg.speed[0]),
+      speed: (cfg.speed[0] + r() * (cfg.speed[1] - cfg.speed[0])) * (1 + wild * 2.5 * r()),
       curl: (r() * 2 - 1) * cfg.curl,
     });
   }

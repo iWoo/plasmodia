@@ -70,6 +70,7 @@ import { freeIdle } from '../engine/idle';
 import { averageTemperature, temperatureAround, temperatureWith } from './ice';
 import { forecast, type WeatherKind } from './weather';
 import { dayAhead, nextShortage, shortageIfBuilt, shortageIfUpgraded, type Shortage } from './upkeepForecast';
+import { burstNow } from './auroraRender';
 import { refreshThermal, setThermal, thermalOn, thermalStamp } from './thermal';
 
 type Loaded = ReturnType<typeof saves.loadLatest>;
@@ -379,6 +380,8 @@ export interface Hud {
   slimeAlert: { text: string; toward: { x: number; y: number } } | null;
   /** Things finished or earned, newest first (see Game.goToAnnouncement). */
   announcements: { id: number; title: string; text: string; icon: string; hint: string; /** Clicking it shows the restoration protocol. */ protocol: boolean; /** Clicking it offers to load the newer build (ConnectionLost.tsx). */ update: boolean }[];
+  /** The sun is about to burst. */
+  solarAlert: boolean;
   /** A heatwave or cold snap about to harm the field station, or harming it now (null: neither). */
   weatherAlert: { title: string; text: string; kind: WeatherKind | 'rain'; toward?: { x: number; y: number } } | null;
   /** Buildings switched off for want of upkeep, or about to be (null: neither). */
@@ -2220,6 +2223,11 @@ export class Game {
     if (cc) this.goTo(cc.tx, cc.ty);
   }
 
+  /** Clicking the notice about the sun: to orbit, where it can be seen (from far orbit, closer). */
+  seeSun() {
+    this.zoomTo(this.zoomHud().levels.findIndex((l) => l.id === 'orbit'));
+  }
+
   /** Clicking a warning: goes to its spot. */
   goToAlert(which: 'slime' | 'weather' | 'upkeep' | 'storage') {
     const spot = which === 'slime' ? this.alert : which === 'weather' ? this.weatherSpot : which === 'upkeep' ? this.upkeepSpot : this.storage?.at;
@@ -2571,6 +2579,21 @@ export class Game {
     if (wet) return (this.weatherShown = { kind: 'rain', title: t('alert.rain.title'), text: t('alert.rain.text') });
     return null;
   }
+  /** Which burst on the sun has been noticed, and until when that shows at least (performance.now). */
+  private solar = { n: -1, until: 0 };
+  /** The notice that the sun is about to burst: from a few seconds before, until it does. */
+  private solarAlert(): boolean {
+    if (this.stage) return false;
+    const { n, since } = burstNow(this.world);
+    const { warn } = CONFIG.aurora;
+    // (Also a little late, for when time runs fast.)
+    if (n !== this.solar.n && since >= -warn && since < (this.solar.n < 0 ? 0 : 30)) {
+      this.solar = { n, until: performance.now() + 4000 };
+      this.log({ kind: 'solar' });
+    }
+    return n === this.solar.n && ((since >= -warn && since < 0) || performance.now() < this.solar.until);
+  }
+
   private weatherShown: Hud['weatherAlert'] = null;
   private weatherAlertAt = 0;
   /** The start of the latest weather event whose warning has sounded. */
@@ -3067,6 +3090,7 @@ export class Game {
       placeShort: hover && this.placing ? this.placeShort(hover, rates, caps) : null,
       slimeAlert: this.slimeAlert(),
       announcements: this.announcements(),
+      solarAlert: this.solarAlert(),
       weatherAlert: this.pointing(this.weatherAlert(), this.weatherSpot),
       upkeepAlert: this.pointing(this.upkeepAlert(), this.upkeepSpot),
       storageAlert: this.pointing(this.storageAlert(), this.storage?.at ?? null),

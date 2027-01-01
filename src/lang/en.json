@@ -1407,6 +1407,18 @@
     "defaultMessage": "resync required",
     "description": "Warning, after its title and a colon: Ansible connection lost: resync required. No capital."
   },
+  "alert.solar.title": {
+    "defaultMessage": "Solar activity",
+    "description": "Notice title, a few seconds before the sun bursts (only to look at, no danger). Followed by alert.solar.text."
+  },
+  "alert.solar.text": {
+    "defaultMessage": "heightened levels detected",
+    "description": "Notice, after the title Solar activity."
+  },
+  "alert.solar.hint": {
+    "defaultMessage": "Look at the sun from orbit",
+    "description": "Tooltip: what clicking the notice about the sun does."
+  },
   "alert.rain.title": {
     "defaultMessage": "Rain",
     "description": "Notice title (good news)."

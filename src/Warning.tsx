@@ -4,12 +4,14 @@
 import { useLayoutEffect, useRef } from 'react'
 import { t } from './lang/text'
 
-export function Warning({ kind, calm, title, text, toward, onClick, onWheel }: {
+export function Warning({ kind, calm, title, text, hint, toward, onClick, onWheel }: {
   kind: string
   /** Not a danger (rain): no sign, no triangle. */
   calm?: boolean
   title: string
   text: React.ReactNode
+  /** What clicking it does (left out: goes to its spot). */
+  hint?: string
   /** From the middle of the screen to its spot (screen points). */
   toward?: { x: number; y: number }
   onClick: () => void
@@ -26,7 +28,7 @@ export function Warning({ kind, calm, title, text, toward, onClick, onWheel }: {
     triangle.current.style.transform = `rotate(${Math.round((Math.atan2(y, x) * 180) / Math.PI)}deg)`
   })
   return (
-    <button ref={box} className={`panel warning ${kind}`} title={t('alert.goThere')} onClick={onClick} onWheel={onWheel}>
+    <button ref={box} className={`panel warning ${kind}`} title={hint ?? t('alert.goThere')} onClick={onClick} onWheel={onWheel}>
       <span><span className="warning-title">{calm ? '' : '⚠ '}{title}</span> · {text}</span>
       {!calm && toward && (
         <svg ref={triangle} viewBox="0 0 16 16" aria-hidden="true">

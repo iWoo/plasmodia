@@ -52,6 +52,11 @@ export const LOOK = lookSettings({
       parts: ['haze'],
     },
     {
+      title: 'Sky events (spoiler)',
+      note: 'Seen on the globe (drag down to see a pole). Set "Hold" to 1 to keep it on while you tune, and back to 0 before you copy your changes.',
+      parts: ['aurora'],
+    },
+    {
       title: 'Ice',
       note: 'Ice and snow on the map. "Shift" warms (more) or cools (less) the whole planet: watch the ice melt back or grow, a step every few seconds (press F for 20x time). Colours repaint at once.',
       parts: ['ice'],

@@ -40,7 +40,8 @@ import { iceColour } from './iceRender';
 import { cloudLayer } from './rainRender';
 import { stormKey } from './rain';
 import { thermalPacked, thermalStamp } from './thermal';
-import { drawSky, skySignature, type SkyTurn } from './sky';
+import { drawAurora, sunActivity } from './auroraRender';
+import { skyPixel, drawSky, skySignature, type SkyTurn } from './sky';
 import { drawSun, drawSunlight, getSunReady } from './skySun';
 import { drawLens, lensBusy, getFrostReady } from './lens';
 import { artPixel, drawDrop, drawShip, type ShipView } from './shipRender';
@@ -220,7 +221,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
   r.drawRaw((ctx, fw, fh) => {
     const turn = { ...sky, pitch: tilt };
     drawSky(ctx, fw, fh, turn);
-    drawSun(ctx, fw, fh, turn, 1, sunFrame(assets));
+    drawSun(ctx, fw, fh, turn, 1, sunFrame(assets), sunActivity(w));
     const g = globeGeometry(fw, fh);
     const size = discSize(resizing ? g.r / sizeNow : g.r);
     // (While it changes size, the same picture is stretched: working it out anew each frame is slow.)
@@ -240,6 +241,7 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     ctx.drawImage(pic, 0, 0, size, size, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
     // The haze of polluted air, outside the planet (not over Thermal View; and not until the reveal is over).
     if (!thermalStamp()) drawHaze(ctx, w, g, resizing ? g.r / sizeNow : g.r, viewCol(camX), tilt, CONFIG.globe.frameScale, rv ? rv.clear : 1);
+    if (!thermalStamp()) drawAurora(ctx, w, g, resizing ? g.r / sizeNow : g.r, viewCol(camX), tilt, CONFIG.aurora.pixel * skyPixel(), rv ? rv.clear : 1);
     drawSunlight(ctx, fw, fh, turn, g, 1, 1);
     if (rv && rv.glitch > 0.005) {
       const gl = CONFIG.glitch;
@@ -422,7 +424,7 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
 
     const turn = { ...m.sky, pitch: tau };
     drawSky(ctx, fw, fh, turn, m.alpha);
-    drawSun(ctx, fw, fh, turn, m.alpha, sunFrame(assets));
+    drawSun(ctx, fw, fh, turn, m.alpha, sunFrame(assets), sunActivity(w));
     ctx.globalAlpha = m.alpha;
     const geo = globeGeometry(fw, fh);
     const glow = ctx.createRadialGradient(geo.cx, geo.cy, geo.r * 0.96, geo.cx, geo.cy, geo.r * 1.08);
@@ -434,6 +436,7 @@ export function drawMorph(r: PixelRenderer, assets: Assets, w: World, m: MorphVi
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(morphCanvas, 0, 0, bw * k, bh * k);
     if (haze) drawHaze(ctx, w, geo, geo.r, view, tau, 1, around * m.alpha);
+    if (!thermalStamp()) drawAurora(ctx, w, geo, geo.r, view, tau, CONFIG.aurora.pixel * skyPixel(), around * m.alpha);
     // (The lit edge only once it's nearly a ball.)
     drawSunlight(ctx, fw, fh, turn, geo, g ** 6, m.alpha);
     ctx.globalAlpha = 1;

@@ -478,9 +478,10 @@ export default function App() {
       )}
 
       {/* The field station's sensors: harmful weather, slime growing near a building, and upkeep that can't be paid. Click one to go there. */}
-      {!booting && (hud?.weatherAlert || hud?.slimeAlert || hud?.upkeepAlert || hud?.storageAlert) && (
+      {!booting && (hud?.weatherAlert || hud?.solarAlert || hud?.slimeAlert || hud?.upkeepAlert || hud?.storageAlert) && (
         <div className={`alerts ${hud.orbit ? 'far' : ''}`} role="status">
           {hud.weatherAlert && <Warning {...hud.weatherAlert} calm={hud.weatherAlert.kind === 'rain'} onClick={() => game.current?.goToAlert('weather')} onWheel={wheelOver} />}
+          {hud.solarAlert && <Warning kind="solar" calm title={t('alert.solar.title')} text={t('alert.solar.text')} hint={t('alert.solar.hint')} onClick={() => game.current?.seeSun()} onWheel={wheelOver} />}
           {hud.upkeepAlert && <Warning kind="upkeep" {...hud.upkeepAlert} onClick={() => game.current?.goToAlert('upkeep')} onWheel={wheelOver} />}
           {hud.storageAlert && <StorageAlert alert={hud.storageAlert} onClick={() => game.current?.goToAlert('storage')} onWheel={wheelOver} />}
           {hud.slimeAlert && <Warning kind="slime" title={t('alert.slime.title')} {...hud.slimeAlert} onClick={() => game.current?.goToAlert('slime')} onWheel={wheelOver} />}

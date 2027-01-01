@@ -16,6 +16,8 @@ export type Message =
   /** seconds: until it comes (0: it's harming buildings now). */
   | { kind: 'heat' | 'cold'; count: number; seconds: number }
   | { kind: 'rain' }
+  /** The sun is about to burst (auroraRender.ts). */
+  | { kind: 'solar' }
   /** Buildings that switched off (type: the first of them), and what ran out. */
   | { kind: 'off'; type: BuildingType; count: number; resources: Resource[] }
   | { kind: 'runsOut'; type: BuildingType; resource: Resource; seconds: number }
@@ -49,7 +51,7 @@ const GROUP_OF: Record<Message['kind'], MessageGroup> = {
   slime: 'defence', resonance: 'defence', sealed: 'defence', wither: 'defence', hungry: 'defence', stalemate: 'defence',
   chip: 'research', tech: 'research', slot: 'research',
   recovered: 'recovery', lakes: 'recovery', tier: 'recovery',
-  heat: 'weather', cold: 'weather', rain: 'weather',
+  heat: 'weather', cold: 'weather', rain: 'weather', solar: 'weather',
   deployed: 'station', goal: 'station', off: 'station', runsOut: 'station', rescued: 'station', cutOff: 'station',
   desync: 'station', newBuild: 'station', resync: 'station',
 };

@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Solar activity:** the field station now notices when the sun is about to become more active, 10 seconds ahead. Click the notice to watch from orbit.
+
 ## v521 (2027-01-01)
 
 - **Clearer notices:** a new Resonance level now shows the energy a shot took before and takes now, and says so when shots learn to burn a second sector. The stalemate notice says that our shots at the slime are what use the energy, not the slime.

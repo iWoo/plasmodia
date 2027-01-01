@@ -497,6 +497,40 @@ export const CONFIG = {
    */
   haze: { color: '#b0714a', thick: 0.5, tint: 0.6, patchy: 1, driftSeconds: 120, reach: 0.08, shades: 16, pixel: 2 },
 
+  /**
+   * Aurorae (auroraRender.ts; chosen on previews/aurorae): now and then the sun bursts, and some minutes later curtains of light stand
+   * round both poles, seen from orbit. Only looks.
+   * - every: one burst in each stretch of this many spins, at another moment each time.
+   * - warn: seconds before the burst that the field station notices the sun is more active.
+   * - burst: on the sun (skySun.ts). particles: how many more flares rise off it, and how wild they are (1 = as on the preview page);
+   *   glow: how much its banded glow swells (the same); calm: seconds until it's calm again.
+   * - wait: minutes from the burst to the first light, with the sun at size 1 (a sun that looks half as large is twice as far: twice
+   *   the wait). rise: seconds to grow; stay: minutes; fade: seconds.
+   * - colors: of a ray, from the ground up. bright: 1 = as strong as the preview page's 100%. height: of the tallest rays, about, in planet
+   *   radiuses. ring: degrees from the pole. speed: how fast they move. day: how much still shows on the day side (0 to 1).
+   * - shades: steps of strength. pixel: the size of its pixels, in sky pixels. fps: how many times a second it moves.
+   * - hold: for tuning: keeps them on, this strong, all the time (0 = only after a burst).
+   */
+  aurora: {
+    every: 8,
+    warn: 10,
+    burst: { particles: 1, glow: 0.1, calm: 90 },
+    wait: 4,
+    rise: 15,
+    stay: 3,
+    fade: 120,
+    colors: ['#46ff96', '#46cddc', '#a550ff'],
+    bright: 0.5,
+    height: 0.15,
+    ring: 17,
+    speed: 3,
+    day: 0.2,
+    shades: 7,
+    pixel: 1,
+    fps: 20,
+    hold: 0,
+  },
+
   globe: {
     /** Size on screen: radius as a share of the screen's shorter side. */
     radius: 0.42,

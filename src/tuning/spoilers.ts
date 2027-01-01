@@ -14,11 +14,13 @@ export const SPOILERS: SpoilerRules = {
     'siphonBeam',
     'orbiterCircle',
     'recovery.heat.warmth',
+    // What the sky does some time after a burst on the sun.
+    'aurora',
     // The late technologies.
     'techs.planetaryClimate',
     'techs.circulation',
     'techs.polar2',
     'techs.storage4',
   ],
-  words: /siphon|resonan|\bwither|\bseal/i,
+  words: /aurora|siphon|resonan|\bwither|\bseal/i,
 };

@@ -12,6 +12,13 @@ Try it: `previews/topographic/`. What the user decided on 2026-12-31:
   (`buildRange.hintTiles`). Colours, numbers or both: to be chosen on the page. They're a Telemetry upgrade in Survey, before the one that
   gives a choice of landing sites.
 
+Second round (2027-01-01; the page starts from these, the user will choose again):
+- **Settled unless changed:** corners 100% round, no ironing out, lines 50% solid and 1 px, every fifth 2.5 px, depth lines under water, land from
+  black to `#10202a`, water `#060b23`, bonuses as numbers only at 10 px, 2 sectors each way.
+- **To choose:** three line colours (mountains, dust, water; each darker to lighter with height) or one amber `#feb43f`; marks on water (dots, or
+  the game's own ripples); pixel style; the colours of a bonus and a loss; the icon (One hill, or a new one).
+- The game's ripples already move at 2.5 steps a second in the normal view, so keeping them adds nothing new; other marks go in the kept picture.
+
 Speed (it has to cost no more than Thermal View):
 - Made once and kept, like Thermal View's picture, which is only made again when its stamp changes. Heights never change during play, so
   this one only changes with the planet, a setting or the zoom.

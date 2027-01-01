@@ -41,6 +41,7 @@ img, #topo canvas, #icons canvas { image-rendering: pixelated; }
 #icons canvas.small { width: 1.5rem; height: 1.5rem; }
 
 .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.625rem; }
+.choice[hidden] { display: none; }
 .choice > span:first-child { flex: 0 0 17rem; }
 .choice input[type='range'] { flex: 1 1 10rem; max-width: 20rem; height: 2rem; accent-color: var(--accent); }
 .choice input[type='color'] { width: 4rem; height: 2rem; padding: 0; background: none; border: 1px solid var(--line); }

@@ -3,7 +3,7 @@
 import { el, makeChoices } from './choices.js';
 import { ICONS, drawIcon } from './icons.js';
 import { H, HOME, LAND, MOUNTAIN, STEEP, W, isWater, makeLand } from './land.js';
-import { forgetLines, paintMap } from './paint.js';
+import { drawRipples, forgetLines, paintMap } from './paint.js';
 
 const $ = (what) => document.querySelector(what);
 const canvas = $('#view > canvas');
@@ -80,32 +80,42 @@ const made = makeChoices({
   choices: {
     icon: { title: 'Icon', first: 'hill', own: true, options: Object.fromEntries(Object.entries(ICONS).map(([id, i]) => [id, i.name])) },
     round: { title: 'Lines: how round corners are', first: 100, min: 0, max: 100, step: 5, unit: '%' },
-    iron: { title: 'Lines: iron out the steps of slanting edges', first: 3, min: 0, max: 10, step: 1 },
-    lineColour: { title: 'Lines: colour', first: '#a8dfe8', colour: true },
-    lineAlpha: { title: 'Lines: how solid', first: 70, min: 10, max: 100, step: 5, unit: '%' },
+    iron: { title: 'Lines: iron out the steps of slanting edges', first: 0, min: 0, max: 10, step: 1 },
+    colours: { title: 'Lines: colours', first: 'three', options: { three: 'Mountains, dust and water', one: 'One for all' } },
+    rockLow: { title: 'Mountain lines: lowest', first: '#b3a6d8', colour: true, when: (all) => all.colours === 'three' },
+    rockHigh: { title: 'Mountain lines: highest', first: '#ffffff', colour: true, when: (all) => all.colours === 'three' },
+    dustLow: { title: 'Dust lines: lowest (the shore)', first: '#b8702a', colour: true, when: (all) => all.colours === 'three' },
+    dustHigh: { title: 'Dust lines: highest', first: '#feb43f', colour: true, when: (all) => all.colours === 'three' },
+    waterLow: { title: 'Water lines: deepest', first: '#1f4f8a', colour: true, when: (all) => all.colours === 'three' },
+    waterHigh: { title: 'Water lines: shallowest', first: '#5cc8f0', colour: true, when: (all) => all.colours === 'three' },
+    lineColour: { title: 'Lines: colour', first: '#feb43f', colour: true, when: (all) => all.colours === 'one' },
+    lineAlpha: { title: 'Lines: how solid', first: 50, min: 10, max: 100, step: 5, unit: '%' },
     thin: { title: 'Lines: thickness', first: 1, min: 0.5, max: 5, step: 0.25, unit: ' px' },
     every: { title: 'Every so many lines, a thicker one (0: none)', first: 5, min: 0, max: 7, step: 1 },
     thick: { title: 'Thickness of those', first: 2.5, min: 0.5, max: 8, step: 0.25, unit: ' px' },
-    underwater: { title: 'Lines for the depth of water', first: 'no', options: { no: 'No', yes: 'Yes' } },
-    low: { title: 'Lowest land', first: '#10202a', colour: true },
-    high: { title: 'Highest peaks', first: '#a3bcc4', colour: true },
-    water: { title: 'Water', first: '#060b12', colour: true },
-    marks: { title: 'Marks on water', first: 'waves', options: { none: 'None', dashes: 'Dashes', waves: 'Waves', dots: 'Dots', slants: 'Slanted lines' } },
-    marksAlpha: { title: 'Marks on water: how solid', first: 30, min: 5, max: 100, step: 5, unit: '%' },
-    drawn: { title: 'Drawn', first: 'sharp', options: { sharp: 'Sharp', pixels: 'In large pixels' } },
-    bonus: { title: 'Bonuses round the pointer', first: 'both', options: { both: 'Colour and numbers', colour: 'Colour only', text: 'Numbers only', best: 'Colour, and a number on the best', off: 'Not unlocked yet' } },
-    textSize: { title: 'Size of the numbers', first: 11, min: 7, max: 18, step: 1, unit: ' px' },
+    underwater: { title: 'Lines for the depth of water', first: 'yes', options: { no: 'No', yes: 'Yes' } },
+    low: { title: 'Lowest land', first: '#000000', colour: true },
+    high: { title: 'Highest peaks', first: '#10202a', colour: true },
+    water: { title: 'Water', first: '#060b23', colour: true },
+    marks: { title: 'Marks on water', first: 'dots', options: { none: 'None', game: 'As in the normal view', dashes: 'Dashes', waves: 'Waves', dots: 'Dots', slants: 'Slanted lines' } },
+    marksAlpha: { title: 'Marks on water: how solid', first: 30, min: 5, max: 100, step: 5, unit: '%', when: (all) => all.marks !== 'none' && all.marks !== 'game' },
+    drawn: { title: 'Drawn', first: 'sharp', options: { sharp: 'Sharp', art: "Pixels like the game's art", chunky: 'Pixels twice that size', pixels: 'Large pixels, soft edges' } },
+    bonus: { title: 'Bonuses round the pointer', first: 'text', options: { both: 'Colour and numbers', colour: 'Colour only', text: 'Numbers only', best: 'Colour, and a number on the best', off: 'Not unlocked yet' } },
+    plus: { title: 'Colour of a bonus', first: '#7dffb0', colour: true },
+    minus: { title: 'Colour of a loss', first: '#ff8f6b', colour: true },
+    textSize: { title: 'Size of the numbers', first: 10, min: 7, max: 18, step: 1, unit: ' px' },
     reach: { title: 'Sectors marked each way from the pointer (the game: 2)', first: 2, min: 1, max: 6, step: 1 },
     haze: { title: 'Haze in the normal view', first: 75, min: 0, max: 100, step: 5, unit: '%' },
   },
   changed: (all) => {
     now = all;
-    $('#view').style.setProperty('--lines', now.lineColour);
-    drawIcon($('#topo canvas'), now.icon, now.lineColour);
+    const colour = now.colours === 'one' ? now.lineColour : now.dustHigh;
+    $('#view').style.setProperty('--lines', colour);
+    drawIcon($('#topo canvas'), now.icon, colour);
     for (const b of document.querySelectorAll('#icons button')) {
       b.classList.toggle('picked', b.dataset.id === now.icon);
       b.setAttribute('aria-pressed', b.dataset.id === now.icon);
-      for (const c of b.querySelectorAll('canvas')) drawIcon(c, b.dataset.id, now.lineColour);
+      for (const c of b.querySelectorAll('canvas')) drawIcon(c, b.dataset.id, colour);
     }
     map = null;
     ask();
@@ -238,27 +248,33 @@ function mapPicture(w, h, sharp) {
   const [a, b] = [(w / px) * (0.5 + MARGIN), (h / px) * (0.5 + MARGIN)];
   if (map && Math.abs(cam.x - map.x) * px <= w * MARGIN && Math.abs(cam.y - map.y) * px <= h * MARGIN) return map;
   const from = performance.now();
-  const box = [cam.x - a, cam.y - b, cam.x + a, cam.y + b];
-  const pixels = view === 'topo' && now.drawn === 'pixels' ? 1 / 2 : sharp;
+  // Whole pixels: each as many of the screen's as makes them about 32 (or 16) a sector.
+  const size = view === 'topo' && { art: 32, chunky: 16 }[now.drawn];
+  const res = size ? (px * sharp) / Math.max(size === 16 ? 2 : 1, Math.round((px * sharp) / size)) : 0;
+  const pixels = res ? res / px : view === 'topo' && now.drawn === 'pixels' ? 1 / 2 : sharp;
+  // (Starting on a whole pixel of the map, so they don't shift when it's made again.)
+  const whole = (v) => (res ? Math.floor(v * res) / res : v);
+  const box = [whole(cam.x - a), whole(cam.y - b), cam.x + a, cam.y + b];
   const picture = map?.canvas ?? document.createElement('canvas');
   picture.width = Math.ceil(2 * a * px * pixels);
   picture.height = Math.ceil(2 * b * px * pixels);
   const c = picture.getContext('2d');
   c.setTransform(pixels * px, 0, 0, pixels * px, -box[0] * pixels * px, -box[1] * pixels * px);
-  paintMap(c, land, view, box, px, now);
+  paintMap(c, land, view, box, px, res, now);
   // (Reading a pixel back makes the browser finish painting, so the time is right.)
   c.getImageData(0, 0, 1, 1);
   times.map = performance.now() - from;
   times.made++;
-  return (map = { canvas: picture, x: cam.x, y: cam.y, a, b });
+  return (map = { canvas: picture, x: cam.x, y: cam.y, left: box[0], top: box[1], wide: picture.width / pixels, high: picture.height / pixels });
 }
 
-/** From no bonus to the biggest there can be: green, then brighter. A loss: amber. */
+const faded = (hex, alpha) => `${hex}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
+/** Where it can't stand: red. Where it can: the game's green, or the bonus's or loss's own colour, more solid the larger it is. */
 function tint({ ok, bonus }, most) {
   if (!ok) return 'rgba(255, 90, 80, 0.3)';
   if (now.bonus === 'off' || now.bonus === 'text' || !bonus) return 'rgba(125, 255, 138, 0.15)';
-  if (bonus < 0) return `rgba(255, 190, 70, ${0.2 + 0.3 * Math.min(1, -bonus / 50)})`;
-  return `rgba(90, 255, 130, ${0.25 + 0.45 * Math.min(1, bonus / most)})`;
+  if (bonus < 0) return faded(now.minus, 0.2 + 0.3 * Math.min(1, -bonus / 50));
+  return faded(now.plus, 0.25 + 0.45 * Math.min(1, bonus / most));
 }
 const sign = (bonus) => `${bonus > 0 ? '+' : '\u2212'}${Math.abs(bonus)}%`;
 
@@ -293,7 +309,7 @@ function drawMarks(b, at, toX, toY, px) {
       ctx.strokeStyle = '#000c';
       ctx.lineWidth = 3;
       ctx.strokeText(sign(s.bonus), x, y);
-      ctx.fillStyle = s.bonus > 0 ? '#e9fff0' : '#ffd28a';
+      ctx.fillStyle = s.bonus > 0 ? now.plus : now.minus;
       ctx.fillText(sign(s.bonus), x, y);
     }
   }
@@ -309,6 +325,11 @@ function words(b, here) {
   if (!here.ok) return b.shore ? 'Has to touch a lake' : "Can't build here";
   return `${b.name} here: ${now.bonus === 'off' ? 'can be built' : here.bonus ? sign(here.bonus) : 'no bonus from the ground'}${switched}`;
 }
+
+/** The game's lines on water move this many steps a second, and only show from this zoom. */
+const RIPPLES = 2.5;
+const rippling = () => now && ZOOMS[zoom] >= 24 && picture('ripples').complete && (view === 'land' || (view === 'topo' && now.marks === 'game'));
+setInterval(() => rippling() && ask(), 1000 / RIPPLES);
 
 let spoke = 0;
 function frame(time) {
@@ -331,7 +352,8 @@ function frame(time) {
   const toX = (x) => snap(w / 2 + (x - cam.x) * px);
   const toY = (y) => snap(h / 2 + (y - cam.y) * px);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(m.canvas, toX(m.x - m.a), toY(m.y - m.b), 2 * m.a * px, 2 * m.b * px);
+  ctx.drawImage(m.canvas, toX(m.left), toY(m.top), m.wide, m.high);
+  if (rippling()) drawRipples(ctx, land, picture('ripples'), [cam.x - w / px / 2, cam.y - h / px / 2, cam.x + w / px / 2, cam.y + h / px / 2], Math.floor((time / 1000) * RIPPLES), toX, toY, px);
   const command = picture('command-module');
   if (command.complete) ctx.drawImage(command, toX(HOME.x), toY(HOME.y), px, px);
 

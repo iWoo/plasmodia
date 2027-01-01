@@ -7,6 +7,7 @@
 // first: what Claude suggests to start from (so the message can say what was changed). Nothing here is in the game yet.
 // Also, if wanted:  config: 'windmill.cost'   the setting's name in src/game/config.ts, so Claude knows where it goes
 //                   play: (now) => {}         a sound to hear when it's changed; adds a play button
+//                   when: (now) => true   only shown, and copied, while this holds
 //                   own: true                 the page draws it itself (such as cards to press) and calls set()
 
 export function el(tag, props = {}, ...children) {
@@ -30,7 +31,7 @@ export function makeChoices({ title, folder, choices, changed }) {
 
   const say = (c, v) => (c.options ? c.options[v] : `${v}${c.unit ?? ''}`);
   const message = () =>
-    [`${title} (${folder}), my choices:`, ...Object.entries(choices).map(([id, c]) => `- ${c.title}${c.config ? ` [${c.config}]` : ''}: ${say(c, now[id])}${now[id] === first[id] ? '' : ` (suggested: ${say(c, first[id])})`}`)].join('\n');
+    [`${title} (${folder}), my choices:`, ...Object.entries(choices).filter(([, c]) => !c.when || c.when(now)).map(([id, c]) => `- ${c.title}${c.config ? ` [${c.config}]` : ''}: ${say(c, now[id])}${now[id] === first[id] ? '' : ` (suggested: ${say(c, first[id])})`}`)].join('\n');
 
   const refresh = [];
   const text = el('pre');
@@ -82,6 +83,7 @@ export function makeChoices({ title, folder, choices, changed }) {
       });
       row.append(slider, value);
     }
+    if (c.when) refresh.push(() => (row.hidden = !c.when(now)));
     if (c.play) row.append(el('button', { type: 'button', textContent: '▶', ariaLabel: `Play: ${c.title}`, onclick: () => c.play(now) }));
     return row;
   });

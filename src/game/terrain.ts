@@ -32,10 +32,6 @@ export const TERRAIN = {
  * Snow is the top mountain level (one level lower in the cold, near the poles).
  */
 export const LEVEL = { land: 5, mountain: 10, top: 14, steps: 5 } as const;
-export type Band = 'water' | 'land' | 'mountain';
-export function bandOf(level: number): Band {
-  return level < LEVEL.land ? 'water' : level < LEVEL.mountain ? 'land' : 'mountain';
-}
 export type TerrainKind = keyof typeof TERRAIN;
 
 /** The higher mountains, lakes and rivers: nothing can be built on them, and slime can't spread onto them. */
@@ -217,21 +213,6 @@ function traceRiver(kind: Uint8Array, height: Uint8Array, elev: Float32Array) {
     lake.push(best);
   }
   for (const i of lake) kind[i] = TERRAIN.dryLake;
-}
-
-/**
- * Polar regions for a map saved before they existed: the map's own rows reflected outward
- * from its top and bottom edges, so they join up without a seam.
- */
-export function mirroredPoles(map: Uint8Array): Uint8Array {
-  const poles = new Uint8Array(MAP_W * POLE_ROWS * 2);
-  for (let k = 0; k < POLE_ROWS; k++) {
-    const from = Math.min(k, MAP_H - 1);
-    // North: k rows above the top edge. South: k rows below the bottom edge.
-    poles.set(map.subarray(from * MAP_W, (from + 1) * MAP_W), (POLE_ROWS - 1 - k) * MAP_W);
-    poles.set(map.subarray((MAP_H - 1 - from) * MAP_W, (MAP_H - from) * MAP_W), (POLE_ROWS + k) * MAP_W);
-  }
-  return poles;
 }
 
 /** The planet's terrain all in one: GLOBE_H rows, north pole first (the map in the middle). */

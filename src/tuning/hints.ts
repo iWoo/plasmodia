@@ -8,14 +8,14 @@ const fractions = list(
   'masterVolume strength lessOutput wakeChance shiftChance mountainShare lakeShare sparkleShare craterChance rockChance',
   'terrain.stepShift.* terrain.detail cornerRound edgeShadow edgeLight nightStrength shadowDarkness northSun highlight highlightSize',
   'onFrom onTo onBelow radius nearSpeed layerSlowdown galaxyBrightness gasRange hotFrom twinkle maxShift dim fillAlpha',
-  'sky.layers.*.brightness edgeShare',
+  'sky.layers.*.brightness',
   'laneFrom laneSoftness console.solid console.crt.scanlines console.crt.stripes console.crt.corners console.crt.band',
 );
 /** Exceptions to `fractions` that can go above 1. */
 const aboveOne = list('sun.lensFrost.strength sun.lensFrost.offScreen.strength sun.glow.radius');
 /** Take decimals even when they're whole numbers now (otherwise a whole number is taken to be a count, in whole steps). */
 const decimals = list(
-  'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps uiScale.*',
+  'brightness secondsPerTile uphillCost maxLength glintSeconds cycleSeconds zoomSteps',
   'overviewTilePx selectTilePx minTilePx pulseSeconds rippleFps basinDepth buildCostGrowth upgradeCostGrowth outputGrowth researchCostGrowth',
   'perMountain nextToWater perStepUp damagePerSecond downhillCost creepSeconds pull paintSeconds clearSeconds blackSeconds pulseSeconds decayPerSecond',
   'wispScale wispSharpness laneScale hotScale cloudScale swirl wisps tileScale secondScale',

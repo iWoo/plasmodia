@@ -13,7 +13,7 @@ Started and built 2026-12-22. Seen running and tuned since with the tuning page 
 - Saves don't matter much yet: each new publish should start a new run. Note when saves are affected and why.
 
 ## How it was built
-- terrain.ts: `LEVEL`, `bandOf`, `isWater`, `isMountain`, `TERRAIN.river`/`dryLake`, `PlanetTerrain.height`. `makeTerrain`: elevation = hills minus bowls, start area smoothed, levels from water line / peak line, water depth = steps from shore, `traceRiver`, ice patches.
+- terrain.ts: `LEVEL`, `isWater`, `isMountain`, `TERRAIN.river`/`dryLake`, `PlanetTerrain.height`. `makeTerrain`: elevation = hills minus bowls, start area smoothed, levels from water line / peak line, water depth = steps from shore, `traceRiver`, ice patches.
 - save.ts: `RUN_VERSION = 2` saved as `run`; heights saved. Game.create ends an older-run save as a run (`how: 'update'`, "New version" in the run log), keeps it as backup 1, and starts a new planet.
 - terrainPixels.ts `compose`: per-pixel level with rounded corners, master colours + step shift + texture brightness, shadow/lit rim/shore at p >= 8. Layers now: ice, riverbed, dryLake, river. Lake shading and the dust/lake sheets removed. New art: `terrain/river.png`, `terrain/dry-lake.png`.
 - world.ts: slime `grow` picks weighted by `slimeMoveCost` and returns it; `terrainEffect` for mines/water generators, used in `outputOf`, the selected panel and the placing tip.

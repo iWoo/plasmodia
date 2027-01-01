@@ -128,11 +128,6 @@ export function remakeNebula(): boolean {
   return true;
 }
 
-/** Whether a new nebula is being made in the background. */
-export function nebulaBusy() {
-  return making;
-}
-
 /** Draws the whole sky over the frame. `alpha`: how solid (while fading in). */
 export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, alpha = 1) {
   prepareSky();

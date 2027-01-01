@@ -1851,32 +1851,13 @@ function spreadFrom(w: World, dist: Float32Array, sources: { i: number; start: n
 
 /** Directions in World.slimeFrom: which neighbour a slime tile grew from. */
 export const SLIME_FROM = { none: 0, north: 1, east: 2, south: 3, west: 4 } as const;
-/** Each direction's step, and its bit in slimeLinks (north 1, east 2, south 4, west 8). */
+/** Each direction's step, and the opposite direction. */
 const LINK_DIRS = [
-  { dir: SLIME_FROM.north, back: SLIME_FROM.south, dx: 0, dy: -1, bit: 1 },
-  { dir: SLIME_FROM.east, back: SLIME_FROM.west, dx: 1, dy: 0, bit: 2 },
-  { dir: SLIME_FROM.south, back: SLIME_FROM.north, dx: 0, dy: 1, bit: 4 },
-  { dir: SLIME_FROM.west, back: SLIME_FROM.east, dx: -1, dy: 0, bit: 8 },
+  { dir: SLIME_FROM.north, back: SLIME_FROM.south, dx: 0, dy: -1 },
+  { dir: SLIME_FROM.east, back: SLIME_FROM.west, dx: 1, dy: 0 },
+  { dir: SLIME_FROM.south, back: SLIME_FROM.north, dx: 0, dy: 1 },
+  { dir: SLIME_FROM.west, back: SLIME_FROM.east, dx: -1, dy: 0 },
 ];
-
-/**
- * Which sides of a slime tile its strands cross into the next tile (bits: north 1, east 2,
- * south 4, west 8). Two slime tiles connect when one grew from the other, or when either
- * doesn't know where it grew from. It's the same seen from either tile, so strands always meet.
- */
-export function slimeLinks(w: World, tx: number, ty: number): number {
-  const i = tileIndex(tx, ty);
-  if (i < 0 || !w.slime[i]) return 0;
-  let links = 0;
-  for (const d of LINK_DIRS) {
-    const j = tileIndex(tx + d.dx, ty + d.dy);
-    if (j < 0 || !w.slime[j]) continue;
-    const a = w.slimeFrom[i];
-    const b = w.slimeFrom[j];
-    if (a === d.dir || b === d.back || a === SLIME_FROM.none || b === SLIME_FROM.none) links |= d.bit;
-  }
-  return links;
-}
 
 /** How many slime tiles touch the building's sides. */
 function slimeTouching(w: World, b: Building) {

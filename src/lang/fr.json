@@ -14,6 +14,8 @@
   "welcome.start": "Toucher pour démarrer",
   "welcome.signal.searching": "Signal ansible : recherche",
   "welcome.signal.reacquiring": "Reprise du signal",
+  "welcome.signal.candidates": "Ansible : {count, plural, one {# signal possible} other {# signaux possibles}}",
+  "welcome.skip": "Passer >>",
   "welcome.signal.apart": "Signal ansible : déphasé",
   "welcome.signal.closing": "Synchronisation : {share, number, percent}",
   "welcome.signal.slipping": "Perte du signal : {share, number, percent}. Maintenir pour rétablir",

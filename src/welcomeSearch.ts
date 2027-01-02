@@ -99,6 +99,8 @@ function drawSignal(g: CanvasRenderingContext2D, glow: HTMLCanvasElement, x: num
 export interface Search {
   /** Draws it, `dt` seconds after the last time. */
   step: (ms: number, dt: number) => void
+  /** How many signals could still be the one: those that have appeared and haven't been ruled out. */
+  candidates: () => number
   stop: () => void
 }
 
@@ -254,5 +256,6 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
   }
 
   say(prompt())
-  return { step, stop }
+  const candidates = () => signals.filter((q) => !q.button.hidden && q.fading < 0).length
+  return { step, stop, candidates }
 }

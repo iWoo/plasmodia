@@ -5,7 +5,7 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
-- **Welcome screen:** once the stars have stopped, the signals fade in one by one, glowing softly and sending out ripples instead of flickering. The stars now twinkle in place.
+- **Welcome screen:** once the stars have stopped, the signals fade in one by one, glowing softly and sending out ripples instead of flickering. The stars now twinkle in place. The line below counts the signals as they come in, and returning players can press **Skip >>** to go straight to the planet.
 
 ## v545 (2027-01-01)
 

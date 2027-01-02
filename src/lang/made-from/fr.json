@@ -14,6 +14,8 @@
   "welcome.start": "Tap to start",
   "welcome.signal.searching": "Ansible signal: searching",
   "welcome.signal.reacquiring": "Reacquiring signal",
+  "welcome.signal.candidates": "Ansible: {count, plural, one {# candidate signal} other {# candidate signals}}",
+  "welcome.skip": "Skip >>",
   "welcome.signal.apart": "Ansible signal: out of phase",
   "welcome.signal.closing": "Synchronizing: {share, number, percent}",
   "welcome.signal.slipping": "Signal slipping: {share, number, percent}. Hold to recover",

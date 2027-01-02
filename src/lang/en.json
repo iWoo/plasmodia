@@ -59,6 +59,14 @@
     "defaultMessage": "Reacquiring signal",
     "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The same, for a player who has been here before."
   },
+  "welcome.signal.candidates": {
+    "defaultMessage": "Ansible: {count, plural, one {# candidate signal} other {# candidate signals}}",
+    "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). Counts up as signals appear around the screen, and down as the player rules out wrong ones. Keep it short: it must fit on a phone."
+  },
+  "welcome.skip": {
+    "defaultMessage": "Skip >>",
+    "description": "Small button in the corner of the welcome screen, for a player who has been here before: goes straight to the planet. Keep the two arrows."
+  },
   "welcome.signal.apart": {
     "defaultMessage": "Ansible signal: out of phase",
     "description": "Welcome screen. Line under the rings about the Ansible signal (Ansible: a science-fiction device for talking across space at once). The two rings are apart, waiting."

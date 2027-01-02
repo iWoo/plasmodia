@@ -5,7 +5,8 @@
 // lets the browser play sound. Then the planet's name leaves the words at the top, and grows into a title
 // above the planet, which fades while the startup log runs. Its look: CONFIG.ui.welcome. Tried out in previews/welcome-rings/.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { CONFIG, PLANET_NAME } from './game/config'
 import { skyPixel } from './game/sky'
 import { welcomeStars } from './game/welcomeStars'
@@ -13,6 +14,7 @@ import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
 import { plain, timeOfDay } from './format'
 import { t, type TextName } from './lang/text'
+import { Odometer } from './kit/Odometer'
 import { endLoading } from './loading'
 import { PIXEL, centispins, clamp01, clearBehind, fitRings, mix, ring, ringRadius, smooth, wordsGap } from './welcomeRing'
 
@@ -24,6 +26,14 @@ const OPEN_SECONDS = 0.9
 const HEAD_START = 0.3
 /** Connected: how long the words and clocks take to fade, as the name leaves (seconds). */
 const WORDS_FADE = 0.3
+
+/** How many signals there are to choose from, its number rolling like the game's other figures. */
+function Candidates({ count }: { count: number }) {
+  const text = t('welcome.signal.candidates', { count })
+  const number = String(count)
+  const at = text.indexOf(number)
+  return <>{text.slice(0, at)}<Odometer value={count} text={number} />{text.slice(at + number.length)}</>
+}
 
 interface Props {
   /** A new player, with no expedition yet: the button takes longer to bring the rings together. */
@@ -52,6 +62,9 @@ export function WelcomeScreen(props: Props) {
   useEffect(() => {
     now.current = props
   })
+  // (As it was when it opened: only a returning player can skip it.)
+  const [canSkip] = useState(!props.first)
+  const [count, setCount] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLDivElement>(null)
 
@@ -63,10 +76,12 @@ export function WelcomeScreen(props: Props) {
     const hail = find('.welcome-hail')
     const foot = find('.welcome-foot')
     const signal = find('.welcome-signal')
+    const signalText = find('.welcome-signal span')
     const button = find<HTMLButtonElement>('button')
     const pad = find<HTMLLabelElement>('label')
     const times = find('.welcome-times')
     const name = find('.welcome-hail em')
+    const skip = root.querySelector<HTMLButtonElement>('.welcome-skip')
     const title = titleRef.current!
     const g = canvas.getContext('2d')!
     const look = CONFIG.ui.welcome
@@ -112,16 +127,27 @@ export function WelcomeScreen(props: Props) {
 
     /** Puts a text in place once it has changed. (data-says: its name, for the tests, which work in any language.) */
     const showing = new Map<HTMLElement, string>()
-    const show = (e: HTMLElement, name: TextName, percent = 0) => {
+    let counted = 0 // how many signals the line says there are (0: it says something else)
+    const show = (e: HTMLElement, name: TextName, percent = 0 /* (or how many) */) => {
       const what = `${name} ${percent}`
       if (showing.get(e) === what) return
       showing.set(e, what)
       e.dataset.says = name
-      e.textContent = t(name, { share: percent / 100 })
+      if (e !== signal) {
+        e.textContent = t(name)
+        return
+      }
+      // (The number of signals is React's, for its rolling digits. At once, so the line is never empty in between.)
+      const count = name === 'welcome.signal.candidates' ? percent : 0
+      signalText.textContent = count ? '' : t(name, { share: percent / 100 })
+      if (count !== counted) flushSync(() => setCount(count))
+      counted = count
     }
-    /** The line about the signal, under the rings: its text, and how far along it is (percent). */
+    /** The line about the signal, under the rings: its text, and how far along it is (percent), or how many signals there are. */
     const signalLine = (aligned: number): [TextName, number?] => {
       if (since >= 0) return ['welcome.signal.connected']
+      const found = searching ? search.candidates() : 0
+      if (found) return ['welcome.signal.candidates', found]
       if (searching) return [first ? 'welcome.signal.searching' : 'welcome.signal.reacquiring']
       if (near()) return ['welcome.signal.locked']
       const percent = Math.floor(aligned * 100)
@@ -164,7 +190,7 @@ export function WelcomeScreen(props: Props) {
       title.style.opacity = String(titleShown)
     }
 
-    const search = createSearch(find('.welcome-search'), [...hail.children, signal] as HTMLElement[], (what) => now.current.sound(what), () => {
+    const search = createSearch(find('.welcome-search'), [...(skip ? [skip] : []), ...hail.children, signal] as HTMLElement[], (what) => now.current.sound(what), () => {
       searching = false
       opening = 0
       root.classList.remove('searching')
@@ -351,6 +377,23 @@ export function WelcomeScreen(props: Props) {
     pad.onclick = (e) => {
       if (since < 0) e.preventDefault()
     }
+    // Straight to the planet loading in, from wherever it has got to: as if the rings had joined, without showing them.
+    if (skip) {
+      skip.onpointerdown = (e) => e.stopPropagation()
+      skip.onclick = (e) => {
+        e.stopPropagation()
+        if (since >= 0) return
+        search.stop()
+        searching = holding = false
+        drag = null
+        opening = -1
+        snapFrom = 0
+        since = look.holdSeconds - HEAD_START
+        tapped = owed = true
+        // (Hides the rings, the clocks and the button: index.css.)
+        root.classList.add('searching')
+      }
+    }
     // (Anywhere will do. The sound output listens for the same tap: Sounds.wake.)
     root.onclick = () => {
       if (waiting) tapped = true
@@ -394,7 +437,7 @@ export function WelcomeScreen(props: Props) {
         <div><span /><b /></div>
       </div>
       <div className="welcome-foot">
-        <div className="welcome-signal" />
+        <div className="welcome-signal"><span />{count > 0 && <Candidates count={count} />}</div>
         <div className="welcome-press">
           <button type="button" />
           {/* Takes the button's presses: on an iPhone, only a real tap on a switch's label gives a tick. */}
@@ -403,6 +446,7 @@ export function WelcomeScreen(props: Props) {
       </div>
       {/* (Filled by welcomeSearch.ts.) */}
       <div className="welcome-search" />
+      {canSkip && <button type="button" className="welcome-skip">{t('welcome.skip')}</button>}
     </div>
     {/* (Beside it, not in it: it stays longer, above the planet.) */}
     <div className="welcome-title" ref={titleRef} aria-hidden="true">{PLANET_NAME}</div>

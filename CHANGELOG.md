@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v532 (2027-01-01)
+
 - **Smoother sky:** the nebula no longer sticks and jumps when you spin the planet quickly.
 - **Sharper sun:** seen from orbit, its disc no longer goes blurry as it moves.
 

@@ -1,5 +1,5 @@
-// The welcome screen's search, before its rings: several weak signals flicker around the screen, and one is a
-// bit stronger. Tapping that one opens it into the rings. Any tap also lets the browser play sound, wrong ones
+// The welcome screen's search, before its rings: several weak signals glow around the screen, and one is a
+// bit stronger. They appear once the stars have come to rest. Tapping that one opens it into the rings. Any tap also lets the browser play sound, wrong ones
 // too, which is why it's here: phones don't count a drag or a long hold. Tried out in previews/welcome-rings/.
 
 import { CONFIG } from './game/config'
@@ -16,6 +16,8 @@ const WEAK = [0.12, 0.36]
 const FADE = 0.5
 const GLIDE = 0.6
 const READ = 3
+/** Seconds between one signal beginning to appear and the next. */
+const APART = 0.3
 
 /** What a wrong one turns out to be. */
 const FALSE: TextName[] = [
@@ -48,13 +50,48 @@ interface Weak {
   y: number
 }
 
-/** One signal: static, of which more lies on a ring the stronger it is. */
-function drawSignal(g: CanvasRenderingContext2D, x: number, y: number, power: number, s: number, seed: number) {
-  const tick = Math.floor(s * 12)
-  const R = 5 + 8 * power
+/** One soft round light, made once and then only copied. */
+function makeGlow(color: string) {
+  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 })
+  const g = c.getContext('2d')!
+  const light = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  for (const [at, strong] of [[0, 1], [0.25, 0.6], [0.55, 0.2], [1, 0]]) light.addColorStop(at, `rgba(0, 0, 0, ${strong})`)
+  g.fillStyle = light
+  g.fillRect(0, 0, 64, 64)
+  // (Its colour, only where there's light.)
+  g.globalCompositeOperation = 'source-in'
+  g.fillStyle = color
+  g.fillRect(0, 0, 64, 64)
+  return c
+}
+
+/** One signal at (x, y), `shown` of it (0 to 1): a glow that swells and dims, specks that come and go, and a ripple at each swell. */
+function drawSignal(g: CanvasRenderingContext2D, glow: HTMLCanvasElement, x: number, y: number, power: number, s: number, seed: number, shown: number) {
+  const look = CONFIG.ui.welcome
+  const R = 5 + 8 * power // (its ring, in pixels)
+  // (Each at its own pace. The stronger it is, the less it dims.)
+  const beat = s / (look.signalPulse * (0.85 + 0.3 * steady(seed))) + steady(seed + 3)
+  const swell = 0.5 - 0.5 * Math.cos(beat * Math.PI * 2)
+  const strong = (1 - look.signalDim * (1 - 0.5 * power) * (1 - swell)) * shown
+  const wide = R * look.signalReach
+  g.globalAlpha = look.signalGlow * (0.35 + 0.65 * power) * strong
+  g.drawImage(glow, x - wide, y - wide, wide * 2, wide * 2)
+  const full = (0.3 + 0.7 * power) * strong
+  // (Static, of which more lies on a ring the stronger it is. Each speck fades out and comes back somewhere else in its own time, so some are always changing.)
   for (let i = 0; i < 14 + 60 * power; i++) {
-    const a = steady(i * 7 + tick * 13 + seed) * Math.PI * 2
-    const r = steady(i * 5 + seed) < power ? R : R * 1.3 * Math.sqrt(steady(i * 11 + tick * 17 + seed))
+    const life = s * look.signalSpecks + steady(i * 3 + seed + 1)
+    const turn = Math.floor(life)
+    const a = steady(i * 7 + turn * 13 + seed) * Math.PI * 2
+    const r = steady(i * 5 + seed) < power ? R : R * 1.3 * Math.sqrt(steady(i * 11 + turn * 17 + seed))
+    g.globalAlpha = full * Math.min(1, 1.5 * Math.sin((life - turn) * Math.PI))
+    g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1)
+  }
+  const out = (beat + 0.5) % 1
+  const r = R * (1 + 1.6 * out)
+  g.globalAlpha = full * 0.7 * (1 - out) * Math.min(1, out * 5)
+  const dots = Math.round(R * 2.6 * 3)
+  for (let n = 0; n < dots; n++) {
+    const a = (n / dots) * Math.PI * 2
     g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1)
   }
 }
@@ -82,10 +119,16 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
   let readFor = 0
   let size = ''
   let stopped = false
+  let age = 0 // seconds since the welcome screen opened
+  let drawnAt = 0
+  const glow = makeGlow(look.farColor)
+  /** When the nth one begins to appear. */
+  const begins = (n: number) => look.warpSeconds + look.signalWait + n * APART
 
   const count = Math.max(1, Math.round(look.signals))
   const signals = shuffled(Array.from({ length: count }, (_, i) => i === 0)).map((real, i): Weak => {
     const button = Object.assign(document.createElement('button'), { type: 'button' })
+    button.hidden = true
     button.setAttribute('aria-label', t(real && count > 1 ? 'search.strongest' : 'search.signal', { number: i + 1 }))
     // (For the tests, which work in any language.)
     if (real) button.dataset.real = ''
@@ -149,7 +192,8 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
     sound('false')
   }
   root.onclick = () => {
-    if (found) return
+    // (Before the first one, there's nothing to search for.)
+    if (found || age < begins(0)) return
     say('search.empty', READ / 2)
     sound('empty')
   }
@@ -169,6 +213,7 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
     const fits = `${w} ${h} ${Math.round(top)}`
     if (size !== fits) {
       size = fits
+      drawnAt = 0 // (a new size empties the picture: drawn again at once)
       says.style.top = `${top}px`
       Object.assign(canvas, { width: Math.ceil(w / PIXEL), height: Math.ceil(h / PIXEL) })
       Object.assign(canvas.style, { width: `${canvas.width * PIXEL}px`, height: `${canvas.height * PIXEL}px` })
@@ -178,24 +223,31 @@ export function createSearch(root: HTMLElement, words: HTMLElement[], sound: (wh
       readFor -= dt
       if (readFor <= 0 && !found) say(prompt())
     }
+    age += dt
+    // (No word about signals before there are any.)
+    says.style.opacity = age < begins(0) ? '0' : ''
     if (found) foundFor += dt
+    for (const q of signals) if (q.fading >= 0) q.fading += dt
+    const finished = found !== null && foundFor >= GLIDE
+    // (They change slowly: not every frame needs a new drawing, except on the way to the middle.)
+    if (!found && ms - drawnAt < 1000 / look.signalFps - 4) return
+    drawnAt = ms
     const way = smooth(Math.min(1, foundFor / GLIDE))
     g.clearRect(0, 0, canvas.width, canvas.height)
     g.fillStyle = look.farColor
     const s = ms / 1000
-    for (const q of signals) {
-      if (q.fading >= 0) q.fading += dt
-      const left = q.fading < 0 ? 1 : 1 - q.fading / FADE
+    for (const [n, q] of signals.entries()) {
+      const here = Math.min(1, Math.max(0, (age - begins(n)) / Math.max(0.01, look.signalFade)))
+      // (Nothing to tap before there's something to see.)
+      q.button.hidden = here < 0.15
+      const left = smooth(here) * (q.fading < 0 ? 1 : 1 - q.fading / FADE)
       if (left <= 0) continue
       const mine = q === found
       const power = mine ? between(q.power, 1, way) : q.power
-      // (Weak ones keep dropping out. The real one hardly does.)
-      if (!mine && steady(Math.floor(s * 7) + q.seed) > 0.45 + 0.7 * power) continue
-      g.globalAlpha = (0.3 + 0.7 * power) * left
-      drawSignal(g, (mine ? between(q.x, w / 2, way) : q.x) / PIXEL, (mine ? between(q.y, h / 2, way) : q.y) / PIXEL, power, s, q.seed)
+      drawSignal(g, glow, (mine ? between(q.x, w / 2, way) : q.x) / PIXEL, (mine ? between(q.y, h / 2, way) : q.y) / PIXEL, power, s, q.seed, left)
     }
     g.globalAlpha = 1
-    if (found && foundFor >= GLIDE) {
+    if (finished) {
       stop()
       onFound()
     }

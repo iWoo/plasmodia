@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Welcome screen:** once the stars have stopped, the signals fade in one by one, glowing softly and sending out ripples instead of flickering. The stars now twinkle in place.
+
 ## v545 (2027-01-01)
 
 - **Status Report:** a blueprint shows what each picture will look like before you generate it. It now counts wrecks salvaged instead of slime burned.

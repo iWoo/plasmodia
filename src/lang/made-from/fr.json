@@ -1,6 +1,6 @@
 {
   "welcome.program": "Restoration Program",
-  "welcome.orbit": "Recovery Orbiter now holding\ngeostationary around {planet}",
+  "welcome.orbit": "Connecting to Recovery Orbiter\ngeostationary over {planet}",
   "welcome.stationTime": "Station time",
   "welcome.spin": "Spin",
   "welcome.dayLength": "{minutes} min",

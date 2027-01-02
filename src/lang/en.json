@@ -4,8 +4,8 @@
     "description": "Welcome screen. Small title at the top: the name of the whole effort to restore the planet, over many expeditions."
   },
   "welcome.orbit": {
-    "defaultMessage": "Recovery Orbiter now holding\ngeostationary around {planet}",
-    "description": "Welcome screen. One sentence on two lines of similar length: keep the line break. planet: the planet's name, which must be there once; it later grows into a title."
+    "defaultMessage": "Connecting to Recovery Orbiter\ngeostationary over {planet}",
+    "description": "Welcome screen. We are connecting to the orbiter, and it is the orbiter that is geostationary. One sentence on two lines of similar length (at most 38 characters each, to fit on a phone): keep the line break. planet: the planet's name, which must be there once; it later grows into a title."
   },
   "welcome.stationTime": {
     "defaultMessage": "Station time",

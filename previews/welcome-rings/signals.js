@@ -70,10 +70,10 @@ export const LOOKS = {
 
 /** How a signal lives: [name, about]. */
 export const LIFE = {
-  pulse: ['Pulse with a glow', 'They swell and dim slowly over a soft glow, and the specks melt from one pattern into the next.'],
+  pulse: ['Pulse with a glow', 'They swell and dim slowly over a soft glow, and each speck fades out and comes back somewhere else in its own time.'],
   ripple: ['Glow with ripples', 'The same, and each swell sends out a faint ring.'],
   orb: ['Only the glow', 'A soft light with a bright middle. No specks.'],
-  flicker: ['Flicker (the game now)', 'Specks that change 12 times a second. Weak ones keep dropping out.'],
+  flicker: ['Flicker (the game before)', 'Specks that change 12 times a second. Weak ones keep dropping out.'],
 };
 export const WHEN = {
   turns: ['One after another', 'While the stars are still coming out of warp.'],
@@ -82,9 +82,6 @@ export const WHEN = {
 };
 /** Seconds after the start at which the nth signal begins to appear. `stars`: when those have arrived. */
 const begins = (when, n, stars) => (when === 'after' ? stars + n * 0.3 : when === 'together' ? 0.4 : 0.4 + n * 0.5);
-/** How many times a second the specks melt into another pattern. */
-const MELT = 1.2;
-
 /** One soft round light, made once and then only copied. */
 const light = (() => {
   const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
@@ -96,7 +93,7 @@ const light = (() => {
   return c;
 })();
 
-/** One signal at (x, y), `p` strong (0 to 1), `shown` of it (0 to 1). `look`: the choices (sigLife, sigPulse, sigDepth, sigGlow, sigSize). */
+/** One signal at (x, y), `p` strong (0 to 1), `shown` of it (0 to 1). `look`: the choices (sigLife, sigPulse, sigDepth, sigGlow, sigSize, sigFps, sigMelt). */
 export function paintSignal(g, kind, x, y, p, s, seed, shown, look, mine = false) {
   g.fillStyle = ORANGE;
   if (look.sigLife === 'flicker') {
@@ -106,6 +103,8 @@ export function paintSignal(g, kind, x, y, p, s, seed, shown, look, mine = false
     LOOKS[kind](g, x, y, p, s, seed);
     return;
   }
+  // (Only as often as chosen.)
+  s = Math.floor(s * look.sigFps) / look.sigFps;
   // (Each at its own pace. The stronger it is, the less it dims.)
   const beat = s / (look.sigPulse * (0.85 + 0.3 * steady(seed))) + steady(seed + 3);
   const swell = 0.5 - 0.5 * Math.cos(beat * Math.PI * 2);
@@ -123,11 +122,14 @@ export function paintSignal(g, kind, x, y, p, s, seed, shown, look, mine = false
     return;
   }
   if (kind === 'static') {
-    const n = Math.floor(s * MELT);
-    const over = smooth(s * MELT - n);
-    for (const [step, share] of [[n, 1 - over], [n + 1, over]]) {
-      g.globalAlpha = full * share;
-      LOOKS.static(g, x, y, p, (step + 0.5) / 12, seed);
+    // (Each speck has its own moment to fade out and come back somewhere else, so some are always changing.)
+    for (let i = 0; i < 14 + 60 * p; i++) {
+      const life = s * look.sigMelt + steady(i * 3 + seed + 1);
+      const n = Math.floor(life);
+      const a = steady(i * 7 + n * 13 + seed) * Math.PI * 2;
+      const r = steady(i * 5 + seed) < p ? R : R * 1.3 * Math.sqrt(steady(i * 11 + n * 17 + seed));
+      g.globalAlpha = full * Math.min(1, 1.5 * Math.sin((life - n) * Math.PI));
+      g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1);
     }
   } else {
     g.globalAlpha = full;
@@ -276,6 +278,8 @@ export function createSearch(screen, rings, set, look, on = () => {}) {
     const way = smooth(Math.min(1, foundFor / GLIDE));
     g.clearRect(0, 0, scope.width, scope.height);
     g.fillStyle = ORANGE;
+    // (No word about signals before there are any.)
+    says.style.opacity = found || readFor > 0 || age >= begins(how.sigWhen, 0, how.arrived) ? 1 : 0;
     for (const [n, q] of signals.entries()) {
       if (q.fading >= 0) q.fading += dt;
       const here = Math.min(1, Math.max(0, (age - begins(how.sigWhen, n, how.arrived)) / Math.max(0.01, how.sigFade)));

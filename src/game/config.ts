@@ -2198,6 +2198,11 @@ export const CONFIG = {
      *   starFps: how many times a second they're redrawn for both. warpSeconds: how long they take to come out of warp when the
      *   game opens (0: they're simply there); warpSpeed: how fast it starts; warpStreak: seconds of their way each streak shows.
      * - signals: how many there are (1: only the real one). standsOut: how much stronger the real one is (0 to 1).
+     *   They begin to appear signalWait seconds after the stars have stopped, one after another, each over signalFade seconds.
+     *   Then each swells and dims, once in about signalPulse seconds, sending out a ripple each time; signalDim: how far the weak
+     *   ones dim in between (0 to 1; the real one less). signalGlow: how strong their glow is; signalReach: how far it goes (1: the
+     *   ring of specks). signalFps: how many times a second they're redrawn; signalSpecks: how often each speck
+     *   moves somewhere else, times a second.
      * - modemVolume: how loud the modem is while the rings are moved (modem.ts).
      * - apart: how far apart the rings wait (1: each a whole planet's radius from the middle).
      * - alignSeconds: how long the button is held to bring them together; returningSeconds: for a returning player.
@@ -2211,7 +2216,7 @@ export const CONFIG = {
      *   grows to nameWidth (share of the screen's shorter side), stays for nameHold, then fades while the
      *   startup log runs (gone as it folds). nameGap: the space between them (share of the planet's radius).
      */
-    welcome: { starBalls: 2, starTwinkle: 1.7, starTurn: 1, starFps: 20, warpSeconds: 5, warpSpeed: 60, warpStreak: 0.1, signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 4.5, returningSeconds: 0.8, driftBack: 1.2, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2, nameWidth: 0.9, nameDelay: 0.2, nameSeconds: 1, nameHold: 0.6, nameGap: 0.08 },
+    welcome: { starBalls: 2, starTwinkle: 2.7, starTurn: 0, starFps: 20, warpSeconds: 5, warpSpeed: 60, warpStreak: 0.1, signals: 6, signalWait: 0, signalFade: 2.5, signalPulse: 5, signalDim: 0.7, signalGlow: 0.25, signalReach: 5, signalFps: 30, signalSpecks: 2, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 4.5, returningSeconds: 0.8, driftBack: 1.2, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2, nameWidth: 0.9, nameDelay: 0.2, nameSeconds: 1, nameHold: 0.6, nameGap: 0.08 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

@@ -878,9 +878,7 @@ body.ui-hidden .drag-ghost { visibility: hidden; }
 .welcome, .welcome * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .welcome canvas { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: translate(-50%, -50%); image-rendering: pixelated; }
 .welcome .welcome-stars { left: 0; top: 0; transform: none; }
-/* (The words are there already while the game loads: loading.ts. The signals join them; the stars come out of warp: welcomeStars.ts.) */
-.welcome:not(.lost) .welcome-search { animation: welcome-arrive 1s ease-out backwards; }
-@keyframes welcome-arrive { from { opacity: 0; } }
+/* (The words are there already while the game loads: loading.ts. The stars join them, out of warp: welcomeStars.ts; then the signals: welcomeSearch.ts.) */
 .welcome-hail, .welcome-foot { position: absolute; left: 0; right: 0; }
 .welcome-hail { font-size: 1.125rem; line-height: 1.5rem; }
 .welcome.welcome-small .welcome-hail { font-size: 0.875rem; line-height: 1.25rem; }
@@ -944,7 +942,7 @@ body:has(.welcome.lost.optional:not(.welcome-short)) .ui .alerts { visibility: v
 .welcome-search { position: absolute; inset: 0; overflow: hidden; cursor: crosshair; }
 .welcome:not(.searching) .welcome-search { display: none; }
 .welcome .welcome-search canvas { left: 0; top: 0; transform: none; }
-.welcome-says { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1.5rem); font-size: 0.8125rem; line-height: 1.5; }
+.welcome-says { transition: opacity 0.6s; position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1.5rem); font-size: 0.8125rem; line-height: 1.5; }
 .welcome.welcome-small .welcome-says { font-size: 0.75rem; letter-spacing: 0.04em; }
 .welcome-search button, .welcome-search button:is(:hover, :active, :focus) { position: absolute; width: 56px; height: 56px; padding: 0; transform: translate(-50%, -50%); border: 0; background: none; cursor: pointer; }
 .welcome-search button:focus-visible { outline: 1px dashed #ff9632; }

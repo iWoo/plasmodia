@@ -1,6 +1,6 @@
 {
   "welcome.program": "Programme Renouveau",
-  "welcome.orbit": "Orbiteur de restauration en position\ngéostationnaire autour de {planet}",
+  "welcome.orbit": "Connexion à l'Orbiteur de restauration\ngéostationnaire autour de {planet}",
   "welcome.stationTime": "Heure station",
   "welcome.spin": "Rotation",
   "welcome.dayLength": "{minutes} min",

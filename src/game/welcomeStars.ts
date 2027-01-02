@@ -1,5 +1,5 @@
 // The stars behind the welcome screen (tried out in previews/welcome-rings/): they come out of warp, as streaks rushing outward that
-// slow down and stop as stars, then turn slowly round the planet's place. They're the sky's own nearest stars (sky.ts), looking toward
+// slow down and stop as stars, which twinkle in place (or turn slowly round the planet's place: starTurn). They're the sky's own nearest stars (sky.ts), looking toward
 // its pole, so it's another region of space than the one behind the planet.
 
 import { CONFIG } from './config';
@@ -112,7 +112,8 @@ export function welcomeStars() {
           }
         }
         light *= clamp((at * s.far * f - clear) / EDGE);
-        const [x, y] = [cx + dx * at - 0.5, cy + dy * at - 0.5];
+        // (Held to whole pixels, like the rest of the pixel art.)
+        const [x, y] = [Math.round(cx + dx * at - 0.5), Math.round(cy + dy * at - 0.5)];
         if (light <= 0.01 || !on(x, y)) continue;
         g.globalAlpha = light;
         drawStar(g, x, y, s.size, 1);

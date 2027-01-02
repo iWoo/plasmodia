@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v553 (2027-01-02)
+
 - **Ice glitter:** brighter, longer flashes along the edge of lake ice, in a wider band around noon.
 - **Haze:** it no longer forms spokes round the poles when seen from orbit.
 

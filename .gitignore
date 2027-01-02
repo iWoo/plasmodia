@@ -36,3 +36,6 @@ public/assets/music
 # Windows folder files
 Thumbs.db
 desktop.ini
+
+# Anthropic's dev container: not ours to pass on (from https://github.com/anthropics/claude-code, with small changes)
+.devcontainer/

@@ -1,14 +1,10 @@
 # Posts one prepared notice to Discord: a markdown file in docs/announcements/.
-# Runs when started by hand (GitHub > Actions > Post to Discord > Run workflow), or once at a planned time:
-# set the three PLANNED lines below and the cron line to match (UTC, about 25 minutes early, as GitHub often starts late; it then
-# waits for the exact time). To cancel a planned post, take the "schedule" lines out.
+# Runs only when started by hand (GitHub > Actions > Post to Discord > Run workflow).
 # Uses the secret DISCORD_WEBHOOK_URL. Discord messages are at most 2000 characters,
 # so a longer file is refused rather than cut short.
 name: Post to Discord
 
 on:
-  schedule:
-    - cron: '35 12 2 1 *'
   workflow_dispatch:
     inputs:
       file:
@@ -27,15 +23,8 @@ jobs:
       - name: Post
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          FILE: ${{ inputs.file || 'docs/announcements/v553-catch-up.md' }} # PLANNED: the notice
-          DAY: '2027-01-02' # PLANNED: only on this day (cron lines come back every year)
-          AT: '2027-01-02T13:00:00Z' # PLANNED: 8:00 in Montreal
+          FILE: ${{ inputs.file }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            if [ "$(date -u +%F)" != "$DAY" ]; then echo "Not the planned day: nothing posted."; exit 0; fi
-            left=$(( $(date -u -d "$AT" +%s) - $(date -u +%s) ))
-            if [ $left -gt 0 ]; then echo "Waiting $left seconds."; sleep $left; fi
-          fi
           if [ -z "$WEBHOOK" ]; then echo "::error::No DISCORD_WEBHOOK_URL secret."; exit 1; fi
           case "$FILE" in
             docs/announcements/*.md) ;;

@@ -1,14 +1,18 @@
-# Game starter
+# Plasmodia
 
-A tiny working game to build on: walk around and collect coins.
+**Play it in your browser: https://iwoo.github.io/plasmodia/**
 
-## Start a new game
-1. Copy this folder and rename it.
-2. Open it in VS Code and choose **Reopen in Container** (Docker Desktop must be running).
-3. In the terminal: `npm install`, then `npm run dev`, then open http://localhost:5173.
-4. Change the name `plasmodia` in `package.json` and `src/engine/settings.ts`, and the title in `index.html`.
-5. Fill in "The game" at the top of `CLAUDE.md`.
-6. Run `git init`, then set your git name and email.
+Industry and wars have left a number of ravaged, inhospitable planets. Your job is to recover and restore them: manage a field station, clean up the environment, survive the planet's hazards, and automate resource chains until its atmosphere, soil, water, temperature and life are back.
 
-The template is for 2D pixel-art games. `npm run make-art` and `npm run make-sfx` recreate missing placeholder files.
-Publishing is off until you run the workflow in `.github/workflows/deploy.yml` by hand.
+An idle game and a tower defense game in one, in pixel art, for computers and phones, in English and French. It's still being made, and changes often.
+
+- **What's new:** the [releases](https://github.com/iwoo/plasmodia/releases), or [CHANGELOG.md](CHANGELOG.md)
+- **How it's made:** the [Plasmodia Research Lab](https://iwoo.github.io/plasmodia/lab/), with every tool and design experiment
+- **Music and other people's work:** [docs/credits.md](docs/credits.md)
+
+Made with TypeScript, React and a small homemade 2D engine. To run it: `npm install`, then `npm run dev`, then open http://localhost:5173. (The music isn't included.)
+
+## Licence
+Copyright (c) 2026-2027 Ian Woo. All rights reserved: you're welcome to look around, but not to reuse the code, art, sounds or text. See [LICENSE](LICENSE).
+
+To make a game of your own, start from the free template: [pixel-game-starter](https://github.com/iWoo/pixel-game-starter).

@@ -1,0 +1,17 @@
+Copyright (c) 2026-2027 Ian Woo. All rights reserved.
+
+The code, art, sounds and text of Plasmodia are public so that you can play it
+and see how it is made. You may not copy, change, share or sell them, or use
+them in another project, without written permission from the copyright holder.
+(What GitHub's terms of service allow for every public repository, such as
+viewing and forking it on GitHub, still applies.)
+
+To start a game of your own, use the free template it grew alongside:
+https://github.com/iWoo/pixel-game-starter (MIT licence).
+
+Work by other people stays theirs, under its own terms:
+- Music and colours: docs/credits.md
+- Fonts: previews/typography/licences/
+
+THE GAME IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. THE COPYRIGHT HOLDER
+IS NOT LIABLE FOR ANY CLAIM OR DAMAGES ARISING FROM ITS USE.

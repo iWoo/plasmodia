@@ -42,7 +42,7 @@ import { stormKey } from './rain';
 import { thermalPacked, thermalStamp } from './thermal';
 import { drawAurora, sunActivity } from './auroraRender';
 import { skyPixel, drawSky, skySignature, type SkyTurn } from './sky';
-import { drawSun, drawSunlight, getSunReady } from './skySun';
+import { drawSun, drawSunDisc, drawSunlight, getSunReady, sunSharpness } from './skySun';
 import { drawLens, lensBusy, getFrostReady } from './lens';
 import { artPixel, drawDrop, drawShip, type ShipView } from './shipRender';
 import { drawOrbitShots, orbitShots } from './siphonRender';
@@ -218,11 +218,14 @@ export function setGlobeLighter(value: boolean) {
  * `ship`: the ship in orbit (null: not shown).
  */
 export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: number, tilt: number, sky: SkyAngles, ship: ShipView | null) {
+  const turn = { ...sky, pitch: tilt };
+  const sun = sunFrame(assets);
+  let sunDisc = { alpha: 0, fw: 1 };
   r.drawRaw((ctx, fw, fh) => {
-    const turn = { ...sky, pitch: tilt };
-    drawSky(ctx, fw, fh, turn);
-    drawSun(ctx, fw, fh, turn, 1, sunFrame(assets), sunActivity(w));
     const g = globeGeometry(fw, fh);
+    drawSky(ctx, fw, fh, turn);
+    sunDisc = { alpha: sunSharpness(turn, fw, fh, g, 1 + Math.max(0.08, CONFIG.haze.reach), sun), fw };
+    drawSun(ctx, fw, fh, turn, 1, sun, sunActivity(w), 1 - sunDisc.alpha);
     const size = discSize(resizing ? g.r / sizeNow : g.r);
     // (While it changes size, the same picture is stretched: working it out anew each frame is slow.)
     updateTexture(assets, w);
@@ -251,11 +254,12 @@ export function drawGlobe(r: PixelRenderer, assets: Assets, w: World, camX: numb
     drawLens(ctx, fw, fh, turn, g, assets.get('fx.lensfrost').frames[0] ?? null);
   }, true);
   const shots = orbitShots(w);
-  if (!ship && !shots.length) return;
-  // The siphons' beams and the ship, at the screen's full sharpness (the globe itself is drawn coarser).
+  if (!ship && !shots.length && !sunDisc.alpha) return;
+  // The sun's disc, the siphons' beams and the ship, at the screen's full sharpness (the globe itself is drawn coarser).
   r.drawSharp((ctx, sw, sh) => {
     const g = globeGeometry(sw, sh);
     const unit = sw / Math.max(1, ship ? ship.screenWidth : window.innerWidth);
+    if (sun && sunDisc.alpha) drawSunDisc(ctx, sw, sh, sunDisc.fw, turn, sunDisc.alpha, sun);
     if (shots.length) drawOrbitShots(ctx, w, shots, (b) => globePoint(b.tx + (defOf(b.type).tilesWide - 1) / 2, b.ty + (defOf(b.type).tilesHigh - 1) / 2, sw, sh, camX, tilt), artPixel(unit), { x: g.cx, y: g.cy, g: 1, globe: g.r, ball: g.r });
     if (!ship) return;
     const at = shipPoint(ship, sw, sh, camX, tilt, unit);

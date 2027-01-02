@@ -45,7 +45,7 @@ let flareDue = 0;
 let glowPic: { key: string; canvas: HTMLCanvasElement } | null = null;
 
 /** The sun with its glow and flares (drawn after the sky, before the planet, which hides it). `frame`: the sun's art. `activity`: 0 calm ... 1 the height of a burst (CONFIG.aurora.burst). */
-export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, alpha: number, frame: Frame | null, activity = 0) {
+export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, turn: SkyTurn, alpha: number, frame: Frame | null, activity = 0, disc = 1) {
   const s = sunInCamera(turn);
   const now = performance.now() / 1000;
   updateFlares(now, activity * CONFIG.aurora.burst.particles);
@@ -77,7 +77,7 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
     ctx.globalAlpha = alpha * Math.min(1, burst * 0.5);
     ctx.drawImage(glow, (gx - half - more) * P, (gy - half - more) * P, wide, wide);
   }
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = alpha * disc;
   // The disc (its pixels enlarged, `size` sky pixels each), colour-shifted.
   ctx.globalCompositeOperation = 'source-over';
   const radius = (frame ? frame.w / 2 : 8) * size;
@@ -103,6 +103,34 @@ export function drawSun(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
     ctx.fillStyle = colours[Math.min(colours.length - 1, Math.floor(k * colours.length))];
     ctx.fillRect(x * P, y * P, P, P);
   }
+  ctx.restore();
+}
+
+/**
+ * How much of the sun's disc is drawn sharp (drawSunDisc) instead of with the sky: all of it in open space, none where the air round the
+ * planet lies over it, out to `air` times its radius. Frame pixels.
+ */
+export function sunSharpness(turn: SkyTurn, fw: number, fh: number, globe: { cx: number; cy: number; r: number }, air: number, frame: Frame | null) {
+  const at = sunOnScreen(turn, fw, fh);
+  if (!at || !frame) return 0;
+  const clear = Math.hypot(at.x - globe.cx, at.y - globe.cy) - (frame.w / 2) * Math.max(0.1, CONFIG.sun.size) * skyPixel() - globe.r * air;
+  return Math.min(1, Math.max(0, clear / (globe.r * 0.06)));
+}
+
+/**
+ * The sun's disc at the screen's full sharpness, on whole screen pixels. With the sky it would lie between two of its larger pixels most of
+ * the time, which blurs it. sw, sh: the canvas; fw: how wide the sky's frame is.
+ */
+export function drawSunDisc(ctx: CanvasRenderingContext2D, sw: number, sh: number, fw: number, turn: SkyTurn, alpha: number, frame: Frame) {
+  const at = sunOnScreen(turn, sw, sh);
+  if (!at) return;
+  const size = Math.max(0.1, CONFIG.sun.size);
+  const [w, h] = [Math.round(frame.w * size), Math.round(frame.h * size)];
+  const p = Math.max(1, Math.round((skyPixel() * sw) / fw));
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tintedSun(frame, w, h), Math.round(at.x - (w * p) / 2), Math.round(at.y - (h * p) / 2), w * p, h * p);
   ctx.restore();
 }
 

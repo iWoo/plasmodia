@@ -16,11 +16,11 @@ are separated in Plasmodia first, so it keeps proving that they work. Nothing in
 Everything planned is separated.
 
 ## The template: built (2026-12-24)
-`pixel-game-starter/` in this folder, a project of its own with its own git history (Plasmodia ignores it). It has a tiny example game (windmills on a field), the reusable folders, the dev container, workflows, tools, a CLAUDE.md with the working rules, and `START-HERE.md`. On GitHub: https://github.com/iWoo/pixel-game-starter (private, marked as a template).
+`pixel-game-starter/` in this folder, a project of its own with its own git history (Plasmodia ignores it). It has a tiny example game (windmills on a field), the reusable folders, workflows, tools, a CLAUDE.md with the working rules, and `START-HERE.md`. On GitHub: https://github.com/iWoo/pixel-game-starter (public since 2027-01-02, MIT licence, marked as a template; it started again there with a fresh history). Anthropic's dev container isn't part of it: its `.gitignore` leaves `.devcontainer/` out, and `START-HERE.md` says where to get it.
 
 **Keeping it up to date:** `src/engine/`, `src/devtools/` and `src/kit/` are the same files in both, except `GAME_ID` in `src/engine/settings.ts` (here `plasmodia`; it was `my-game` until v245, moved by `src/game/oldName.ts`). After improving one here, copy it over (not `settings.ts`), build there, and push it when asked.
 
-**The lab (2026-12-27):** the template starts with a lab page (`lab/`), an example preview page to copy (`previews/windmill/`, whose `choices.js` has the controls and the copy button), `tools/lab-thumbs.mjs`, the build's checks, and the rules for them (its `CLAUDE.md` and `docs/lab.md`). `src/devtools/` was copied over the same day. `src/kit/` and `src/engine/storage.ts` here have since gained things the template doesn't have (`Drawer.tsx`, volume sliders, translated words, test games in memory).
+**The workshop (2026-12-27; called the lab until 2027-01-02):** the template starts with a workshop page (`workshop/`, like this game's `lab/`), an example preview page to copy (`previews/windmill/`, whose `choices.js` has the controls and the copy button), `tools/workshop-thumbs.mjs`, the build's checks, and the rules for them (its `CLAUDE.md` and `docs/workshop.md`). `src/devtools/` was copied over the same day. `src/kit/` and `src/engine/storage.ts` here have since gained things the template doesn't have (`Drawer.tsx`, volume sliders, translated words, test games in memory).
 
 **Sounds (2026-12-27):** the template has the sound engine (`sound.ts`, `synth.ts`, `soundTune.ts`, `stream.ts`: the same files), the Sounds page with one example sound and the general sets, and `npm run check-sounds`, which compares the page's copies with the game's.
 

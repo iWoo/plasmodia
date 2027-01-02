@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v545 (2027-01-01)
+
 - **Status Report:** a blueprint shows what each picture will look like before you generate it. It now counts wrecks salvaged instead of slime burned.
 - **Welcome screen:** the stars come out of warp when the game opens, then slowly turn.
 

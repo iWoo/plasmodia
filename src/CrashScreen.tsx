@@ -3,6 +3,7 @@
 
 import { Component, type ReactNode } from 'react';
 import { t } from './lang/text';
+import { endLoading } from './loading';
 
 export class CrashScreen extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -12,6 +13,7 @@ export class CrashScreen extends Component<{ children: ReactNode }, { error: Err
   }
 
   componentDidCatch(error: Error) {
+    endLoading();
     console.error('Game screen crashed:', error);
   }
 

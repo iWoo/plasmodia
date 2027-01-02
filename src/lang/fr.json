@@ -9,6 +9,8 @@
   "welcome.onHold": "{time} · en pause",
   "welcome.hold": "Maintenir pour synchroniser",
   "welcome.release": "Relâcher pour connecter",
+  "loading.art": "Réception des images {here}/{total}",
+  "loading.station": "Ouverture de votre station",
   "welcome.start": "Toucher pour démarrer",
   "welcome.signal.searching": "Signal ansible : recherche",
   "welcome.signal.reacquiring": "Reprise du signal",

@@ -21,6 +21,7 @@ import { ExpeditionLog } from './ExpeditionLog'
 import { BootConsole } from './BootConsole'
 import { TestBadge } from './StageJump'
 import { WelcomeScreen } from './WelcomeScreen'
+import { endLoading, sayAndShow, sayLoading } from './loading'
 import type { Signal } from './game/sounds'
 import { t } from './lang/text'
 import { SignalConsole } from './SignalConsole'
@@ -235,7 +236,10 @@ export default function App() {
 
   useEffect(() => {
     let closed = false
-    Game.create(canvas.current!, onHud).then(
+    Game.create(canvas.current!, onHud, {
+      art: (here, total) => sayLoading('loading.art', { here, total }),
+      busy: () => sayAndShow('loading.station'),
+    }).then(
       (g) => {
         if (closed) g.destroy()
         else {
@@ -256,6 +260,11 @@ export default function App() {
   }, [onHud])
 
   const sel = hud?.selected
+  // Something to show: the loading screen goes (before the browser draws, so there's no gap).
+  const shown = !!hud || !!error
+  useLayoutEffect(() => {
+    if (shown) endLoading()
+  }, [shown])
   // The card about what's selected has just opened: the map slides up if it covers it.
   const cardRef = useRef<HTMLDivElement>(null)
   const cardFor = sel?.key ?? hud?.salvage?.key

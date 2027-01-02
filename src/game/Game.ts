@@ -553,7 +553,18 @@ export class Game {
   private clicks: { x: number; y: number }[] = [];
   private cleanup: (() => void)[] = [];
 
-  static async create(canvas: HTMLCanvasElement, onHud: (hud: Hud) => void) {
+  /** `say`: shows what's going on while the game loads; `busy` waits until it's on the screen (loading.ts). */
+  static async create(canvas: HTMLCanvasElement, onHud: (hud: Hud) => void, say: { art: (here: number, total: number) => void; busy: () => Promise<void> }) {
+    // The art is asked for first: it arrives while the save is opened, which stops the page for a moment.
+    let asked = () => {};
+    const allAsked = new Promise<void>((done) => (asked = done));
+    const art = Assets.load((here, total) => {
+      if (here === 0) asked();
+      say.art(here, total);
+    });
+    // (If the list of art can't be read, this stops here with the reason.)
+    await Promise.race([allAsked, art]);
+    await say.busy();
     // (A test game is made and put in memory as the latest save, to be loaded like any other.)
     if (import.meta.env.DEV && TEST_GAME) await (await import('./stages')).openStage(TEST_GAME);
     let loaded = saves.loadLatest();
@@ -570,7 +581,8 @@ export class Game {
       loaded = null;
     }
     // No save yet: the new planet's terrain is made in the background while the art loads.
-    const [assets, sounds, terrain] = await Promise.all([Assets.load(), Sounds.load(CONFIG.masterVolume), loaded ? null : newTerrain()]);
+    const [assets, sounds, terrain] = await Promise.all([art, Sounds.load(CONFIG.masterVolume), loaded ? null : newTerrain()]);
+    await say.busy();
     void sounds.make(SOUNDS);
     // All the art in one picture: faster to draw and lighter on memory.
     assets.packAtlas();

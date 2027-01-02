@@ -39,6 +39,14 @@
     "defaultMessage": "Release to connect",
     "description": "Welcome screen. The same button, once the rings are close enough: let go now. Keep it short."
   },
+  "loading.art": {
+    "defaultMessage": "Receiving art {here}/{total}",
+    "description": "Loading screen, the first thing shown: how many of the game's pictures have arrived, such as 64/123."
+  },
+  "loading.station": {
+    "defaultMessage": "Opening your station",
+    "description": "Loading screen: the saved game is being opened, or a new one made. Your station: the player's field station."
+  },
   "welcome.start": {
     "defaultMessage": "Tap to start",
     "description": "Welcome screen. The same button, when the phone needs one more tap to allow sound. Keep it short."

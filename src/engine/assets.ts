@@ -81,7 +81,8 @@ export class Assets {
   /** Human-readable list of anything that failed to load. Shown on screen. */
   problems: string[] = [];
 
-  static async load(): Promise<Assets> {
+  /** `progress`: called when every picture has been asked for (0 of `total`), then as each one arrives. */
+  static async load(progress?: (here: number, total: number) => void): Promise<Assets> {
     const assets = new Assets();
     const res = await fetch(ASSET_ROOT + 'manifest.json', { cache: 'no-store' });
     if (!res.ok) throw new Error(`Could not load assets/manifest.json (${res.status})`);
@@ -93,7 +94,11 @@ export class Assets {
     }
     const entries = Object.entries(manifest.sprites ?? {});
     for (const [name, entry] of entries) assets.entries.set(name, entry);
-    await Promise.all(entries.map(([name, entry]) => assets.loadSprite(name, entry)));
+    const total = entries.reduce((n, [, e]) => n + (e.files?.length ?? (e.file ? 1 : 0)), 0);
+    let here = 0;
+    const all = entries.map(([name, entry]) => assets.loadSprite(name, entry, () => progress?.(++here, total)));
+    progress?.(0, total);
+    await Promise.all(all);
     return assets;
   }
 
@@ -139,14 +144,20 @@ export class Assets {
     }
   }
 
-  private async loadSprite(name: string, entry: ManifestEntry) {
+  private async loadSprite(name: string, entry: ManifestEntry, arrived?: () => void) {
     const paths = entry.files ?? (entry.file ? [entry.file] : []);
     if (paths.length === 0) {
       this.problems.push(`${name}: no "file" or "files" in manifest`);
       return;
     }
     this.files.set(name, paths[0]);
-    const images = await Promise.all(paths.map(loadImage));
+    const images = await Promise.all(
+      paths.map(async (path) => {
+        const img = await loadImage(path);
+        arrived?.();
+        return img;
+      }),
+    );
     const frames: Frame[] = [];
     images.forEach((img, i) => {
       if (!img) {

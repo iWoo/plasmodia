@@ -8,10 +8,33 @@
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
     <meta name="referrer" content="no-referrer" />
-    <title>Welcome screen, signals and rings: preview</title>
+    <title>Welcome screen: preview</title>
     <link rel="stylesheet" href="./rings.css" />
     <style>
-      body { margin: 0 auto; max-width: 62rem; padding: 1rem 1rem 3rem; box-sizing: border-box; background: #0b0e14; color: #e8eef4; font: 0.9375rem/1.45 ui-monospace, Consolas, monospace; }
+      * { box-sizing: border-box; } html { background: #0b0e14; color-scheme: dark; }
+      body { display: flex; flex-direction: column; gap: 0.5rem; height: 100vh; height: 100dvh; margin: 0; padding: 0.625rem 0.75rem 0; background: #0b0e14; color: #e8eef4; font: 0.875rem/1.45 ui-monospace, Consolas, monospace; }
+      /* The preview on the left (phones: the top half), everything to change it on the right (phones: below), each scrolling by itself. */
+      main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); grid-template-rows: minmax(0, 1fr); gap: 1.25rem; }
+      #preview { display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; padding-bottom: 0.75rem; }
+      #settings { min-height: 0; overflow-y: auto; padding: 0 0.5rem calc(2rem + env(safe-area-inset-bottom)) 0; }
+      #show { display: flex; gap: 0.5rem; } #show button { padding: 0.25rem 0.625rem; }
+      #all { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); align-content: start; gap: 0.5rem; }
+      #all h2 { grid-column: 1 / -1; margin: 0.25rem 0 0; font-size: 1rem; font-weight: normal; color: #4ad0e0; }
+      #all button { display: flex; flex-direction: column; padding: 0 0 0.375rem; text-align: left; } #all button > :not(canvas) { padding: 0 0.5rem; }
+      #all canvas { width: 100%; aspect-ratio: 16 / 10; margin-bottom: 0.25rem; background: #000; image-rendering: pixelated; }
+      small { font-size: 0.75rem; line-height: 1.35; color: #8a96a2; }
+      button.picked { border-color: #ffb050; color: #ffb050; }
+      .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; margin-top: 0.875rem; } .choice > span:first-child, .choice small { flex: 0 0 100%; }
+      .choice input { flex: 1; min-width: 0; height: 1.75rem; margin: 0; accent-color: #4ad0e0; } .choice input + span { flex: 0 0 4.5rem; color: #ffb050; }
+      .done { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; } #copyStars { color: #4ad0e0; border-color: #4ad0e0; }
+      pre { padding: 0.75rem; white-space: pre-wrap; background: #141a24; border: 1px solid #3a4656; border-radius: 0.25rem; }
+      details { margin-top: 1.5rem; border-top: 1px solid #3a4656; } summary { padding: 0.75rem 0; color: #4ad0e0; cursor: pointer; }
+      #stars { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; } body.lost #stars { display: none; }
+      @media (max-width: 48rem) and (orientation: portrait) {
+        body { padding: 0.375rem 0.5rem 0; gap: 0.25rem; }
+        main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 50vh minmax(0, 1fr); grid-template-rows: 50dvh minmax(0, 1fr); gap: 0.5rem; }
+        #preview { padding-bottom: 0; } #all { grid-template-columns: 1fr 1fr; } #all small { display: none; }
+      }
       h1 { font-size: 1.25rem; margin: 0; } p { margin: 0.25rem 0; color: #8a96a2; }
       button, select { font: inherit; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; padding: 0.375rem 0.625rem; cursor: pointer; }
       .line { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 0.625rem; }
@@ -23,11 +46,11 @@
       .knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.25rem 1.5rem; margin-top: 0.5rem; font-size: 0.8125rem; }
       .knobs label { display: grid; grid-template-columns: 6.5rem 1fr 4rem; gap: 0.5rem; align-items: center; color: #8a96a2; } .knobs label.changed { color: #ffb050; } .knobs input { min-width: 0; accent-color: #4ad0e0; } .knobs select { width: auto; padding: 0.1875rem; grid-column: span 2; }
       button:disabled { opacity: 0.4; cursor: default; }
-      .window { margin-top: 0.75rem; overflow-x: auto; }
+      .window { flex: 1; min-height: 0; } .window:has(> [hidden]) { display: none; }
       /* The game's screen. The rings are placed in it by rings.js. */
-      .screen { position: relative; width: 960px; height: 544px; overflow: hidden; background: #000; outline: 1px solid #3a4656; outline-offset: -1px; }
-      .screen.phone { width: min(390px, 100%); height: 700px; } .screen.sideways { width: 844px; height: 390px; }
-      .screen.fill { position: fixed; inset: 0; width: auto; height: auto; z-index: 1; }
+      .screen { position: relative; width: 100%; aspect-ratio: 960 / 544; max-height: 100%; margin: 0 auto; overflow: hidden; background: #000; outline: 1px solid #3a4656; outline-offset: -1px; }
+      .screen.phone { width: min(390px, 100%); height: min(700px, 100%); aspect-ratio: auto; } .screen.sideways { width: min(844px, 100%); aspect-ratio: 844 / 390; }
+      .screen.fill { position: fixed; inset: 0; width: auto; height: auto; max-height: none; aspect-ratio: auto; z-index: 5; }
       body.choice .urgentonly, body:not(.choice) .choiceonly { display: none; }
       body.lost .welcomeonly, body:not(.lost) .lostonly, body:not(.lost) #behind, body.lost .planet { display: none; }
       #why { width: min(24rem, 70vw); font: inherit; font-size: 1rem; color: inherit; background: #1e2632; border: 1px solid #3a4656; border-radius: 0.25rem; padding: 0.25rem 0.5rem; }
@@ -43,7 +66,26 @@
   </head>
   <body>
     <p class="home"><a href="../../lab/index.html">Lab</a> / Welcome screen<!--build--></p>
-    <h1>Welcome screen: find the signal, then join the rings</h1>
+    <main>
+      <section id="preview">
+        <div id="show"></div>
+        <div id="all" hidden></div>
+    <div class="window">
+      <div class="screen" id="screen">
+        <canvas id="behind"></canvas>
+        <div class="planet" id="planet"></div>
+        <div class="notice warn" id="warning" hidden><b>⚠ Ansible connection lost: resync required</b></div>
+        <button class="notice side" id="offer" hidden><span><b>Ansible out of sync</b> · v415 available</span></button>
+        <div class="notice side" id="synced" hidden><span><b>Resync complete</b> · v411 → v415</span></div>
+        <button id="leave">Close</button>
+      </div>
+    </div>
+      </section>
+      <section id="settings">
+        <h1>Welcome screen: how should the stars move?</h1>
+        <p>First how they arrive, then what they do while you search for the signal. Any arrival goes with any movement. A dot marks my suggestion. Find the signal and join the rings to see what happens when you connect.</p>
+        <div id="starChoices"></div>
+        <details><summary>The signals, the rings and their sounds (chosen before)</summary>
     <p>Several weak signals flicker, somewhere else each time. Tap the strongest and it opens into two rings; a wrong one says what it was, and fades. Any tap turns the sound on, so the rings can be heard from the first touch.</p>
     <p>Drag the rings together (they can slide past each other), or hold the button. Let go while they're white and they snap into one, the size of the planet in far orbit. Let go any other time and they drift apart again.</p>
     <div class="line">
@@ -111,16 +153,9 @@
       <label>Snaps within, points <input id="snap" type="range" min="2" max="16" step="1" value="6" /><output></output></label>
       <label>Freeze to look (middle: aligned) <input id="by" type="range" min="0" max="2" step="0.01" value="0" /></label>
     </div>
-    <div class="window">
-      <div class="screen" id="screen">
-        <canvas id="behind"></canvas>
-        <div class="planet" id="planet"></div>
-        <div class="notice warn" id="warning" hidden><b>⚠ Ansible connection lost: resync required</b></div>
-        <button class="notice side" id="offer" hidden><span><b>Ansible out of sync</b> · v415 available</span></button>
-        <div class="notice side" id="synced" hidden><span><b>Resync complete</b> · v411 → v415</span></div>
-        <button id="leave">Close</button>
-      </div>
-    </div>
+        </details>
+      </section>
+    </main>
     <script type="module" src="./page.js"></script>
   </body>
 </html>

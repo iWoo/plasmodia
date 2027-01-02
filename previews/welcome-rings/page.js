@@ -2,6 +2,7 @@
 import { APPEAR, HOLD, KEPT, between, createRings, keptLook, smooth } from './rings.js';
 import { LOOKS, createSearch } from './signals.js';
 import { ENDINGS, prepare } from './endings.js';
+import { createStarChoices } from './starChoices.js';
 import { allTunings, createTuning, tuningOf } from './tuning.js';
 import { choices, ctx, play, ready, setModem, wake } from './sounds.js';
 
@@ -37,6 +38,7 @@ try {
 }
 const rings = createRings($('screen'), set, sound);
 const search = createSearch($('screen'), rings, set, sound);
+const stars = createStarChoices({ box: $('starChoices'), show: $('show'), all: $('all'), screen: $('screen'), replay: () => restart() });
 
 let before = performance.now();
 let frozen = false;
@@ -118,9 +120,10 @@ function frame(now) {
   behind(now);
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
+  if (!isUpdate()) stars.step(now, rings.since, Math.min($('screen').clientWidth, $('screen').clientHeight) < 500);
   if (isUpdate()) stepUpdate(dt);
   rings.step(now, dt);
-  search.step(now, dt);
+  if (stars.big) search.step(now, dt);
   $('blocked').style.visibility = ctx.state === 'running' ? 'hidden' : 'visible'; // (Keeps its place: the page mustn't move under a finger.)
   if (hearing && (hearing.t += dt / hearing.seconds) > 1) {
     const again = hearing.end && $('repeat').checked;
@@ -147,7 +150,10 @@ function restart() {
     search.stop();
     go(set.view === 'lost' ? 'warning' : 'notice');
   }
-  else search.start();
+  else {
+    stars.restart();
+    search.start();
+  }
 }
 function changed() {
   $('screen').className = `screen ${$('size').value}`;

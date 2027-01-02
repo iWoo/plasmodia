@@ -3,12 +3,17 @@
 import { GLOBE_H, MAP_W, POLE_ROWS } from './today.js';
 import { HAZE, clamp, smooth } from './planet.js';
 import { random } from './noise.js';
+import { cutAt, scarsIn } from './scars.js';
 
 /** A pattern's size: once round the planet by pole to pole. */
 export const W = 512;
 export const H = 256;
 /** How far the haze reaches past the planet's edge. */
-const REACH = 1.08;
+export const REACH = 1.08;
+/** Seconds the haze takes to drift once round the planet. */
+const HAZE_SECONDS = 120;
+/** The glow at the edge of a fresh scar. */
+const BURNT = [255, 128, 84];
 const STORM = [104, 114, 130];
 const SHADOW = [12, 26, 48];
 
@@ -258,8 +263,13 @@ export function drawGlobe(ctx, size, ground, look, view, tilt, t) {
   const mid = view / MAP_W + 4;
   const cosines = COS;
   const steps = look.shades;
+  const [scars, hazeScars] = [scarsIn(look.shots, look.seconds, look.scar, true), scarsIn(look.shots, HAZE_SECONDS, look.scar, true)];
   const lightAt = (lon, row) => 0.08 + 0.92 * daylight(Math.sin(row * Math.PI) * cosines[Math.floor((lon - noon + 9) * 1024) & 1023]);
-  const cover = (lon, row) => thickness(between(field, (lon + drift) * W, row * H - 0.5), amount, look.edge);
+  const cover = (lon, row) => {
+    const rank = between(field, (lon + drift) * W, row * H - 0.5);
+    const c = thickness(rank, amount, look.edge);
+    return c > 0 && scars.length ? c * (1 - cutAt(scars, lon, row, rank - 0.5).hole) : c;
+  };
   for (let k = 0; k < size * size; k++) {
     if (air.lon[k] < -1) continue;
     let [red, green, blue, solid] = [0, 0, 0, 0];
@@ -295,6 +305,8 @@ export function drawGlobe(ctx, size, ground, look, view, tilt, t) {
         const rise = (rank - between(field, (lon + drift) * W + side, row * H - 0.5)) * 5;
         const shade = 1 + look.relief * Math.max(-0.45, Math.min(0.15, rise - 0.1 + c * 0.1));
         c = Math.max(c, wet);
+        const { hole, warm } = cutAt(scars, lon, row, rank - 0.5);
+        c *= 1 - hole;
         const lit = lightAt(lon, row) * shade;
         const q = (Math.ceil(c * steps) / steps) * look.solid;
         // A flash lights the cloud up from inside, most where it's thickest.
@@ -304,16 +316,18 @@ export function drawGlobe(ctx, size, ground, look, view, tilt, t) {
           const far = (dx * dx + (row - f.row) ** 2) / f.wide ** 2;
           if (far < 4) flash += f.bright * Math.exp(-far * 2);
         }
-        over(Math.min(255, (look.color[0] + (STORM[0] - look.color[0]) * wet) * lit + look.flashColor[0] * flash), Math.min(255, (look.color[1] + (STORM[1] - look.color[1]) * wet) * lit + look.flashColor[1] * flash), Math.min(255, (look.color[2] + (STORM[2] - look.color[2]) * wet) * lit + look.flashColor[2] * flash), q);
+        over(Math.min(255, (look.color[0] + (STORM[0] - look.color[0]) * wet) * lit + look.flashColor[0] * flash + BURNT[0] * warm), Math.min(255, (look.color[1] + (STORM[1] - look.color[1]) * wet) * lit + look.flashColor[1] * flash + BURNT[1] * warm), Math.min(255, (look.color[2] + (STORM[2] - look.color[2]) * wet) * lit + look.flashColor[2] * flash + BURNT[2] * warm), q);
       }
     }
     if (look.haze) {
       const lon = mid + air.lon[k];
       const row = air.row[k];
       const e = land.lon[k] > -1 ? 0.75 : 0.45;
-      const h = Math.round(hazeThick(between(hazeField(), (lon + t / 120) * W, row * H - 0.5), look.air) * e * 16) / 32;
+      const rank = between(hazeField(), (lon + t / HAZE_SECONDS) * W, row * H - 0.5);
+      const { hole, warm } = cutAt(hazeScars, lon, row, rank - 0.5);
+      const h = Math.round(hazeThick(rank, look.air) * (1 - hole) * e * 16) / 32;
       const lit = lightAt(lon, row);
-      over(HAZE[0] * lit, HAZE[1] * lit, HAZE[2] * lit, h);
+      over(...HAZE.map((v, n) => Math.min(255, v * lit + BURNT[n] * warm)), h);
     }
     out[k * 4] = red;
     out[k * 4 + 1] = green;
@@ -372,6 +386,7 @@ const ragged = (() => {
   return out;
 })();
 
+const NONE = { hole: 0, warm: 0 };
 const layer = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
 /** Places worked out for each sector: fewer further out, where they'd be smaller than a pixel. */
 const perSector = (px) => (px <= 8 ? 2 : 4);
@@ -393,12 +408,14 @@ export function drawClose(ctx, w, h, look, left, top, px, t) {
   const storm = close !== 'none' && look.storm ? stormAt(look) : null;
   const image = layer.createImageData(cw, ch);
   const out = image.data;
+  const [scars, hazeScars] = [scarsIn(look.shots, look.seconds, look.scar, false), scarsIn(look.shots, HAZE_SECONDS, look.scar, false)];
+  const gone = (list, x, y) => (list.length ? cutAt(list, x / MAP_W, (y + POLE_ROWS) / GLOBE_H, raggedAt(x, y)) : NONE);
   const away = Math.sin(-look.sun * Math.PI * 2);
   const day = 0.08 + 0.92 * daylight(Math.cos(look.sun * Math.PI * 2));
   const moved = drift * MAP_W;
   /** How thick the cloud over sector (x, y) is, and its rank. */
   const raggedAt = (x, y) => ragged[(((Math.floor(y * 4) % RAGGED) + RAGGED) % RAGGED) * RAGGED + (((Math.floor((x + moved) * 4) % RAGGED) + RAGGED) % RAGGED)];
-  const coverAt = (x, y) => thickness(rankAt(field, look, x, y, t) + raggedAt(x, y) * 0.5, amount, look.edge);
+  const coverAt = (x, y) => thickness(rankAt(field, look, x, y, t) + raggedAt(x, y) * 0.5, amount, look.edge) * (1 - gone(scars, x, y).hole);
   const wildAt = (x, y) => raggedAt(x, y) * 1.3 + (rankAt(field, look, x, y, t) - 0.5) * 0.4;
   const steps = look.shades;
   for (let y = 0; y < ch; y++)
@@ -424,7 +441,11 @@ export function drawClose(ctx, w, h, look, left, top, px, t) {
           if (c > 0) over(pale, 1 + look.relief * Math.max(-0.3, Math.min(0.1, (c - lower) * 1.2)), (Math.ceil(c * steps) / steps) * look.solid * cloudy);
         }
       }
-      if (look.haze) over(HAZE, 1, hazeThick(between(hazeField(), ((sx / MAP_W) + t / 120) * W, ((sy + POLE_ROWS) / GLOBE_H) * H - 0.5), look.air) * 0.45);
+      if (look.haze) {
+        const { hole, warm } = gone(hazeScars, sx, sy);
+        const h = hazeThick(between(hazeField(), (sx / MAP_W + t / HAZE_SECONDS) * W, ((sy + POLE_ROWS) / GLOBE_H) * H - 0.5), look.air) * 0.45 * (1 - hole);
+        over(warm > 0 ? HAZE.map((v, n) => Math.min(255, v + BURNT[n] * warm)) : HAZE, 1, h);
+      }
       const k = (y * cw + x) * 4;
       out[k] = red;
       out[k + 1] = green;

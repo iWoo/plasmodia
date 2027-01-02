@@ -1,18 +1,19 @@
 // Clouds over the planet and over a station, with sliders for how they look. The planet, its map and the station are this page's own copies.
 
 import { el, makeChoices } from './choices.js';
-import { CLOSE, STYLES, drawClose, drawGlobe, flashPlace, stormAt, whenOverhead } from './clouds.js';
+import { CLOSE, STYLES, drawClose, REACH, drawGlobe, flashPlace, stormAt, whenOverhead } from './clouds.js';
 import { drawStrike, flashAt, makeStrike, strikeSeconds } from './lightning.js';
-import { START, loadPlanet, rgb, surface } from './planet.js';
+import { BEAM, drawBeam, openness } from './scars.js';
+import { START, loadPlanet, picture, rgb, surface } from './planet.js';
 import { drawStation, loadArt, makeStation } from './station.js';
-import { LEVEL, MAP_H, MAP_W } from './today.js';
+import { GLOBE_H, LEVEL, MAP_H, MAP_W, POLE_ROWS } from './today.js';
 
 const COLORS = { white: ['Cool white', '#e4ebf2'], cream: ['Warm cream', '#efe4d2'], grey: ['Pale grey', '#c3ccd8'] };
 const BOLTS = { blue: ['Blue-white', '#8fc4ff'], violet: ['Violet', '#b48cff'], yellow: ['Pale yellow', '#ffe98a'] };
 const SUN = { day: ['Day', -0.07], evening: ['Evening', -0.24], night: ['Night', 0.46] };
 const named = (list) => Object.fromEntries(Object.entries(list).map(([id, v]) => [id, v.name ?? v[0]]));
 
-const [planet] = await Promise.all([loadPlanet(), loadArt()]);
+const [planet, siphonArt] = await Promise.all([loadPlanet(), picture('./art/thermal-siphon.png'), loadArt()]);
 const station = makeStation(planet, 26, false);
 const canvas = (id, label) => {
   const c = el('canvas', { id });
@@ -58,6 +59,13 @@ const choices = makeChoices({
     bolt: { title: 'Lightning close up: the bolt itself', first: 'on', options: { on: 'Shown', off: 'Only the glow and the sparks' } },
     sparks: { title: 'Lightning close up: how many sparks', first: 24, min: 0, max: 60, step: 2, unit: '' },
     sparkColor: { title: 'Lightning: colour of the sparks and flashes', first: 'blue', options: named(BOLTS) },
+    scars: { title: 'Thermal Siphon beams burn through clouds and haze', first: 'on', options: { on: 'Yes', off: 'No' } },
+    scarWide: { title: 'Siphon scars: how wide', first: 14, min: 2, max: 30, step: 1, unit: ' sectors' },
+    scarHeal: { title: 'Siphon scars: how long until they close', first: 20, min: 2, max: 90, step: 1, unit: ' s' },
+    scarRagged: { title: 'Siphon scars: how ragged their edges are', first: 50, min: 0, max: 100, step: 5, unit: '%' },
+    scarGlow: { title: 'Siphon scars: how strongly their edges glow while fresh', first: 40, min: 0, max: 100, step: 5, unit: '%' },
+    siphons: { title: 'Only for this preview: Thermal Siphons', first: 8, min: 1, max: 24, step: 1, unit: '' },
+    siphonEvery: { title: 'Only for this preview: each fires every (the game: 60)', first: 15, min: 8, max: 60, step: 1, unit: ' s' },
     air: { title: 'Only for this preview: Atmosphere recovered (clears the haze, brings clouds)', first: 50, min: 0, max: 100, step: 5, unit: '%' },
     water: { title: 'Only for this preview: Water recovered (brings clouds)', first: 50, min: 0, max: 100, step: 5, unit: '%' },
     heat: { title: 'Only for this preview: Temperature recovered (brings clouds)', first: 50, min: 0, max: 100, step: 5, unit: '%' },
@@ -78,6 +86,32 @@ const choices = makeChoices({
 });
 const { now } = choices;
 
+// The Thermal Siphons: the first beside the station, the others all over this side of the planet. Each fires in its turn.
+const dry = (x, y) => [[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => planet.height[(y + b) * MAP_W + x + a] >= LEVEL.land && !planet.ice[(y + b) * MAP_W + x + a]);
+const free = (x, y) => dry(x, y) && station.all.every((b) => b.x < x - 1 || b.x > x + 2 || b.y < y - 1 || b.y > y + 2);
+const siphonSpots = Array.from({ length: 24 }, (_, n) => {
+  const [x0, y0] = n ? [START.x + Math.round(Math.cos(n * 2.4) * (50 + n * 5)), START.y - 50 + Math.round(Math.sin(n * 2.4) * (40 + n * 3.4))] : [START.x + 3, START.y + 2];
+  for (let r = 0; r < 40; r++) for (let k = 0; k < 12; k++) {
+    const [x, y] = [x0 + Math.round(Math.cos(k / 2) * r), y0 + Math.round(Math.sin(k / 2) * r)];
+    if (y > 1 && y < MAP_H - 2 && free(x, y)) return { x, y, lon: (x + 1) / MAP_W, row: (y + 0.9 + POLE_ROWS) / GLOBE_H };
+  }
+  return null;
+}).filter(Boolean);
+let shots = [];
+let siphonClock = 0;
+/** The Siphons fire, and the scars get older. Returns whether a beam is opening or closing, which takes every frame. */
+function fire(passed) {
+  for (const s of shots) s.age += passed;
+  shots = shots.filter((s) => s.age < BEAM + now.scarHeal);
+  const before = siphonClock;
+  siphonClock += passed;
+  for (let n = 0; n < Math.min(now.siphons, siphonSpots.length); n++) {
+    const turn = (t) => Math.floor((t - 1) / now.siphonEvery - n * 0.382);
+    if (turn(siphonClock) > turn(before)) shots.push({ ...siphonSpots[n], age: 0 });
+  }
+  return now.scars === 'on' && shots.some((s) => s.age < 0.3 || (s.age > BEAM - 0.6 && s.age < BEAM + 0.1));
+}
+
 /** Seconds a flash from orbit lasts. */
 const FLASH = 0.35;
 let flashes = [];
@@ -95,6 +129,7 @@ const lookNow = (more = {}) => ({
   style: now.style, close: now.close, start: now.start / 100, full: now.full / 100, size: now.size / 100, seconds: now.seconds, solid: now.solid / 100, edge: now.edge / 100,
   relief: now.relief / 100, shades: now.shades, height: now.height / 100, shadow: now.shadow / 100, soft: now.soft === 'soft', color: rgb(COLORS[now.color][1]),
   recovery: recovery(), air: share('air'), wind: now.wind / 100, haze: now.haze === 'on', storm: now.storm === 'on', sun: SUN[now.sun][1], at: START, stormFor, lightning: now.lightning, flashColor: rgb(BOLTS[now.sparkColor][1]).map((v) => (v + 255) / 2),
+  shots: now.scars === 'on' ? shots : [], scar: { wide: now.scarWide, heal: now.scarHeal, ragged: now.scarRagged / 100, glow: now.scarGlow / 100 },
   flashes: flashes.map((f) => ({ ...f, wide: (0.055 * now.flashWide) / 100, bright: flashAt(f.age, FLASH) })), ...more,
 });
 const WATCH = 14;
@@ -202,15 +237,28 @@ function paintGlobe(c, look, size = Math.min(c.width, c.height)) {
   const g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
   g.drawImage(ball.canvas, Math.round((c.width - size) / 2), Math.round((c.height - size) / 2));
+  // The beams, straight out from the planet. (Those going away first.)
+  const r = Math.floor((size / 2 - 1) / REACH);
+  const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
+  const on = look.shots.filter((s) => s.age < BEAM).map((s) => {
+    const [lon, lat] = [(s.lon - view / MAP_W) * Math.PI * 2, (0.5 - s.row) * Math.PI];
+    const [up, near] = [Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+    return { x: c.width / 2 + Math.cos(lat) * Math.sin(lon) * r, y: c.height / 2 - (up * cos - near * sin) * r, z: up * sin + near * cos, open: openness(s.age) };
+  });
+  for (const b of on.sort((p, q) => p.z - q.z)) drawBeam(g, b.x, b.y, b.z, [c.width / 2, c.height / 2], r, Math.max(1, r / 90), b.open);
 }
 function paintClose(c, look, px) {
   const g = c.getContext('2d');
   const [w, h] = [c.width, c.height];
   g.drawImage(sceneNow(w, h, px), 0, 0);
+  const [toX, toY] = [(x) => w / 2 + (x - START.x - 0.5) * px, (y) => h / 2 + (y - START.y - 0.5) * px];
+  const siphon = siphonSpots[0];
+  if (now.scars === 'on') g.drawImage(siphonArt, toX(siphon.x), toY(siphon.y), px * 2, px * 2);
   drawClose(g, w, h, look, START.x + 0.5 - w / 2 / px, START.y + 0.5 - h / 2 / px, px, drifted);
+  for (const s of look.shots) if (s.age < BEAM && s.lon === siphon.lon) drawBeam(g, toX(s.x + 1), toY(s.y + 0.9), 1, [w / 2, h / 2], 0, px * 0.375, openness(s.age));
   const color = rgb(BOLTS[now.sparkColor][1]);
   const flash = { bolt: now.bolt === 'on', glow: now.glow, glowSeconds: now.glowSeconds, strong: now.glowStrong / 100, color, glowColor: [255, 255, 255], boltColor: color.map((v) => Math.round((v + 255 * 2) / 3)) };
-  for (const s of strikes) drawStrike(g, s, (x) => w / 2 + (x - START.x - 0.5) * px, (y) => h / 2 + (y - START.y - 0.5) * px, px, flash);
+  for (const s of strikes) drawStrike(g, s, toX, toY, px, flash);
 }
 
 /** Lightning: new flashes and strikes now and then, and the ones there get older. Returns whether any shows. */
@@ -266,7 +314,8 @@ function frame(ms) {
   drifted += passed * Number(now.rush);
   stormFor += passed * Number(now.rush);
   // (Lightning is quick: while there's any, every frame counts.)
-  if (storms(passed)) dirty = lit = true;
+  const firing = fire(passed * Number(now.rush));
+  if (storms(passed) || firing) dirty = lit = true;
   else if (lit) (lit = false), (dirty = true);
   if (playing && recovery() >= 1 && ms - playing > (WATCH + 3) * 1000) {
     playing = 0;

@@ -48,6 +48,14 @@ button {
   border-radius: 4px;
   padding: 4px 8px;
 }
+/* (Boxes to type in: as in the game, kit/kit.css.) */
+input.value,
+.search {
+  padding: 0.3em 0.5em;
+  border-color: #3a4658;
+  background: #1c2430;
+  color: #e8eef8;
+}
 button {
   cursor: pointer;
 }

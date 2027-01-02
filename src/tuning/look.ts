@@ -55,7 +55,7 @@ export const LOOK = lookSettings({
     },
     {
       title: 'Sky events (spoiler)',
-      note: 'Seen on the globe (drag down to see a pole). Set "Hold" to 1 to keep it on while you tune, and back to 0 before you copy your changes.',
+      note: 'Seen on the globe (drag down to see a pole). Set "Hold" to 1 to keep it on while you tune (it is never copied).',
       parts: ['aurora'],
     },
     {

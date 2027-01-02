@@ -1,5 +1,5 @@
 /* The localization page only (localization.html), on top of the tuning page's looks (devtools/tuning.css). */
-select, textarea { font: inherit; color: inherit; background: #1a202c; border: 1px solid #3a4656; border-radius: 4px; padding: 4px 8px; }
+select, textarea { font: inherit; color: #e8eef8; background: #1c2430; border: 1px solid #3a4658; border-radius: 4px; padding: 4px 8px; }
 button:disabled { opacity: 0.45; cursor: default; }
 tr.row td { vertical-align: top; }
 td.what { width: 26%; }

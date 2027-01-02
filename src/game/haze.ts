@@ -18,34 +18,68 @@ const smooth = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 
-/** Soft noise, 0 to 1, that joins up left to right, made in four steps. cells: how many patches across. */
+/** Each layer's average and spread (standard deviation): how much of the planet the patches cover depends on them (see thickness). */
+const MIDDLE = 0.506;
+const SPREAD = 0.128;
+
+/**
+ * Soft noise, 0 to 1, over the whole planet. It's made in space and read off where the ball's surface runs through it, so a patch is
+ * as big near the poles as anywhere. (Made flat and wrapped round the ball, they'd be squeezed into spokes there.) cells: how many
+ * patches round the equator. Made in small steps.
+ */
 function* noise(cells: number, seed: number): Generator<void, Float32Array> {
   const out = new Float32Array(W * H);
   let state = seed;
   const next = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const cos = Float32Array.from({ length: W }, (_, x) => Math.cos((x / W) * Math.PI * 2));
+  const sin = Float32Array.from({ length: W }, (_, x) => Math.sin((x / W) * Math.PI * 2));
   let size = 1;
-  let all = 0;
   for (let octave = 0; octave < 4; octave++, size /= 2) {
-    const cw = cells * 2 ** octave;
-    const grid = Float32Array.from({ length: cw * (Math.ceil((cw * H) / W) + 2) }, next);
+    // The ball's radius in cells, and the box of random numbers it sits in.
+    const R = (cells * 2 ** octave) / (Math.PI * 2);
+    const n = Math.ceil(R * 2) + 3;
+    const box = Float32Array.from({ length: n * n * n }, next);
+    const middle = R + 0.63;
     for (let y = 0; y < H; y++) {
-      const gy = (y / W) * cw;
+      const lat = (0.5 - (y + 0.5) / H) * Math.PI;
+      const ring = Math.cos(lat) * R;
+      const gy = middle + Math.sin(lat) * R;
       const y0 = Math.floor(gy);
       const fy = smooth(gy - y0);
       for (let x = 0; x < W; x++) {
-        const gx = (x / W) * cw;
+        const gx = middle + cos[x] * ring;
+        const gz = middle + sin[x] * ring;
         const x0 = Math.floor(gx);
+        const z0 = Math.floor(gz);
         const fx = smooth(gx - x0);
-        const x1 = (x0 + 1) % cw;
-        const top = grid[y0 * cw + x0] * (1 - fx) + grid[y0 * cw + x1] * fx;
-        const low = grid[(y0 + 1) * cw + x0] * (1 - fx) + grid[(y0 + 1) * cw + x1] * fx;
-        out[y * W + x] += (top * (1 - fy) + low * fy) * size;
+        const fz = smooth(gz - z0);
+        const i = (y0 * n + z0) * n + x0;
+        const k = i + n;
+        const up = i + n * n;
+        const far = up + n;
+        const low = (box[i] * (1 - fx) + box[i + 1] * fx) * (1 - fz) + (box[k] * (1 - fx) + box[k + 1] * fx) * fz;
+        const high = (box[up] * (1 - fx) + box[up + 1] * fx) * (1 - fz) + (box[far] * (1 - fx) + box[far + 1] * fx) * fz;
+        out[y * W + x] += (low * (1 - fy) + high * fy) * size;
       }
+      if (y % 32 === 31) yield;
     }
-    all += size;
-    yield;
   }
-  for (let i = 0; i < out.length; i++) out[i] /= all;
+  // (Counted by how much of the ball each row covers.)
+  let all = 0;
+  let sum = 0;
+  let squares = 0;
+  for (let y = 0; y < H; y++) {
+    const share = Math.cos((0.5 - (y + 0.5) / H) * Math.PI);
+    for (let x = 0; x < W; x++) {
+      const v = out[y * W + x];
+      all += share;
+      sum += v * share;
+      squares += v * v * share;
+    }
+  }
+  const average = sum / all;
+  const spread = Math.sqrt(squares / all - average * average);
+  for (let i = 0; i < out.length; i++) out[i] = MIDDLE + ((out[i] - average) / spread) * SPREAD;
   return out;
 }
 let layers: { wide: Float32Array; fine: Float32Array } | null = null;

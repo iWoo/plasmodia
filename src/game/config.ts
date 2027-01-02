@@ -507,7 +507,7 @@ export const CONFIG = {
    * - wait: minutes from the burst to the first light, with the sun at size 1 (a sun that looks half as large is twice as far: twice
    *   the wait). rise: seconds to grow; stay: minutes; fade: seconds.
    * - colors: of a ray, from the ground up. bright: 1 = as strong as the preview page's 100%. height: of the tallest rays, about, in planet
-   *   radiuses. gap: how far above the ground they begin, in planet radiuses (never less than sun.rim.width, the planet's sunlit edge).
+   *   radiuses. gap: how far above the ground they begin, in planet radiuses (never less than sun.rim.width, the planet's sunlit edge: 0 = exactly that).
    *   soft: over how much of its height a ray fades in from below (0 = a hard edge). ring: degrees from the pole. speed: how fast they move. day: how much still shows on the day side (0 to 1).
    * - shades: steps of strength. pixel: the size of its pixels, in sky pixels. fps: how many times a second it moves.
    * - hold: for tuning: keeps them on, this strong, all the time (0 = only after a burst).
@@ -523,7 +523,7 @@ export const CONFIG = {
     colors: ['#46ff96', '#46cddc', '#a550ff'],
     bright: 0.5,
     height: 0.15,
-    gap: 0.05,
+    gap: 0,
     soft: 0.25,
     ring: 17,
     speed: 3,

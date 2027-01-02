@@ -1190,7 +1190,7 @@ export const CONFIG = {
      * sparkles). tiles: how far either side of noon; perTile: how many glints each sector of the edge has; share: how many of them
      * flash at each turn, right at noon (0 to 1); every: seconds between a glint's turns; fade: seconds a flash lasts, in `steps` steps; strength: how bright it starts (0 to 1).
      */
-    glitter: { tiles: 20, perTile: 3, share: 0.6, every: 0.8, fade: 0.5, steps: 4, strength: 0.7, colour: '#ffffff' },
+    glitter: { tiles: 30, perTile: 3, share: 0.6, every: 0.8, fade: 0.8, steps: 4, strength: 0.9, colour: '#ffffff' },
   },
 
   /**

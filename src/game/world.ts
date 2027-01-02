@@ -2397,6 +2397,7 @@ function updateDrones(w: World) {
             if (s.recycles) fabricate(w, (s.recycles * d.load) / s.full);
             if (s.metal <= 0) {
               s.metal = 0;
+              if (s.kind !== 'ruin') w.history.wrecks++;
               removeSalvage(w, s);
             }
           }

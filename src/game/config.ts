@@ -2194,7 +2194,9 @@ export const CONFIG = {
      * The welcome screen (WelcomeScreen.tsx; tried out in previews/welcome-rings/): a search among several weak
      * signals, then two rings, the size of the planet in far orbit. A change shows the next time the game is opened.
      * - starBalls: how many of the sky's star balls show behind it (sky.layers, nearest first). starTwinkle: how much they
-     *   twinkle, against orbit (0: still); starFps: how many times a second they're redrawn for it.
+     *   twinkle, against orbit (0: not); starTurn: how fast they turn round the planet's place (1: once in 5 minutes, 0: still);
+     *   starFps: how many times a second they're redrawn for both. warpSeconds: how long they take to come out of warp when the
+     *   game opens (0: they're simply there); warpSpeed: how fast it starts; warpStreak: seconds of their way each streak shows.
      * - signals: how many there are (1: only the real one). standsOut: how much stronger the real one is (0 to 1).
      * - modemVolume: how loud the modem is while the rings are moved (modem.ts).
      * - apart: how far apart the rings wait (1: each a whole planet's radius from the middle).
@@ -2209,7 +2211,7 @@ export const CONFIG = {
      *   grows to nameWidth (share of the screen's shorter side), stays for nameHold, then fades while the
      *   startup log runs (gone as it folds). nameGap: the space between them (share of the planet's radius).
      */
-    welcome: { starBalls: 2, starTwinkle: 1, starFps: 10, signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 4.5, returningSeconds: 0.8, driftBack: 1.2, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2, nameWidth: 0.9, nameDelay: 0.2, nameSeconds: 1, nameHold: 0.6, nameGap: 0.08 },
+    welcome: { starBalls: 2, starTwinkle: 1.7, starTurn: 1, starFps: 20, warpSeconds: 5, warpSpeed: 60, warpStreak: 0.1, signals: 6, standsOut: 0.3, modemVolume: 0.5, apart: 0.9, alignSeconds: 4.5, returningSeconds: 0.8, driftBack: 1.2, snap: 6, jitter: 2, peaks: 24, peakHeight: 0.04, ringOffset: 0, farColor: '#ff9632', nearColor: '#5ff4ff', holdSeconds: 0.8, fadeSeconds: 1.2, nameWidth: 0.9, nameDelay: 0.2, nameSeconds: 1, nameHold: 0.6, nameGap: 0.08 },
     /** On the globe, the whole interface fades out after this many seconds without any input, over fadeSeconds. */
     idleHide: { seconds: 60, fadeSeconds: 1.5 },
     /** The build bar along the bottom: each button is its number key and picture; its name, costs (stacked) and upkeep show in a tooltip. */

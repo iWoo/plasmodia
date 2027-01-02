@@ -55,10 +55,10 @@ export function ballTurn(turn: SkyTurn, speed: number) {
   return { yaw: -(turn.yaw - (1 - speed) * turn.dragYaw), pitch: -(turn.pitch - (1 - speed) * turn.dragPitch) };
 }
 
-const TINTS = ['#ffffff', '#cfe0ff', '#ffe9c8'];
+export const TINTS = ['#ffffff', '#cfe0ff', '#ffe9c8'];
 
 /** Each star: x, y, z (a point on its ball), brightness, size, twinkle speed, twinkle offset, tint. */
-const STAR_FIELDS = 8;
+export const STAR_FIELDS = 8;
 let stars: { key: string; layers: Float32Array[] } | null = null;
 /** Each galaxy: x, y, z, length, width share, angle, brightness, warm (1) or cool (0). */
 const GALAXY_FIELDS = 8;
@@ -154,27 +154,11 @@ export function drawSky(ctx: CanvasRenderingContext2D, fw: number, fh: number, t
   ctx.restore();
 }
 
-/**
- * Only the stars of the nearest `balls` balls, see-through, for the welcome screen: they stay in place
- * and twinkle `twinkle` times as much as in orbit (0 = still). Clears `ctx` first; one pixel of it is
- * one sky pixel. No star touches the circle of
- * radius `clear` in the middle (the planet's place). It looks toward the sky's pole, so it's another
- * region of space than the one behind the planet.
- */
-export function drawFixedStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, balls: number, clear: number, twinkle: number) {
-  const now = performance.now() / 1000;
-  const n = CONFIG.sky.layers.length;
-  ctx.clearRect(0, 0, fw, fh);
-  ctx.save();
-  for (let i = Math.max(0, n - balls); i < n; i++) drawStars(ctx, fw, fh, focalLength(fw, fh), 1, i, { yaw: 0, pitch: Math.PI / 2 }, 1, now, { clear, twinkle });
-  ctx.restore();
-}
-
-/** The stars of ball i. `now`: seconds, for the twinkling. `fixed`: they don't move, so each is held to the picture's pixels; `clear`: no stars this near the middle; `twinkle`: times the usual. */
-function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, i: number, { yaw, pitch }: { yaw: number; pitch: number }, alpha: number, now: number, fixed: { clear: number; twinkle: number } | null = null) {
+/** The stars of ball i. `now`: seconds, for the twinkling. */
+function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, i: number, { yaw, pitch }: { yaw: number; pitch: number }, alpha: number, now: number) {
   makeStars();
   const s = stars!.layers[i];
-  const tw = Math.min(1, CONFIG.sky.layers[i].twinkle * (fixed ? fixed.twinkle : 1));
+  const tw = CONFIG.sky.layers[i].twinkle;
   const cx = fw / 2;
   const cy = fh / 2;
   const cyw = Math.cos(yaw);
@@ -194,14 +178,10 @@ function drawStars(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: num
     const sx = cx + (f * x) / z;
     const sy = cy - (f * y) / z;
     if (sx < -3 * P || sy < -3 * P || sx > fw + 3 * P || sy > fh + 3 * P) continue;
-    // (3 more: the biggest star reaches that far from its middle.)
-    if (fixed && Math.hypot(sx - cx, sy - cy) < fixed.clear + 3 * P) continue;
     const twinkle = 1 - tw + tw * (0.5 + 0.5 * Math.sin(now * s[j + 5] + s[j + 6]));
     ctx.globalAlpha = alpha * s[j + 3] * twinkle;
     ctx.fillStyle = TINTS[s[j + 7]];
-    const left = sx - P / 2;
-    const top = sy - P / 2;
-    drawStar(ctx, fixed ? Math.round(left) : left, fixed ? Math.round(top) : top, s[j + 4], P);
+    drawStar(ctx, sx - P / 2, sy - P / 2, s[j + 4], P);
   }
 }
 
@@ -226,7 +206,7 @@ export function focalLength(fw: number, fh: number) {
 }
 
 /** A star of 1 sky pixel, a 2 x 2 square, or a small cross for 3 (P: screen pixels per sky pixel). */
-function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, P: number) {
+export function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, P: number) {
   if (size <= 1) ctx.fillRect(x, y, P, P);
   else if (size === 2) ctx.fillRect(x, y, 2 * P, 2 * P);
   else {
@@ -238,7 +218,7 @@ function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, size: num
 // ---------- The stars and galaxies (made once) ----------
 
 /** A random number generator that gives the same numbers for the same seed. */
-function randomFrom(seed: number) {
+export function randomFrom(seed: number) {
   let s = seed >>> 0;
   return () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
 }
@@ -249,6 +229,12 @@ function pointOnBall(rand: () => number): [number, number, number] {
   const a = rand() * Math.PI * 2;
   const r = Math.sqrt(1 - y * y);
   return [r * Math.sin(a), y, r * Math.cos(a)];
+}
+
+/** The stars of ball i (STAR_FIELDS numbers each), for the welcome screen (welcomeStars.ts). */
+export function starsOfBall(i: number) {
+  makeStars();
+  return stars!.layers[i];
 }
 
 function makeStars() {

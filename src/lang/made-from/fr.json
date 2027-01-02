@@ -899,7 +899,7 @@
   "status.expeditions": "Expeditions",
   "status.time": "Time",
   "status.spins": "Spins",
-  "status.burned": "Slime burned",
+  "status.wrecks": "Wrecks salvaged",
   "status.telemetry": "Telemetry earned",
   "status.gathered": "Gathered, all expeditions",
   "status.gatheredPart": "Gathered, all expeditions (older ones weren't counted)"

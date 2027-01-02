@@ -899,7 +899,7 @@
   "status.expeditions": "Expéditions",
   "status.time": "Temps",
   "status.spins": "Rotations",
-  "status.burned": "Blob brûlé",
+  "status.wrecks": "Épaves récupérées",
   "status.telemetry": "Télémétrie gagnée",
   "status.gathered": "Récolté, toutes expéditions",
   "status.gatheredPart": "Récolté, toutes expéditions (les plus anciennes n'étaient pas comptées)"

@@ -3599,9 +3599,9 @@
     "defaultMessage": "Spins",
     "description": "On the status card: how many spins (days on the planet) all expeditions lasted."
   },
-  "status.burned": {
-    "defaultMessage": "Slime burned",
-    "description": "On the status card: how many sectors of slime the lasers and drones burned. Short; may take two lines."
+  "status.wrecks": {
+    "defaultMessage": "Wrecks salvaged",
+    "description": "On the status card: how many wrecks (old ships, machines, factories) the drones have taken apart completely. Ruins of the player's own buildings don't count. Short; may take two lines."
   },
   "status.telemetry": {
     "defaultMessage": "Telemetry earned",

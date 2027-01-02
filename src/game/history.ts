@@ -27,6 +27,8 @@ export interface History {
   /** Seconds played before World.time began again (a new version of the game can need a new planet), and this expedition's number. */
   before: number;
   expedition: number;
+  /** Wrecks the drones have stripped bare, in all expeditions. Ruins of the station's own buildings don't count. */
+  wrecks: number;
 }
 
 /** What an expedition made (as much as could be stored) and what it used that for. */
@@ -37,7 +39,7 @@ export interface Counts {
 
 export const none = (): PerResource => ({ energy: 0, metal: 0, water: 0, food: 0 });
 export const newCounts = (): Counts => ({ made: none(), used: Object.fromEntries(USES.map((u) => [u, none()])) as Counts['used'] });
-export const newHistory = (): History => ({ rows: [], made: none(), used: none(), before: 0, expedition: 1 });
+export const newHistory = (): History => ({ rows: [], made: none(), used: none(), before: 0, expedition: 1, wrecks: 0 });
 
 export function countMadeOf(w: World, r: Resource, amount: number) {
   w.history.made[r] += amount;
@@ -133,7 +135,7 @@ export function readHistory(v: unknown, expedition: number): History {
   const h = v as Partial<History> | undefined;
   if (!h || !Array.isArray(h.rows)) return { ...newHistory(), expedition };
   const rows = h.rows.filter((r) => Array.isArray(r) && r.length >= 7).map((r) => COLUMNS.map((_, i) => number(r[i])));
-  return { rows, made: readEach(h.made), used: readEach(h.used), before: number(h.before), expedition: Math.max(1, number(h.expedition)) };
+  return { rows, made: readEach(h.made), used: readEach(h.used), before: number(h.before), expedition: Math.max(1, number(h.expedition)), wrecks: number(h.wrecks) };
 }
 
 // ---------- To copy ----------

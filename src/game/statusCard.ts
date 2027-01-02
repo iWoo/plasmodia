@@ -197,9 +197,6 @@ export function cardData(w: World): CardData {
     if (e.counts) for (const r of RESOURCES) gathered[r] += e.counts.made[r];
   }
   const seconds = finished.reduce((sum, e) => sum + e.time, now?.time ?? 0);
-  // All slime burned so far: what Resonance has counted, without what it learned from lost Command Centers.
-  const { resonance, losses } = w.orbiter;
-  const burned = Math.max(0, resonance.slime - losses.slime * CONFIG.resonance.losses.burned);
   const telemetry = finished.reduce((sum, e) => sum + (e.telemetry ?? 0), 0);
   const index = recoveryIndex(w);
   return {
@@ -208,7 +205,7 @@ export function cardData(w: World): CardData {
       [t('status.expeditions'), String(finished.length + (now ? 1 : 0))],
       [t('status.time'), roughTime(seconds)],
       [t('status.spins'), String(Math.floor(seconds / CONFIG.day.length))],
-      [t('status.burned'), fmt(burned)],
+      [t('status.wrecks'), fmt(w.history.wrecks)],
       [t('status.telemetry'), fmt(telemetry)],
     ],
     gathered: { title: t(partial ? 'status.gatheredPart' : 'status.gathered'), amounts: RESOURCES.map((r) => [r, fmt(gathered[r])]) },

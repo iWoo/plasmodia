@@ -26,6 +26,7 @@ try {
   ];
   w.log = [...whats, { kind: 'unknown' }].map((what, i) => ({ spin: 1, time: i, what }));
   (await load('history')).keepHistory(w, true);
+  w.history.wrecks = 3;
   const save = JSON.parse(toSaveText(w, { camX: 0, camY: 0, zoomIndex: 0, zoomStep: 1, tileSize: 1 }, 0, 0, true));
   for (const how of ['lost', 'ended', 'update']) log.recordExpedition(w, how);
   const expeditions = log.loadExpeditions();

@@ -7,7 +7,8 @@
 
 import { useEffect, useRef } from 'react'
 import { CONFIG, PLANET_NAME } from './game/config'
-import { drawFixedStars, skyPixel } from './game/sky'
+import { skyPixel } from './game/sky'
+import { welcomeStars } from './game/welcomeStars'
 import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
 import { plain, timeOfDay } from './format'
@@ -97,7 +98,10 @@ export function WelcomeScreen(props: Props) {
     let titleEnds = Infinity // when it must be gone, in seconds since the planet began to load in
     let startedAt = -1 // when that was
     let sawLoading = false
+    const sky = welcomeStars()
     let starsAt = 0 // when the stars were last drawn
+    let wasArriving = true // (one more drawing once they've stopped, without streaks)
+    let starTime = 0 // seconds since they began to arrive (a slow moment while the game loads doesn't count: they'd jump)
     const radius = () => ringRadius(root.clientWidth, root.clientHeight)
     const rest = () => radius() * look.apart
     /** The rings can be moved. */
@@ -188,7 +192,8 @@ export function WelcomeScreen(props: Props) {
       }
       root.classList.toggle('welcome-small', Math.min(w, h) < 500)
       root.classList.toggle('welcome-short', h < 450)
-      // (The stars twinkle slowly: a few times a second is enough. Still ones are only drawn again when the screen changes size.)
+      // (Every frame while they arrive. Then they turn and twinkle slowly: a few times a second is enough. Still ones are only drawn again when the screen changes size.)
+      starTime += dt
       // (As big as in orbit: skyPixel() pixels of the game's picture, not this screen's own PIXEL.)
       const star = skyPixel() / now.current.density()
       const [sw, sh] = [Math.ceil(w / star), Math.ceil(h / star)]
@@ -197,9 +202,11 @@ export function WelcomeScreen(props: Props) {
         Object.assign(stars, { width: sw, height: sh })
         Object.assign(stars.style, { width: `${sw * star}px`, height: `${sh * star}px` })
       }
-      if (resized || (look.starTwinkle > 0 && ms - starsAt >= 1000 / look.starFps)) {
+      const arriving = sky.arriving(starTime)
+      if (resized || arriving || wasArriving || (sky.moving && ms - starsAt >= 1000 / look.starFps - 4)) {
+        wasArriving = arriving
         starsAt = ms
-        drawFixedStars(stars.getContext('2d')!, sw, sh, look.starBalls, radius() / star, look.starTwinkle)
+        sky.draw(stars.getContext('2d')!, sw, sh, radius() / star + 3, starTime)
       }
       const R = radius()
       if (opening >= 0) {

@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **One opening screen:** the welcome screen now shows while the game loads, and its signal line tells how far along it is. The stars and signals appear once everything is ready.
+
 ## v527 (2027-01-01)
 
 - **No more black screen while loading:** the game's name and what it's doing show right away. Coming back to your field station also takes about a quarter less time on phones.

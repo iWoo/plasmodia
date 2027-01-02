@@ -260,8 +260,8 @@ export default function App() {
   }, [onHud])
 
   const sel = hud?.selected
-  // Something to show: the loading screen goes (before the browser draws, so there's no gap).
-  const shown = !!hud || !!error
+  // Something to show: what's on the screen while loading goes (before the browser draws, so there's no gap). The welcome screen takes it away itself.
+  const shown = !!error || (!!hud && (!hud.welcome || !!lost))
   useLayoutEffect(() => {
     if (shown) endLoading()
   }, [shown])

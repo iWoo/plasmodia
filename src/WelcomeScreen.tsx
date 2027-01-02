@@ -12,6 +12,7 @@ import type { Signal } from './game/sounds'
 import { createSearch } from './welcomeSearch'
 import { plain, timeOfDay } from './format'
 import { t, type TextName } from './lang/text'
+import { endLoading } from './loading'
 import { PIXEL, centispins, clamp01, clearBehind, fitRings, mix, ring, ringRadius, smooth, wordsGap } from './welcomeRing'
 
 /** Letting go while they're white: how long the snap takes (seconds). */
@@ -275,6 +276,8 @@ export function WelcomeScreen(props: Props) {
       root.classList.toggle('connected', since >= 0 && !waiting)
       // (After the words above are in place: the signals keep clear of them.)
       if (searching) search.step(ms, dt)
+      // (Everything is in its place: it takes over from what showed while loading.)
+      endLoading()
 
       if (since < 0) return
       if (!started && !waiting && since >= look.holdSeconds - HEAD_START) {

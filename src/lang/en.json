@@ -40,12 +40,12 @@
     "description": "Welcome screen. The same button, once the rings are close enough: let go now. Keep it short."
   },
   "loading.art": {
-    "defaultMessage": "Receiving art {here}/{total}",
-    "description": "Loading screen, the first thing shown: how many of the game's pictures have arrived, such as 64/123."
+    "defaultMessage": "Ansible signal: receiving {here}/{total}",
+    "description": "Welcome screen, while the game loads: the line about the Ansible signal (see welcome.signal.searching, which follows it in the same place). How many of the game's pictures have arrived, such as 64/123."
   },
   "loading.station": {
-    "defaultMessage": "Opening your station",
-    "description": "Loading screen: the saved game is being opened, or a new one made. Your station: the player's field station."
+    "defaultMessage": "Ansible signal: opening station",
+    "description": "Welcome screen, while the game loads: the same line. The saved game is being opened, or a new one made. Station: the player's field station."
   },
   "welcome.start": {
     "defaultMessage": "Tap to start",

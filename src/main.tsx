@@ -8,12 +8,14 @@ import './index.css'
 import App from './App.tsx'
 import { CrashScreen } from './CrashScreen.tsx'
 import { loadLanguage } from './lang/text.ts'
+import { showLoadingWords } from './loading.ts'
 
 // (The words first, so nothing shows in the wrong language.)
-void loadLanguage().then(() =>
+void loadLanguage().then(() => {
+  showLoadingWords()
   createRoot(document.getElementById('root')!).render(
     <CrashScreen>
       <App />
     </CrashScreen>,
-  ),
-)
+  )
+})

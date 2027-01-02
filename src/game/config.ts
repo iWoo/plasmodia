@@ -2040,6 +2040,8 @@ export const CONFIG = {
       appear: { bar: 1.6, stagger: 0.15, numbers: 1, each: 0.16 },
       longestName: 24,
       colours: { text: '#e8eef5', dim: '#8a96a2', accent: '#4ad0e0', back: '#0b0f16', line: '#2c3a4c' },
+      /** The plan shown in its place until it's made (blueprint.ts). pixel: how many of the card's pixels one of its own is. */
+      blueprint: { pixel: 6, colours: { paper: '#081a2c', grid: '#123450', line: '#2e7296', bright: '#4ad0e0' } },
     },
     /**
      * The clock at the top right: the sky over the Command Center (DayClock.tsx). Sizes are its own

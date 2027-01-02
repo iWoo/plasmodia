@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Status Report:** a blueprint shows what each picture will look like before you generate it.
+
 ## v538 (2027-01-01)
 
 - **Snowy poles:** snow now covers the frozen lakes near the poles, so the planet has proper white caps when seen from orbit.

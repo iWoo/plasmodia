@@ -1,7 +1,8 @@
-// The Archive's first tab: the status card. Which picture, an optional name, and Generate; then the card appears, its bars filling and
+// The Archive's first tab: the status card. Which picture, an optional name, and Generate, with a blueprint of the card beside them; then the card itself appears, its bars filling and
 // its numbers coming clear, to save or share. The card itself: game/statusCard.ts.
 
 import { useEffect, useRef, useState } from 'react'
+import { drawBlueprint } from './blueprint'
 import { giveFile } from './engine/saveFile'
 import { loadSetting, saveSetting } from './engine/settings'
 import type { Game } from './game/Game'
@@ -22,7 +23,9 @@ export function StatusCard({ game, station, open }: { game: Game; station: boole
   const [saved, setSaved] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
   const place = useRef<HTMLDivElement>(null)
+  const plan = useRef<HTMLCanvasElement>(null)
   const shown = typeof card === 'object' ? card : null
+  const picked = station ? design : 'planet'
 
   /** Counts up whenever a choice changes: a picture asked for before that isn't wanted any more. */
   const asked = useRef(0)
@@ -66,6 +69,11 @@ export function StatusCard({ game, station, open }: { game: Game; station: boole
     }
   }, [game, shown])
 
+  // The blueprint, until there's a card.
+  useEffect(() => {
+    if (!shown && plan.current) drawBlueprint(plan.current, picked)
+  }, [shown, picked, open])
+
   const give = async () => {
     if (!file) return
     const called = cardFileName()
@@ -81,7 +89,7 @@ export function StatusCard({ game, station, open }: { game: Game; station: boole
           <>
             <div className="status-card-pictures"><Choices
               choices={(station ? DESIGNS : (['planet'] as const)).map((value) => ({ value, label: t(`status.design.${value}`) }))}
-              chosen={station ? design : 'planet'}
+              chosen={picked}
               choose={(d) => {
                 setDesign(d)
                 saveSetting('statusCard.design', d)
@@ -108,6 +116,11 @@ export function StatusCard({ game, station, open }: { game: Game; station: boole
           </>
         )}
       </div>
+      {open && !shown && (
+        <div className="status-card-picture">
+          <canvas ref={plan} className="status-card-plan" aria-hidden="true" />
+        </div>
+      )}
       {shown && (
         <div className="status-card-picture" ref={place}>
           <canvas ref={canvas} role="img" aria-label={t('status.title')} />

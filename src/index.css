@@ -723,6 +723,7 @@ body:has(.look-drawer.open) .zoom-tether { --edge: calc(min(26rem, 100vw - 4rem)
 .status-card-pictures { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .status-card-make { color: #4ad0e0; border-color: #4ad0e0; }
 .status-card-picture { flex: 1 1 19rem; max-width: 32rem; }
+.status-card-plan { image-rendering: pixelated; }
 .status-card-picture canvas { display: block; width: 100%; border: 1px solid #3a4656; box-sizing: border-box; }
 /* What the graph says at the spin pointed at. */
 .archive-reading { display: flex; flex-wrap: wrap; gap: 0.125rem 1rem; font-size: 0.8125rem; color: #8a96a2; }

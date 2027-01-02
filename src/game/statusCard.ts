@@ -38,6 +38,11 @@ const box = (() => {
   return { x: W - cfg.gap - size, y: HIGH - cfg.gap - size, size };
 })();
 
+/** The planet's radius when it has the picture to itself. */
+const ALONE = Math.round(Math.min(W / 2, (HIGH - cfg.head) / 2) * 0.9);
+/** The card's measurements, for its blueprint (blueprint.ts). high: of the picture, above the numbers. */
+export const CARD = { width: W, height: H, high: HIGH, edge: cfg.edge, rows: ROWS, middle: MIDDLE, box, cornerRadius: planetRadius(cfg.corner), planetRadius: ALONE };
+
 const NO_POINTER: Pointer = { hover: null, placing: null, placeOk: false, selected: null, selectedSalvage: null };
 const breathe = () => new Promise((done) => setTimeout(done));
 
@@ -162,7 +167,7 @@ export async function cardPictures(assets: Assets, w: World, design: CardDesign)
       design === 'both'
         ? await planetPicture(assets, w, box.size, box.size, planetRadius(cfg.corner))
         : design === 'planet'
-          ? await planetPicture(assets, w, W, HIGH + cfg.head, Math.round(Math.min(W / 2, (HIGH - cfg.head) / 2) * 0.9))
+          ? await planetPicture(assets, w, W, HIGH + cfg.head, ALONE)
           : null;
     return { station, planet };
   } finally {

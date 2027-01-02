@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+## v529 (2027-01-01)
+
 - **One opening screen:** the welcome screen now shows while the game loads, and its signal line tells how far along it is. The stars and signals appear once everything is ready.
 
 ## v527 (2027-01-01)

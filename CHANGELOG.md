@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Nebula fixed:** no more black tiles and smears across the sky when you spin the planet.
+
 ## v532 (2027-01-01)
 
 - **Smoother sky:** the nebula no longer sticks and jumps when you spin the planet quickly.

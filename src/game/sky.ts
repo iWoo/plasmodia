@@ -18,8 +18,8 @@
 // Stars and galaxies are points on their ball, turned and then projected onto the screen. The
 // nebula's shapes (nebula.ts, made once in the background) are wrapped round the furthest ball;
 // for each sky pixel, the spot of the ball it shows is looked up, and its amounts of gas, dust
-// and glow pick one colour from the palette. Which spot each sky pixel shows only needs working
-// out again when the ball tips; turning it round just slides along.
+// and glow pick one colour from the palette. The graphics card does that (nebulaGl.ts), or a
+// background worker where there's none.
 //
 // The camera's angle (yaw) is a running total, not where it is on the map: the map wraps, but
 // the balls turn slower than the camera when dragging, so they'd jump at the wrap.
@@ -27,6 +27,7 @@
 import { CONFIG } from './config';
 import { nebulaJob, nebulaPaintJob } from './jobs';
 import { NEB_W } from './nebula';
+import { freeNebulaGl, nebulaGlLost, paintNebulaGl, prepareNebulaGl } from './nebulaGl';
 import { freeWhenIdle } from '../engine/idle';
 
 /**
@@ -66,8 +67,8 @@ let galaxies: { key: string; data: Float32Array } | null = null;
 let fields: Uint8Array | null = null;
 let fieldsAsked = false;
 /**
- * The sky-pixel copy of the screen the nebula is drawn on. It's painted in the background (its
- * own worker: jobs.ts); the last one painted shows until the next arrives.
+ * The sky-pixel copy of the screen the nebula is drawn on. The graphics card paints it, right when it's needed (nebulaGl.ts).
+ * Where that isn't possible, it's painted in the background (its own worker: jobs.ts), and the last one shows until the next arrives.
  */
 let nebulaView: {
   key: string;
@@ -77,6 +78,8 @@ let nebulaView: {
   /** How the sky was turned in the picture it now shows (radians). */
   yaw: number;
   pitch: number;
+  /** The graphics card's picture (null: it can't, so `canvas` shows the one painted in the background). */
+  gl: HTMLCanvasElement | null;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   img: ImageData;
@@ -91,6 +94,7 @@ export function skySignature() {
 }
 const usedNebula = freeWhenIdle(() => {
   if (nebulaView) nebulaView.canvas.width = 0;
+  freeNebulaGl();
   nebulaView = null;
 });
 
@@ -112,6 +116,7 @@ function askNebula() {
   void nebulaJob(shape).then((f) => {
     fields = f;
     fieldsVersion++;
+    prepareNebulaGl(f, fieldsVersion);
     making = false;
     // The settings changed again while it was being made: make it once more.
     if (JSON.stringify(CONFIG.sky.nebula.shape) !== shapeKey) askNebula();
@@ -328,13 +333,8 @@ function drawGalaxies(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: 
 
 // ---------- The nebula ----------
 
-/** Sky pixels the nebula's picture reaches past each edge of the screen, so it can slide without a gap (further than this, its edge is stretched). */
-const MARGIN = 24;
-/** Slid further than this (sky pixels), it's bent as the lens bends the sky, in this many pieces across and down. */
-const BEND_FROM = 1.5;
-const PIECES = [24, 14] as const;
-/** How fast the sky is turning, and how long a painting takes to come back (milliseconds): to paint it where the sky will be by then. */
-const motion = { at: 0, yaw: 0, pitch: 0, yawSpeed: 0, pitchSpeed: 0, took: 30 };
+/** Sky pixels the nebula's picture reaches past each edge of the screen, so it can slide without a gap. */
+const MARGIN = 3;
 
 function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: number, P: number, yaw: number, pitch: number) {
   const neb = CONFIG.sky.nebula;
@@ -353,41 +353,40 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
     canvas.width = bw;
     canvas.height = bh;
     const c = canvas.getContext('2d')!;
-    nebulaView = { key, drawnKey: '', painting: null, yaw: 0, pitch: 0, canvas, ctx: c, img: c.createImageData(bw, bh) };
+    nebulaView = { key, drawnKey: '', painting: null, yaw: 0, pitch: 0, gl: null, canvas, ctx: c, img: c.createImageData(bw, bh) };
   }
   const v = nebulaView;
-  const now = performance.now();
-  const since = now - motion.at;
-  // (Only a quick turn is worth looking ahead for: more than a sky pixel since the last frame.)
-  const quick = since > 0 && since < 120 && Math.max(Math.abs(yaw - motion.yaw), Math.abs(pitch - motion.pitch)) * f > P;
-  if (since > 0) Object.assign(motion, { at: now, yaw, pitch, yawSpeed: quick ? (yaw - motion.yaw) / since : 0, pitchSpeed: quick ? (pitch - motion.pitch) / since : 0 });
-  // (Right halfway through the time it will be shown.)
-  const ahead = motion.took * 1.5;
-  const yawThen = yaw + motion.yawSpeed * ahead;
-  const pitchThen = pitch + motion.pitchSpeed * ahead;
   // Tipped in whole steps of about a sky pixel (so it isn't worked out again for tiny changes).
   const step = P / f;
-  const pitchQ = Math.round(pitchThen / step) * step;
+  const pitchQ = Math.round(pitch / step) * step;
   // Turned in whole steps of a sky pixel, so it's worked out again less often (slid in between, below).
   const texelsPerPixel = (step / (2 * Math.PI)) * NEB_W;
-  const shift = Math.round((yawThen / (2 * Math.PI)) * NEB_W / texelsPerPixel) * texelsPerPixel;
+  const shift = Math.round((yaw / (2 * Math.PI)) * NEB_W / texelsPerPixel) * texelsPerPixel;
   const palette = nebulaPalette();
   const want = `${key}|${pitchQ.toFixed(5)}|${shift.toFixed(2)}|${palette.key}|${fieldsVersion}`;
-  // Painted in the background, one at a time; the newest view is asked for when the last arrives.
-  if (v.drawnKey !== want && v.painting === null) {
-    v.painting = want;
+  if (v.drawnKey !== want || (v.gl && nebulaGlLost())) {
     const look = { gasRange: [neb.gasRange[0], neb.gasRange[1]] as [number, number], gasShades: neb.gas.shades, dustShades: neb.dust.shades, hotFrom: [neb.hotFrom[0], neb.hotFrom[1]] as [number, number] };
-    void nebulaPaintJob({ bw, bh, fw: fw + 2 * MARGIN * P, fh: fh + 2 * MARGIN * P, f, P, pitch: pitchQ, shift, colours: palette.colours, look }, fields, fieldsVersion).then((px) => {
-      v.painting = null;
-      motion.took += (Math.min(200, performance.now() - now) - motion.took) * 0.3;
-      // (Thrown away if the screen changed size meanwhile.)
-      if (nebulaView !== v || px.length !== bw * bh) return;
-      new Uint32Array(v.img.data.buffer).set(px);
-      v.ctx.putImageData(v.img, 0, 0);
-      v.drawnKey = want;
-      v.yaw = (shift / NEB_W) * 2 * Math.PI;
-      v.pitch = pitchQ;
-    });
+    const view = { bw, bh, fw: fw + 2 * MARGIN * P, fh: fh + 2 * MARGIN * P, f, P, pitch: pitchQ, shift, colours: palette.colours, look };
+    const show = () => Object.assign(v, { drawnKey: want, yaw: (shift / NEB_W) * 2 * Math.PI, pitch: pitchQ });
+    const before = v.gl;
+    v.gl = paintNebulaGl(view, fields, fieldsVersion);
+    if (v.gl) show();
+    else {
+      // (The graphics card stopped: its picture is gone.)
+      if (before) v.drawnKey = '';
+      // Painted in the background, one at a time; the newest view is asked for when the last arrives.
+      if (v.painting === null) {
+        v.painting = want;
+        void nebulaPaintJob(view, fields, fieldsVersion).then((px) => {
+          v.painting = null;
+          // (Thrown away if the screen changed size meanwhile, or the graphics card paints it again.)
+          if (nebulaView !== v || v.gl || px.length !== bw * bh) return;
+          new Uint32Array(v.img.data.buffer).set(px);
+          v.ctx.putImageData(v.img, 0, 0);
+          show();
+        });
+      }
+    }
   }
   if (!v.drawnKey) {
     // (The first one isn't ready yet: plain space for a moment.)
@@ -396,54 +395,11 @@ function drawNebula(ctx: CanvasRenderingContext2D, fw: number, fh: number, f: nu
     return;
   }
   // Slid by how far the sky has turned since that picture, so it moves smoothly between them.
-  const dx = -(yaw - v.yaw) * Math.cos(pitch) * f;
-  const dy = (pitch - v.pitch) * f;
-  if (Math.hypot(dx, dy) > BEND_FROM * P) return bendNebula(ctx, v, fw, fh, f, P, yaw, pitch);
+  const slide = (d: number) => Math.min(MARGIN * P, Math.max(-MARGIN * P, d));
+  const dx = slide(-(yaw - v.yaw) * Math.cos(pitch) * f);
+  const dy = slide((pitch - v.pitch) * f);
   glideSkyPixels(ctx, P);
-  ctx.drawImage(v.canvas, 0, 0, bw, bh, dx - MARGIN * P, dy - MARGIN * P, bw * P, bh * P);
-}
-
-/**
- * The nebula's picture, moved to how the sky is turned now. Toward the screen's edges the lens makes the sky move faster (up to
- * twice as fast), so it's drawn in pieces, each where its own bit of sky is: the next picture then fits without a jump.
- */
-function bendNebula(ctx: CanvasRenderingContext2D, v: NonNullable<typeof nebulaView>, fw: number, fh: number, f: number, P: number, yaw: number, pitch: number) {
-  const [nx, ny] = PIECES;
-  const { width: bw, height: bh } = v.canvas;
-  const [cy, sy] = [Math.cos(yaw - v.yaw), Math.sin(yaw - v.yaw)];
-  const [cp, sp] = [Math.cos(pitch), Math.sin(pitch)];
-  const [cv, sv] = [Math.cos(v.pitch), Math.sin(v.pitch)];
-  const edge = (n: number, of: number, size: number) => Math.round((n / of) * size);
-  // Where each corner of the pieces is now, in frame pixels.
-  const at: { x: number; y: number }[] = [];
-  for (let j = 0; j <= ny; j++)
-    for (let i = 0; i <= nx; i++) {
-      // Its direction when the picture was painted, turned back to the sky, then to now.
-      const X = ((edge(i, nx, bw) - MARGIN) * P - fw / 2) / f;
-      const Y = -((edge(j, ny, bh) - MARGIN) * P - fh / 2) / f;
-      const y0 = Y * cv + sv;
-      const z0 = cv - Y * sv;
-      const x = X * cy - z0 * sy;
-      const z1 = X * sy + z0 * cy;
-      const z = Math.max(0.1, y0 * sp + z1 * cp);
-      at.push({ x: fw / 2 + (f * x) / z, y: fh / 2 - (f * (y0 * cp - z1 * sp)) / z });
-    }
-  // (On whole sky pixels, so no seams show between them.)
-  const whole = (a: number) => Math.round(a / P) * P;
-  ctx.imageSmoothingEnabled = false;
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) {
-      const k = j * (nx + 1) + i;
-      const [a, b, c, d] = [at[k], at[k + 1], at[k + nx + 1], at[k + nx + 2]];
-      // (The outermost pieces reach the screen's edge, however far it has turned.)
-      const x0 = i === 0 ? Math.min(0, whole((a.x + c.x) / 2)) : whole((a.x + c.x) / 2);
-      const x1 = i === nx - 1 ? Math.max(fw, whole((b.x + d.x) / 2)) : whole((b.x + d.x) / 2);
-      const y0 = j === 0 ? Math.min(0, whole((a.y + b.y) / 2)) : whole((a.y + b.y) / 2);
-      const y1 = j === ny - 1 ? Math.max(fh, whole((c.y + d.y) / 2)) : whole((c.y + d.y) / 2);
-      if (x1 <= 0 || y1 <= 0 || x0 >= fw || y0 >= fh || x1 <= x0 || y1 <= y0) continue;
-      const [sx, sy0] = [edge(i, nx, bw), edge(j, ny, bh)];
-      ctx.drawImage(v.canvas, sx, sy0, edge(i + 1, nx, bw) - sx, edge(j + 1, ny, bh) - sy0, x0, y0, x1 - x0, y1 - y0);
-    }
+  ctx.drawImage(v.gl ?? v.canvas, 0, 0, bw, bh, dx - MARGIN * P, dy - MARGIN * P, bw * P, bh * P);
 }
 
 /**

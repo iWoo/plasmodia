@@ -22,6 +22,7 @@ const SHOW = {
   tuning: { at: ['table', 0.5, 0.07, 0.36] },
   'chip-rack': { at: ['#stage', 0.13, 0.05, 0.74], first: async (page) => { await page.locator('#enter').click(); await page.waitForTimeout(1200); } },
   'orbiter-rooms': { at: ['#view', 0.1, 0, 0.88], first: async (page) => { await page.locator('.cards button', { hasText: 'Step back' }).click(); await page.waitForTimeout(550); } },
+  clouds: { at: ['#globe', 0.156, 0, 0.687], first: async (page) => { await page.setViewportSize({ width: 960, height: 600 }); await page.waitForTimeout(1500); } },
   'planet-sky': { at: ['#view', 0.12, 0, 0.76], first: async (page) => { await page.waitForTimeout(1500); } },
   topographic: { at: ['#view > canvas', 0.2, 0, 0.7] },
   'frozen-lakes': { at: ['#views', 0, 0, 1], first: async (page) => { await page.locator('#show button', { hasText: 'All' }).click(); await page.waitForTimeout(1500); } },

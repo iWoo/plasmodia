@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <!-- Online only so it can be opened on a phone: search engines and AI crawlers are asked to stay away. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai" />
+    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Clouds: preview</title>
+    <!-- Clouds, from orbit and close up. It has its own copies of everything and doesn't touch the game or its save. -->
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <p class="home"><a href="../../lab/index.html">Lab</a> / Clouds<!--build--></p>
+    <!-- The preview on the left (phones: the top half), everything to change it on the right (phones: below), each scrolling by itself. -->
+    <main>
+      <section id="preview">
+        <div id="show"></div>
+        <div id="views"></div>
+      </section>
+      <section id="settings">
+        <h1>What should the clouds look like?</h1>
+        <p>A layer of clouds, apart from the haze: seen from orbit. Close up, the station stays clear, with shadows or clouds over it to compare. The haze clears as the Atmosphere recovers, and clouds become more common with the Atmosphere, Water and Temperature together. They only change the look: nothing in the game is affected by them. With a rainstorm passing, lightning strikes near the station; from orbit, it lights up clouds from inside. Drag the globe to turn it, also toward the poles. “Watch it recover” goes from a ravaged planet to a restored one.</p>
+        <div id="choices"></div>
+      </section>
+    </main>
+  </body>
+</html>

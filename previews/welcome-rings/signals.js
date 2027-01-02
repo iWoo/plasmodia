@@ -1,4 +1,4 @@
-// The search before the two rings: several weak signals flicker around the screen, and one is a bit stronger. Tapping
+// The search before the two rings: several weak signals around the screen, and one is a bit stronger. Tapping
 // that one opens it into the rings. Any tap also lets the browser play sound, wrong ones too, which is why it's here:
 // phones don't count a drag or a long hold.
 import { between, smooth } from './rings.js';
@@ -68,12 +68,86 @@ export const LOOKS = {
   },
 };
 
+/** How a signal lives: [name, about]. */
+export const LIFE = {
+  pulse: ['Pulse with a glow', 'They swell and dim slowly over a soft glow, and the specks melt from one pattern into the next.'],
+  ripple: ['Glow with ripples', 'The same, and each swell sends out a faint ring.'],
+  orb: ['Only the glow', 'A soft light with a bright middle. No specks.'],
+  flicker: ['Flicker (the game now)', 'Specks that change 12 times a second. Weak ones keep dropping out.'],
+};
+export const WHEN = {
+  turns: ['One after another', 'While the stars are still coming out of warp.'],
+  together: ['All together', 'While the stars are still coming out of warp.'],
+  after: ['Once the stars stop', 'One after another, when the sky has come to rest.'],
+};
+/** Seconds after the start at which the nth signal begins to appear. `stars`: when those have arrived. */
+const begins = (when, n, stars) => (when === 'after' ? stars + n * 0.3 : when === 'together' ? 0.4 : 0.4 + n * 0.5);
+/** How many times a second the specks melt into another pattern. */
+const MELT = 1.2;
+
+/** One soft round light, made once and then only copied. */
+const light = (() => {
+  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+  const g = c.getContext('2d');
+  const round = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, strong] of [[0, 1], [0.25, 0.6], [0.55, 0.2], [1, 0]]) round.addColorStop(at, `rgba(255, 150, 50, ${strong})`);
+  g.fillStyle = round;
+  g.fillRect(0, 0, 64, 64);
+  return c;
+})();
+
+/** One signal at (x, y), `p` strong (0 to 1), `shown` of it (0 to 1). `look`: the choices (sigLife, sigPulse, sigDepth, sigGlow, sigSize). */
+export function paintSignal(g, kind, x, y, p, s, seed, shown, look, mine = false) {
+  g.fillStyle = ORANGE;
+  if (look.sigLife === 'flicker') {
+    // (Weak ones keep dropping out. The real one hardly does.)
+    if (!mine && steady(Math.floor(s * 7) + seed) > 0.45 + 0.7 * p) return;
+    g.globalAlpha = (0.3 + 0.7 * p) * shown;
+    LOOKS[kind](g, x, y, p, s, seed);
+    return;
+  }
+  // (Each at its own pace. The stronger it is, the less it dims.)
+  const beat = s / (look.sigPulse * (0.85 + 0.3 * steady(seed))) + steady(seed + 3);
+  const swell = 0.5 - 0.5 * Math.cos(beat * Math.PI * 2);
+  const strong = (1 - look.sigDepth * (1 - 0.5 * p) * (1 - swell)) * shown;
+  const R = 5 + 8 * p;
+  const wide = R * look.sigSize;
+  const orb = look.sigLife === 'orb';
+  g.globalAlpha = Math.min(1, look.sigGlow * (orb ? 1.5 : 1) * (0.35 + 0.65 * p) * strong);
+  g.drawImage(light, x - wide, y - wide, wide * 2, wide * 2);
+  const full = (0.3 + 0.7 * p) * strong;
+  if (orb) {
+    g.globalAlpha = Math.min(1, full * 1.2);
+    const core = p > 0.4 ? 3 : 2;
+    g.fillRect(Math.round(x - core / 2), Math.round(y - core / 2), core, core);
+    return;
+  }
+  if (kind === 'static') {
+    const n = Math.floor(s * MELT);
+    const over = smooth(s * MELT - n);
+    for (const [step, share] of [[n, 1 - over], [n + 1, over]]) {
+      g.globalAlpha = full * share;
+      LOOKS.static(g, x, y, p, (step + 0.5) / 12, seed);
+    }
+  } else {
+    g.globalAlpha = full;
+    LOOKS[kind](g, x, y, p, s, seed);
+  }
+  if (look.sigLife === 'ripple') {
+    const out = (beat + 0.5) % 1;
+    const r = R * (1 + 1.6 * out);
+    g.globalAlpha = full * 0.7 * (1 - out) * Math.min(1, out * 5);
+    const dots = Math.round(r * 3);
+    for (let n = 0; n < dots; n++) g.fillRect(Math.round(x + Math.cos((n / dots) * Math.PI * 2) * r), Math.round(y + Math.sin((n / dots) * Math.PI * 2) * r), 1, 1);
+  }
+}
+
 /**
  * The search, over `screen`, in front of `rings`. `set` is read as it goes: `search` (a look, or 'none'), `count`,
  * `stands` (how far the real one stands out, 0 to 1), `player` and `back` ('same', or 'one': a returning player sees
- * only the real signal). `on(what)`: 'false', 'empty' or 'found'.
+ * only the real signal). `look()`: how the signals live and appear (starChoices.js), and `arrived`: seconds until the stars have. `on(what)`: 'false', 'empty' or 'found'.
  */
-export function createSearch(screen, rings, set, on = () => {}) {
+export function createSearch(screen, rings, set, look, on = () => {}) {
   const root = Object.assign(document.createElement('div'), { className: 'search', hidden: true });
   root.innerHTML = '<canvas></canvas><div class="search-says" role="status"></div>';
   screen.append(root);
@@ -85,6 +159,7 @@ export function createSearch(screen, rings, set, on = () => {}) {
   let foundFor = 0;
   let readFor = 0;
   let size = '';
+  let age = 0;
 
   const say = (text, seconds = 0) => {
     says.textContent = text;
@@ -168,6 +243,7 @@ export function createSearch(screen, rings, set, on = () => {}) {
     rings.search(true);
     say(prompt());
     size = '';
+    age = 0;
     step(performance.now(), 0);
   }
   root.onclick = () => {
@@ -185,7 +261,7 @@ export function createSearch(screen, rings, set, on = () => {}) {
     const foot = rings.root.querySelector('.rings-signal').getBoundingClientRect();
     says.style.top = `${foot.bottom - root.getBoundingClientRect().top + 6}px`;
     // (Placed again when the screen changes, or the words on it have moved to fit.)
-    const fits = `${w} ${h} ${Math.round(foot.bottom - foot.top)} ${says.style.top}`;
+    const fits = `${w} ${h} ${Math.round(foot.bottom - foot.top)} ${says.style.top} ${rings.root.querySelector('.rings-hail').textContent}`;
     if (size !== fits) {
       size = fits;
       Object.assign(scope, { width: Math.ceil(w / PIXEL), height: Math.ceil(h / PIXEL) });
@@ -194,20 +270,22 @@ export function createSearch(screen, rings, set, on = () => {}) {
     }
     if (readFor > 0 && (readFor -= dt) <= 0 && !found) say(prompt());
     const s = now / 1000;
+    age += dt;
+    const how = look();
     if (found) foundFor += dt;
     const way = smooth(Math.min(1, foundFor / GLIDE));
     g.clearRect(0, 0, scope.width, scope.height);
     g.fillStyle = ORANGE;
-    for (const q of signals) {
+    for (const [n, q] of signals.entries()) {
       if (q.fading >= 0) q.fading += dt;
-      const left = q.fading < 0 ? 1 : 1 - q.fading / FADE;
+      const here = Math.min(1, Math.max(0, (age - begins(how.sigWhen, n, how.arrived)) / Math.max(0.01, how.sigFade)));
+      // (Nothing to tap before there's something to see.)
+      q.button.hidden = here < 0.15;
+      const left = smooth(here) * (q.fading < 0 ? 1 : 1 - q.fading / FADE);
       if (left <= 0) continue;
       const mine = q === found;
       const p = mine ? between(q.power, 1, way) : q.power;
-      // (Weak ones keep dropping out. The real one hardly does.)
-      if (!mine && steady(Math.floor(s * 7) + q.seed) > 0.45 + 0.7 * p) continue;
-      g.globalAlpha = (0.3 + 0.7 * p) * left;
-      LOOKS[set.search](g, (mine ? between(q.x, w / 2, way) : q.x) / PIXEL, (mine ? between(q.y, h / 2, way) : q.y) / PIXEL, p, s, q.seed);
+      paintSignal(g, set.search, (mine ? between(q.x, w / 2, way) : q.x) / PIXEL, (mine ? between(q.y, h / 2, way) : q.y) / PIXEL, p, s, q.seed, left, how, mine);
     }
     g.globalAlpha = 1;
     if (found && foundFor >= GLIDE) {

@@ -37,8 +37,8 @@ try {
   // The welcome screen, then.
 }
 const rings = createRings($('screen'), set, sound);
-const search = createSearch($('screen'), rings, set, sound);
-const stars = createStarChoices({ box: $('starChoices'), show: $('show'), all: $('all'), screen: $('screen'), replay: () => restart() });
+const search = createSearch($('screen'), rings, set, () => stars.signals, sound);
+const stars = createStarChoices({ rings, box: $('starChoices'), show: $('show'), all: $('all'), screen: $('screen'), replay: () => restart() });
 
 let before = performance.now();
 let frozen = false;

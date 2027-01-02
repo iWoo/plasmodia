@@ -132,6 +132,8 @@ const DESCRIPTIONS: Record<string, string> = {
   'aurora.colors': 'The colours of a ray, from the ground up.',
   'aurora.bright': 'How bright they are.',
   'aurora.height': "How tall the rays are, as a share of the planet's radius.",
+  'aurora.gap': "How far above the ground the rays begin, as a share of the planet's radius. Never less than the width of the planet's sunlit edge (sun.rim.width).",
+  'aurora.soft': 'Over how much of its height a ray fades in from below (0 = a hard lower edge).',
   'aurora.ring': 'How far the ring is from the pole, in degrees.',
   'aurora.speed': 'How fast the curtains move.',
   'aurora.day': 'How much still shows on the day side (0 = nothing).',

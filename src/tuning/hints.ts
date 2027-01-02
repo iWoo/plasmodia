@@ -164,6 +164,8 @@ const ranges: SliderHints['ranges'] = {
   'aurora.fade': { min: 10, max: 300, step: 10 },
   'aurora.bright': { min: 0.1, max: 2, step: 0.1 },
   'aurora.height': { min: 0.02, max: 0.4, step: 0.01 },
+  'aurora.gap': { min: 0, max: 0.2, step: 0.005 },
+  'aurora.soft': { min: 0, max: 0.8, step: 0.05 },
   'aurora.ring': { min: 8, max: 45, step: 1 },
   'aurora.speed': { min: 0.2, max: 5, step: 0.1 },
   'aurora.day': { min: 0, max: 1, step: 0.05 },

@@ -7,6 +7,7 @@
 import { freeWhenIdle } from '../engine/idle';
 import { CONFIG } from './config';
 import { MAP_W } from './grid';
+import { skyPixel } from './sky';
 import { lightFromHeight, noonX } from './sun';
 import type { World } from './world';
 
@@ -86,11 +87,13 @@ const rgbOf = (hex: string) => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-/** The tallest ray, in planet radiuses, and so how far the picture reaches past the planet. */
-const reach = () => 1.02 + CONFIG.aurora.height * 1.2;
+/** How far above the ground the rays begin, in planet radiuses: never less than the planet's sunlit edge is wide. full: the planet's radius in frame pixels. */
+const gapOver = (full: number) => Math.max(CONFIG.aurora.gap, (CONFIG.sun.rim.width * skyPixel()) / full);
+/** How far the picture reaches past the planet (the tallest ray, above the gap), in planet radiuses. */
+const reach = (gap: number) => 1.01 + gap + CONFIG.aurora.height * 1.2;
 
-/** r: the planet's radius in the picture's pixels. view: the map column facing you. */
-function paint(size: number, r: number, strength: number, view: number, tilt: number, noon: number, t: number) {
+/** r: the planet's radius in the picture's pixels. gap: see gapOver. view: the map column facing you. */
+function paint(size: number, r: number, gap: number, strength: number, view: number, tilt: number, noon: number, t: number) {
   const cfg = CONFIG.aurora;
   if (canvas.width !== size || !image) {
     canvas.width = canvas.height = size;
@@ -103,7 +106,7 @@ function paint(size: number, r: number, strength: number, view: number, tilt: nu
   const facing = view / MAP_W;
   const sunny = noon / MAP_W;
 
-  /** One ray, standing on the planet at a place: from the north pole down, and round (0 to 1, as on the map). */
+  /** One ray, above a place on the planet: from the north pole down, and round (0 to 1, as on the map). */
   const ray = (down: number, share: number, light: number, height: number) => {
     const sd = Math.sin(down);
     const lon = (share - facing) * 2 * Math.PI;
@@ -113,14 +116,14 @@ function paint(size: number, r: number, strength: number, view: number, tilt: nu
     const y = north * c - near * s;
     const z = north * s + near * c;
     // (Hidden behind the planet, even at its top.)
-    const top = 1.012 + height;
+    const top = 1 + gap + height;
     if (z < 0 && (x * x + y * y) * top * top < 1) return;
     light *= 1 - lightFromHeight(sd * Math.cos((share - sunny) * 2 * Math.PI)) * (1 - cfg.day);
     if (light < 0.01) return;
     const steps = Math.max(1, Math.ceil(height * r));
     for (let n = 0; n <= steps; n++) {
       const up = n / (steps + 1);
-      const out = 1.012 + up * height;
+      const out = 1 + gap + up * height;
       const px = x * out;
       const py = y * out;
       if (z < 0 && px * px + py * py < 1) continue;
@@ -132,7 +135,7 @@ function paint(size: number, r: number, strength: number, view: number, tilt: nu
       const from = colours[Math.floor(part)];
       const to = colours[Math.floor(part) + 1];
       const mix = part % 1;
-      const amount = light * (1 - up) ** 0.9;
+      const amount = light * (1 - up) ** 0.9 * (up < cfg.soft ? smooth((up + 0.5 / steps) / cfg.soft) : 1);
       for (let q = 0; q < 3; q++) sum[k + q] += (from[q] + (to[q] - from[q]) * mix) * amount;
     }
   };
@@ -179,15 +182,16 @@ export function drawAurora(ctx: CanvasRenderingContext2D, w: World, g: { cx: num
   used();
   const cfg = CONFIG.aurora;
   const r = Math.min(160, full / pixel);
-  const size = Math.ceil(r * reach() * 2);
+  const gap = gapOver(full);
+  const size = Math.ceil(r * reach(gap) * 2);
   // (In quarter tiles, like the globe under it.)
   const turned = Math.round(view * 4) / 4;
   const noon = Math.round(noonX(w.dayPhase) * 4) / 4;
   const moment = Math.floor((performance.now() / 1000) * cfg.fps) / cfg.fps;
-  const key = [size, r, turned, tilt, noon, moment, JSON.stringify(cfg)].join('|');
+  const key = [size, r, gap, turned, tilt, noon, moment, JSON.stringify(cfg)].join('|');
   if (key !== painted) {
     painted = key;
-    paint(size, r, strength, turned, tilt, noon, moment * cfg.speed);
+    paint(size, r, gap, strength, turned, tilt, noon, moment * cfg.speed);
   }
   const wide = (size / r) * g.r;
   ctx.save();

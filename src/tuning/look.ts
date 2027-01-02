@@ -6,6 +6,7 @@ import { CONFIG } from '../game/config';
 import configSource from '../game/config.ts?raw';
 import { SECTIONS, describe } from './descriptions';
 import { HINTS } from './hints';
+import { PREVIEW_ONLY } from './previewOnly';
 
 export const LOOK = lookSettings({
   config: CONFIG,
@@ -15,6 +16,7 @@ export const LOOK = lookSettings({
   hints: HINTS,
   sections: SECTIONS,
   describe,
+  previewOnly: PREVIEW_ONLY,
   tabs: [
     {
       title: 'Nebula',

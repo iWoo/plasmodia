@@ -77,8 +77,8 @@ export const LookPanel = memo(function LookPanel({ look, onChange, onClose, extr
     } else {
       const text = look.promptText(tab)
       try {
-        await navigator.clipboard.writeText(text)
-        setCopied('Copied!')
+        if (text) await navigator.clipboard.writeText(text)
+        setCopied(text ? 'Copied!' : 'Only previews changed')
       } catch {
         setManual(text)
       }
@@ -125,7 +125,7 @@ export const LookPanel = memo(function LookPanel({ look, onChange, onClose, extr
               <>
                 {g.doc && <div className="dim small look-doc">{g.doc}</div>}
                 {g.settings.map((s) => (
-                  <SettingRow key={s.path} s={s} hints={look.hints} description={look.descriptionOf(s.path)} value={getAt(s.path) as number | string} change={change} />
+                  <SettingRow key={s.path} s={s} hints={look.hints} description={look.descriptionOf(s.path)} previewOnly={look.isPreviewOnly(s.path)} value={getAt(s.path) as number | string} change={change} />
                 ))}
               </>
             )}
@@ -212,9 +212,10 @@ function NumberBox({ value, step, onChange }: { value: number; step: number; onC
 }
 
 /** One setting: its name, a slider (or colour picker) and a box to type in, and a button back to config.ts's value. */
-function SettingRow({ s, hints, description, value, change }: { s: Setting; hints: SliderHints; description: string; value: number | string; change: (path: string, v: number | string) => void }) {
+function SettingRow({ s, hints, description, previewOnly, value, change }: { s: Setting; hints: SliderHints; description: string; previewOnly: boolean; value: number | string; change: (path: string, v: number | string) => void }) {
   const differs = value !== s.prev
   const { rowProps, labelProps, tip } = useSettingTip(s, description)
+  const note = previewOnly && <div className="look-doc look-preview">Preview only: never copied</div>
   if (typeof s.prev === 'string') {
     return (
       <div className={`look-row${differs ? ' changed' : ''}`} {...rowProps}>
@@ -223,6 +224,7 @@ function SettingRow({ s, hints, description, value, change }: { s: Setting; hint
         <input type="color" value={String(value)} onChange={(e) => change(s.path, e.target.value.toLowerCase())} />
         <span className="look-value">{String(value)}</span>
         <button className="look-reset" disabled={!differs} onClick={() => change(s.path, s.prev)} title={`Back to ${s.prev}`}>↺</button>
+        {note}
       </div>
     )
   }
@@ -247,6 +249,7 @@ function SettingRow({ s, hints, description, value, change }: { s: Setting; hint
       />
       <NumberBox value={v} step={range.step} onChange={(n) => change(s.path, n)} />
       <button className="look-reset" disabled={!differs} onClick={() => change(s.path, s.prev)} title={`Back to ${fmt(s.prev)}`}>↺</button>
+      {note}
     </div>
   )
 }

@@ -8,6 +8,7 @@ import { describe } from './descriptions';
 import { FOLDERS } from './folders';
 import { HINTS } from './hints';
 import { manualLink } from './manualTabs';
+import { PREVIEW_ONLY } from './previewOnly';
 import { SPOILERS } from './spoilers';
 import { summary } from './summaries';
 
@@ -34,4 +35,5 @@ export const TUNING: TuningOptions = {
   manual: manualLink,
   folders: FOLDERS,
   spoilers: SPOILERS,
+  previewOnly: PREVIEW_ONLY,
 };

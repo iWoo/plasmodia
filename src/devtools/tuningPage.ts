@@ -5,7 +5,7 @@
 
 import { readDocs, sharedDoc } from './docs';
 import { settingsFolder, type FolderRules, type Thing } from './folders';
-import { fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap, type Row, type SliderHints } from './settings';
+import { changesMessage, fmt, humanize, isColor, isObject, niceCeil, sliderRange, snap, type Row, type SliderHints } from './settings';
 import { coverBar, isSpoiler, safely, setSpoilers, spoilerSwitch, type SpoilerRules } from './spoilers';
 import './tuning.css';
 
@@ -30,6 +30,8 @@ export interface TuningOptions {
   amounts?: { keys: string[]; names: Record<string, string> };
   /** How the manual puts long lists of settings in folders. */
   folders?: FolderRules;
+  /** Test switches, by path: labelled, and left out of the copied and exported changes. */
+  previewOnly?: string[];
   /** What to cover until someone chooses to see it. */
   spoilers?: SpoilerRules;
   /** Where a setting's mechanics are described (manualPage.ts), by path: a link beside its heading. */
@@ -144,6 +146,8 @@ function valueOf(row: Row): number | string {
   return edits.get(row.path) ?? row.prev;
 }
 
+const isPreviewOnly = (row: Row) => !!options.previewOnly?.includes(row.path);
+
 function changedRows(): Row[] {
   return rows.filter((r) => valueOf(r) !== r.prev);
 }
@@ -165,6 +169,11 @@ function changeText(row: Row): string {
   return `${pct > 0 ? '+' : ''}${Math.abs(pct) < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
 }
 
+/** A setting's name, and a note if it's only a test switch. */
+function labelOf(row: Row) {
+  return el('div', { className: 'label', textContent: row.label }, ...(isPreviewOnly(row) ? [el('span', { className: 'preview-only', textContent: 'Preview only', title: 'For trying things out: never copied or exported' })] : []));
+}
+
 /** A colour setting: a colour picker, and the colour as text (which can be typed). */
 function makeColorRow(row: Row & { prev: string }, text: typeof safely): HTMLTableRowElement {
   const picker = el('input', { type: 'color' });
@@ -176,7 +185,7 @@ function makeColorRow(row: Row & { prev: string }, text: typeof safely): HTMLTab
   const tr = el(
     'tr',
     { className: 'row' },
-    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, text(row.doc)) : ''),
+    el('td', { className: 'name' }, labelOf(row), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, text(row.doc)) : ''),
     el('td', { className: 'prev' }, swatch, ' ' + row.prev),
     el('td', { className: 'slider' }, picker),
     el('td', {}, box),
@@ -220,7 +229,7 @@ function makeRow(row: Row, text: typeof safely): HTMLTableRowElement {
   const tr = el(
     'tr',
     { className: 'row' },
-    el('td', { className: 'name' }, el('div', { className: 'label', textContent: row.label }), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, text(row.doc)) : ''),
+    el('td', { className: 'name' }, labelOf(row), el('div', { className: 'path', textContent: row.path }), row.doc ? el('div', { className: 'doc' }, text(row.doc)) : ''),
     el('td', { className: 'prev', textContent: fmt(row.prev) }),
     el('td', { className: 'slider' }, slider),
     el('td', {}, box),
@@ -269,7 +278,7 @@ function updateCount() {
 }
 
 function exportFile() {
-  const changes = changedRows().map((r) => ({ setting: r.path, from: r.prev, to: valueOf(r) }));
+  const changes = changedRows().filter((r) => !isPreviewOnly(r)).map((r) => ({ setting: r.path, from: r.prev, to: valueOf(r) }));
   const file = {
     kind: `${slug()}-tuning`,
     formatVersion: 1,
@@ -277,7 +286,7 @@ function exportFile() {
     exportedAt: new Date().toISOString(),
     note: `Tuning for ${options.file}. "changes" lists the edited settings ("from" is what config.ts had when this was exported). "settings" has every number. A resource amount of 0 means the building does not use or make it.`,
     changes,
-    settings: Object.fromEntries(rows.map((r) => [r.path, valueOf(r)])),
+    settings: Object.fromEntries(rows.map((r) => [r.path, isPreviewOnly(r) ? r.prev : valueOf(r)])),
   };
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
   const link = el('a', {
@@ -290,11 +299,11 @@ function exportFile() {
 
 /** The changed settings as a short message to paste into the chat with Claude. */
 function promptText(): string {
-  const changed = changedRows();
-  return [
+  return changesMessage(
     `Apply these tuning changes to ${options.file} (from the tuning page, build v${options.build}; "was" is what config.ts had):`,
-    ...changed.map((r) => `- ${r.path}: ${fmt(valueOf(r))} (was ${fmt(r.prev)})`),
-  ].join('\n');
+    changedRows().map((r) => ({ path: r.path, from: r.prev, to: valueOf(r) })),
+    options.previewOnly,
+  );
 }
 
 async function copyPrompt(button: HTMLButtonElement) {
@@ -303,6 +312,10 @@ async function copyPrompt(button: HTMLButtonElement) {
     return;
   }
   const text = promptText();
+  if (!text) {
+    flash(button, 'Only previews changed');
+    return;
+  }
   try {
     await navigator.clipboard.writeText(text);
   } catch {

@@ -20,6 +20,17 @@ export interface SliderHints {
   ranges: Record<string, { min: number; max: number; step: number }>;
 }
 
+/**
+ * Changed settings as a message to paste into the chat with Claude. Test switches (`previewOnly`, by path) are left out, and named at the end.
+ * '': nothing else was changed.
+ */
+export function changesMessage(heading: string, changes: { path: string; from: number | string; to: number | string }[], previewOnly: string[] = []): string {
+  const kept = changes.filter((c) => !previewOnly.includes(c.path));
+  const left = changes.filter((c) => previewOnly.includes(c.path));
+  if (!kept.length) return '';
+  return [heading, ...kept.map((c) => `- ${c.path}: ${fmt(c.to)} (was ${fmt(c.from)})`), ...(left.length ? [`Preview only, not included: ${left.map((c) => c.path).join(', ')}`] : [])].join('\n');
+}
+
 /** A colour written as #rrggbb (the colour picker only takes those). */
 export function isColor(v: unknown): v is string {
   return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);

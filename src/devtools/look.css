@@ -34,6 +34,7 @@
 .look-value { width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
 .look-reset { padding: 0 0.25rem; }
 .look-doc { grid-column: 1 / -1; margin: -2px 0 0.125rem; font-size: 0.6875rem; line-height: 1.25; white-space: pre-line; }
+.look-preview { color: #7fd4e6; }
 
 /* On the right edge, with a tab halfway up the screen that sticks out to its left (LookDrawer). Its top follows --top-bar. */
 .look-drawer {

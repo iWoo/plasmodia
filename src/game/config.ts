@@ -520,17 +520,17 @@ export const CONFIG = {
     rise: 15,
     stay: 3,
     fade: 120,
-    colors: ['#46ff96', '#46cddc', '#a550ff'],
-    bright: 0.5,
+    colors: ['#46ff96', '#7300ff', '#fb00ff'],
+    bright: 0.4,
     height: 0.15,
-    gap: 0,
+    gap: 0.03,
     soft: 0.25,
     ring: 17,
-    speed: 3,
+    speed: 1,
     day: 0.2,
     shades: 7,
-    pixel: 1,
-    fps: 20,
+    pixel: 0.5,
+    fps: 30,
     hold: 0,
   },
 
@@ -1180,8 +1180,10 @@ export const CONFIG = {
        * far the snow goes (sectors: more where the wind blows off the land), snow: how white it is there (0 = none).
        * edgeLight, edgeShade: beside open water its very edge is this much brighter at the top left, and darker at the bottom right (the light
        * doesn't turn with the sun, like the land's: turning it would mean painting the ice again all day).
+       * polar: snow covers it wholly within `full` degrees of a pole, thinning out until `gone` (seen from orbit, lakes squeezed together
+       * there would look like spokes).
        */
-      lake: { colour: '#6e9ab4', seen: 0.7, cracks: 0.3, size: 0.8, wind: 0.7, reach: 2, snow: 1, edgeLight: 0.1, edgeShade: 0.14 },
+      lake: { colour: '#6e9ab4', seen: 0.7, cracks: 0.3, size: 0.8, wind: 0.7, reach: 2, snow: 1, edgeLight: 0.1, edgeShade: 0.14, polar: { full: 20, gone: 35 } },
     },
     /**
      * Glitter: single pixels flashing on the lit edge of lake ice as noon passes over (iceGlitter.ts; at the same zooms as the water's

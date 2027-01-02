@@ -131,6 +131,8 @@ const ranges: SliderHints['ranges'] = {
   'ice.glitter.strength': { min: 0, max: 1, step: 0.05 },
   'ice.look.lake.edgeLight': { min: 0, max: 0.6, step: 0.02 },
   'ice.look.lake.edgeShade': { min: 0, max: 0.6, step: 0.02 },
+  'ice.look.lake.polar.full': { min: 0, max: 60, step: 1 },
+  'ice.look.lake.polar.gone': { min: 1, max: 80, step: 1 },
   'ice.look.lake.*': { min: 0, max: 1, step: 0.05 },
   'ice.glacier.length': { min: 0, max: 8, step: 0.1 },
   'slime.twigs.chance': { min: 0, max: 1, step: 0.01 },

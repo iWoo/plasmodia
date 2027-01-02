@@ -195,6 +195,30 @@ export function lakeDiffers(a: LakeGrid | null, b: LakeGrid | null, k: number): 
   return a.open[k] !== b.open[k] || a.shore[k] !== b.shore[k] || a.dx[k] !== b.dx[k] || a.dy[k] !== b.dy[k];
 }
 
+// ---------- The poles ----------
+
+/**
+ * How much snow lies on lake ice because it's near a pole: 1 and more all of it, 0 and less none. y: map rows from the top.
+ * (Its uneven edge is worked out as if looking straight down on the pole: along the map's rows, it would be squeezed into spokes.)
+ */
+function polarSnow(x: number, y: number): number {
+  const { full, gone } = CONFIG.ice.look.lake.polar;
+  const south = y > MAP_H / 2;
+  const away = ((south ? MAP_H - y : y) / MAP_H) * 180;
+  const wide = Math.max(1, gone - full);
+  if (away >= full + wide) return 0;
+  if (away <= full) return 1;
+  const round = (x / MAP_W) * 2 * Math.PI;
+  const [px, py] = [Math.cos(round) * away, Math.sin(round) * away];
+  const seed = south ? 72 : 71;
+  const uneven = (noise(px / 6, py / 6, MAP_W, seed) - 0.5) * 1.1 + (noise(px / 2, py / 2, MAP_W, seed + 2) - 0.5) * 0.6;
+  const t = 1 - (away - full) / wide;
+  // (None of the unevenness at either end: there it's wholly covered, and wholly clear.)
+  return t + uneven * Math.min(1, t * 4, (1 - t) * 4);
+}
+/** In a few flat tones, like the rest of the snow. */
+const flat = (t: number) => Math.round(Math.min(1, Math.max(0, t)) * 4) / 4;
+
 // ---------- Painting ----------
 
 const rgbOf = (hex: string): Colour => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)) as Colour;
@@ -211,8 +235,8 @@ function clearIce(r: number, g: number, b: number, own: Colour, seen: number): C
 }
 
 /** The slow changes over an area: what each holds, in this order. */
-const Slow = { mainX: 0, mainY: 1, fineX: 2, fineY: 3, tone: 4, some: 5, windX: 6, windY: 7 } as const;
-const SLOW = 8;
+const Slow = { mainX: 0, mainY: 1, fineX: 2, fineY: 3, tone: 4, some: 5, windX: 6, windY: 7, polar: 8 } as const;
+const SLOW = 9;
 
 /** Paints the lake ice of an area of a block: call `at` for each of its pixels, row by row. It gives the colour there, in `colour`, and whether it's on the lit edge beside open water, in `edge`. */
 export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: number, p: number, ax: number, ay: number, tw: number, th: number) {
@@ -247,6 +271,7 @@ export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: numb
       const wind = 0.35 + ((noise(x, y, winds, 91) - 0.5) * 2 + (noise(x, y, gusts, 92) - 0.5) * 0.7) * Math.PI * cfg.wind;
       slow[o + Slow.windX] = Math.cos(wind);
       slow[o + Slow.windY] = Math.sin(wind);
+      slow[o + Slow.polar] = polarSnow(x, y);
     }
 
   // The snow drifts, each place only once it's needed.
@@ -323,6 +348,10 @@ export function lakePainter(grid: LakeGrid, side: number, tx0: number, ty0: numb
       whiter((Math.round(Math.min(1, Math.max(0, t)) * 4) / 4) * cfg.snow);
     }
 
+    // Round the poles, covered whatever the wind does.
+    const polar = s[Slow.polar];
+    if (polar > 0) whiter(flat(polar >= 1 ? 1 : polar + (noise(x, y, rough, 82) - 0.5) * 0.15));
+
     // (Only beside open water, not where it meets bare land.)
     const lit = facing && blend(grid.open) > 0.2 ? facing : 0;
     edge.lit = lit > 0;
@@ -344,9 +373,11 @@ export function lakeIceColour(w: World, i: number, r: number, g: number, b: numb
   const cfg = CONFIG.ice.look.lake;
   const c = clearIce(r, g, b, rgbOf(cfg.colour), cfg.seen);
   const x = i % MAP_W;
+  const snow = rgbOf(CONFIG.ice.look.snow);
+  const white = (by: number) => c.map((v, n) => v + (snow[n] - v) * by) as Colour;
+  const polar = flat(polarSnow(x + 0.5, (i - x) / MAP_W + 0.5));
+  if (polar >= 1) return snow;
   const snowy = (j: number) => j >= 0 && j < w.ice.length && !!w.ice[j] && !isLake(w, j);
   const beside = snowy(i - MAP_W) || snowy(i + MAP_W) || snowy(i - x + wrapX(x - 1)) || snowy(i - x + wrapX(x + 1));
-  if (!beside || cfg.reach < 0.5) return c;
-  const snow = rgbOf(CONFIG.ice.look.snow);
-  return c.map((v, n) => v + (snow[n] - v) * 0.5 * cfg.snow) as Colour;
+  return white(Math.max(polar, beside && cfg.reach >= 0.5 ? 0.5 * cfg.snow : 0));
 }

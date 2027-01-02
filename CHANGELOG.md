@@ -5,6 +5,8 @@ Each published build's notes are posted as a GitHub release and announced on Dis
 
 ## Unreleased
 
+- **Snowy poles:** snow now covers the frozen lakes near the poles, so the planet has proper white caps when seen from orbit.
+
 ## v534 (2027-01-01)
 
 - **Nebula fixed:** no more black tiles and smears across the sky when you spin the planet.
